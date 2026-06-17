@@ -1,0 +1,187 @@
+﻿using Hangfire;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Supermarket.Application.Auth.Interfaces;
+using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Inventory.Interfaces;
+using Supermarket.Application.Inventory.Models;
+
+namespace Supermarket.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "Owner,Admin")]
+public sealed class InventoryController : ControllerBase
+{
+    private readonly IInventoryService _inventory;
+    private readonly IStoreScopeService _storeScope;
+    private readonly ICurrentUser _currentUser;
+    private readonly IWebHostEnvironment _env;
+
+    public InventoryController(
+        IInventoryService inventory,
+        IStoreScopeService storeScope,
+        ICurrentUser currentUser,
+        IWebHostEnvironment env)
+    {
+        _inventory = inventory;
+        _storeScope = storeScope;
+        _currentUser = currentUser;
+        _env = env;
+    }
+
+    [HttpGet("pending-expiry")]
+    public async Task<IActionResult> PendingExpiry([FromQuery] Guid storeId, CancellationToken cancellationToken)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return Ok(await _inventory.GetPendingExpiryAsync(storeId, cancellationToken));
+    }
+
+    [HttpPost("receive-by-barcode")]
+    public async Task<IActionResult> ReceiveByBarcode(
+        [FromBody] ReceiveStockByBarcodeRequest request,
+        CancellationToken cancellationToken = default)
+        => Ok(await _inventory.ReceiveStockByBarcodeAsync(request, cancellationToken));
+
+    /// <summary>
+    /// Confirm a restock sheet. Saves all lines to DB only (does not push to WooCommerce).
+    /// Export the sheet for your POS, then sync WooCommerce after POS stock is updated.
+    /// </summary>
+    [HttpPost("receive-batch")]
+    public async Task<IActionResult> ReceiveBatch(
+        [FromBody] ReceiveStockBatchRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await _inventory.ReceiveStockBatchAsync(request, cancellationToken);
+        if (result.Errors.Count > 0)
+            return BadRequest(new { title = "Restock batch failed.", errors = result.Errors });
+
+        return Ok(result);
+    }
+
+    [HttpPost("set-expiry-by-sku")]
+    public async Task<IActionResult> SetExpiryBySku([FromBody] SetExpiryBySkuRequest request, CancellationToken cancellationToken)
+        => Ok(await _inventory.SetExpiryBySkuAsync(request, cancellationToken));
+
+    [HttpPost("upload")]
+    public async Task<IActionResult> Upload(IFormFile file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest("File is required.");
+
+        await using var stream = file.OpenReadStream();
+        var result = await _inventory.UploadAsync(stream, file.FileName, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("apply-discounts")]
+    public async Task<IActionResult> ApplyDiscounts(CancellationToken cancellationToken)
+        => Ok(new { updated = await _inventory.ApplyDiscountsAsync(cancellationToken) });
+
+    [HttpPost("override-discount")]
+    public async Task<IActionResult> OverrideDiscount([FromBody] DiscountOverrideRequest request, CancellationToken cancellationToken)
+    {
+        await _inventory.OverrideDiscountAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("mark-damaged")]
+    public async Task<IActionResult> MarkDamaged([FromBody] MarkDamagedRequest request, CancellationToken cancellationToken)
+    {
+        await _inventory.MarkDamagedAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("schedule-expiry-alerts")]
+    public async Task<IActionResult> ScheduleExpiryAlerts(CancellationToken cancellationToken)
+    {
+        List<Guid>? storeIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        var jobId = _storeScope.CanAccessAllStores
+            ? "expiry-alerts-admin"
+            : $"expiry-alerts-owner-{_currentUser.UserId}";
+
+        RecurringJob.AddOrUpdate<IInventoryService>(
+            jobId,
+            s => s.ProcessOwnerInventoryAlertsAsync(storeIds, default),
+            Cron.Hourly);
+
+        return Ok(new { message = "Expiry and low-stock alerts scheduled." });
+    }
+
+    [HttpPost("run-owner-inventory-alerts")]
+    public async Task<IActionResult> RunOwnerInventoryAlerts(CancellationToken cancellationToken)
+    {
+        List<Guid>? storeIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        var result = await _inventory.ProcessOwnerInventoryAlertsAsync(storeIds, cancellationToken);
+        return Ok(new
+        {
+            expiryAlertsCreated = result.ExpiryAlertsCreated,
+            lowStockAlertsCreated = result.LowStockAlertsCreated,
+            shelfVacancyAlertsCreated = result.ShelfVacancyAlertsCreated
+        });
+    }
+
+    [HttpPost("schedule-slow-moving-alerts")]
+    public async Task<IActionResult> ScheduleSlowMovingAlerts(CancellationToken cancellationToken)
+    {
+        List<Guid>? storeIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        var jobId = _storeScope.CanAccessAllStores
+            ? "slow-moving-alerts-admin"
+            : $"slow-moving-alerts-owner-{_currentUser.UserId}";
+
+        RecurringJob.AddOrUpdate<IInventoryService>(
+            jobId,
+            s => s.CreateSlowMovingStockAlertsAsync(14, storeIds, default),
+            Cron.Daily);
+
+        return Ok(new { message = "Slow-moving stock alerts scheduled." });
+    }
+
+    [HttpGet("overview")]
+    public async Task<IActionResult> OperationsOverview(CancellationToken cancellationToken)
+        => Ok(await _inventory.GetOperationsOverviewAsync(cancellationToken));
+
+    [HttpGet("slow-moving")]
+    public async Task<IActionResult> SlowMovingReport(
+        [FromQuery] Guid storeId,
+        [FromQuery] int days = 14,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return Ok(await _inventory.GetSlowMovingReportAsync(storeId, days, cancellationToken));
+    }
+
+    [HttpPost("run-slow-moving-alerts")]
+    public async Task<IActionResult> RunSlowMovingAlerts(
+        [FromQuery] int days = 14,
+        CancellationToken cancellationToken = default)
+    {
+        List<Guid>? storeIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        var created = await _inventory.CreateSlowMovingStockAlertsAsync(days, storeIds, cancellationToken);
+        return Ok(new { created });
+    }
+
+    /// <summary>Development only — spread test expiry dates across all products (DB only, not POS).</summary>
+    [HttpPost("seed-test-expiry")]
+    public async Task<IActionResult> SeedTestExpiry([FromQuery] Guid storeId, CancellationToken cancellationToken)
+    {
+        if (!_env.IsDevelopment())
+            return NotFound();
+
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        var result = await _inventory.SeedTestExpiryDatesAsync(storeId, cancellationToken);
+        return Ok(result);
+    }
+}

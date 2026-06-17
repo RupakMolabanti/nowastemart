@@ -1,0 +1,86 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Supermarket.Application.Auth.Interfaces;
+using Supermarket.Application.Auth.Models;
+
+namespace Supermarket.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[EnableRateLimiting("auth")]
+public sealed class AuthController : ControllerBase
+{
+    private readonly IAuthService _authService;
+
+    public AuthController(IAuthService authService) => _authService = authService;
+
+    [AllowAnonymous]
+    [HttpPost("register/request-invite")]
+    public async Task<IActionResult> RequestRegistrationInvite(
+        [FromBody] RequestRegistrationInviteRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.RequestRegistrationInviteAsync(request, cancellationToken);
+        return Ok(new { message = "If this email can be registered, a sign-up link has been sent." });
+    }
+
+    [AllowAnonymous]
+    [HttpGet("register/invite")]
+    public async Task<ActionResult<RegistrationInvitePreview>> GetRegistrationInvite(
+        [FromQuery] string token,
+        CancellationToken cancellationToken)
+    {
+        var preview = await _authService.GetRegistrationInvitePreviewAsync(token, cancellationToken);
+        return preview is null ? NotFound() : Ok(preview);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("register/complete")]
+    public async Task<ActionResult<AuthResponse>> CompleteRegistration(
+        [FromBody] CompleteRegistrationRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _authService.CompleteRegistrationAsync(request, cancellationToken));
+
+    [AllowAnonymous]
+    [HttpPost("login")]
+    public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
+        => Ok(await _authService.LoginAsync(request, cancellationToken));
+
+    [AllowAnonymous]
+    [HttpPost("refresh")]
+    public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshRequest request, CancellationToken cancellationToken)
+        => Ok(await _authService.RefreshAsync(request, cancellationToken));
+
+    [AllowAnonymous]
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await _authService.ForgotPasswordAsync(request, cancellationToken);
+        return Ok(new { message = "If the email exists, a reset link has been sent." });
+    }
+
+    [AllowAnonymous]
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await _authService.ResetPasswordAsync(request, cancellationToken);
+        return Ok(new { message = "Password reset successful." });
+    }
+
+    [Authorize]
+    [HttpPost("revoke")]
+    public async Task<IActionResult> Revoke([FromBody] RefreshRequest request, CancellationToken cancellationToken)
+    {
+        await _authService.RevokeRefreshTokenAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Owner")]
+    [HttpGet("owner-only")]
+    public IActionResult OwnerOnly() => Ok(new { message = "Owner access granted" });
+
+    [Authorize(Roles = "Admin")]
+    [HttpGet("admin-only")]
+    public IActionResult AdminOnly() => Ok(new { message = "Admin access granted" });
+}

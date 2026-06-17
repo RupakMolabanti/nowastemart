@@ -1,0 +1,407 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiFetch } from "../../lib/api";
+import { formatAud } from "../../lib/currency";
+import { CLEARANCE_OFFER_TYPE, PROMO_OFFER_TYPES } from "../../lib/promotions/offerTypes";
+import {
+  formatStoreAddress,
+  formatValidUntil,
+  parseOptionalPrice,
+  productId,
+  storeId,
+  suggestedSalePrice,
+} from "../../lib/promotions/productHelpers";
+import { removeProductBackground } from "../../lib/promotions/removeBackground";
+import { renderPoster } from "../../lib/promotions/renderPoster";
+import {
+  buildWhatsAppCaption,
+  downloadPosterBlob,
+  sharePosterOnWhatsApp,
+} from "../../lib/promotions/sharePoster";
+import type { OfferType, ProductRow, StoreRow } from "../../lib/promotions/types";
+
+type ProductListResponse = {
+  items?: ProductRow[];
+  Items?: ProductRow[];
+  totalCount?: number;
+  TotalCount?: number;
+};
+
+const PLACEHOLDER =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect fill="#1f2937" width="320" height="240"/><text x="50%" y="50%" fill="#94a3b8" font-size="14" text-anchor="middle" dominant-baseline="middle">No image</text></svg>'
+  );
+
+export function PromoPosterBuilder({
+  token,
+  variant = "promo",
+}: {
+  token: string;
+  variant?: "promo" | "clearance";
+}) {
+  const [stores, setStores] = useState<StoreRow[]>([]);
+  const [selectedStoreId, setSelectedStoreId] = useState("");
+  const [search, setSearch] = useState("");
+  const [products, setProducts] = useState<ProductRow[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState("");
+
+  const [productName, setProductName] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [originalPrice, setOriginalPrice] = useState("");
+  const [salePrice, setSalePrice] = useState("");
+  const [validUntil, setValidUntil] = useState("");
+  const isClearance = variant === "clearance";
+  const offerTypes = isClearance ? [CLEARANCE_OFFER_TYPE] : PROMO_OFFER_TYPES;
+
+  const [offerType, setOfferType] = useState<OfferType>(
+    isClearance ? "damaged_product" : "special_offer"
+  );
+  const [removeBg, setRemoveBg] = useState(true);
+
+  const [posterUrl, setPosterUrl] = useState<string | null>(null);
+  const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
+  const [status, setStatus] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [loadingProducts, setLoadingProducts] = useState(false);
+
+  const currentStore = useMemo(
+    () => stores.find((s) => storeId(s) === selectedStoreId) ?? null,
+    [stores, selectedStoreId]
+  );
+
+  useEffect(() => {
+    apiFetch("/api/stores").then(async (res) => {
+      if (!res.ok) return;
+      const json = (await res.json()) as StoreRow[];
+      setStores(json);
+      const first = json[0] ? storeId(json[0]) : "";
+      if (first) setSelectedStoreId(first);
+    });
+  }, [token]);
+
+  const loadProducts = useCallback(async () => {
+    if (!selectedStoreId) return;
+    setLoadingProducts(true);
+    try {
+      const params = new URLSearchParams({
+        storeId: selectedStoreId,
+        page: "1",
+        pageSize: search.trim() ? "80" : "40",
+      });
+      if (isClearance) params.set("clearanceOnly", "true");
+      if (search.trim()) params.set("search", search.trim());
+      const res = await apiFetch(`/api/products?${params}`);
+      if (!res.ok) return;
+      const json = (await res.json()) as ProductListResponse;
+      setProducts(json.items ?? json.Items ?? []);
+    } finally {
+      setLoadingProducts(false);
+    }
+  }, [selectedStoreId, search, isClearance]);
+
+  useEffect(() => {
+    if (!selectedStoreId) return;
+    const timer = setTimeout(loadProducts, 300);
+    return () => clearTimeout(timer);
+  }, [selectedStoreId, search, loadProducts]);
+
+  function applyProduct(p: ProductRow) {
+    const id = productId(p);
+    setSelectedProductId(id);
+    setProductName(p.name ?? p.Name ?? "");
+    setImageUrl(p.imageUrl ?? p.ImageUrl ?? "");
+    const unit = p.unitPrice ?? p.UnitPrice ?? 0;
+    setOriginalPrice(unit > 0 ? String(unit) : "");
+    const discount = p.maxDiscountPercent ?? p.MaxDiscountPercent ?? 0;
+    const suggested = suggestedSalePrice(unit, discount);
+    setSalePrice(suggested !== null ? String(suggested) : "");
+    setValidUntil(formatValidUntil(p.nearestExpiry ?? p.NearestExpiry));
+    setPosterUrl(null);
+    setPosterBlob(null);
+    setStatus("");
+  }
+
+  async function generatePoster() {
+    if (!currentStore || !productName.trim()) {
+      setStatus("Select a product and enter a name.");
+      return;
+    }
+
+    const original = Number(originalPrice);
+    if (!Number.isFinite(original) || original <= 0) {
+      setStatus("Enter a valid original price.");
+      return;
+    }
+
+    setGenerating(true);
+    setStatus(removeBg && imageUrl ? "Removing background and building poster…" : "Building poster…");
+    setPosterUrl(null);
+    setPosterBlob(null);
+
+    try {
+      let imageBlob: Blob | null = null;
+      if (removeBg && imageUrl.trim()) {
+        try {
+          imageBlob = await removeProductBackground(imageUrl.trim());
+        } catch {
+          setStatus("Background removal failed — using original image.");
+        }
+      }
+
+      const blob = await renderPoster({
+        productName: productName.trim(),
+        productImageUrl: imageUrl.trim() || null,
+        productImageBlob: imageBlob,
+        originalPrice: original,
+        salePrice: parseOptionalPrice(salePrice),
+        offerType,
+        storeName: currentStore.name ?? currentStore.Name ?? "Our Store",
+        storeAddress: formatStoreAddress(currentStore),
+        storeLogoUrl: currentStore.logoUrl ?? currentStore.LogoUrl ?? null,
+        validUntil: validUntil.trim() || null,
+      });
+
+      const url = URL.createObjectURL(blob);
+      setPosterUrl(url);
+      setPosterBlob(blob);
+      setStatus("Poster ready — download or share on WhatsApp.");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Failed to generate poster.");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      if (posterUrl) URL.revokeObjectURL(posterUrl);
+    };
+  }, [posterUrl]);
+
+  async function onDownload() {
+    if (!posterBlob) return;
+    downloadPosterBlob(posterBlob, productName);
+  }
+
+  async function onWhatsApp() {
+    if (!posterBlob || !currentStore) return;
+    const original = Number(originalPrice);
+    const caption = buildWhatsAppCaption(
+      productName,
+      original,
+      parseOptionalPrice(salePrice),
+      currentStore.name ?? currentStore.Name ?? "Our store"
+    );
+    const result = await sharePosterOnWhatsApp(posterBlob, caption);
+    if (result === "download_fallback") {
+      downloadPosterBlob(posterBlob, productName);
+      setStatus("WhatsApp opened — attach the downloaded poster image to your message.");
+    }
+  }
+
+  const previewOriginal = Number(originalPrice);
+  const previewSale = parseOptionalPrice(salePrice);
+  const showSuggestedHint =
+    previewSale !== null &&
+    Number.isFinite(previewOriginal) &&
+    previewSale < previewOriginal;
+
+  return (
+    <div className="promo-builder-grid">
+      <div className="card promo-form-card">
+        <h3 style={{ marginTop: 0 }}>1. Select product</h3>
+        <div className="promo-form-stack">
+          <select
+            className="input"
+            value={selectedStoreId}
+            onChange={(e) => {
+              setSelectedStoreId(e.target.value);
+              setSelectedProductId("");
+            }}
+          >
+            <option value="">Select store</option>
+            {stores.map((s) => {
+              const id = storeId(s);
+              return (
+                <option key={id} value={id}>
+                  {s.name ?? s.Name}
+                </option>
+              );
+            })}
+          </select>
+
+          <input
+            className="input"
+            placeholder={
+              isClearance
+                ? "Search by partial name or SKU (e.g. “a” finds a1, a2, a3)"
+                : "Search products by name or SKU"
+            }
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+
+          <div className="promo-product-pick">
+            {loadingProducts ? (
+              <p className="muted">Loading products…</p>
+            ) : products.length === 0 ? (
+              <p className="muted">
+                {isClearance
+                  ? "No imperfect-sale stock found. Mark items in Inventory first."
+                  : "No products found. Sync WooCommerce catalog first."}
+              </p>
+            ) : (
+              products.map((p) => {
+                const id = productId(p);
+                const selected = id === selectedProductId;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`promo-product-option${selected ? " selected" : ""}`}
+                    onClick={() => applyProduct(p)}
+                  >
+                    <img
+                      src={p.imageUrl ?? p.ImageUrl ?? PLACEHOLDER}
+                      alt=""
+                      className="promo-product-thumb"
+                    />
+                    <span>
+                      <strong>{p.name ?? p.Name}</strong>
+                      <span className="muted promo-product-meta">
+                        {p.sku ?? p.Sku ?? "—"} · {formatAud(p.unitPrice ?? p.UnitPrice ?? 0)}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <h3>2. Edit details</h3>
+        <div className="promo-form-stack">
+          <label className="promo-label">
+            Product name
+            <input className="input" value={productName} onChange={(e) => setProductName(e.target.value)} />
+          </label>
+
+          <label className="promo-label">
+            Product image URL
+            <input className="input" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
+            <span className="muted promo-hint">From WooCommerce catalog — change if needed.</span>
+          </label>
+
+          {imageUrl ? (
+            <img src={imageUrl} alt="" className="promo-image-preview" onError={(e) => {
+              (e.target as HTMLImageElement).src = PLACEHOLDER;
+            }} />
+          ) : null}
+
+          <div className="promo-price-row">
+            <label className="promo-label">
+              Original price ($)
+              <input
+                className="input"
+                type="number"
+                min="0"
+                step="0.01"
+                value={originalPrice}
+                onChange={(e) => setOriginalPrice(e.target.value)}
+              />
+            </label>
+            <label className="promo-label">
+              Sale price ($)
+              <input
+                className="input"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Leave empty for original only"
+                value={salePrice}
+                onChange={(e) => setSalePrice(e.target.value)}
+              />
+              {showSuggestedHint ? (
+                <span className="muted promo-hint">Suggested from expiry discount rules.</span>
+              ) : (
+                <span className="muted promo-hint">Empty = poster shows original price only.</span>
+              )}
+            </label>
+          </div>
+
+          <label className="promo-label">
+            Valid until
+            <input className="input" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} placeholder="e.g. 26/06/2026" />
+          </label>
+        </div>
+
+        <h3>{isClearance ? "3. Poster style" : "3. Offer type"}</h3>
+        {isClearance ? (
+          <div className="promo-offer-card selected" style={{ maxWidth: 320 }}>
+            <span
+              className="promo-offer-swatch"
+              style={{
+                background: `linear-gradient(135deg, ${CLEARANCE_OFFER_TYPE.primary}, ${CLEARANCE_OFFER_TYPE.secondary})`,
+              }}
+            />
+            <strong>{CLEARANCE_OFFER_TYPE.label}</strong>
+            <span className="muted">{CLEARANCE_OFFER_TYPE.subtitle}</span>
+          </div>
+        ) : (
+          <div className="promo-offer-grid">
+            {offerTypes.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className={`promo-offer-card${offerType === o.id ? " selected" : ""}`}
+                onClick={() => setOfferType(o.id)}
+              >
+                <span
+                  className="promo-offer-swatch"
+                  style={{ background: `linear-gradient(135deg, ${o.primary}, ${o.secondary})` }}
+                />
+                <strong>{o.label}</strong>
+                <span className="muted">{o.subtitle}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <label className="promo-checkbox">
+          <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
+          Remove product background (AI — first run may take 15–30 seconds)
+        </label>
+
+        <button type="button" className="btn promo-generate-btn" onClick={generatePoster} disabled={generating}>
+          {generating ? "Generating poster…" : "Generate poster"}
+        </button>
+
+        {status ? <p className={status.includes("Failed") || status.includes("Enter") ? "error" : "success"}>{status}</p> : null}
+      </div>
+
+      <div className="card promo-preview-card">
+        <h3 style={{ marginTop: 0 }}>Poster preview</h3>
+        {posterUrl ? (
+          <>
+            <img src={posterUrl} alt="Generated promotion poster" className="promo-poster-preview" />
+            <div className="promo-preview-actions">
+              <button type="button" className="btn-secondary" onClick={onDownload}>
+                Download PNG
+              </button>
+              <button type="button" className="btn" onClick={onWhatsApp}>
+                Share on WhatsApp
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="promo-preview-empty muted">
+            <p>Your poster preview appears here after you generate.</p>
+            <p>Select a product, choose a template, then click Generate poster.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

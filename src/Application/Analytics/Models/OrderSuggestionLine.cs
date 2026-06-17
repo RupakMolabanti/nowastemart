@@ -1,0 +1,9 @@
+namespace Supermarket.Application.Analytics.Models;
+
+public sealed record OrderSuggestionLine(
+    string ProductLabel,
+    string? Sku,
+    int UnitsSoldInPeriod,
+    int? StockOnHand,
+    int SuggestedOrderQty,
+    string Reason);

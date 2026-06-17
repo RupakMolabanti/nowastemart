@@ -1,0 +1,239 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { apiFetch, getAccessToken } from "../../lib/api";
+import { formatAud } from "../../lib/currency";
+
+type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
+
+type ProductRow = {
+  productId?: string;
+  ProductId?: string;
+  sku?: string;
+  Sku?: string;
+  name?: string;
+  Name?: string;
+  category?: string;
+  Category?: string;
+  unitPrice?: number;
+  UnitPrice?: number;
+  imageUrl?: string;
+  ImageUrl?: string;
+  stockOnHand?: number;
+  StockOnHand?: number;
+  maxDiscountPercent?: number;
+  MaxDiscountPercent?: number;
+  nearestExpiry?: string;
+  NearestExpiry?: string;
+  needsOwnerExpiry?: boolean;
+  NeedsOwnerExpiry?: boolean;
+};
+
+type ProductListResponse = {
+  totalCount?: number;
+  TotalCount?: number;
+  page?: number;
+  Page?: number;
+  pageSize?: number;
+  PageSize?: number;
+  items?: ProductRow[];
+  Items?: ProductRow[];
+};
+
+const PLACEHOLDER =
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect fill="#1f2937" width="320" height="240"/><text x="50%" y="50%" fill="#94a3b8" font-family="Arial" font-size="14" text-anchor="middle" dominant-baseline="middle">No image</text></svg>'
+  );
+
+export default function ProductsPage() {
+  const [token, setToken] = useState<string | null>(null);
+  const [stores, setStores] = useState<StoreRow[]>([]);
+  const [storeId, setStoreId] = useState("");
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [products, setProducts] = useState<ProductRow[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [pageSize] = useState(24);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setToken(getAccessToken());
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    apiFetch("/api/stores").then(async (res) => {
+      if (!res.ok) return;
+      const json = (await res.json()) as StoreRow[];
+      setStores(json);
+      const first = json[0]?.storeId ?? json[0]?.StoreId;
+      if (first) setStoreId(first);
+    });
+  }, [token]);
+
+  const loadProducts = useCallback(async () => {
+    if (!token || !storeId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        storeId,
+        page: String(page),
+        pageSize: String(pageSize),
+      });
+      if (query) params.set("search", query);
+
+      const res = await apiFetch(`/api/products?${params.toString()}`);
+      const body = (await res.json().catch(() => ({}))) as ProductListResponse;
+      if (!res.ok) {
+        setError((body as { title?: string }).title ?? `Failed to load products (${res.status})`);
+        setProducts([]);
+        setTotalCount(0);
+        return;
+      }
+
+      setProducts(body.items ?? body.Items ?? []);
+      setTotalCount(body.totalCount ?? body.TotalCount ?? 0);
+    } catch {
+      setError("Could not reach API.");
+    } finally {
+      setLoading(false);
+    }
+  }, [token, storeId, page, pageSize, query]);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
+
+  function onSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setPage(1);
+    setQuery(search.trim());
+  }
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  if (!token) {
+    return (
+      <section>
+        <h1 className="page-title">All Products</h1>
+        <p className="page-sub">Login to browse synced catalog.</p>
+        <Link className="btn" href="/login">Go to Login</Link>
+      </section>
+    );
+  }
+
+  return (
+    <section>
+      <h1 className="page-title">All Products</h1>
+      <p className="page-sub">
+        Browse your WooCommerce catalog after sync — images, stock, expiry, and discounts.
+      </p>
+
+      <div className="card" style={{ marginBottom: 16, display: "grid", gap: 12, maxWidth: 900 }}>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <select className="input" style={{ maxWidth: 280 }} value={storeId} onChange={(e) => { setStoreId(e.target.value); setPage(1); }}>
+            <option value="">Select store</option>
+            {stores.map((s) => {
+              const id = s.storeId ?? s.StoreId ?? "";
+              return (
+                <option key={id} value={id}>
+                  {s.name ?? s.Name ?? id}
+                </option>
+              );
+            })}
+          </select>
+          <form onSubmit={onSearchSubmit} style={{ display: "flex", gap: 8, flex: 1, minWidth: 240 }}>
+            <input
+              className="input"
+              placeholder="Search SKU, name, or category"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <button className="btn" type="submit">Search</button>
+          </form>
+        </div>
+        <p className="muted" style={{ margin: 0 }}>
+          {loading ? "Loading…" : `${totalCount.toLocaleString()} product(s)`}
+          {query ? ` matching “${query}”` : ""}
+        </p>
+      </div>
+
+      {error ? <div className="error card">{error}</div> : null}
+
+      {!loading && products.length === 0 && !error ? (
+        <div className="card">
+          <p className="muted">No products yet. Connect WooCommerce and run a sync first.</p>
+          <Link className="btn" href="/integrations" style={{ display: "inline-block", marginTop: 12 }}>
+            Go to WooCommerce
+          </Link>
+        </div>
+      ) : (
+        <div className="product-grid">
+          {products.map((p) => {
+            const id = p.productId ?? p.ProductId ?? "";
+            const sku = p.sku ?? p.Sku ?? "—";
+            const name = p.name ?? p.Name ?? sku;
+            const category = p.category ?? p.Category ?? "";
+            const price = p.unitPrice ?? p.UnitPrice ?? 0;
+            const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
+            const discount = p.maxDiscountPercent ?? p.MaxDiscountPercent ?? 0;
+            const expiry = p.nearestExpiry ?? p.NearestExpiry;
+            const needsExpiry = p.needsOwnerExpiry ?? p.NeedsOwnerExpiry ?? false;
+            const imageUrl = p.imageUrl ?? p.ImageUrl;
+
+            return (
+              <article key={id} className="product-card">
+                <div className="product-image-wrap">
+                  <img
+                    src={imageUrl || PLACEHOLDER}
+                    alt={name}
+                    className="product-image"
+                    loading="lazy"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = PLACEHOLDER;
+                    }}
+                  />
+                  {discount > 0 ? <span className="product-badge">-{discount}%</span> : null}
+                  {needsExpiry ? <span className="product-badge warn">Set expiry</span> : null}
+                </div>
+                <div className="product-body">
+                  <div className="product-sku">{sku}</div>
+                  <h3 className="product-name">{name}</h3>
+                  <div className="product-meta">{category}</div>
+                  <div className="product-row">
+                    <span className="product-price">{formatAud(price)}</span>
+                    <span className="muted">Stock {stock}</span>
+                  </div>
+                  {expiry && !needsExpiry ? (
+                    <div className="product-meta">Expiry {expiry}</div>
+                  ) : needsExpiry ? (
+                    <Link className="product-link" href="/inventory">Add expiry in Inventory →</Link>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {totalPages > 1 ? (
+        <div className="card" style={{ marginTop: 16, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          <button className="btn" type="button" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
+            Previous
+          </button>
+          <span className="muted">
+            Page {page} of {totalPages}
+          </span>
+          <button className="btn" type="button" disabled={page >= totalPages || loading} onClick={() => setPage((p) => p + 1)}>
+            Next
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

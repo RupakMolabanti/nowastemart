@@ -1,0 +1,42 @@
+using Microsoft.EntityFrameworkCore;
+using Supermarket.Application.Common.Interfaces;
+using Supermarket.Domain.Entities;
+
+namespace Supermarket.Infrastructure.Persistence;
+
+public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
+{
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options) { }
+
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Store> Stores => Set<Store>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<InventoryItem> Inventory => Set<InventoryItem>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<RegistrationInvite> RegistrationInvites => Set<RegistrationInvite>();
+
+    public DbSet<Cart> Carts => Set<Cart>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+
+    public DbSet<PickupVisit> PickupVisits => Set<PickupVisit>();
+    public DbSet<PickupVisitItem> PickupVisitItems => Set<PickupVisitItem>();
+
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+
+    public DbSet<SaleEvent> SaleEvents => Set<SaleEvent>();
+    public DbSet<PosSyncLog> PosSyncLogs => Set<PosSyncLog>();
+    public DbSet<PosApiCredential> PosApiCredentials => Set<PosApiCredential>();
+    public DbSet<WooCommerceStoreConnection> WooCommerceStoreConnections => Set<WooCommerceStoreConnection>();
+    public DbSet<OwnerTask> OwnerTasks => Set<OwnerTask>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ApplicationDbContext).Assembly);
+        base.OnModelCreating(modelBuilder);
+    }
+}

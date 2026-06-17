@@ -1,0 +1,35 @@
+using Microsoft.EntityFrameworkCore;
+using Supermarket.Domain.Entities;
+
+namespace Supermarket.Application.Common.Interfaces;
+
+public interface IApplicationDbContext
+{
+    DbSet<User> Users { get; }
+    DbSet<Store> Stores { get; }
+    DbSet<Product> Products { get; }
+    DbSet<InventoryItem> Inventory { get; }
+    DbSet<Notification> Notifications { get; }
+    DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<PasswordResetToken> PasswordResetTokens { get; }
+    DbSet<RegistrationInvite> RegistrationInvites { get; }
+
+    DbSet<Cart> Carts { get; }
+    DbSet<CartItem> CartItems { get; }
+    DbSet<WishlistItem> WishlistItems { get; }
+
+    DbSet<PickupVisit> PickupVisits { get; }
+    DbSet<PickupVisitItem> PickupVisitItems { get; }
+
+    DbSet<Order> Orders { get; }
+    DbSet<OrderItem> OrderItems { get; }
+    DbSet<OrderStatusHistory> OrderStatusHistories { get; }
+
+    DbSet<SaleEvent> SaleEvents { get; }
+    DbSet<PosSyncLog> PosSyncLogs { get; }
+    DbSet<PosApiCredential> PosApiCredentials { get; }
+    DbSet<WooCommerceStoreConnection> WooCommerceStoreConnections { get; }
+    DbSet<OwnerTask> OwnerTasks { get; }
+
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}

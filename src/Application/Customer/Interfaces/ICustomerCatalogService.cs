@@ -1,0 +1,14 @@
+using Supermarket.Application.Common.Models;
+using Supermarket.Application.Customer.Models;
+
+namespace Supermarket.Application.Customer.Interfaces;
+
+public interface ICustomerCatalogService
+{
+    Task<PagedResult<DiscountProductDto>> GetHomeDiscountsAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<DiscountProductDto>> GetImperfectSaleAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<DiscountProductDto>> SearchProductsAsync(string query, int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<ProductDetailsDto?> GetProductDetailsAsync(Guid productId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<StoreDto>> GetNearbyStoresAsync(double latitude, double longitude, double radiusKm, CancellationToken cancellationToken = default);
+    Task<AiChatResponse> AskAssistantAsync(string message, CancellationToken cancellationToken = default);
+}

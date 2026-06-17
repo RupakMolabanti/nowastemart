@@ -1,0 +1,13 @@
+appsettings.Development.local.json
+.env
+.env.local
+.env.*.local
+**/bin/
+**/obj/
+node_modules/
+.next/
+.expo/
+dist/
+pos-inbox/*.csv
+.DS_Store
+Thumbs.db

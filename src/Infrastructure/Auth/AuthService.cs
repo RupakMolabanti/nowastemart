@@ -1,0 +1,324 @@
+using System.Security.Cryptography;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Supermarket.Application.Auth.Interfaces;
+using Supermarket.Application.Auth.Models;
+using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Comms.Interfaces;
+using Supermarket.Domain.Entities;
+using Supermarket.Domain.Enums;
+
+namespace Supermarket.Infrastructure.Auth;
+
+public sealed class AuthService : IAuthService
+{
+    private readonly IApplicationDbContext _db;
+    private readonly IJwtTokenGenerator _jwt;
+    private readonly IPasswordHasher _passwordHasher;
+    private readonly IEmailSender _emailSender;
+    private readonly string _passwordResetBaseUrl;
+    private readonly string _registrationBaseUrl;
+    private readonly IValidator<RequestRegistrationInviteRequest> _inviteValidator;
+    private readonly IValidator<CompleteRegistrationRequest> _completeRegistrationValidator;
+    private readonly IValidator<LoginRequest> _loginValidator;
+    private readonly IValidator<RefreshRequest> _refreshValidator;
+
+    public AuthService(
+        IApplicationDbContext db,
+        IJwtTokenGenerator jwt,
+        IPasswordHasher passwordHasher,
+        IEmailSender emailSender,
+        IConfiguration configuration,
+        IValidator<RequestRegistrationInviteRequest> inviteValidator,
+        IValidator<CompleteRegistrationRequest> completeRegistrationValidator,
+        IValidator<LoginRequest> loginValidator,
+        IValidator<RefreshRequest> refreshValidator)
+    {
+        _db = db;
+        _jwt = jwt;
+        _passwordHasher = passwordHasher;
+        _emailSender = emailSender;
+        _passwordResetBaseUrl = configuration["Auth:PasswordResetBaseUrl"] ?? "http://localhost:3000/reset-password";
+        _registrationBaseUrl = configuration["Auth:RegistrationBaseUrl"] ?? "http://localhost:3000/register/complete";
+        _inviteValidator = inviteValidator;
+        _completeRegistrationValidator = completeRegistrationValidator;
+        _loginValidator = loginValidator;
+        _refreshValidator = refreshValidator;
+    }
+
+    public async Task RequestRegistrationInviteAsync(
+        RequestRegistrationInviteRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _inviteValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var email = request.Email.Trim().ToLowerInvariant();
+
+        if (!Enum.TryParse<UserRole>(request.Role, true, out var role))
+            throw new InvalidOperationException("Invalid role.");
+
+        if (role is UserRole.Admin)
+            throw new InvalidOperationException("Admin registration is not allowed.");
+
+        var alreadyRegistered = await _db.Users.AnyAsync(u => u.Email == email, cancellationToken);
+        if (alreadyRegistered)
+            return;
+
+        var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+        var tokenHash = _jwt.HashRefreshToken(rawToken);
+
+        var existing = await _db.RegistrationInvites
+            .Where(i => i.Email == email && i.UsedAtUtc == null && i.ExpiresAtUtc > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+
+        foreach (var invite in existing)
+            invite.UsedAtUtc = DateTime.UtcNow;
+
+        _db.RegistrationInvites.Add(new RegistrationInvite
+        {
+            Email = email,
+            Role = role,
+            TokenHash = tokenHash,
+            ExpiresAtUtc = DateTime.UtcNow.AddHours(24)
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var link = BuildRegistrationUrl(rawToken);
+        var appName = role == UserRole.Owner ? "No Waste Mart Manager" : "NoWasteMart";
+        var body =
+            $"Complete your {appName} registration using this link:\n{link}\n\n" +
+            "This link expires in 24 hours. If you did not request this, you can ignore this email.";
+
+        try
+        {
+            await _emailSender.SendAsync(email, $"Complete your {appName} registration", body, cancellationToken);
+        }
+        catch
+        {
+            // Do not leak SMTP errors. Response remains generic.
+        }
+    }
+
+    public async Task<RegistrationInvitePreview?> GetRegistrationInvitePreviewAsync(
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        token = (token ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(token))
+            return null;
+
+        var tokenHash = _jwt.HashRefreshToken(token);
+        var invite = await _db.RegistrationInvites.AsNoTracking()
+            .FirstOrDefaultAsync(i => i.TokenHash == tokenHash, cancellationToken);
+
+        if (invite is null || invite.UsedAtUtc is not null || invite.ExpiresAtUtc <= DateTime.UtcNow)
+            return null;
+
+        return new RegistrationInvitePreview(invite.Email, invite.Role.ToString(), invite.ExpiresAtUtc);
+    }
+
+    public async Task<AuthResponse> CompleteRegistrationAsync(
+        CompleteRegistrationRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _completeRegistrationValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var token = request.Token.Trim();
+        var tokenHash = _jwt.HashRefreshToken(token);
+
+        var invite = await _db.RegistrationInvites
+            .FirstOrDefaultAsync(i => i.TokenHash == tokenHash, cancellationToken)
+            ?? throw new InvalidOperationException("Invalid or expired registration link.");
+
+        if (invite.UsedAtUtc is not null || invite.ExpiresAtUtc <= DateTime.UtcNow)
+            throw new InvalidOperationException("Invalid or expired registration link.");
+
+        var exists = await _db.Users.AnyAsync(u => u.Email == invite.Email, cancellationToken);
+        if (exists)
+            throw new InvalidOperationException("Email is already registered.");
+
+        var user = new User
+        {
+            Email = invite.Email,
+            PasswordHash = _passwordHasher.HashPassword(request.Password),
+            FullName = request.FullName.Trim(),
+            PhoneNumber = request.PhoneNumber?.Trim(),
+            Role = invite.Role,
+            IsActive = true
+        };
+
+        invite.UsedAtUtc = DateTime.UtcNow;
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return await IssueTokensAsync(user, null, cancellationToken);
+    }
+
+    public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    {
+        await _loginValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var email = request.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken)
+            ?? throw new UnauthorizedAccessException("Invalid credentials.");
+
+        if (!user.IsActive || !_passwordHasher.VerifyPassword(user.PasswordHash, request.Password))
+            throw new UnauthorizedAccessException("Invalid credentials.");
+
+        return await IssueTokensAsync(user, null, cancellationToken);
+    }
+
+    public async Task<AuthResponse> RefreshAsync(RefreshRequest request, CancellationToken cancellationToken = default)
+    {
+        await _refreshValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var hash = _jwt.HashRefreshToken(request.RefreshToken);
+        var stored = await _db.RefreshTokens
+            .Include(t => t.User)
+            .FirstOrDefaultAsync(t => t.TokenHash == hash, cancellationToken)
+            ?? throw new UnauthorizedAccessException("Invalid refresh token.");
+
+        if (stored.RevokedAtUtc is not null || stored.ExpiresAtUtc <= DateTime.UtcNow)
+            throw new UnauthorizedAccessException("Refresh token is expired or revoked.");
+
+        return await IssueTokensAsync(stored.User, stored, cancellationToken);
+    }
+
+    public async Task RevokeRefreshTokenAsync(RefreshRequest request, CancellationToken cancellationToken = default)
+    {
+        await _refreshValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var hash = _jwt.HashRefreshToken(request.RefreshToken);
+        var stored = await _db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, cancellationToken);
+        if (stored is null)
+            return;
+
+        stored.RevokedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken = default)
+    {
+        var email = (request.Email ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(email))
+            return;
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive, cancellationToken);
+        if (user is null)
+            return;
+
+        var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
+        var tokenHash = _jwt.HashRefreshToken(rawToken);
+
+        var existing = await _db.PasswordResetTokens
+            .Where(t => t.UserId == user.Id && t.UsedAtUtc == null && t.ExpiresAtUtc > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+
+        foreach (var token in existing)
+            token.UsedAtUtc = DateTime.UtcNow;
+
+        _db.PasswordResetTokens.Add(new PasswordResetToken
+        {
+            UserId = user.Id,
+            TokenHash = tokenHash,
+            ExpiresAtUtc = DateTime.UtcNow.AddMinutes(30)
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var link = BuildPasswordResetUrl(rawToken);
+        var body = "Use this link to reset your password:\n" + link + "\n\nThis link expires in 30 minutes.";
+
+        try
+        {
+            await _emailSender.SendAsync(user.Email, "Reset your password", body, cancellationToken);
+        }
+        catch
+        {
+            // Do not leak SMTP errors to caller. Forgot password remains generic.
+        }
+    }
+
+    public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default)
+    {
+        var token = (request.Token ?? string.Empty).Trim();
+        var newPassword = request.NewPassword ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(token))
+            throw new InvalidOperationException("Reset token is required.");
+
+        if (newPassword.Length < 8)
+            throw new InvalidOperationException("Password must be at least 8 characters.");
+
+        var tokenHash = _jwt.HashRefreshToken(token);
+        var reset = await _db.PasswordResetTokens
+            .Include(t => t.User)
+            .FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken)
+            ?? throw new InvalidOperationException("Invalid or expired reset token.");
+
+        if (reset.UsedAtUtc is not null || reset.ExpiresAtUtc <= DateTime.UtcNow)
+            throw new InvalidOperationException("Invalid or expired reset token.");
+
+        reset.User.PasswordHash = _passwordHasher.HashPassword(newPassword);
+        reset.UsedAtUtc = DateTime.UtcNow;
+
+        var refreshTokens = await _db.RefreshTokens
+            .Where(t => t.UserId == reset.UserId && t.RevokedAtUtc == null)
+            .ToListAsync(cancellationToken);
+
+        foreach (var t in refreshTokens)
+            t.RevokedAtUtc = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private string BuildRegistrationUrl(string rawToken)
+    {
+        if (_registrationBaseUrl.Contains("{token}", StringComparison.OrdinalIgnoreCase))
+            return _registrationBaseUrl.Replace("{token}", Uri.EscapeDataString(rawToken), StringComparison.OrdinalIgnoreCase);
+
+        var separator = _registrationBaseUrl.Contains('?') ? '&' : '?';
+        return _registrationBaseUrl + separator + "token=" + Uri.EscapeDataString(rawToken);
+    }
+
+    private string BuildPasswordResetUrl(string rawToken)
+    {
+        if (_passwordResetBaseUrl.Contains("{token}", StringComparison.OrdinalIgnoreCase))
+            return _passwordResetBaseUrl.Replace("{token}", Uri.EscapeDataString(rawToken), StringComparison.OrdinalIgnoreCase);
+
+        var separator = _passwordResetBaseUrl.Contains('?') ? '&' : '?';
+        return _passwordResetBaseUrl + separator + "token=" + Uri.EscapeDataString(rawToken);
+    }
+
+    private async Task<AuthResponse> IssueTokensAsync(User user, RefreshToken? previousToken, CancellationToken cancellationToken)
+    {
+        var (accessToken, accessExp) = _jwt.GenerateAccessToken(user);
+        var (refreshTokenRaw, refreshTokenHash, refreshExp) = _jwt.GenerateRefreshToken();
+
+        if (previousToken is not null)
+        {
+            previousToken.RevokedAtUtc = DateTime.UtcNow;
+            previousToken.ReplacedByTokenHash = refreshTokenHash;
+        }
+
+        _db.RefreshTokens.Add(new RefreshToken
+        {
+            UserId = user.Id,
+            TokenHash = refreshTokenHash,
+            ExpiresAtUtc = refreshExp
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new AuthResponse(
+            accessToken,
+            accessExp,
+            refreshTokenRaw,
+            refreshExp,
+            user.Id,
+            user.Email,
+            user.Role.ToString());
+    }
+}

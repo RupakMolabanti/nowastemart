@@ -1,0 +1,52 @@
+using Supermarket.Application.Inventory.Models;
+
+namespace Supermarket.Application.Inventory.Interfaces;
+
+public interface IOwnerProductCatalogService
+{
+    Task<OwnerProductListResponse> ListProductsAsync(
+        Guid storeId,
+        string? search,
+        int page,
+        int pageSize,
+        bool clearanceOnly = false,
+        CancellationToken cancellationToken = default);
+
+    Task<OwnerProductDto?> GetProductAsync(
+        Guid storeId,
+        Guid productId,
+        CancellationToken cancellationToken = default);
+
+    Task<OwnerProductDto?> GetProductByBarcodeAsync(
+        Guid storeId,
+        string barcode,
+        CancellationToken cancellationToken = default);
+
+    Task<OwnerProductDto> CreateProductFromBarcodeAsync(
+        CreateProductFromBarcodeRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<OwnerProductDto>> FindSimilarProductsAsync(
+        Guid storeId,
+        string nameHint,
+        int maxResults = 5,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Finds an existing catalog product (without barcode) by name to recover SKU and other fields.
+    /// </summary>
+    Task<OwnerProductDto?> FindProductByNameAsync(
+        Guid storeId,
+        string nameHint,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Import or update catalog items using barcode, name, and price only (no stock).
+    /// Supports Idealpos stock listing exports (.xls/.xlsx) and simple CSV files.
+    /// </summary>
+    Task<BarcodeCatalogImportResult> ImportBarcodeCatalogAsync(
+        Guid storeId,
+        Stream fileStream,
+        string fileName,
+        CancellationToken cancellationToken = default);
+}

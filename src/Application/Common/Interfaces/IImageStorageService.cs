@@ -1,0 +1,6 @@
+namespace Supermarket.Application.Common.Interfaces;
+
+public interface IImageStorageService
+{
+    Task<string> UploadProductImageAsync(Stream stream, string fileName, CancellationToken cancellationToken = default);
+}

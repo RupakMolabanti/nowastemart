@@ -1,0 +1,49 @@
+using System.Net;
+using System.Text.Json;
+using AppValidationException = Supermarket.Application.Common.Exceptions.ValidationException;
+using Supermarket.Application.Common.Exceptions;
+
+namespace Supermarket.Api.Middleware;
+
+public sealed class ExceptionHandlingMiddleware
+{
+    private readonly RequestDelegate _next;
+    private readonly ILogger<ExceptionHandlingMiddleware> _logger;
+
+    public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware> logger)
+    {
+        _next = next;
+        _logger = logger;
+    }
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        try
+        {
+            await _next(context);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled exception");
+            await WriteProblemAsync(context, ex);
+        }
+    }
+
+    private static async Task WriteProblemAsync(HttpContext context, Exception exception)
+    {
+        var (status, title, errors) = exception switch
+        {
+            AppValidationException ve => (HttpStatusCode.BadRequest, "Validation failed", ve.Errors),
+            NotFoundException => (HttpStatusCode.NotFound, exception.Message, null),
+            UnauthorizedAccessException => (HttpStatusCode.Unauthorized, exception.Message, null),
+            InvalidOperationException => (HttpStatusCode.BadRequest, exception.Message, null),
+            _ => (HttpStatusCode.InternalServerError, "An unexpected error occurred.", null)
+        };
+
+        context.Response.ContentType = "application/json";
+        context.Response.StatusCode = (int)status;
+
+        var payload = new { title, status = (int)status, errors };
+        await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
+    }
+}

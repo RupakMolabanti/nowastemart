@@ -1,0 +1,155 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Supermarket.Application.Auth.Interfaces;
+using Supermarket.Application.Inventory.Interfaces;
+using Supermarket.Application.Inventory.Models;
+using Supermarket.Domain.Enums;
+
+namespace Supermarket.Api.Controllers;
+
+public sealed record CreateFromBarcodeBody(
+    string Barcode,
+    string Name,
+    string? Category,
+    decimal UnitPrice,
+    decimal UnitCostPrice,
+    string TaxType,
+    string? Sku,
+    int QuantityToAdd = 0,
+    string? ExpiryDate = null,
+    Guid? LinkToProductId = null);
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "Owner,Admin")]
+public sealed class ProductsController : ControllerBase
+{
+    private readonly IOwnerProductCatalogService _products;
+    private readonly IBarcodeScanService _barcodeScan;
+    private readonly IStoreScopeService _storeScope;
+
+    public ProductsController(
+        IOwnerProductCatalogService products,
+        IBarcodeScanService barcodeScan,
+        IStoreScopeService storeScope)
+    {
+        _products = products;
+        _barcodeScan = barcodeScan;
+        _storeScope = storeScope;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> List(
+        [FromQuery] Guid storeId,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 24,
+        [FromQuery] bool clearanceOnly = false,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return Ok(await _products.ListProductsAsync(storeId, search, page, pageSize, clearanceOnly, cancellationToken));
+    }
+
+    [HttpGet("by-barcode")]
+    public async Task<IActionResult> GetByBarcode(
+        [FromQuery] Guid storeId,
+        [FromQuery] string code,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        if (string.IsNullOrWhiteSpace(code))
+            return BadRequest(new { title = "Barcode code is required." });
+
+        var result = await _barcodeScan.ResolveAsync(storeId, code, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("similar")]
+    public async Task<IActionResult> FindSimilar(
+        [FromQuery] Guid storeId,
+        [FromQuery] string name,
+        [FromQuery] int max = 5,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        if (string.IsNullOrWhiteSpace(name))
+            return BadRequest(new { title = "Product name is required." });
+
+        return Ok(await _products.FindSimilarProductsAsync(storeId, name, max, cancellationToken));
+    }
+
+    [HttpPost("from-barcode")]
+    public async Task<IActionResult> CreateFromBarcode(
+        [FromQuery] Guid storeId,
+        [FromBody] CreateFromBarcodeBody body,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        DateOnly? expiry = null;
+        if (!string.IsNullOrWhiteSpace(body.ExpiryDate)
+            && DateOnly.TryParse(body.ExpiryDate, out var parsedExpiry))
+        {
+            expiry = parsedExpiry;
+        }
+
+        if (!Enum.TryParse<StockTaxType>(body.TaxType, ignoreCase: true, out var taxType))
+            return BadRequest(new { title = "Tax type must be Gst, GstFree, or NotApplicable." });
+
+        var product = await _products.CreateProductFromBarcodeAsync(
+            new CreateProductFromBarcodeRequest(
+                storeId,
+                body.Barcode,
+                body.Name,
+                body.Category,
+                body.UnitPrice,
+                body.UnitCostPrice,
+                taxType,
+                body.Sku,
+                body.QuantityToAdd,
+                expiry,
+                body.LinkToProductId),
+            cancellationToken);
+
+        return Ok(product);
+    }
+
+    /// <summary>
+    /// Import catalog rows (barcode, name, price only). Idealpos stock listing .xls/.xlsx or CSV with Barcode, Name, Price.
+    /// </summary>
+    [HttpPost("stores/{storeId:guid}/barcode-catalog-import")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<IActionResult> ImportBarcodeCatalog(
+        Guid storeId,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { title = "File is required." });
+
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var result = await _products.ImportBarcodeCatalogAsync(storeId, stream, file.FileName, cancellationToken);
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+    }
+
+    [HttpGet("{productId:guid}")]
+    public async Task<IActionResult> Get(
+        Guid productId,
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        var product = await _products.GetProductAsync(storeId, productId, cancellationToken);
+        return product is null ? NotFound() : Ok(product);
+    }
+}

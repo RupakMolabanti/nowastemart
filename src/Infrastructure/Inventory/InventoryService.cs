@@ -1,0 +1,1020 @@
+﻿using ClosedXML.Excel;
+using CsvHelper;
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using System.Globalization;
+using Microsoft.Extensions.Logging;
+using Supermarket.Application.Auth.Interfaces;
+using Supermarket.Application.Common;
+using Supermarket.Application.Comms.Interfaces;
+using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Inventory.Interfaces;
+using Supermarket.Application.Inventory.Models;
+using Supermarket.Application.WooCommerce.Interfaces;
+using Supermarket.Domain.Entities;
+using Supermarket.Domain.Enums;
+
+namespace Supermarket.Infrastructure.Inventory;
+
+public sealed class InventoryService : IInventoryService
+{
+    private readonly IApplicationDbContext _db;
+    private readonly IStoreScopeService _storeScope;
+    private readonly ICurrentUser _currentUser;
+    private readonly IValidator<SetExpiryBySkuRequest> _setExpiryValidator;
+    private readonly IValidator<ReceiveStockByBarcodeRequest> _receiveStockValidator;
+    private readonly IValidator<ReceiveStockBatchRequest> _receiveStockBatchValidator;
+    private readonly IOwnerProductCatalogService _catalog;
+    private readonly IWooCommerceIntegrationService _wooCommerce;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<InventoryService> _logger;
+
+    public InventoryService(
+        IApplicationDbContext db,
+        IStoreScopeService storeScope,
+        ICurrentUser currentUser,
+        IValidator<SetExpiryBySkuRequest> setExpiryValidator,
+        IValidator<ReceiveStockByBarcodeRequest> receiveStockValidator,
+        IValidator<ReceiveStockBatchRequest> receiveStockBatchValidator,
+        IOwnerProductCatalogService catalog,
+        IWooCommerceIntegrationService wooCommerce,
+        IEmailSender emailSender,
+        ILogger<InventoryService> logger)
+    {
+        _db = db;
+        _storeScope = storeScope;
+        _currentUser = currentUser;
+        _setExpiryValidator = setExpiryValidator;
+        _receiveStockValidator = receiveStockValidator;
+        _receiveStockBatchValidator = receiveStockBatchValidator;
+        _catalog = catalog;
+        _wooCommerce = wooCommerce;
+        _emailSender = emailSender;
+        _logger = logger;
+    }
+
+    public async Task<InventoryUploadResult> UploadAsync(Stream fileStream, string fileName, CancellationToken cancellationToken = default)
+    {
+        var rows = await ParseRowsAsync(fileStream, fileName, cancellationToken);
+        var created = 0;
+        var updated = 0;
+        var failed = 0;
+        var errors = new List<string>();
+
+        // Owner must only upload rows for products in stores he owns.
+        List<Guid>? accessibleStoreIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        foreach (var row in rows)
+        {
+            var product = _storeScope.CanAccessAllStores
+                ? await _db.Products.FirstOrDefaultAsync(p => p.Id == row.ProductId, cancellationToken)
+                : await _db.Products.FirstOrDefaultAsync(
+                    p => p.Id == row.ProductId && accessibleStoreIds!.Contains(p.StoreId),
+                    cancellationToken);
+
+            if (product is null)
+            {
+                failed++;
+                errors.Add($"Product not found in your stores: {row.ProductId}");
+                continue;
+            }
+
+            var existing = await _db.Inventory.FirstOrDefaultAsync(
+                i => i.ProductId == row.ProductId && i.ExpiryDate == row.ExpiryDate && i.LotNumber == row.LotNumber,
+                cancellationToken);
+
+            if (existing is null)
+            {
+                var discount = ResolveDiscount(row.ExpiryDate);
+                _db.Inventory.Add(new InventoryItem
+                {
+                    ProductId = row.ProductId,
+                    Quantity = row.Quantity,
+                    ReservedQuantity = 0,
+                    ExpiryDate = row.ExpiryDate,
+                    LotNumber = row.LotNumber,
+                    DiscountPercent = discount,
+                    DiscountedUnitPrice = product.UnitPrice * (1m - (discount / 100m)),
+                    IsManualExpiryOverride = true,
+                    NeedsOwnerExpiry = false
+                });
+                created++;
+            }
+            else
+            {
+                existing.Quantity += row.Quantity;
+                existing.ExpiryDate = row.ExpiryDate;
+                existing.IsManualExpiryOverride = true;
+                existing.NeedsOwnerExpiry = false;
+                if (!existing.IsManualDiscountOverride)
+                {
+                    var discount = ResolveDiscount(existing.ExpiryDate);
+                    existing.DiscountPercent = discount;
+                    existing.DiscountedUnitPrice = product.UnitPrice * (1m - (discount / 100m));
+                }
+                updated++;
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return new InventoryUploadResult(created, updated, failed, errors);
+    }
+
+    public async Task<int> ApplyDiscountsAsync(CancellationToken cancellationToken = default)
+    {
+        var accessibleStoreIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        IQueryable<InventoryItem> query = _db.Inventory.Include(i => i.Product);
+        if (accessibleStoreIds is not null)
+            query = query.Where(i => accessibleStoreIds.Contains(i.Product.StoreId));
+
+        var items = await query.ToListAsync(cancellationToken);
+
+        foreach (var item in items)
+        {
+            if (item.IsManualDiscountOverride) continue;
+            var discount = ResolveDiscount(item.ExpiryDate);
+            item.DiscountPercent = discount;
+            item.DiscountedUnitPrice = item.Product.UnitPrice * (1m - (discount / 100m));
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return items.Count;
+    }
+
+    public async Task<OwnerInventoryAlertResult> ProcessOwnerInventoryAlertsAsync(
+        List<Guid>? storeIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        var expiry = await BuildExpiryNotificationsAsync(storeIds, cancellationToken);
+        var lowStock = await BuildLowStockNotificationsAsync(storeIds, cancellationToken);
+        await PublishOwnerNotificationsAsync([.. expiry, .. lowStock], cancellationToken);
+        var shelfVacancy = await CreateShelfVacancyAlertsAsync(storeIds, cancellationToken);
+        return new OwnerInventoryAlertResult(expiry.Count, lowStock.Count, shelfVacancy);
+    }
+
+    public async Task<int> CreateExpiryAlertsAsync(List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
+    {
+        var notifications = await BuildExpiryNotificationsAsync(storeIds, cancellationToken);
+        return await PublishOwnerNotificationsAsync(notifications, cancellationToken);
+    }
+
+    public async Task<int> CreateLowStockAlertsAsync(List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
+    {
+        var notifications = await BuildLowStockNotificationsAsync(storeIds, cancellationToken);
+        return await PublishOwnerNotificationsAsync(notifications, cancellationToken);
+    }
+
+    private async Task<List<Notification>> BuildExpiryNotificationsAsync(List<Guid>? storeIds, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var warningThrough = today.AddDays(OwnerInventoryAlertRules.ExpiryWarningDays);
+
+        var query = _db.Inventory
+            .Include(i => i.Product)
+            .ThenInclude(p => p.Store)
+            .Where(i =>
+                !i.NeedsOwnerExpiry &&
+                i.ExpiryDate <= warningThrough &&
+                i.Quantity > i.ReservedQuantity);
+
+        if (storeIds is not null)
+            query = query.Where(i => storeIds.Contains(i.Product.StoreId));
+
+        var expiring = await query.ToListAsync(cancellationToken);
+        if (expiring.Count == 0)
+            return [];
+
+        var dedupeSince = DateTime.UtcNow.AddDays(-OwnerInventoryAlertRules.AlertDedupeDays);
+        var recentAlerts = await _db.Notifications.AsNoTracking()
+            .Where(n => n.Type == NotificationType.ExpiryAlert && n.CreatedAtUtc >= dedupeSince)
+            .Select(n => new { n.UserId, n.Message })
+            .ToListAsync(cancellationToken);
+
+        var notifications = new List<Notification>();
+        foreach (var item in expiring)
+        {
+            var ownerId = item.Product.Store.OwnerId;
+            if (recentAlerts.Any(a =>
+                    a.UserId == ownerId &&
+                    OwnerInventoryAlertRules.MessageMatchesInventoryItem(a.Message, item.Id)))
+                continue;
+
+            notifications.Add(new Notification
+            {
+                UserId = ownerId,
+                Title = "Expiry alert",
+                Message = OwnerInventoryAlertRules.BuildExpiryMessage(item.Id, item.Product.Name, item.ExpiryDate),
+                Type = NotificationType.ExpiryAlert,
+                IsRead = false
+            });
+        }
+
+        return notifications;
+    }
+
+    private async Task<List<Notification>> BuildLowStockNotificationsAsync(List<Guid>? storeIds, CancellationToken cancellationToken)
+    {
+        var query = _db.Inventory
+            .AsNoTracking()
+            .Include(i => i.Product)
+            .ThenInclude(p => p.Store)
+            .Where(i => i.Quantity > i.ReservedQuantity);
+
+        if (storeIds is not null)
+            query = query.Where(i => storeIds.Contains(i.Product.StoreId));
+
+        var inventory = await query.ToListAsync(cancellationToken);
+        if (inventory.Count == 0)
+            return [];
+
+        var lowStockByProduct = inventory
+            .GroupBy(i => i.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Product = g.First().Product,
+                Available = g.Sum(x => x.Quantity - x.ReservedQuantity)
+            })
+            .Where(x =>
+                x.Available > 0 &&
+                x.Available <= OwnerInventoryAlertRules.LowStockThreshold)
+            .ToList();
+
+        if (lowStockByProduct.Count == 0)
+            return [];
+
+        var dedupeSince = DateTime.UtcNow.AddDays(-OwnerInventoryAlertRules.AlertDedupeDays);
+        var recentAlerts = await _db.Notifications.AsNoTracking()
+            .Where(n => n.Type == NotificationType.LowStock && n.CreatedAtUtc >= dedupeSince)
+            .Select(n => new { n.UserId, n.Message })
+            .ToListAsync(cancellationToken);
+
+        var notifications = new List<Notification>();
+        foreach (var item in lowStockByProduct)
+        {
+            var ownerId = item.Product.Store.OwnerId;
+            if (recentAlerts.Any(a =>
+                    a.UserId == ownerId &&
+                    OwnerInventoryAlertRules.MessageMatchesProduct(a.Message, item.ProductId)))
+                continue;
+
+            notifications.Add(new Notification
+            {
+                UserId = ownerId,
+                Title = "Low stock alert",
+                Message = OwnerInventoryAlertRules.BuildLowStockMessage(
+                    item.ProductId,
+                    item.Product.Name,
+                    item.Available),
+                Type = NotificationType.LowStock,
+                IsRead = false
+            });
+        }
+
+        return notifications;
+    }
+
+    private async Task<int> PublishOwnerNotificationsAsync(
+        List<Notification> notifications,
+        CancellationToken cancellationToken)
+    {
+        if (notifications.Count == 0)
+            return 0;
+
+        var now = DateTime.UtcNow;
+        foreach (var notification in notifications)
+            notification.CreatedAtUtc = now;
+
+        _db.Notifications.AddRange(notifications);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var ownerIds = notifications.Select(n => n.UserId).Distinct().ToList();
+        var ownerEmails = await _db.Users.AsNoTracking()
+            .Where(u => ownerIds.Contains(u.Id) && u.IsActive)
+            .Select(u => new { u.Id, u.Email })
+            .ToDictionaryAsync(u => u.Id, u => u.Email, cancellationToken);
+
+        foreach (var group in notifications.GroupBy(n => n.UserId))
+        {
+            if (!ownerEmails.TryGetValue(group.Key, out var email) || string.IsNullOrWhiteSpace(email))
+                continue;
+
+            var body = string.Join("\n\n", group.Select(n => $"{n.Title}\n{StripAlertTag(n.Message)}"));
+
+            var subject = group.Count() == 1
+                ? $"Store alert: {group.First().Title}"
+                : $"Store alert: {group.Count()} items need attention";
+
+            try
+            {
+                await _emailSender.SendAsync(email, subject, body, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Owner alert email failed for {Email}", email);
+            }
+        }
+
+        return notifications.Count;
+    }
+
+    private static string StripAlertTag(string message)
+    {
+        var tagEnd = message.IndexOf(']');
+        if (tagEnd > 0 && message.StartsWith('['))
+            return message[(tagEnd + 1)..].TrimStart();
+        return message;
+    }
+
+    public async Task OverrideDiscountAsync(DiscountOverrideRequest request, CancellationToken cancellationToken = default)
+    {
+        if (request.DiscountPercent < 0 || request.DiscountPercent > 95)
+            throw new InvalidOperationException("Discount must be between 0 and 95.");
+
+        List<Guid>? accessibleStoreIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        InventoryItem item = accessibleStoreIds is null
+            ? await _db.Inventory.Include(i => i.Product)
+                .FirstOrDefaultAsync(i => i.Id == request.InventoryItemId, cancellationToken)
+            : await _db.Inventory.Include(i => i.Product)
+                .FirstOrDefaultAsync(i => i.Id == request.InventoryItemId && accessibleStoreIds.Contains(i.Product.StoreId), cancellationToken);
+
+        if (item is null)
+            throw new InvalidOperationException("Inventory item not found.");
+
+        item.IsManualDiscountOverride = true;
+        item.DiscountPercent = request.DiscountPercent;
+        item.DiscountedUnitPrice = item.Product.UnitPrice * (1m - (request.DiscountPercent / 100m));
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task MarkDamagedAsync(MarkDamagedRequest request, CancellationToken cancellationToken = default)
+    {
+        List<Guid>? accessibleStoreIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        InventoryItem item = accessibleStoreIds is null
+            ? await _db.Inventory.Include(i => i.Product)
+                .FirstOrDefaultAsync(i => i.Id == request.InventoryItemId, cancellationToken)
+            : await _db.Inventory.Include(i => i.Product)
+                .FirstOrDefaultAsync(i => i.Id == request.InventoryItemId && accessibleStoreIds.Contains(i.Product.StoreId), cancellationToken);
+
+        if (item is null)
+            throw new InvalidOperationException("Inventory item not found.");
+
+        item.IsDamaged = true;
+        item.DamageNotes = request.DamageNotes?.Trim();
+
+        if (request.DiscountPercent.HasValue)
+        {
+            var discount = Math.Clamp(request.DiscountPercent.Value, 0, 95);
+            item.IsManualDiscountOverride = true;
+            item.DiscountPercent = discount;
+            item.DiscountedUnitPrice = item.Product.UnitPrice * (1m - (discount / 100m));
+        }
+        else if (!item.IsManualDiscountOverride)
+        {
+            item.DiscountPercent = Math.Max(item.DiscountPercent, 50m);
+            item.DiscountedUnitPrice = item.Product.UnitPrice * (1m - (item.DiscountPercent / 100m));
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<SlowMovingReportResponse> GetSlowMovingReportAsync(Guid storeId, int lookbackDays = 14, CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        var items = await BuildSlowMovingItemsAsync([storeId], lookbackDays, cancellationToken);
+        return new SlowMovingReportResponse(storeId, Math.Max(1, lookbackDays), items);
+    }
+
+    public async Task<OwnerOperationsOverviewDto> GetOperationsOverviewAsync(CancellationToken cancellationToken = default)
+    {
+        var storeIds = _storeScope.CanAccessAllStores
+            ? await _db.Stores.AsNoTracking().Where(s => s.IsActive).Select(s => s.Id).ToListAsync(cancellationToken)
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        var slowItems = storeIds.Count == 0
+            ? []
+            : await BuildSlowMovingItemsAsync(storeIds, 14, cancellationToken);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var warningThrough = today.AddDays(OwnerInventoryAlertRules.ExpiryWarningDays);
+        var expiringSoon = storeIds.Count == 0
+            ? 0
+            : await _db.Inventory.AsNoTracking()
+                .Include(i => i.Product)
+                .Where(i =>
+                    storeIds.Contains(i.Product.StoreId) &&
+                    !i.NeedsOwnerExpiry &&
+                    i.ExpiryDate <= warningThrough &&
+                    i.Quantity > i.ReservedQuantity)
+                .CountAsync(cancellationToken);
+
+        var unreadSlow = await _db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == _currentUser.UserId && n.Type == NotificationType.SlowMovingStock && !n.IsRead)
+            .CountAsync(cancellationToken);
+
+        var unreadExpiry = await _db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == _currentUser.UserId && n.Type == NotificationType.ExpiryAlert && !n.IsRead)
+            .CountAsync(cancellationToken);
+
+        var unreadLowStock = await _db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == _currentUser.UserId && n.Type == NotificationType.LowStock && !n.IsRead)
+            .CountAsync(cancellationToken);
+
+        var unreadShelfVacancy = await _db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == _currentUser.UserId && n.Type == NotificationType.ShelfVacancyRisk && !n.IsRead)
+            .CountAsync(cancellationToken);
+
+        var pendingExpiry = storeIds.Count == 0
+            ? 0
+            : await _db.Inventory.AsNoTracking()
+                .Include(i => i.Product)
+                .Where(i => storeIds.Contains(i.Product.StoreId) && i.NeedsOwnerExpiry && i.Quantity > 0)
+                .CountAsync(cancellationToken);
+
+        var openTodos = storeIds.Count == 0
+            ? 0
+            : await _db.OwnerTasks.AsNoTracking()
+                .Where(t => storeIds.Contains(t.StoreId) && !t.IsCompleted)
+                .CountAsync(cancellationToken);
+
+        return new OwnerOperationsOverviewDto(
+            slowItems.Count,
+            unreadSlow,
+            expiringSoon,
+            pendingExpiry,
+            true,
+            unreadExpiry,
+            unreadLowStock,
+            unreadShelfVacancy,
+            openTodos);
+    }
+
+    public async Task<int> CreateSlowMovingStockAlertsAsync(int lookbackDays = 14, List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
+    {
+        lookbackDays = Math.Max(1, lookbackDays);
+        var targetStoreIds = storeIds ?? await _db.Stores.AsNoTracking()
+            .Where(s => s.IsActive)
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+
+        if (targetStoreIds.Count == 0)
+            return 0;
+
+        var slowItems = await BuildSlowMovingItemsAsync(targetStoreIds, lookbackDays, cancellationToken);
+        if (slowItems.Count == 0)
+            return 0;
+
+        var dedupeSince = DateTime.UtcNow.AddDays(-7);
+        var recentAlerts = await _db.Notifications.AsNoTracking()
+            .Where(n => n.Type == NotificationType.SlowMovingStock && n.CreatedAtUtc >= dedupeSince)
+            .Select(n => new { n.UserId, n.Message })
+            .ToListAsync(cancellationToken);
+
+        var productIds = slowItems.Select(i => i.ProductId).Distinct().ToList();
+        var owners = await _db.Products.AsNoTracking()
+            .Include(p => p.Store)
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Store.OwnerId })
+            .ToDictionaryAsync(p => p.Id, p => p.OwnerId, cancellationToken);
+
+        var notifications = new List<Notification>();
+        foreach (var item in slowItems)
+        {
+            if (!owners.TryGetValue(item.ProductId, out var ownerId))
+                continue;
+
+            if (recentAlerts.Any(a => a.UserId == ownerId && SlowMovingStockAnalyzer.MessageMatchesProduct(a.Message, item.ProductId)))
+                continue;
+
+            notifications.Add(new Notification
+            {
+                UserId = ownerId,
+                Title = "Slow-moving stock alert",
+                Message = SlowMovingStockAnalyzer.BuildAlertMessage(
+                    item.ProductId,
+                    item.ProductName,
+                    item.OnHandQuantity,
+                    item.UnitsSoldInPeriod,
+                    lookbackDays),
+                Type = NotificationType.SlowMovingStock,
+                IsRead = false
+            });
+        }
+
+        if (notifications.Count == 0)
+            return 0;
+
+        _db.Notifications.AddRange(notifications);
+        await _db.SaveChangesAsync(cancellationToken);
+        return notifications.Count;
+    }
+
+    public async Task<int> CreateShelfVacancyAlertsAsync(List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
+    {
+        var targetStoreIds = storeIds ?? await _db.Stores.AsNoTracking()
+            .Where(s => s.IsActive)
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+
+        if (targetStoreIds.Count == 0)
+            return 0;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var todayStart = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var hotSales = await _db.SaleEvents.AsNoTracking()
+            .Where(s => targetStoreIds.Contains(s.StoreId)
+                && s.ProductId != null
+                && s.SoldAtUtc >= todayStart)
+            .GroupBy(s => s.ProductId!.Value)
+            .Select(g => new { ProductId = g.Key, Qty = g.Sum(x => x.Quantity) })
+            .Where(x => x.Qty > HighVelocitySaleAnalyzer.DailyUnitsThreshold)
+            .ToListAsync(cancellationToken);
+
+        if (hotSales.Count == 0)
+            return 0;
+
+        var productIds = hotSales.Select(x => x.ProductId).ToList();
+        var products = await _db.Products.AsNoTracking()
+            .Include(p => p.Store)
+            .Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.Name, OwnerId = p.Store.OwnerId })
+            .ToListAsync(cancellationToken);
+
+        var recentAlerts = await _db.Notifications.AsNoTracking()
+            .Where(n => n.Type == NotificationType.ShelfVacancyRisk && n.CreatedAtUtc >= todayStart)
+            .Select(n => new { n.UserId, n.Message })
+            .ToListAsync(cancellationToken);
+
+        var qtyMap = hotSales.ToDictionary(x => x.ProductId, x => x.Qty);
+        var notifications = new List<Notification>();
+
+        foreach (var product in products)
+        {
+            if (!qtyMap.TryGetValue(product.Id, out var qty))
+                continue;
+
+            if (recentAlerts.Any(a =>
+                    a.UserId == product.OwnerId &&
+                    HighVelocitySaleAnalyzer.MessageMatchesProductAndDate(a.Message, product.Id, today)))
+                continue;
+
+            notifications.Add(new Notification
+            {
+                UserId = product.OwnerId,
+                Title = "Shelf likely vacant",
+                Message = HighVelocitySaleAnalyzer.BuildAlertMessage(product.Id, product.Name, qty, today),
+                Type = NotificationType.ShelfVacancyRisk,
+                IsRead = false
+            });
+        }
+
+        return await PublishOwnerNotificationsAsync(notifications, cancellationToken);
+    }
+
+    private async Task<List<SlowMovingItemDto>> BuildSlowMovingItemsAsync(
+        IReadOnlyList<Guid> storeIds,
+        int lookbackDays,
+        CancellationToken cancellationToken)
+    {
+        lookbackDays = Math.Max(1, lookbackDays);
+        var lookbackStart = DateTime.UtcNow.AddDays(-lookbackDays);
+
+        var inventory = await _db.Inventory
+            .AsNoTracking()
+            .Include(i => i.Product)
+            .Where(i => storeIds.Contains(i.Product.StoreId) && i.Quantity > i.ReservedQuantity)
+            .ToListAsync(cancellationToken);
+
+        if (inventory.Count == 0)
+            return [];
+
+        var productIds = inventory.Select(i => i.ProductId).Distinct().ToList();
+
+        var sales = await _db.SaleEvents
+            .AsNoTracking()
+            .Where(s => storeIds.Contains(s.StoreId)
+                && s.ProductId != null
+                && productIds.Contains(s.ProductId.Value)
+                && s.SoldAtUtc >= lookbackStart)
+            .GroupBy(s => s.ProductId!.Value)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Qty = g.Sum(x => x.Quantity),
+                LastSale = g.Max(x => x.SoldAtUtc)
+            })
+            .ToListAsync(cancellationToken);
+
+        var salesMap = sales.ToDictionary(x => x.ProductId, x => (x.Qty, x.LastSale));
+
+        var items = new List<SlowMovingItemDto>();
+        foreach (var group in inventory.GroupBy(i => i.ProductId))
+        {
+            var product = group.First().Product;
+            var onHand = group.Sum(i => i.Quantity - i.ReservedQuantity);
+            var sold = salesMap.TryGetValue(product.Id, out var stats) ? stats.Qty : 0;
+
+            if (!SlowMovingStockAnalyzer.IsSlowMoving(onHand, sold))
+                continue;
+
+            int? daysSinceLastSale = salesMap.TryGetValue(product.Id, out var saleStats)
+                ? (int)Math.Floor((DateTime.UtcNow - saleStats.LastSale).TotalDays)
+                : lookbackDays;
+
+            var primaryLot = group.OrderBy(i => i.ExpiryDate).First();
+
+            items.Add(new SlowMovingItemDto(
+                product.Id,
+                product.Name,
+                product.Category,
+                primaryLot.Id,
+                onHand,
+                sold,
+                daysSinceLastSale,
+                SlowMovingStockAnalyzer.SellThroughRate(onHand, sold)));
+        }
+
+        return items
+            .OrderByDescending(i => i.OnHandQuantity)
+            .ThenBy(i => i.SellThroughRate)
+            .ToList();
+    }
+
+    private static decimal ResolveDiscount(DateOnly expiryDate)
+    {
+        var daysLeft = expiryDate.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;
+        if (daysLeft <= 1) return 50m;
+        if (daysLeft <= 3) return 30m;
+        if (daysLeft <= 7) return 15m;
+        return 0m;
+    }
+
+    private static async Task<List<InventoryUploadRow>> ParseRowsAsync(Stream stream, string fileName, CancellationToken cancellationToken)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".csv" => await ParseCsvAsync(stream, cancellationToken),
+            ".xlsx" or ".xls" => ParseExcel(stream),
+            _ => throw new InvalidOperationException("Only CSV and Excel files are supported.")
+        };
+    }
+
+    private static async Task<List<InventoryUploadRow>> ParseCsvAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(stream);
+        using var csv = new CsvReader(reader, CultureInfo.InvariantCulture);
+        var rows = new List<InventoryUploadRow>();
+        await foreach (var record in csv.GetRecordsAsync<InventoryCsvRow>(cancellationToken))
+            rows.Add(new InventoryUploadRow(record.ProductId, record.Quantity, DateOnly.Parse(record.ExpiryDate), record.LotNumber));
+        return rows;
+    }
+
+    private static List<InventoryUploadRow> ParseExcel(Stream stream)
+    {
+        using var wb = new XLWorkbook(stream);
+        var ws = wb.Worksheet(1);
+        var rows = new List<InventoryUploadRow>();
+        foreach (var row in ws.RowsUsed().Skip(1))
+            rows.Add(new InventoryUploadRow(row.Cell(1).GetValue<Guid>(), row.Cell(2).GetValue<int>(), DateOnly.FromDateTime(row.Cell(3).GetDateTime()), string.IsNullOrWhiteSpace(row.Cell(4).GetString()) ? null : row.Cell(4).GetString()));
+        return rows;
+    }
+
+    private sealed class InventoryCsvRow
+    {
+        public Guid ProductId { get; set; }
+        public int Quantity { get; set; }
+        public string ExpiryDate { get; set; } = string.Empty;
+        public string? LotNumber { get; set; }
+    }
+
+    public async Task<IReadOnlyList<PendingExpiryItemDto>> GetPendingExpiryAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        return await _db.Inventory.AsNoTracking()
+            .Include(i => i.Product)
+            .Where(i => i.Product.StoreId == storeId && i.NeedsOwnerExpiry && i.Quantity > 0)
+            .OrderBy(i => i.Product.Name)
+            .Select(i => new PendingExpiryItemDto(
+                i.Id,
+                i.ProductId,
+                i.Product.Sku ?? "",
+                i.Product.Name,
+                i.Quantity,
+                i.LotNumber))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<SetExpiryResult> SetExpiryBySkuAsync(
+        SetExpiryBySkuRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _setExpiryValidator.ValidateAndThrowAsync(request, cancellationToken);
+        await _storeScope.EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
+
+        var sku = request.Sku.Trim();
+        var product = await _db.Products
+            .FirstOrDefaultAsync(p => p.StoreId == request.StoreId && p.Sku == sku, cancellationToken);
+
+        if (product is null)
+            throw new InvalidOperationException($"Product with SKU '{sku}' was not found in your store.");
+
+        var lot = string.IsNullOrWhiteSpace(request.LotNumber) ? null : request.LotNumber.Trim();
+        var inventory = lot is null
+            ? await _db.Inventory
+                .Where(i => i.ProductId == product.Id && (i.NeedsOwnerExpiry || i.LotNumber == "WC-SYNC"))
+                .OrderByDescending(i => i.NeedsOwnerExpiry)
+                .FirstOrDefaultAsync(cancellationToken)
+            : await _db.Inventory
+                .FirstOrDefaultAsync(i => i.ProductId == product.Id && i.LotNumber == lot, cancellationToken);
+
+        if (inventory is null)
+        {
+            inventory = new InventoryItem
+            {
+                ProductId = product.Id,
+                Quantity = 0,
+                ReservedQuantity = 0,
+                LotNumber = lot ?? "OWNER",
+                ExpiryDate = request.ExpiryDate
+            };
+            _db.Inventory.Add(inventory);
+        }
+        else if (lot is not null && inventory.LotNumber != lot)
+        {
+            inventory = new InventoryItem
+            {
+                ProductId = product.Id,
+                Quantity = 0,
+                ReservedQuantity = 0,
+                LotNumber = lot,
+                ExpiryDate = request.ExpiryDate
+            };
+            _db.Inventory.Add(inventory);
+        }
+
+        inventory.ExpiryDate = request.ExpiryDate;
+        inventory.NeedsOwnerExpiry = false;
+        inventory.IsManualExpiryOverride = true;
+
+        if (!inventory.IsManualDiscountOverride)
+        {
+            var discount = ResolveDiscount(request.ExpiryDate);
+            inventory.DiscountPercent = discount;
+            inventory.DiscountedUnitPrice = product.UnitPrice * (1m - discount / 100m);
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new SetExpiryResult(inventory.Id, sku, inventory.ExpiryDate, inventory.DiscountPercent);
+    }
+
+    public async Task<ReceiveStockResult> ReceiveStockByBarcodeAsync(
+        ReceiveStockByBarcodeRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _receiveStockValidator.ValidateAndThrowAsync(request, cancellationToken);
+        await _storeScope.EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
+
+        var barcodeDigits = BarcodeNormalizer.DigitsOnly(request.Barcode);
+        Product product;
+        int previousOnHand;
+
+        if (request.ProductId is Guid productId)
+        {
+            product = await _db.Products
+                .FirstOrDefaultAsync(p => p.Id == productId && p.StoreId == request.StoreId, cancellationToken)
+                ?? throw new InvalidOperationException("Product not found in your store.");
+
+            await EnsureBarcodeAvailableAsync(request.StoreId, barcodeDigits, product.Id, cancellationToken);
+            product.Barcode = barcodeDigits;
+
+            previousOnHand = await _db.Inventory
+                .Where(i => i.ProductId == product.Id)
+                .SumAsync(i => i.Quantity - i.ReservedQuantity, cancellationToken);
+        }
+        else
+        {
+            var existing = await _catalog.GetProductByBarcodeAsync(request.StoreId, request.Barcode, cancellationToken);
+            if (existing is null)
+                throw new InvalidOperationException("Product is not in your catalog yet. Link an existing item or add it as new.");
+
+            product = await _db.Products
+                .FirstAsync(p => p.Id == existing.ProductId && p.StoreId == request.StoreId, cancellationToken);
+
+            previousOnHand = existing.StockOnHand;
+        }
+
+        product.Name = request.Name.Trim();
+        product.UnitPrice = request.UnitPrice;
+        if (!string.IsNullOrWhiteSpace(request.Sku))
+            product.Sku = request.Sku.Trim();
+
+        var lot = string.IsNullOrWhiteSpace(request.LotNumber) ? "OWNER" : request.LotNumber.Trim();
+        var inventory = await _db.Inventory
+            .FirstOrDefaultAsync(
+                i => i.ProductId == product.Id && i.ExpiryDate == request.ExpiryDate && i.LotNumber == lot,
+                cancellationToken);
+
+        if (inventory is null)
+        {
+            var discount = ResolveDiscount(request.ExpiryDate);
+            inventory = new InventoryItem
+            {
+                ProductId = product.Id,
+                Quantity = request.QuantityToAdd,
+                ReservedQuantity = 0,
+                ExpiryDate = request.ExpiryDate,
+                LotNumber = lot,
+                DiscountPercent = discount,
+                DiscountedUnitPrice = product.UnitPrice * (1m - discount / 100m),
+                NeedsOwnerExpiry = false,
+                IsManualExpiryOverride = true,
+                IsManualDiscountOverride = false,
+                UnitCostPrice = request.UnitCostPrice,
+                TaxType = request.TaxType
+            };
+            _db.Inventory.Add(inventory);
+        }
+        else
+        {
+            ApplyReceiveCost(inventory, request.QuantityToAdd, request.UnitCostPrice, request.TaxType);
+            inventory.Quantity += request.QuantityToAdd;
+            inventory.ExpiryDate = request.ExpiryDate;
+            inventory.NeedsOwnerExpiry = false;
+            inventory.IsManualExpiryOverride = true;
+            if (!inventory.IsManualDiscountOverride)
+            {
+                var discount = ResolveDiscount(request.ExpiryDate);
+                inventory.DiscountPercent = discount;
+                inventory.DiscountedUnitPrice = product.UnitPrice * (1m - discount / 100m);
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var newOnHand = previousOnHand + request.QuantityToAdd;
+        var totalCostPrice = request.UnitCostPrice * request.QuantityToAdd;
+
+        return new ReceiveStockResult(
+            product.Id,
+            inventory.Id,
+            BarcodeNormalizer.DigitsOnly(request.Barcode),
+            product.Sku ?? "",
+            product.Name,
+            previousOnHand,
+            request.QuantityToAdd,
+            newOnHand,
+            inventory.ExpiryDate,
+            inventory.DiscountPercent,
+            request.UnitCostPrice,
+            totalCostPrice,
+            inventory.TaxType);
+    }
+
+    public async Task<ReceiveStockBatchResult> ReceiveStockBatchAsync(
+        ReceiveStockBatchRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _receiveStockBatchValidator.ValidateAndThrowAsync(request, cancellationToken);
+        await _storeScope.EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
+
+        if (_db is not DbContext context)
+            throw new InvalidOperationException("Database context is not available.");
+
+        var useTransaction = context.Database.ProviderName != "Microsoft.EntityFrameworkCore.InMemory";
+        var transaction = useTransaction
+            ? await context.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var results = new List<ReceiveStockResult>();
+        var errors = new List<string>();
+
+        try
+        {
+            foreach (var (line, index) in request.Lines.Select((line, index) => (line, index)))
+            {
+                try
+                {
+                    if (line.CreateIfMissing)
+                    {
+                        await _catalog.CreateProductFromBarcodeAsync(
+                            new CreateProductFromBarcodeRequest(
+                                request.StoreId,
+                                line.Barcode,
+                                line.Name,
+                                line.Category,
+                                line.UnitPrice,
+                                line.UnitCostPrice,
+                                line.TaxType,
+                                line.Sku,
+                                line.QuantityToAdd,
+                                line.ExpiryDate,
+                                line.ProductId),
+                            cancellationToken);
+                    }
+                    else
+                    {
+                        var result = await ReceiveStockByBarcodeAsync(
+                            new ReceiveStockByBarcodeRequest(
+                                request.StoreId,
+                                line.Barcode,
+                                line.Name,
+                                line.Sku,
+                                line.UnitPrice,
+                                line.UnitCostPrice,
+                                line.TaxType,
+                                line.QuantityToAdd,
+                                line.ExpiryDate,
+                                line.ProductId),
+                            cancellationToken);
+                        results.Add(result);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Row {index + 1} ({line.Name}): {ex.Message}");
+                }
+            }
+
+            if (errors.Count > 0)
+            {
+                if (transaction is not null)
+                    await transaction.RollbackAsync(cancellationToken);
+                return new ReceiveStockBatchResult(0, Array.Empty<ReceiveStockResult>(), errors);
+            }
+
+            if (transaction is not null)
+                await transaction.CommitAsync(cancellationToken);
+
+            var syncPausedUntil = await _wooCommerce.PauseSyncForMinutesAsync(request.StoreId, 30, cancellationToken);
+            return new ReceiveStockBatchResult(request.Lines.Count, results, errors, syncPausedUntil);
+        }
+        catch
+        {
+            if (transaction is not null)
+                await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+        finally
+        {
+            if (transaction is not null)
+                await transaction.DisposeAsync();
+        }
+    }
+
+    private static void ApplyReceiveCost(
+        InventoryItem inventory,
+        int quantityToAdd,
+        decimal unitCostPrice,
+        StockTaxType taxType)
+    {
+        var previousQty = inventory.Quantity;
+        var totalQty = previousQty + quantityToAdd;
+        inventory.UnitCostPrice = totalQty > 0
+            ? (previousQty * inventory.UnitCostPrice + quantityToAdd * unitCostPrice) / totalQty
+            : unitCostPrice;
+        inventory.TaxType = taxType;
+    }
+
+    private async Task EnsureBarcodeAvailableAsync(
+        Guid storeId,
+        string barcodeDigits,
+        Guid forProductId,
+        CancellationToken cancellationToken)
+    {
+        if (barcodeDigits.Length < 8)
+            throw new InvalidOperationException("Barcode must contain at least 8 digits.");
+
+        var conflict = await _db.Products.AnyAsync(
+            p => p.StoreId == storeId
+                && p.Id != forProductId
+                && p.Barcode != null
+                && p.Barcode == barcodeDigits,
+            cancellationToken);
+
+        if (conflict)
+            throw new InvalidOperationException("This EAN is already linked to another product in your store.");
+    }
+
+    public async Task<SeedTestExpiryResult> SeedTestExpiryDatesAsync(Guid storeId, CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return await TestExpirySeeder.SeedAsync(_db, storeId, cancellationToken);
+    }
+}

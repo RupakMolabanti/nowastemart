@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "NoWasteMart",
+    "slug": "nowastemart-customer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": {
+      "backgroundColor": "#060608"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#060608"
+      }
+    }
+  }
+}

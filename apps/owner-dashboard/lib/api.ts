@@ -1,0 +1,94 @@
+﻿const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
+
+type AuthResponse = {
+  accessToken?: string;
+  AccessToken?: string;
+  refreshToken?: string;
+  RefreshToken?: string;
+  role?: string;
+  Role?: string;
+  email?: string;
+  Email?: string;
+  userId?: string;
+  UserId?: string;
+};
+
+export const AUTH_CHANGED_EVENT = "owner-auth-changed";
+
+function notifyAuthChanged() {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
+}
+
+export function getAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("accessToken");
+}
+
+export function isAuthenticated(): boolean {
+  return !!getAccessToken();
+}
+
+export function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("refreshToken");
+}
+
+export function setTokens(auth: AuthResponse) {
+  const accessToken = auth.accessToken ?? auth.AccessToken;
+  const refreshToken = auth.refreshToken ?? auth.RefreshToken;
+  const role = auth.role ?? auth.Role;
+  const email = auth.email ?? auth.Email;
+
+  if (accessToken) localStorage.setItem("accessToken", accessToken);
+  if (refreshToken) localStorage.setItem("refreshToken", refreshToken);
+  if (role) localStorage.setItem("userRole", role);
+  if (email) localStorage.setItem("userEmail", email);
+
+  notifyAuthChanged();
+}
+
+export function clearTokens() {
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("userEmail");
+  notifyAuthChanged();
+}
+
+export async function apiFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
+  const token = getAccessToken();
+
+  const headers: Record<string, string> = {
+    ...(init.headers as Record<string, string>),
+  };
+
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+
+  const res = await fetch(`${API}${path}`, {
+    ...init,
+    headers,
+  });
+
+  if (res.status !== 401 || !retry) return res;
+
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return res;
+
+  // Try refresh once.
+  const refreshRes = await fetch(`${API}/api/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  });
+
+  if (!refreshRes.ok) {
+    clearTokens();
+    return res;
+  }
+
+  const refreshed = (await refreshRes.json()) as AuthResponse;
+  setTokens(refreshed);
+
+  return apiFetch(path, init, false);
+}

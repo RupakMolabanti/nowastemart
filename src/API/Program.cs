@@ -1,0 +1,242 @@
+﻿using System.Text;
+using Hangfire;
+using Hangfire.MemoryStorage;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using Supermarket.Api.Jobs;
+using Supermarket.Api.Middleware;
+using Supermarket.Application;
+using Supermarket.Application.Common.Interfaces;
+using Supermarket.Domain.Entities;
+using Supermarket.Domain.Enums;
+using Supermarket.Infrastructure;
+using Supermarket.Infrastructure.Auth;
+using Supermarket.Infrastructure.Persistence;
+
+var builder = WebApplication.CreateBuilder(args);
+
+if (builder.Environment.IsDevelopment())
+{
+    builder.Configuration.AddJsonFile("appsettings.Development.local.json", optional: true, reloadOnChange: true);
+}
+
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddScoped<WooCommerceSyncJobs>();
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddHangfire(config => config.UseMemoryStorage());
+builder.Services.AddHangfireServer();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwt.Issuer,
+            ValidAudience = jwt.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Secret)),
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+
+builder.Services.AddAuthorization();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("WebClients", policy =>
+    {
+        if (builder.Environment.IsDevelopment())
+        {
+            policy.SetIsOriginAllowed(origin =>
+            {
+                if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                    return false;
+                return uri.Host is "localhost" or "127.0.0.1"
+                    || uri.Host.StartsWith("192.168.", StringComparison.Ordinal)
+                    || uri.Host.StartsWith("10.", StringComparison.Ordinal);
+            });
+        }
+        else
+        {
+            var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                ?? ["http://localhost:3000"];
+            policy.WithOrigins(origins);
+        }
+
+        policy.AllowAnyHeader().AllowAnyMethod();
+    });
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.AddFixedWindowLimiter("auth", policy =>
+    {
+        policy.PermitLimit = 10;
+        policy.Window = TimeSpan.FromMinutes(1);
+        policy.QueueLimit = 0;
+    });
+});
+
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Supermarket API", Version = "v1" });
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Enter JWT Bearer token"
+    });
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            []
+        }
+    });
+});
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    await db.Database.MigrateAsync();
+
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+await SeedMasterAdminsAsync(app);
+await BootstrapWooCommerceAsync(app);
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
+app.UseCors("WebClients");
+app.UseRateLimiter();
+app.UseHangfireDashboard("/hangfire");
+RecurringJob.AddOrUpdate<Supermarket.Application.Pos.Interfaces.IPosIntegrationService>(
+    "pos-sales-inbox-sync",
+    s => s.ProcessSalesInboxAsync(default),
+    "*/30 * * * *");
+RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
+    "slow-moving-alerts-global",
+    s => s.CreateSlowMovingStockAlertsAsync(14, null, default),
+    Cron.Daily);
+RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
+    "owner-inventory-alerts",
+    s => s.ProcessOwnerInventoryAlertsAsync(null, default),
+    Cron.Hourly);
+RecurringJob.AddOrUpdate<WooCommerceSyncJobs>(
+    "woocommerce-catalog-sync",
+    j => j.SyncCatalogForAllStoresAsync(default),
+    "*/5 * * * *");
+RecurringJob.AddOrUpdate<Supermarket.Application.WooCommerce.Interfaces.IWooCommerceIntegrationService>(
+    "woocommerce-order-sync",
+    s => s.SyncAllActiveStoreOrdersAsync(default),
+    "*/30 * * * *");
+
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapControllers();
+
+app.Run();
+
+static async Task SeedMasterAdminsAsync(WebApplication app)
+{
+    var adminSeeds = app.Configuration
+        .GetSection("AdminSeeds")
+        .Get<List<AdminSeedAccount>>()
+        ?? [];
+
+    if (adminSeeds.Count == 0)
+        return;
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+
+    await db.Database.MigrateAsync();
+
+    var validSeeds = adminSeeds
+        .Where(a => !string.IsNullOrWhiteSpace(a.Email) && !string.IsNullOrWhiteSpace(a.Password))
+        .Select(a => new
+        {
+            Email = a.Email.Trim().ToLowerInvariant(),
+            Password = a.Password,
+            FullName = string.IsNullOrWhiteSpace(a.FullName) ? "Master Admin" : a.FullName.Trim()
+        })
+        .DistinctBy(a => a.Email)
+        .ToList();
+
+    if (validSeeds.Count == 0)
+        return;
+
+    var allowedEmails = validSeeds.Select(x => x.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    foreach (var seed in validSeeds)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == seed.Email);
+        if (user is null)
+        {
+            db.Users.Add(new User
+            {
+                Email = seed.Email,
+                PasswordHash = hasher.HashPassword(seed.Password),
+                FullName = seed.FullName,
+                Role = UserRole.Admin,
+                IsActive = true
+            });
+            continue;
+        }
+
+        user.PasswordHash = hasher.HashPassword(seed.Password);
+        user.FullName = seed.FullName;
+        user.Role = UserRole.Admin;
+        user.IsActive = true;
+    }
+
+    // Hard lock: only configured seed emails remain Admin.
+    var otherAdmins = await db.Users
+        .Where(u => u.Role == UserRole.Admin && !allowedEmails.Contains(u.Email))
+        .ToListAsync();
+
+    foreach (var user in otherAdmins)
+        user.Role = UserRole.Owner;
+
+    await db.SaveChangesAsync();
+}
+
+static async Task BootstrapWooCommerceAsync(WebApplication app)
+{
+    using var scope = app.Services.CreateScope();
+    var woo = scope.ServiceProvider.GetRequiredService<Supermarket.Application.WooCommerce.Interfaces.IWooCommerceIntegrationService>();
+    await woo.BootstrapFromConfigurationAsync();
+}
+
+file sealed class AdminSeedAccount
+{
+    public string Email { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+}
