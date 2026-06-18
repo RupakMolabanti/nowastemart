@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using AppValidationException = Supermarket.Application.Common.Exceptions.ValidationException;
+using FluentValidationException = FluentValidation.ValidationException;
 using Supermarket.Application.Common.Exceptions;
 
 namespace Supermarket.Api.Middleware;
@@ -34,6 +35,12 @@ public sealed class ExceptionHandlingMiddleware
         var (status, title, errors) = exception switch
         {
             AppValidationException ve => (HttpStatusCode.BadRequest, "Validation failed", ve.Errors),
+            FluentValidationException fve => (
+                HttpStatusCode.BadRequest,
+                "Validation failed",
+                fve.Errors
+                    .GroupBy(e => e.PropertyName)
+                    .ToDictionary(g => g.Key, g => g.Select(e => e.ErrorMessage).ToArray())),
             NotFoundException => (HttpStatusCode.NotFound, exception.Message, null),
             UnauthorizedAccessException => (HttpStatusCode.Unauthorized, exception.Message, null),
             InvalidOperationException => (HttpStatusCode.BadRequest, exception.Message, null),
