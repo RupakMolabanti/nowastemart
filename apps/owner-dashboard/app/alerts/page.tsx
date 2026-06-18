@@ -166,6 +166,8 @@ export default function AlertsPage() {
       ExpiryAlertsCreated?: number;
       lowStockAlertsCreated?: number;
       LowStockAlertsCreated?: number;
+      shelfVacancyAlertsCreated?: number;
+      ShelfVacancyAlertsCreated?: number;
     };
     const expiry = body.expiryAlertsCreated ?? body.ExpiryAlertsCreated ?? 0;
     const low = body.lowStockAlertsCreated ?? body.LowStockAlertsCreated ?? 0;

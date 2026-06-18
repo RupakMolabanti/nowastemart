@@ -271,7 +271,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   }
 
   async function addToSheet() {
-    if (!storeId || !barcode) return;
+    if (!storeId || !barcode || mode === "idle") return;
 
     const unitPrice = Number(price);
     const unitCostPrice = Number(costPrice);
