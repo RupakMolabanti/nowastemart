@@ -371,7 +371,7 @@ export function PromoPosterBuilder({
 
         <label className="promo-checkbox">
           <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
-          Remove product background (AI — first run may take 15–30 seconds)
+          Use product image as-is (AI background removal is disabled in cloud for now)
         </label>
 
         <button type="button" className="btn promo-generate-btn" onClick={generatePoster} disabled={generating}>
