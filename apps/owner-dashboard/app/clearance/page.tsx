@@ -1,10 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageHeader } from "../../components/layout/PageHeader";
-import { PromoPosterBuilder } from "../../components/promotions/PromoPosterBuilder";
 import { getAccessToken } from "../../lib/api";
+
+const PromoPosterBuilder = dynamic(
+  () =>
+    import("../../components/promotions/PromoPosterBuilder").then((m) => ({
+      default: m.PromoPosterBuilder,
+    })),
+  {
+    ssr: false,
+    loading: () => <p className="muted">Loading poster builder…</p>,
+  }
+);
 
 export default function ClearancePage() {
   const [token, setToken] = useState<string | null>(null);
