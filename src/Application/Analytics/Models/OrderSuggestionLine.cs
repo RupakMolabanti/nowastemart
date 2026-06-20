@@ -7,4 +7,7 @@ public sealed record OrderSuggestionLine(
     int? StockOnHand,
     int SuggestedOrderQty,
     string Reason,
-    string? Barcode = null);
+    string? Barcode = null,
+    string? SuggestedSupplier = null,
+    decimal? SuggestedUnitCost = null,
+    string? SupplierReason = null);

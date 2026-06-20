@@ -33,6 +33,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<PosApiCredential> PosApiCredentials => Set<PosApiCredential>();
     public DbSet<WooCommerceStoreConnection> WooCommerceStoreConnections => Set<WooCommerceStoreConnection>();
     public DbSet<OwnerTask> OwnerTasks => Set<OwnerTask>();
+    public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

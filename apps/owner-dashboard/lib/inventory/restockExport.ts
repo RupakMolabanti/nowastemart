@@ -13,6 +13,7 @@ export type RestockSheetLine = {
   quantityToAdd: number;
   expiryDate: string;
   catalogProductId: string | null;
+  supplierName: string;
 };
 
 function taxLabel(taxType: RestockTaxType) {

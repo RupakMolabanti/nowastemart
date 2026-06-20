@@ -239,6 +239,15 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 request.ExpiryDate.HasValue,
                 cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
+            await RecordStockReceiptAsync(
+                request.StoreId,
+                linked.Id,
+                request.SupplierName,
+                quantity,
+                request.UnitCostPrice,
+                expiryDate,
+                "BARCODE-SCAN",
+                cancellationToken);
             return (await GetProductAsync(request.StoreId, linked.Id, cancellationToken))!;
         }
 
@@ -264,6 +273,15 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                     request.ExpiryDate.HasValue,
                     cancellationToken);
                 await _db.SaveChangesAsync(cancellationToken);
+                await RecordStockReceiptAsync(
+                    request.StoreId,
+                    bySku.Id,
+                    request.SupplierName,
+                    quantity,
+                    request.UnitCostPrice,
+                    expiryDate,
+                    "BARCODE-SCAN",
+                    cancellationToken);
                 return (await GetProductAsync(request.StoreId, bySku.Id, cancellationToken))!;
             }
         }
@@ -304,6 +322,15 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         });
 
         await _db.SaveChangesAsync(cancellationToken);
+        await RecordStockReceiptAsync(
+            request.StoreId,
+            product.Id,
+            request.SupplierName,
+            quantity,
+            request.UnitCostPrice,
+            expiryDate,
+            "BARCODE-SCAN",
+            cancellationToken);
 
         return (await GetProductAsync(request.StoreId, product.Id, cancellationToken))!;
     }
@@ -682,6 +709,40 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
     {
         var name = catalogName.ToLowerInvariant();
         return tokens.Count(token => name.Contains(token));
+    }
+
+    private async Task RecordStockReceiptAsync(
+        Guid storeId,
+        Guid productId,
+        string? supplierName,
+        int quantity,
+        decimal unitCostPrice,
+        DateOnly expiryDate,
+        string lotNumber,
+        CancellationToken cancellationToken)
+    {
+        if (quantity <= 0)
+            return;
+
+        var inventory = await _db.Inventory
+            .FirstOrDefaultAsync(
+                i => i.ProductId == productId && i.ExpiryDate == expiryDate && i.LotNumber == lotNumber,
+                cancellationToken);
+        if (inventory is null)
+            return;
+
+        _db.StockReceipts.Add(new StockReceipt
+        {
+            StoreId = storeId,
+            ProductId = productId,
+            InventoryItemId = inventory.Id,
+            SupplierName = string.IsNullOrWhiteSpace(supplierName) ? null : supplierName.Trim(),
+            Quantity = quantity,
+            UnitCostPrice = unitCostPrice,
+            ExpiryDate = expiryDate,
+            ReceivedAtUtc = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     private static decimal ResolveDiscount(DateOnly expiryDate)

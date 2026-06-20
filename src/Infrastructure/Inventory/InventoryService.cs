@@ -920,6 +920,20 @@ public sealed class InventoryService : IInventoryService
 
         await _db.SaveChangesAsync(cancellationToken);
 
+        _db.StockReceipts.Add(new StockReceipt
+        {
+            StoreId = request.StoreId,
+            ProductId = product.Id,
+            InventoryItemId = inventory.Id,
+            SupplierName = NormalizeSupplierName(request.SupplierName),
+            Quantity = request.QuantityToAdd,
+            UnitCostPrice = request.UnitCostPrice,
+            ExpiryDate = request.ExpiryDate,
+            ReceivedAtUtc = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
         var newOnHand = previousOnHand + request.QuantityToAdd;
         var totalCostPrice = request.UnitCostPrice * request.QuantityToAdd;
 
@@ -976,7 +990,8 @@ public sealed class InventoryService : IInventoryService
                                 line.Sku,
                                 line.QuantityToAdd,
                                 line.ExpiryDate,
-                                line.ProductId),
+                                line.ProductId,
+                                line.SupplierName),
                             cancellationToken);
                     }
                     else
@@ -992,7 +1007,9 @@ public sealed class InventoryService : IInventoryService
                                 line.TaxType,
                                 line.QuantityToAdd,
                                 line.ExpiryDate,
-                                line.ProductId),
+                                line.ProductId,
+                                LotNumber: null,
+                                SupplierName: line.SupplierName),
                             cancellationToken);
                         results.Add(result);
                     }
@@ -1027,6 +1044,14 @@ public sealed class InventoryService : IInventoryService
             if (transaction is not null)
                 await transaction.DisposeAsync();
         }
+    }
+
+    private static string? NormalizeSupplierName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return value.Trim();
     }
 
     private static void ApplyReceiveCost(

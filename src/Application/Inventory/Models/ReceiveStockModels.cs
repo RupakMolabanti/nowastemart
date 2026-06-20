@@ -13,7 +13,8 @@ public sealed record ReceiveStockByBarcodeRequest(
     int QuantityToAdd,
     DateOnly ExpiryDate,
     Guid? ProductId = null,
-    string? LotNumber = null);
+    string? LotNumber = null,
+    string? SupplierName = null);
 
 public sealed record ReceiveStockResult(
     Guid ProductId,

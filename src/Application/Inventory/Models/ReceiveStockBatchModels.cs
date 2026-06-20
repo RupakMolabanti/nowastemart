@@ -13,7 +13,8 @@ public sealed record ReceiveStockBatchLineRequest(
     int QuantityToAdd,
     DateOnly ExpiryDate,
     Guid? ProductId = null,
-    bool CreateIfMissing = false);
+    bool CreateIfMissing = false,
+    string? SupplierName = null);
 
 public sealed record ReceiveStockBatchRequest(
     Guid StoreId,

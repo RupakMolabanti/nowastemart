@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Analytics.Interfaces;
+using Supermarket.Application.Analytics;
 using Supermarket.Application.Analytics.Models;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
@@ -116,6 +117,15 @@ public sealed class AnalyticsService : IAnalyticsService
             })
             .ToList();
 
+        var receiptsList = await _db.StockReceipts
+            .AsNoTracking()
+            .Where(r => r.StoreId == storeId && r.SupplierName != null && r.SupplierName != "")
+            .ToListAsync(cancellationToken);
+
+        var receiptsByProduct = receiptsList
+            .GroupBy(r => r.ProductId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
         var orderNow = new List<OrderSuggestionLine>();
         var skipForNow = new List<OrderSuggestionLine>();
         var soldProductIds = new HashSet<Guid>();
@@ -139,7 +149,31 @@ public sealed class AnalyticsService : IAnalyticsService
                     ? $"Sold {item.UnitsSold} in {periodDays} days; {stock.Value} on hand — order {suggested} to cover the next {periodDays} days."
                     : $"Sold {item.UnitsSold} in {periodDays} days — order {suggested} for the next {periodDays} days (stock not synced).";
 
-                orderNow.Add(new OrderSuggestionLine(item.Label, item.Sku, item.UnitsSold, stock, suggested, reason, item.Barcode));
+                string? suggestedSupplier = null;
+                decimal? suggestedUnitCost = null;
+                string? supplierReason = null;
+                if (item.ProductId is Guid productId && receiptsByProduct.TryGetValue(productId, out var receipts))
+                {
+                    var supplierHint = SupplierSuggestionHelper.Resolve(receipts);
+                    if (supplierHint is not null)
+                    {
+                        suggestedSupplier = supplierHint.SupplierName;
+                        suggestedUnitCost = supplierHint.AvgUnitCost;
+                        supplierReason = supplierHint.Reason;
+                    }
+                }
+
+                orderNow.Add(new OrderSuggestionLine(
+                    item.Label,
+                    item.Sku,
+                    item.UnitsSold,
+                    stock,
+                    suggested,
+                    reason,
+                    item.Barcode,
+                    suggestedSupplier,
+                    suggestedUnitCost,
+                    supplierReason));
             }
             else
             {

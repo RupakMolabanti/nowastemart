@@ -30,6 +30,7 @@ public interface IApplicationDbContext
     DbSet<PosApiCredential> PosApiCredentials { get; }
     DbSet<WooCommerceStoreConnection> WooCommerceStoreConnections { get; }
     DbSet<OwnerTask> OwnerTasks { get; }
+    DbSet<StockReceipt> StockReceipts { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

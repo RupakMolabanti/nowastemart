@@ -20,6 +20,7 @@ public sealed class ReceiveStockBatchRequestValidator : AbstractValidator<Receiv
             line.RuleFor(l => l.TaxType).IsInEnum();
             line.RuleFor(l => l.QuantityToAdd).GreaterThan(0);
             line.RuleFor(l => l.ExpiryDate).GreaterThan(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)));
+            line.RuleFor(l => l.SupplierName).MaximumLength(200);
         });
     }
 }

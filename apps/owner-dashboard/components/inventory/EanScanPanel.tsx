@@ -88,6 +88,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [currentStock, setCurrentStock] = useState(0);
   const [qtyToAdd, setQtyToAdd] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
+  const [supplierName, setSupplierName] = useState("");
   const [catalogProductId, setCatalogProductId] = useState<string | null>(null);
   const [similarPrompt, setSimilarPrompt] = useState<SimilarPrompt | null>(null);
   const [similarBypassed, setSimilarBypassed] = useState(false);
@@ -116,6 +117,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setCurrentStock(0);
     setQtyToAdd("");
     setExpiryDate("");
+    setSupplierName("");
     setError("");
     setHint("");
     setCatalogProductId(null);
@@ -328,6 +330,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       quantityToAdd: addQty,
       expiryDate,
       catalogProductId,
+      supplierName: supplierName.trim(),
     };
 
     setSheetLines((prev) => [...prev, line]);
@@ -366,6 +369,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             expiryDate: line.expiryDate,
             productId: line.catalogProductId,
             createIfMissing: line.mode === "new" || line.mode === "manual",
+            supplierName: line.supplierName || null,
           })),
         }),
       });
@@ -517,6 +521,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
             <input
               className="input"
+              placeholder="Supplier (optional — for reorder suggestions, not exported to POS)"
+              value={supplierName}
+              onChange={(e) => setSupplierName(e.target.value)}
+            />
+
+            <input
+              className="input"
               type="date"
               value={expiryDate}
               onChange={(e) => setExpiryDate(e.target.value)}
@@ -544,6 +555,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   <th>SKU</th>
                   <th>Qty</th>
                   <th>Cost ea.</th>
+                  <th>Supplier</th>
                   <th>Total cost</th>
                   <th>Sell</th>
                   <th>Tax</th>
@@ -559,6 +571,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                     <td>{line.sku || "—"}</td>
                     <td>{line.quantityToAdd}</td>
                     <td>{formatAud(line.unitCostPrice)}</td>
+                    <td>{line.supplierName || "—"}</td>
                     <td>{formatAud(sheetLineTotalCost(line))}</td>
                     <td>{formatAud(line.unitPrice)}</td>
                     <td>{line.taxType === "Gst" ? "GST" : line.taxType === "GstFree" ? "GST-free" : "N/A"}</td>

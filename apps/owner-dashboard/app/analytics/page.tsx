@@ -55,6 +55,12 @@ type OrderSuggestionLine = {
   SuggestedOrderQty?: number;
   reason?: string;
   Reason?: string;
+  suggestedSupplier?: string;
+  SuggestedSupplier?: string;
+  suggestedUnitCost?: number;
+  SuggestedUnitCost?: number;
+  supplierReason?: string;
+  SupplierReason?: string;
 };
 
 type OrderSuggestions = {
@@ -140,12 +146,16 @@ function SuggestionTable({
               <th>Sold</th>
               <th>Stock</th>
               {showOrderQty ? <th>Order</th> : null}
+              <th>Supplier</th>
               <th>Why</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row, i) => {
               const stock = row.stockOnHand ?? row.StockOnHand;
+              const supplier = row.suggestedSupplier ?? row.SuggestedSupplier;
+              const supplierCost = row.suggestedUnitCost ?? row.SuggestedUnitCost;
+              const supplierNote = row.supplierReason ?? row.SupplierReason;
               return (
                 <tr key={`${row.barcode ?? row.Barcode ?? row.sku ?? row.Sku ?? i}-${i}`}>
                   <td>{row.productLabel ?? row.ProductLabel ?? "—"}</td>
@@ -153,6 +163,17 @@ function SuggestionTable({
                   <td>{num(row.unitsSoldInPeriod ?? row.UnitsSoldInPeriod).toLocaleString()}</td>
                   <td>{stock == null ? "—" : stock.toLocaleString()}</td>
                   {showOrderQty ? <td><strong>{num(row.suggestedOrderQty ?? row.SuggestedOrderQty).toLocaleString()}</strong></td> : null}
+                  <td style={{ fontSize: 12 }}>
+                    {supplier ? (
+                      <>
+                        <strong>{supplier}</strong>
+                        {supplierCost != null ? ` · ${formatAud(supplierCost)} avg` : ""}
+                        {supplierNote ? <div className="muted">{supplierNote}</div> : null}
+                      </>
+                    ) : (
+                      <span className="muted">Add supplier when restocking to compare prices.</span>
+                    )}
+                  </td>
                   <td className="muted" style={{ fontSize: 12 }}>{row.reason ?? row.Reason ?? ""}</td>
                 </tr>
               );
@@ -562,7 +583,7 @@ function AnalyticsPageContent() {
                 <div className="card full">
                   <p className="muted" style={{ margin: 0 }}>
                     <strong>Reorder suggestions</strong> — {suggestionSummary}
-                    {" "}Order qty = units sold in the period minus current stock (replenish for the next {periodDays || "selected"} days).
+                    {" "}Order qty = units sold in the period minus current stock. Supplier picks use restock history (optional supplier field — not sent to POS).
                   </p>
                 </div>
                 <SuggestionTable
