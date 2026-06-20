@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
 using Supermarket.Application.Customer.Interfaces;
@@ -58,14 +59,39 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
     {
         var skip = Math.Max(0, (Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100));
         var take = Math.Clamp(pageSize, 1, 100);
+        var trimmed = (query ?? string.Empty).Trim();
 
-        var productIds = _db.Products.AsNoTracking().Where(p => p.IsActive).WhereMatchesSearch(query).Select(p => p.Id);
-
-        var offers = _db.Inventory
+        IQueryable<Domain.Entities.InventoryItem> offersQuery = _db.Inventory
             .AsNoTracking()
             .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => !i.NeedsOwnerExpiry && i.Quantity > i.ReservedQuantity && (i.DiscountPercent > 0 || i.IsDamaged))
-            .Where(i => productIds.Contains(i.ProductId))
+            .Where(i => !i.NeedsOwnerExpiry && i.Quantity > i.ReservedQuantity && (i.DiscountPercent > 0 || i.IsDamaged));
+
+        var barcodeDigits = BarcodeNormalizer.DigitsOnly(trimmed);
+        if (barcodeDigits.Length >= 8)
+        {
+            var keys = BarcodeNormalizer.MatchKeys(trimmed).ToHashSet(StringComparer.Ordinal);
+            var matches = await _db.Products.AsNoTracking()
+                .Where(p => p.IsActive && p.Barcode != null)
+                .Select(p => new { p.Id, p.Barcode })
+                .ToListAsync(cancellationToken);
+
+            var matchedIds = matches
+                .Where(p => keys.Contains(p.Barcode!.Trim()) || keys.Contains(BarcodeNormalizer.DigitsOnly(p.Barcode)))
+                .Select(p => p.Id)
+                .ToList();
+
+            if (matchedIds.Count == 0)
+                return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
+
+            offersQuery = offersQuery.Where(i => matchedIds.Contains(i.ProductId));
+        }
+        else
+        {
+            var productIds = _db.Products.AsNoTracking().Where(p => p.IsActive).WhereMatchesSearch(trimmed).Select(p => p.Id);
+            offersQuery = offersQuery.Where(i => productIds.Contains(i.ProductId));
+        }
+
+        var offers = offersQuery
             .OrderByDescending(i => i.IsDamaged)
             .ThenByDescending(i => i.DiscountPercent)
             .ThenBy(i => i.ExpiryDate)

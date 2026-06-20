@@ -271,7 +271,7 @@ export function PromoPosterBuilder({
                     <span>
                       <strong>{p.name ?? p.Name}</strong>
                       <span className="muted promo-product-meta">
-                        {p.sku ?? p.Sku ?? "—"} · {formatAud(p.unitPrice ?? p.UnitPrice ?? 0)}
+                        {p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "—"} · {formatAud(p.unitPrice ?? p.UnitPrice ?? 0)}
                       </span>
                     </span>
                   </button>

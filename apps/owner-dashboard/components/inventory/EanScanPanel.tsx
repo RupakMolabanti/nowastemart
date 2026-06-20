@@ -59,6 +59,15 @@ function productIdOf(p: ProductFields) {
   return p.productId ?? p.ProductId ?? "";
 }
 
+function defaultSkuFromBarcode(code: string) {
+  const digits = code.replace(/\D/g, "");
+  return digits.length >= 8 ? digits : "";
+}
+
+function displayProductCode(p: ProductFields) {
+  return p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "—";
+}
+
 export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [ean, setEan] = useState("");
@@ -131,7 +140,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setBarcode(scannedBarcode);
     setCatalogProductId(productIdOf(product) || null);
     setName(product.name ?? product.Name ?? "");
-    setSku(product.sku ?? product.Sku ?? "");
+    setSku(product.sku ?? product.Sku ?? defaultSkuFromBarcode(scannedBarcode));
     setPrice(String(product.unitPrice ?? product.UnitPrice ?? ""));
     setCurrentStock(product.stockOnHand ?? product.StockOnHand ?? 0);
     setQtyToAdd("");
@@ -152,7 +161,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setBarcode(scannedBarcode);
     setCatalogProductId(null);
     setName(productName);
-    setSku("");
+    setSku(defaultSkuFromBarcode(scannedBarcode));
     setCategory(productCategory);
     setPrice("");
     setCostPrice("");
@@ -168,7 +177,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setBarcode(scannedBarcode);
     setCatalogProductId(null);
     setName("");
-    setSku("");
+    setSku(defaultSkuFromBarcode(scannedBarcode));
     setCategory("");
     setPrice("");
     setCostPrice("");
@@ -311,7 +320,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       mode,
       barcode: barcode.trim(),
       name: name.trim(),
-      sku: sku.trim(),
+      sku: sku.trim() || defaultSkuFromBarcode(barcode),
       category: category.trim(),
       unitPrice,
       unitCostPrice,
@@ -454,7 +463,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
             <input className="input" placeholder="EAN" value={barcode} readOnly />
             <input className="input" placeholder="Product name" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input" placeholder="SKU" value={sku} onChange={(e) => setSku(e.target.value)} />
+            <input className="input" placeholder="Internal code (optional — defaults to EAN)" value={sku} onChange={(e) => setSku(e.target.value)} />
             <input
               className="input"
               placeholder="Shelf price (AUD)"
@@ -615,7 +624,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             {similarPrompt.similar.map((p) => {
               const id = productIdOf(p);
               const label = p.name ?? p.Name ?? id;
-              const itemSku = p.sku ?? p.Sku ?? "—";
+              const itemCode = displayProductCode(p);
               const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
               const selected = similarPrompt.selectedId === id;
               return (
@@ -626,7 +635,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   onClick={() => setSimilarPrompt({ ...similarPrompt, selectedId: id })}
                 >
                   <strong>{label}</strong>
-                  <span className="muted"> · SKU {itemSku} · {stock} on hand</span>
+                  <span className="muted"> · EAN {itemCode} · {stock} on hand</span>
                 </button>
               );
             })}

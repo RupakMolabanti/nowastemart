@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Analytics.Interfaces;
 using Supermarket.Application.Analytics.Models;
+using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Domain.Entities;
 
@@ -31,7 +32,7 @@ public sealed class AnalyticsService : IAnalyticsService
             .Where(s => s.StoreId == storeId && s.SoldAtUtc >= rangeFrom && s.SoldAtUtc <= rangeTo)
             .ToListAsync(cancellationToken);
 
-        var catalogLookup = await BuildCatalogSkuLookupAsync(storeId, cancellationToken);
+        var catalogLookup = await BuildCatalogProductLookupAsync(storeId, cancellationToken);
 
         var totalUnits = sales.Sum(s => s.Quantity);
         var totalRevenue = sales.Sum(s => s.Quantity * s.UnitPrice);
@@ -91,7 +92,7 @@ public sealed class AnalyticsService : IAnalyticsService
             .Where(s => s.StoreId == storeId && s.SoldAtUtc >= rangeFrom && s.SoldAtUtc <= rangeTo)
             .ToListAsync(cancellationToken);
 
-        var catalogLookup = await BuildCatalogSkuLookupAsync(storeId, cancellationToken);
+        var catalogLookup = await BuildCatalogProductLookupAsync(storeId, cancellationToken);
 
         var stockByProductId = await _db.Inventory
             .AsNoTracking()
@@ -107,9 +108,11 @@ public sealed class AnalyticsService : IAnalyticsService
             {
                 var first = g.First();
                 var productId = first.ProductId;
-                var sku = first.Product?.Sku ?? first.Sku;
+                var product = first.Product ?? catalogLookup.Resolve(first);
+                var sku = product?.Sku ?? first.Sku;
+                var barcode = product?.Barcode;
                 var label = SaleProductLabel(first, catalogLookup);
-                return new SaleAggregate(productId, sku, label, g.Sum(x => x.Quantity));
+                return new SaleAggregate(productId, sku, barcode, label, g.Sum(x => x.Quantity));
             })
             .ToList();
 
@@ -136,7 +139,7 @@ public sealed class AnalyticsService : IAnalyticsService
                     ? $"Sold {item.UnitsSold} in {periodDays} days; {stock.Value} on hand — order {suggested} to cover the next {periodDays} days."
                     : $"Sold {item.UnitsSold} in {periodDays} days — order {suggested} for the next {periodDays} days (stock not synced).";
 
-                orderNow.Add(new OrderSuggestionLine(item.Label, item.Sku, item.UnitsSold, stock, suggested, reason));
+                orderNow.Add(new OrderSuggestionLine(item.Label, item.Sku, item.UnitsSold, stock, suggested, reason, item.Barcode));
             }
             else
             {
@@ -146,7 +149,8 @@ public sealed class AnalyticsService : IAnalyticsService
                     item.UnitsSold,
                     stock,
                     0,
-                    $"Sold {item.UnitsSold} in {periodDays} days but {stock ?? 0} on hand already covers demand."));
+                    $"Sold {item.UnitsSold} in {periodDays} days but {stock ?? 0} on hand already covers demand.",
+                    item.Barcode));
             }
         }
 
@@ -174,7 +178,8 @@ public sealed class AnalyticsService : IAnalyticsService
                     0,
                     qty,
                     0,
-                    $"No sales in the last {periodDays} days; {qty} still on hand — skip ordering for now."));
+                    $"No sales in the last {periodDays} days; {qty} still on hand — skip ordering for now.",
+                    product.Barcode));
             }
         }
 
@@ -281,42 +286,32 @@ public sealed class AnalyticsService : IAnalyticsService
     }
 
     private static string SaleAggregateKey(SaleEvent sale) =>
-        sale.ProductId?.ToString("N") ?? $"sku:{sale.Sku?.Trim().ToUpperInvariant() ?? "unknown"}";
+        sale.ProductId?.ToString("N")
+        ?? (BarcodeNormalizer.DigitsOnly(sale.Sku).Length >= 8
+            ? $"barcode:{BarcodeNormalizer.DigitsOnly(sale.Sku)}"
+            : $"sku:{sale.Sku?.Trim().ToUpperInvariant() ?? "unknown"}");
 
-    private sealed record SaleAggregate(Guid? ProductId, string? Sku, string Label, int UnitsSold);
+    private sealed record SaleAggregate(Guid? ProductId, string? Sku, string? Barcode, string Label, int UnitsSold);
 
-    private async Task<CatalogSkuLookup> BuildCatalogSkuLookupAsync(Guid storeId, CancellationToken cancellationToken)
+    private async Task<CatalogProductLookup> BuildCatalogProductLookupAsync(Guid storeId, CancellationToken cancellationToken)
     {
         var products = await _db.Products
             .AsNoTracking()
-            .Where(p => p.StoreId == storeId && p.Sku != null)
+            .Where(p => p.StoreId == storeId && (p.Barcode != null || p.Sku != null))
             .ToListAsync(cancellationToken);
 
-        return new CatalogSkuLookup(products);
+        return new CatalogProductLookup(products);
     }
 
-    private sealed class CatalogSkuLookup
+    private sealed class CatalogProductLookup
     {
-        private readonly Dictionary<string, Product> _byExact;
+        private readonly Dictionary<string, Product> _byBarcode;
+        private readonly Dictionary<string, Product> _bySku;
         private readonly Dictionary<string, Product> _byNormalized;
 
-        public CatalogSkuLookup(IReadOnlyList<Product> products)
+        public CatalogProductLookup(IReadOnlyList<Product> products)
         {
-            _byExact = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
-            _byNormalized = new Dictionary<string, Product>(StringComparer.Ordinal);
-
-            foreach (var product in products)
-            {
-                var sku = product.Sku!.Trim();
-                if (sku.Length == 0)
-                    continue;
-
-                _byExact.TryAdd(sku, product);
-
-                var normalized = NormalizeNumericSkuKey(sku);
-                if (normalized is not null)
-                    _byNormalized.TryAdd(normalized, product);
-            }
+            (_byBarcode, _bySku, _byNormalized) = ProductCodeResolver.BuildLookups(products);
         }
 
         public Product? Resolve(SaleEvent sale)
@@ -327,34 +322,29 @@ public sealed class AnalyticsService : IAnalyticsService
             if (string.IsNullOrWhiteSpace(sale.Sku))
                 return null;
 
-            var sku = sale.Sku.Trim();
-            if (_byExact.TryGetValue(sku, out var exact))
-                return exact;
-
-            var normalized = NormalizeNumericSkuKey(sku);
-            if (normalized is not null && _byNormalized.TryGetValue(normalized, out var match))
-                return match;
-
-            return null;
+            return ProductCodeResolver.TryResolveFromLookups(sale.Sku, _byBarcode, _bySku, _byNormalized, out var product)
+                ? product
+                : null;
         }
     }
 
-    private static string? NormalizeNumericSkuKey(string sku)
+    private static string SaleProductLabel(SaleEvent sale, CatalogProductLookup catalog)
     {
-        var trimmed = sku.Trim();
-        if (trimmed.Length == 0 || !trimmed.All(char.IsDigit))
-            return null;
+        var product = catalog.Resolve(sale);
+        if (product is not null)
+            return product.Name;
 
-        var withoutLeadingZeros = trimmed.TrimStart('0');
-        return withoutLeadingZeros.Length == 0 ? "0" : withoutLeadingZeros;
+        if (!string.IsNullOrWhiteSpace(sale.ProductName))
+            return sale.ProductName.Trim();
+
+        var code = sale.Sku?.Trim();
+        if (string.IsNullOrWhiteSpace(code))
+            return "Unknown";
+
+        return BarcodeNormalizer.DigitsOnly(code).Length >= 8 ? $"EAN {code}" : $"SKU {code}";
     }
 
-    private static string SaleProductLabel(SaleEvent sale, CatalogSkuLookup catalog) =>
-        catalog.Resolve(sale)?.Name
-        ?? (!string.IsNullOrWhiteSpace(sale.ProductName) ? sale.ProductName.Trim()
-        : string.IsNullOrWhiteSpace(sale.Sku) ? "Unknown" : $"SKU {sale.Sku}");
-
-    private static string SaleCategoryLabel(SaleEvent sale, CatalogSkuLookup catalog)
+    private static string SaleCategoryLabel(SaleEvent sale, CatalogProductLookup catalog)
     {
         var product = catalog.Resolve(sale);
         if (product is not null && !string.IsNullOrWhiteSpace(product.Category))

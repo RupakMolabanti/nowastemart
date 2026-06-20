@@ -1,6 +1,5 @@
 using Supermarket.Application.Common;
-using Supermarket.Application.Inventory.Interfaces;
-using Supermarket.Application.Inventory.Models;
+using Supermarket.Application.Inventory.Interfaces;using Supermarket.Application.Inventory.Models;
 
 namespace Supermarket.Infrastructure.Barcode;
 
@@ -53,10 +52,11 @@ public sealed class BarcodeScanService : IBarcodeScanService
             var byName = await _catalog.FindProductByNameAsync(storeId, external.Name, cancellationToken);
             if (byName is not null)
             {
-                var skuHint = string.IsNullOrWhiteSpace(byName.Sku)
+                var catalogCode = !string.IsNullOrWhiteSpace(byName.Barcode) ? byName.Barcode.Trim()
+                    : !string.IsNullOrWhiteSpace(byName.Sku) ? byName.Sku.Trim() : "";
+                var skuHint = string.IsNullOrWhiteSpace(catalogCode)
                     ? "Matched by name in your catalog."
-                    : $"Matched by name in your catalog — SKU {byName.Sku} filled in.";
-
+                    : $"Matched by name in your catalog — EAN {catalogCode}.";
                 return new BarcodeScanResult(
                     "catalog_by_name",
                     digits,

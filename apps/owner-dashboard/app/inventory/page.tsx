@@ -11,6 +11,8 @@ type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: stri
 type PendingItem = {
   inventoryItemId?: string;
   InventoryItemId?: string;
+  barcode?: string;
+  Barcode?: string;
   sku?: string;
   Sku?: string;
   productName?: string;
@@ -54,6 +56,13 @@ export default function InventoryPage() {
   useEffect(() => {
     refreshPending();
   }, [token, storeId, result]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || window.location.hash !== "#pending-expiry") return;
+    window.requestAnimationFrame(() => {
+      document.getElementById("pending-expiry")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, [pending]);
 
   async function overrideDiscount() {
     setLoading(true);
@@ -118,7 +127,7 @@ export default function InventoryPage() {
           onImported={(message) => setResult(message)}
         />
 
-        <div className="card wide">
+        <div className="card wide" id="pending-expiry">
           <h3 style={{ marginTop: 0 }}>Pending expiry ({pending.length})</h3>
           <p className="muted">Products still waiting for an expiry date after sync.</p>
           {pending.length === 0 ? (
@@ -126,12 +135,12 @@ export default function InventoryPage() {
           ) : (
             <div style={{ display: "grid", gap: 8, maxHeight: 280, overflow: "auto" }}>
               {pending.map((p) => {
-                const itemSku = p.sku ?? p.Sku ?? "";
-                const name = p.productName ?? p.ProductName ?? itemSku;
+                const itemCode = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "";
+                const name = p.productName ?? p.ProductName ?? itemCode;
                 const qty = p.quantity ?? p.Quantity ?? 0;
                 return (
-                  <div key={p.inventoryItemId ?? p.InventoryItemId ?? itemSku} className="input" style={{ textAlign: "left" }}>
-                    <strong>{itemSku}</strong> — {name} (qty {qty})
+                  <div key={p.inventoryItemId ?? p.InventoryItemId ?? itemCode} className="input" style={{ textAlign: "left" }}>
+                    <strong>{itemCode ? `EAN ${itemCode}` : name}</strong> — {name} (qty {qty})
                   </div>
                 );
               })}

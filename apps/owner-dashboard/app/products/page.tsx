@@ -12,6 +12,8 @@ type ProductRow = {
   ProductId?: string;
   sku?: string;
   Sku?: string;
+  barcode?: string;
+  Barcode?: string;
   name?: string;
   Name?: string;
   category?: string;
@@ -150,7 +152,7 @@ export default function ProductsPage() {
           <form onSubmit={onSearchSubmit} style={{ display: "flex", gap: 8, flex: 1, minWidth: 240 }}>
             <input
               className="input"
-              placeholder="Search SKU, name, or category"
+              placeholder="Search EAN, name, or category"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -176,8 +178,8 @@ export default function ProductsPage() {
         <div className="product-grid">
           {products.map((p) => {
             const id = p.productId ?? p.ProductId ?? "";
-            const sku = p.sku ?? p.Sku ?? "—";
-            const name = p.name ?? p.Name ?? sku;
+            const code = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "—";
+            const name = p.name ?? p.Name ?? code;
             const category = p.category ?? p.Category ?? "";
             const price = p.unitPrice ?? p.UnitPrice ?? 0;
             const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
@@ -202,7 +204,7 @@ export default function ProductsPage() {
                   {needsExpiry ? <span className="product-badge warn">Set expiry</span> : null}
                 </div>
                 <div className="product-body">
-                  <div className="product-sku">{sku}</div>
+                  <div className="product-sku">EAN {code}</div>
                   <h3 className="product-name">{name}</h3>
                   <div className="product-meta">{category}</div>
                   <div className="product-row">

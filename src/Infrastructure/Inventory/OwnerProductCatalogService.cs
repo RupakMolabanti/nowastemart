@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
+using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
@@ -223,8 +224,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             await EnsureBarcodeNotUsedByOtherAsync(request.StoreId, barcode, linked.Id, cancellationToken);
 
             linked.Barcode = barcode;
-            if (!string.IsNullOrWhiteSpace(sku))
-                linked.Sku = sku;
+            ProductCodeResolver.EnsureSku(linked, sku);
             linked.UnitPrice = request.UnitPrice;
             if (!string.IsNullOrWhiteSpace(category))
                 linked.Category = category;
@@ -252,6 +252,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 await EnsureBarcodeNotUsedByOtherAsync(request.StoreId, barcode, bySku.Id, cancellationToken);
                 bySku.Barcode = barcode;
                 bySku.UnitPrice = request.UnitPrice;
+                ProductCodeResolver.EnsureSku(bySku, sku);
 
                 await AddOrIncrementInventoryAsync(
                     bySku,
@@ -277,6 +278,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             UnitPrice = request.UnitPrice,
             IsActive = true
         };
+        ProductCodeResolver.EnsureSku(product, sku);
 
         _db.Products.Add(product);
 
@@ -477,6 +479,8 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                     linked = true;
                 }
 
+                ProductCodeResolver.EnsureSku(matchedByName);
+
                 byBarcode[barcode] = matchedByName;
                 byNormalizedName.Remove(nameKey);
 
@@ -497,6 +501,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 UnitPrice = row.UnitPrice,
                 IsActive = true
             };
+            ProductCodeResolver.EnsureSku(createdProduct);
 
             _db.Products.Add(createdProduct);
             byBarcode[barcode] = createdProduct;
@@ -652,7 +657,8 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         {
             return query.Where(p =>
                 p.Name.ToLower().Contains(term) ||
-                (p.Sku != null && p.Sku.ToLower().Contains(term)));
+                (p.Sku != null && p.Sku.ToLower().Contains(term)) ||
+                (p.Barcode != null && p.Barcode.ToLower().Contains(term)));
         }
 
         return query.Where(p =>

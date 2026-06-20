@@ -50,6 +50,7 @@ public sealed class ReceiveStockByBarcodeTests
             scope,
             new FakeCurrentUser(owner.Id, UserRole.Owner),
             new SetExpiryBySkuRequestValidator(),
+            new SetExpiryByBarcodeRequestValidator(),
             new ReceiveStockByBarcodeRequestValidator(),
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),

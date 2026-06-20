@@ -9,9 +9,10 @@ public sealed class Product : AuditableEntity
     public required string Name { get; set; }
     public string? Description { get; set; }
     public required string Category { get; set; }
-    public string? Sku { get; set; }
-    /// <summary>EAN/UPC from label or WooCommerce — used for USB scanner lookup.</summary>
+    /// <summary>EAN/UPC — primary product identifier for scanning and catalog lookup.</summary>
     public string? Barcode { get; set; }
+    /// <summary>Optional internal code; auto-filled from barcode when absent. Used for legacy POS/WooCommerce.</summary>
+    public string? Sku { get; set; }
     public decimal UnitPrice { get; set; }
     public string? ImageUrl { get; set; }
     public bool IsActive { get; set; } = true;

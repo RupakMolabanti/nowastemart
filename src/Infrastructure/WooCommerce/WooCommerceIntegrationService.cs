@@ -153,6 +153,12 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                 {
                     totalFetched += batch.Count;
 
+                    var barcodes = batch
+                        .Select(w => BarcodeNormalizer.DigitsOnly(ParseBarcode(w.MetaData)))
+                        .Where(b => b.Length >= 8)
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList();
+
                     var skus = batch
                         .Select(w => w.Sku?.Trim())
                         .Where(s => !string.IsNullOrWhiteSpace(s))
@@ -160,11 +166,15 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .ToList();
 
-                    var productsBySku = await _db.Products
-                        .Where(p => p.StoreId == storeId && p.Sku != null && skus.Contains(p.Sku))
-                        .ToDictionaryAsync(p => p.Sku!, StringComparer.OrdinalIgnoreCase, cancellationToken);
+                    var candidates = await _db.Products
+                        .Where(p => p.StoreId == storeId
+                            && ((p.Barcode != null && barcodes.Contains(p.Barcode))
+                                || (p.Sku != null && skus.Contains(p.Sku))))
+                        .ToListAsync(cancellationToken);
 
-                    var productIds = productsBySku.Values.Select(p => p.Id).ToList();
+                    var (productsByBarcode, productsBySku, productsByNormalized) = ProductCodeResolver.BuildLookups(candidates);
+
+                    var productIds = candidates.Select(p => p.Id).ToList();
                     const string syncLot = "WC-SYNC";
                     var inventoryByProductId = productIds.Count == 0
                         ? new Dictionary<Guid, InventoryItem>()
@@ -177,7 +187,9 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                         try
                         {
                             var sku = wc.Sku?.Trim();
-                            if (string.IsNullOrWhiteSpace(sku))
+                            var barcode = ParseBarcode(wc.MetaData);
+                            var barcodeDigits = BarcodeNormalizer.DigitsOnly(barcode);
+                            if (string.IsNullOrWhiteSpace(sku) && barcodeDigits.Length < 8)
                             {
                                 skipped++;
                                 continue;
@@ -188,7 +200,10 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                                 connection.ExpiryMetaKey,
                                 wc,
                                 sku,
+                                barcodeDigits.Length >= 8 ? barcodeDigits : null,
+                                productsByBarcode,
                                 productsBySku,
+                                productsByNormalized,
                                 inventoryByProductId,
                                 syncRunId,
                                 syncTimeUtc);
@@ -467,17 +482,27 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
 
                     var skus = batch
                         .SelectMany(o => o.LineItems ?? [])
-                        .Select(li => li.Sku?.Trim())
+                        .Select(li => ProductCodeResolver.ResolveImportCode(null, li.Sku))
                         .Where(s => !string.IsNullOrWhiteSpace(s))
                         .Select(s => s!)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .ToList();
 
-                    var productsBySku = skus.Count == 0
-                        ? new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase)
+                    var barcodeCodes = skus
+                        .Select(BarcodeNormalizer.DigitsOnly)
+                        .Where(b => b.Length >= 8)
+                        .Distinct(StringComparer.Ordinal)
+                        .ToList();
+
+                    var orderCandidates = skus.Count == 0
+                        ? new List<Product>()
                         : await _db.Products
-                            .Where(p => p.StoreId == storeId && p.Sku != null && skus.Contains(p.Sku))
-                            .ToDictionaryAsync(p => p.Sku!, StringComparer.OrdinalIgnoreCase, cancellationToken);
+                            .Where(p => p.StoreId == storeId
+                                && ((p.Sku != null && skus.Contains(p.Sku))
+                                    || (p.Barcode != null && barcodeCodes.Contains(p.Barcode))))
+                            .ToListAsync(cancellationToken);
+
+                    var (productsByBarcode, productsBySku, productsByNormalized) = ProductCodeResolver.BuildLookups(orderCandidates);
 
                     foreach (var order in batch)
                     {
@@ -496,18 +521,18 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                                     continue;
                                 }
 
-                                var sku = line.Sku?.Trim();
-                                if (string.IsNullOrWhiteSpace(sku))
+                                var importCode = ProductCodeResolver.ResolveImportCode(null, line.Sku);
+                                if (string.IsNullOrWhiteSpace(importCode))
                                 {
                                     skippedLineItems++;
-                                    errors.Add($"Order {order.Id} line {line.Id}: missing SKU");
+                                    errors.Add($"Order {order.Id} line {line.Id}: missing SKU/barcode");
                                     continue;
                                 }
 
-                                if (!productsBySku.TryGetValue(sku, out var product))
+                                if (!ProductCodeResolver.TryResolveFromLookups(importCode, productsByBarcode, productsBySku, productsByNormalized, out var product))
                                 {
                                     skippedLineItems++;
-                                    errors.Add($"Order {order.Id} SKU {sku}: product not in catalog — sync products first");
+                                    errors.Add($"Order {order.Id} code {importCode}: product not in catalog — sync products first");
                                     continue;
                                 }
 
@@ -583,17 +608,21 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         Guid storeId,
         string expiryMetaKey,
         WooCommerceProduct wc,
-        string sku,
+        string? sku,
+        string? barcodeDigits,
+        Dictionary<string, Product> productsByBarcode,
         Dictionary<string, Product> productsBySku,
+        Dictionary<string, Product> productsByNormalized,
         Dictionary<Guid, InventoryItem> inventoryByProductId,
         Guid syncRunId,
         DateTime syncTimeUtc)
     {
-        var name = string.IsNullOrWhiteSpace(wc.Name) ? sku : wc.Name.Trim();
+        var displaySku = sku ?? barcodeDigits ?? "unknown";
+        var name = string.IsNullOrWhiteSpace(wc.Name) ? displaySku : wc.Name.Trim();
         var category = wc.Categories?.FirstOrDefault()?.Name?.Trim() ?? "General";
         var unitPrice = ParsePrice(wc.Price);
         var imageUrl = wc.Images?.FirstOrDefault()?.Src;
-        var barcode = ParseBarcode(wc.MetaData);
+        var barcode = barcodeDigits ?? BarcodeNormalizer.DigitsOnly(ParseBarcode(wc.MetaData));
         var stockQty = ResolveStockQuantity(wc);
         var parsedExpiry = ParseExpiry(wc.MetaData, expiryMetaKey)
             ?? ParseExpiryFromAttributes(wc.Attributes, expiryMetaKey);
@@ -601,31 +630,47 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         var expiryDate = parsedExpiry
             ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(_options.DefaultExpiryDays));
 
+        Product? product = null;
+        if (barcode.Length >= 8)
+            ProductCodeResolver.TryResolveFromLookups(barcode, productsByBarcode, productsBySku, productsByNormalized, out product);
+        if (product is null && !string.IsNullOrWhiteSpace(sku) && productsBySku.TryGetValue(sku, out var bySku))
+            product = bySku;
+
         var createdProduct = false;
-        if (!productsBySku.TryGetValue(sku, out var product))
+        if (product is null)
         {
             createdProduct = true;
             product = new Product
             {
                 StoreId = storeId,
                 Sku = sku,
-                Barcode = barcode,
+                Barcode = barcode.Length >= 8 ? barcode : null,
                 Name = name,
                 Category = category,
                 UnitPrice = unitPrice,
                 ImageUrl = imageUrl,
                 IsActive = true
             };
+            ProductCodeResolver.EnsureSku(product, sku);
             _db.Products.Add(product);
-            productsBySku[sku] = product;
+
+            if (!string.IsNullOrWhiteSpace(product.Barcode))
+            {
+                foreach (var key in BarcodeNormalizer.MatchKeys(product.Barcode))
+                    productsByBarcode.TryAdd(key, product);
+            }
+
+            if (!string.IsNullOrWhiteSpace(product.Sku))
+                productsBySku[product.Sku] = product;
         }
         else
         {
             product.Name = name;
             product.Category = category;
             product.UnitPrice = unitPrice;
-            if (!string.IsNullOrWhiteSpace(barcode))
+            if (barcode.Length >= 8)
                 product.Barcode = barcode;
+            ProductCodeResolver.EnsureSku(product, sku);
             if (!string.IsNullOrWhiteSpace(imageUrl))
                 product.ImageUrl = imageUrl;
             product.IsActive = true;

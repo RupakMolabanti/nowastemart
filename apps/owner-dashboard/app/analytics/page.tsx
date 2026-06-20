@@ -1,7 +1,8 @@
 ﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import { BarChart } from "../../components/BarChart";
@@ -44,6 +45,8 @@ type OrderSuggestionLine = {
   ProductLabel?: string;
   sku?: string;
   Sku?: string;
+  barcode?: string;
+  Barcode?: string;
   unitsSoldInPeriod?: number;
   UnitsSoldInPeriod?: number;
   stockOnHand?: number | null;
@@ -133,7 +136,7 @@ function SuggestionTable({
           <thead>
             <tr>
               <th>Product</th>
-              <th>SKU</th>
+              <th>EAN</th>
               <th>Sold</th>
               <th>Stock</th>
               {showOrderQty ? <th>Order</th> : null}
@@ -144,9 +147,9 @@ function SuggestionTable({
             {rows.map((row, i) => {
               const stock = row.stockOnHand ?? row.StockOnHand;
               return (
-                <tr key={`${row.sku ?? row.Sku ?? i}-${i}`}>
+                <tr key={`${row.barcode ?? row.Barcode ?? row.sku ?? row.Sku ?? i}-${i}`}>
                   <td>{row.productLabel ?? row.ProductLabel ?? "—"}</td>
-                  <td>{row.sku ?? row.Sku ?? "—"}</td>
+                  <td>{row.barcode ?? row.Barcode ?? row.sku ?? row.Sku ?? "—"}</td>
                   <td>{num(row.unitsSoldInPeriod ?? row.UnitsSoldInPeriod).toLocaleString()}</td>
                   <td>{stock == null ? "—" : stock.toLocaleString()}</td>
                   {showOrderQty ? <td><strong>{num(row.suggestedOrderQty ?? row.SuggestedOrderQty).toLocaleString()}</strong></td> : null}
@@ -162,6 +165,25 @@ function SuggestionTable({
 }
 
 export default function AnalyticsPage() {
+  return (
+    <Suspense
+      fallback={
+        <section>
+          <h1 className="page-title">Trends & Insights</h1>
+          <p className="muted">Loading…</p>
+        </section>
+      }
+    >
+      <AnalyticsPageContent />
+    </Suspense>
+  );
+}
+
+function AnalyticsPageContent() {
+  const searchParams = useSearchParams();
+  const focus = searchParams.get("focus");
+  const autoLoaded = useRef(false);
+
   const [token, setToken] = useState<string | null>(null);
   const [storeId, setStoreId] = useState("");
   const [stores, setStores] = useState<AnyStore[]>([]);
@@ -181,17 +203,31 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     setToken(getAccessToken());
-    const { from, to } = setRangeDays(90);
+    const days = focus === "order-suggestions" ? 30 : 90;
+    const { from, to } = setRangeDays(days);
     setToDate(to);
     setFromDate(from);
     setUploadToDate(to);
     setUploadFromDate(from);
-  }, []);
+  }, [focus]);
 
   useEffect(() => {
     if (!token) return;
     void loadStores();
   }, [token]);
+
+  useEffect(() => {
+    if (!token || !storeId || autoLoaded.current) return;
+    if (focus !== "order-suggestions" && focus !== "catalog-expiring") return;
+
+    autoLoaded.current = true;
+    void (async () => {
+      await load();
+      window.requestAnimationFrame(() => {
+        document.getElementById(focus)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    })();
+  }, [token, storeId, focus]);
 
   function applyRangePreset(days: number) {
     const { from, to } = setRangeDays(days);
@@ -277,7 +313,7 @@ export default function AnalyticsPage() {
       setUploadStatus(
         `Imported ${imported} sales (${uploadFromDate} to ${uploadToDate}).` +
           (skipped ? ` ${skipped} rows outside range skipped.` : "") +
-          (skippedSku ? ` ${skippedSku} imported by SKU only (not in catalog yet).` : "") +
+          (skippedSku ? ` ${skippedSku} imported by barcode/SKU only (not in catalog yet).` : "") +
           (replaced ? ` Replaced ${replaced} prior upload rows in range.` : "") +
           (failed ? ` ${failed} failed.` : "") +
           (warns[0] ? ` ${warns[0]}` : "") +
@@ -416,8 +452,8 @@ export default function AnalyticsPage() {
         <div className="card full">
           <h3 style={{ margin: "0 0 8px" }}>Upload sales history (CSV)</h3>
           <p className="muted" style={{ margin: "0 0 12px", fontSize: 13 }}>
-            CSV columns: <code>Sku</code>, <code>Quantity</code>, <code>UnitPrice</code>, <code>SoldAt</code> (required).
-            Optional: <code>ProductName</code> or <code>Name</code> for product labels, and <code>Category</code> for the category chart — both are used when the SKU is not in your catalog yet.
+            CSV columns: <code>Barcode</code> or <code>Sku</code> (barcode preferred), <code>Quantity</code>, <code>UnitPrice</code>, <code>SoldAt</code> (required).
+            Optional: <code>ProductName</code> or <code>Name</code> for product labels, and <code>Category</code> for the category chart — both are used when the product is not in your catalog yet.
             Only rows within the date range below are imported.
           </p>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
@@ -463,7 +499,7 @@ export default function AnalyticsPage() {
                   <div className="muted">Retail value</div>
                   <div className="stat">{formatAud(catalogValue)}</div>
                 </div>
-                <div className="card kpi">
+                <div className="card kpi" id="catalog-expiring">
                   <div className="muted">Expiring ≤ 7 days</div>
                   <div className="stat">{expiringSoon.toLocaleString()}</div>
                   <div className="muted">{num(catalog?.needsExpiryCount ?? catalog?.NeedsExpiryCount)} need expiry set</div>
@@ -522,7 +558,7 @@ export default function AnalyticsPage() {
             ) : null}
 
             {orderSuggestions ? (
-              <>
+              <div id="order-suggestions">
                 <div className="card full">
                   <p className="muted" style={{ margin: 0 }}>
                     <strong>Reorder suggestions</strong> — {suggestionSummary}
@@ -541,7 +577,7 @@ export default function AnalyticsPage() {
                   emptyMessage="No products flagged — either everything sold needs reordering or no catalog stock to compare."
                   showOrderQty={false}
                 />
-              </>
+              </div>
             ) : null}
           </>
         ) : (

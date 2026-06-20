@@ -39,9 +39,11 @@ export function buildPosRestockCsv(lines: RestockSheetLine[], includeExpiry: boo
 
   const rows = lines.map((line) => {
     const totalCost = line.unitCostPrice * line.quantityToAdd;
+    const digits = line.barcode.replace(/\D/g, "");
+    const sku = line.sku || (digits.length >= 8 ? digits : "");
     const base = [
       line.barcode,
-      line.sku,
+      sku,
       line.name,
       line.quantityToAdd,
       line.unitCostPrice.toFixed(2),

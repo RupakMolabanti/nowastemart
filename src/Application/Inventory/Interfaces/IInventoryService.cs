@@ -29,6 +29,8 @@ public interface IInventoryService
 
     Task<SetExpiryResult> SetExpiryBySkuAsync(SetExpiryBySkuRequest request, CancellationToken cancellationToken = default);
 
+    Task<SetExpiryResult> SetExpiryByBarcodeAsync(SetExpiryByBarcodeRequest request, CancellationToken cancellationToken = default);
+
     Task<ReceiveStockResult> ReceiveStockByBarcodeAsync(
         ReceiveStockByBarcodeRequest request,
         CancellationToken cancellationToken = default);

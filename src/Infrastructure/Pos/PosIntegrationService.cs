@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Globalization;
+using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Pos.Interfaces;
 using Supermarket.Application.Pos.Models;
@@ -73,12 +74,12 @@ public sealed class PosIntegrationService : IPosIntegrationService
         var replacedExisting = 0;
 
         var storeProducts = await _db.Products
-            .Where(p => p.StoreId == storeId && p.Sku != null)
+            .Where(p => p.StoreId == storeId && (p.Barcode != null || p.Sku != null))
             .ToListAsync(cancellationToken);
-        var (productsBySku, productsByNormalizedSku) = BuildProductSkuLookups(storeProducts);
+        var (productsByBarcode, productsBySku, productsByNormalizedCode) = ProductCodeResolver.BuildLookups(storeProducts);
 
         if (storeProducts.Count == 0)
-            warnings.Add("No catalog synced yet — sales will import by SKU only until you run Sync stock on Integrations.");
+            warnings.Add("No catalog synced yet — sales will import by barcode or SKU until you sync products.");
 
         var pendingSales = new List<SaleEvent>();
         var seenExternalRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -87,12 +88,12 @@ public sealed class PosIntegrationService : IPosIntegrationService
         foreach (var row in parsedRows)
         {
             rowIndex++;
-            var sku = row.Sku?.Trim();
-            if (string.IsNullOrWhiteSpace(sku))
+            var importCode = ProductCodeResolver.ResolveImportCode(row.Barcode, row.Sku);
+            if (string.IsNullOrWhiteSpace(importCode))
             {
                 failed++;
                 if (errors.Count < 25)
-                    errors.Add($"Row {rowIndex}: missing SKU.");
+                    errors.Add($"Row {rowIndex}: missing barcode or SKU.");
                 continue;
             }
 
@@ -100,7 +101,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
             {
                 failed++;
                 if (errors.Count < 25)
-                    errors.Add($"Row {rowIndex} ({sku}): invalid or missing sale date.");
+                    errors.Add($"Row {rowIndex} ({importCode}): invalid or missing sale date.");
                 continue;
             }
 
@@ -110,18 +111,18 @@ public sealed class PosIntegrationService : IPosIntegrationService
                 continue;
             }
 
-            if (!TryResolveProductBySku(sku, productsBySku, productsByNormalizedSku, out var product))
+            if (!ProductCodeResolver.TryResolveFromLookups(importCode, productsByBarcode, productsBySku, productsByNormalizedCode, out var product))
             {
                 if (row.UnitPrice <= 0)
                 {
                     failed++;
                     if (errors.Count < 25)
-                        errors.Add($"Row {rowIndex} ({sku}): unit price required when SKU is not in catalog.");
+                        errors.Add($"Row {rowIndex} ({importCode}): unit price required when product is not in catalog.");
                     continue;
                 }
 
                 var unmappedQty = row.Quantity <= 0 ? 1 : row.Quantity;
-                var unmappedRef = BuildOwnerCsvExternalRef(storeId, sku, soldAtUtc, unmappedQty, row.UnitPrice, rowIndex);
+                var unmappedRef = BuildOwnerCsvExternalRef(storeId, importCode, soldAtUtc, unmappedQty, row.UnitPrice, rowIndex);
 
                 if (!seenExternalRefs.Add(unmappedRef))
                     continue;
@@ -138,7 +139,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
                 pendingSales.Add(new SaleEvent
                 {
                     StoreId = storeId,
-                    Sku = sku,
+                    Sku = importCode,
                     ProductName = NormalizeCsvText(row.ProductName),
                     CategoryName = NormalizeCsvText(row.CategoryName),
                     Quantity = unmappedQty,
@@ -153,7 +154,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
 
             var qty = row.Quantity <= 0 ? 1 : row.Quantity;
             var unitPrice = row.UnitPrice > 0 ? row.UnitPrice : product.UnitPrice;
-            var externalRef = BuildOwnerCsvExternalRef(storeId, sku, soldAtUtc, qty, unitPrice, rowIndex);
+            var externalRef = BuildOwnerCsvExternalRef(storeId, importCode, soldAtUtc, qty, unitPrice, rowIndex);
 
             if (!seenExternalRefs.Add(externalRef))
                 continue;
@@ -171,7 +172,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
             {
                 StoreId = storeId,
                 ProductId = product.Id,
-                Sku = sku,
+                Sku = ProductCodeResolver.DisplayCode(product),
                 ProductName = NormalizeCsvText(row.ProductName),
                 CategoryName = NormalizeCsvText(row.CategoryName),
                 Quantity = qty,
@@ -215,7 +216,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
             ImportedProducts = 0,
             ImportedInventoryRows = 0,
             Status = failed == 0 ? "Success" : "Partial",
-            Notes = $"Range {rangeFrom:o} to {rangeTo:o}. Skipped out of range: {skippedOutOfRange}. Unmapped SKU: {importedUnmappedSku}. Replaced: {replacedExisting}."
+            Notes = $"Range {rangeFrom:o} to {rangeTo:o}. Skipped out of range: {skippedOutOfRange}. Unmapped code: {importedUnmappedSku}. Replaced: {replacedExisting}."
         });
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -243,8 +244,8 @@ public sealed class PosIntegrationService : IPosIntegrationService
         return false;
     }
 
-    private static string BuildOwnerCsvExternalRef(Guid storeId, string sku, DateTime soldAtUtc, int qty, decimal unitPrice, int rowIndex)
-        => $"owner-csv:{storeId:N}:{sku}:{soldAtUtc:yyyyMMddHHmmss}:{qty}:{unitPrice}:{rowIndex}";
+    private static string BuildOwnerCsvExternalRef(Guid storeId, string code, DateTime soldAtUtc, int qty, decimal unitPrice, int rowIndex)
+        => $"owner-csv:{storeId:N}:{code}:{soldAtUtc:yyyyMMddHHmmss}:{qty}:{unitPrice}:{rowIndex}";
 
     public async Task<PosSalesUploadResult> ImportSalesJsonAsync(Guid storeId, IReadOnlyList<PosSaleJsonRow> rows, CancellationToken cancellationToken = default)
     {
@@ -338,56 +339,6 @@ public sealed class PosIntegrationService : IPosIntegrationService
         return new PosInboxSyncResult(processed, imported, failed);
     }
 
-    private static (Dictionary<string, Product> ByExact, Dictionary<string, Product> ByNormalized) BuildProductSkuLookups(
-        IReadOnlyList<Product> products)
-    {
-        var byExact = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
-        var byNormalized = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var product in products)
-        {
-            if (string.IsNullOrWhiteSpace(product.Sku))
-                continue;
-
-            var sku = product.Sku.Trim();
-            byExact[sku] = product;
-
-            var normalized = NormalizeNumericSkuKey(sku);
-            if (normalized is not null)
-                byNormalized.TryAdd(normalized, product);
-        }
-
-        return (byExact, byNormalized);
-    }
-
-    private static bool TryResolveProductBySku(
-        string csvSku,
-        Dictionary<string, Product> byExact,
-        Dictionary<string, Product> byNormalized,
-        out Product product)
-    {
-        if (byExact.TryGetValue(csvSku, out product!))
-            return true;
-
-        var normalized = NormalizeNumericSkuKey(csvSku);
-        if (normalized is not null && byNormalized.TryGetValue(normalized, out product!))
-            return true;
-
-        product = null!;
-        return false;
-    }
-
-    /// <summary>Maps POS SKUs like 0112 to catalog SKU 112 (numeric SKUs only).</summary>
-    private static string? NormalizeNumericSkuKey(string sku)
-    {
-        var trimmed = sku.Trim();
-        if (trimmed.Length == 0 || !trimmed.All(char.IsDigit))
-            return null;
-
-        var withoutLeadingZeros = trimmed.TrimStart('0');
-        return withoutLeadingZeros.Length == 0 ? "0" : withoutLeadingZeros;
-    }
-
     private static string? NormalizeCsvText(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
@@ -404,6 +355,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
 
     private sealed class OwnerSaleCsvRow
     {
+        public string? Barcode { get; set; }
         public string? Sku { get; set; }
         public string? ProductName { get; set; }
         public string? CategoryName { get; set; }
@@ -417,6 +369,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
     {
         public OwnerSaleCsvRowMap()
         {
+            Map(m => m.Barcode).Name("Barcode", "EAN", "UPC", "GTIN", "ean", "barcode").Optional();
             Map(m => m.Sku).Name("Sku", "SKU", "sku");
             Map(m => m.ProductName).Name(
                 "ProductName", "Product Name", "Name", "Product", "ItemName", "Item Name", "Description")

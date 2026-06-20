@@ -18,6 +18,8 @@ export type ProductRow = {
   ProductId?: string;
   sku?: string;
   Sku?: string;
+  barcode?: string;
+  Barcode?: string;
   name?: string;
   Name?: string;
   unitPrice?: number;

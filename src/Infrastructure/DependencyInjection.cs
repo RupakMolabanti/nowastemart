@@ -155,6 +155,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<RefreshRequest>, RefreshRequestValidator>();
         services.AddScoped<IValidator<CreateStoreRequest>, CreateStoreRequestValidator>();
         services.AddScoped<IValidator<SetExpiryBySkuRequest>, SetExpiryBySkuRequestValidator>();
+        services.AddScoped<IValidator<SetExpiryByBarcodeRequest>, SetExpiryByBarcodeRequestValidator>();
         services.AddScoped<IValidator<ReceiveStockByBarcodeRequest>, ReceiveStockByBarcodeRequestValidator>();
         services.AddScoped<IValidator<ReceiveStockBatchRequest>, ReceiveStockBatchRequestValidator>();
 

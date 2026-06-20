@@ -640,7 +640,7 @@ export default function App() {
                 <PremiumInput
                   value={search}
                   onChangeText={setSearch}
-                  placeholder="Milk, snacks, organic…"
+                  placeholder="Product name, category, or scan EAN…"
                   onSubmitEditing={runSearch}
                 />
                 <PrimaryButton label="Search" onPress={runSearch} disabled={loading} />

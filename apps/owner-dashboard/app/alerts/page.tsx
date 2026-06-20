@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { apiFetch, getAccessToken } from "../../lib/api";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
@@ -54,6 +55,25 @@ function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T
 }
 
 export default function AlertsPage() {
+  return (
+    <Suspense
+      fallback={
+        <section>
+          <h1 className="page-title">Stock Alerts</h1>
+          <p className="muted">Loading…</p>
+        </section>
+      }
+    >
+      <AlertsPageContent />
+    </Suspense>
+  );
+}
+
+function AlertsPageContent() {
+  const searchParams = useSearchParams();
+  const filter = searchParams.get("filter");
+  const focus = searchParams.get("focus");
+
   const [token, setToken] = useState<string | null>(null);
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
@@ -99,6 +119,41 @@ export default function AlertsPage() {
   useEffect(() => {
     if (storeId) void loadPickupVisits(storeId);
   }, [storeId]);
+
+  useEffect(() => {
+    if (focus === "slow-moving" && storeId) {
+      void loadSlowMoving();
+    }
+    const hash = typeof window !== "undefined" ? window.location.hash : "";
+    if (hash) {
+      window.requestAnimationFrame(() => {
+        document.querySelector(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }, [focus, storeId]);
+
+  const filteredNotifications = useMemo(() => {
+    if (!filter) return notifications;
+    return notifications.filter((n) => {
+      const title = (n.title ?? n.Title ?? "").toLowerCase();
+      if (filter === "low-stock") return title.includes("low stock");
+      if (filter === "slow-moving") return title.includes("slow-moving");
+      if (filter === "shelf") return title.includes("shelf");
+      if (filter === "expiry") return title.includes("expiry");
+      return true;
+    });
+  }, [notifications, filter]);
+
+  const filterLabel =
+    filter === "low-stock"
+      ? "Low stock"
+      : filter === "slow-moving"
+        ? "Slow-moving"
+        : filter === "shelf"
+          ? "Shelf vacancy"
+          : filter === "expiry"
+            ? "Expiry"
+            : null;
 
   async function loadNotifications() {
     const res = await apiFetch("/api/notifications?limit=50");
@@ -236,7 +291,7 @@ export default function AlertsPage() {
           {status ? <p className={status.includes("Failed") ? "error" : "success"} style={{ marginTop: 12 }}>{status}</p> : null}
         </div>
 
-        <div className="card wide">
+        <div className="card wide" id="slow-moving-report">
           <h3 style={{ marginTop: 0 }}>Slow-moving SKUs ({slowItems.length})</h3>
           {slowItems.length === 0 ? (
             <p className="muted">Run analysis to see SKUs with weak sell-through.</p>
@@ -306,16 +361,27 @@ export default function AlertsPage() {
           )}
         </div>
 
-        <div className="card wide">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <h3 style={{ margin: 0 }}>Recent alerts</h3>
-            <button className="btn" onClick={markAllRead}>Mark all read</button>
+        <div className="card wide" id="recent-alerts">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <h3 style={{ margin: 0 }}>
+              Recent alerts{filterLabel ? ` — ${filterLabel}` : ""} ({filteredNotifications.length})
+            </h3>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {filter ? (
+                <Link className="btn-secondary" href="/alerts#recent-alerts" style={{ padding: "8px 14px", fontSize: 13 }}>
+                  Clear filter
+                </Link>
+              ) : null}
+              <button className="btn" onClick={markAllRead}>Mark all read</button>
+            </div>
           </div>
-          {notifications.length === 0 ? (
-            <p className="muted" style={{ marginTop: 12 }}>No alerts yet.</p>
+          {filteredNotifications.length === 0 ? (
+            <p className="muted" style={{ marginTop: 12 }}>
+              {filter ? "No alerts match this filter." : "No alerts yet."}
+            </p>
           ) : (
             <ul className="alert-list">
-              {notifications.map((n) => {
+              {filteredNotifications.map((n) => {
                 const id = n.id ?? n.Id ?? "";
                 const title = n.title ?? n.Title ?? "Alert";
                 const message = (n.message ?? n.Message ?? "")

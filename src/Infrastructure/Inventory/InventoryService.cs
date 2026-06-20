@@ -22,6 +22,7 @@ public sealed class InventoryService : IInventoryService
     private readonly IStoreScopeService _storeScope;
     private readonly ICurrentUser _currentUser;
     private readonly IValidator<SetExpiryBySkuRequest> _setExpiryValidator;
+    private readonly IValidator<SetExpiryByBarcodeRequest> _setExpiryByBarcodeValidator;
     private readonly IValidator<ReceiveStockByBarcodeRequest> _receiveStockValidator;
     private readonly IValidator<ReceiveStockBatchRequest> _receiveStockBatchValidator;
     private readonly IOwnerProductCatalogService _catalog;
@@ -34,6 +35,7 @@ public sealed class InventoryService : IInventoryService
         IStoreScopeService storeScope,
         ICurrentUser currentUser,
         IValidator<SetExpiryBySkuRequest> setExpiryValidator,
+        IValidator<SetExpiryByBarcodeRequest> setExpiryByBarcodeValidator,
         IValidator<ReceiveStockByBarcodeRequest> receiveStockValidator,
         IValidator<ReceiveStockBatchRequest> receiveStockBatchValidator,
         IOwnerProductCatalogService catalog,
@@ -45,6 +47,7 @@ public sealed class InventoryService : IInventoryService
         _storeScope = storeScope;
         _currentUser = currentUser;
         _setExpiryValidator = setExpiryValidator;
+        _setExpiryByBarcodeValidator = setExpiryByBarcodeValidator;
         _receiveStockValidator = receiveStockValidator;
         _receiveStockBatchValidator = receiveStockBatchValidator;
         _catalog = catalog;
@@ -714,7 +717,8 @@ public sealed class InventoryService : IInventoryService
             .Select(i => new PendingExpiryItemDto(
                 i.Id,
                 i.ProductId,
-                i.Product.Sku ?? "",
+                i.Product.Barcode ?? "",
+                i.Product.Sku,
                 i.Product.Name,
                 i.Quantity,
                 i.LotNumber))
@@ -728,14 +732,57 @@ public sealed class InventoryService : IInventoryService
         await _setExpiryValidator.ValidateAndThrowAsync(request, cancellationToken);
         await _storeScope.EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
 
-        var sku = request.Sku.Trim();
-        var product = await _db.Products
-            .FirstOrDefaultAsync(p => p.StoreId == request.StoreId && p.Sku == sku, cancellationToken);
+        var product = await ResolveProductByCodeAsync(request.StoreId, barcode: null, sku: request.Sku, cancellationToken)
+            ?? throw new InvalidOperationException($"Product with SKU '{request.Sku.Trim()}' was not found in your store.");
 
-        if (product is null)
-            throw new InvalidOperationException($"Product with SKU '{sku}' was not found in your store.");
+        return await ApplyExpiryAsync(product, request.ExpiryDate, request.LotNumber, cancellationToken);
+    }
 
-        var lot = string.IsNullOrWhiteSpace(request.LotNumber) ? null : request.LotNumber.Trim();
+    public async Task<SetExpiryResult> SetExpiryByBarcodeAsync(
+        SetExpiryByBarcodeRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _setExpiryByBarcodeValidator.ValidateAndThrowAsync(request, cancellationToken);
+        await _storeScope.EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
+
+        var product = await ResolveProductByCodeAsync(request.StoreId, barcode: request.Barcode, sku: null, cancellationToken)
+            ?? throw new InvalidOperationException($"Product with barcode '{request.Barcode.Trim()}' was not found in your store.");
+
+        return await ApplyExpiryAsync(product, request.ExpiryDate, request.LotNumber, cancellationToken);
+    }
+
+    private async Task<Product?> ResolveProductByCodeAsync(
+        Guid storeId,
+        string? barcode,
+        string? sku,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(barcode))
+        {
+            var match = await _catalog.GetProductByBarcodeAsync(storeId, barcode, cancellationToken);
+            if (match is not null)
+                return await _db.Products.FirstOrDefaultAsync(p => p.Id == match.ProductId && p.StoreId == storeId, cancellationToken);
+        }
+
+        if (string.IsNullOrWhiteSpace(sku))
+            return null;
+
+        var trimmedSku = sku.Trim();
+        var bySku = await _db.Products
+            .FirstOrDefaultAsync(p => p.StoreId == storeId && p.Sku == trimmedSku, cancellationToken);
+        if (bySku is not null)
+            return bySku;
+
+        return await ResolveProductByCodeAsync(storeId, barcode: trimmedSku, sku: null, cancellationToken);
+    }
+
+    private async Task<SetExpiryResult> ApplyExpiryAsync(
+        Product product,
+        DateOnly expiryDate,
+        string? lotNumber,
+        CancellationToken cancellationToken)
+    {
+        var lot = string.IsNullOrWhiteSpace(lotNumber) ? null : lotNumber.Trim();
         var inventory = lot is null
             ? await _db.Inventory
                 .Where(i => i.ProductId == product.Id && (i.NeedsOwnerExpiry || i.LotNumber == "WC-SYNC"))
@@ -752,7 +799,7 @@ public sealed class InventoryService : IInventoryService
                 Quantity = 0,
                 ReservedQuantity = 0,
                 LotNumber = lot ?? "OWNER",
-                ExpiryDate = request.ExpiryDate
+                ExpiryDate = expiryDate
             };
             _db.Inventory.Add(inventory);
         }
@@ -764,25 +811,30 @@ public sealed class InventoryService : IInventoryService
                 Quantity = 0,
                 ReservedQuantity = 0,
                 LotNumber = lot,
-                ExpiryDate = request.ExpiryDate
+                ExpiryDate = expiryDate
             };
             _db.Inventory.Add(inventory);
         }
 
-        inventory.ExpiryDate = request.ExpiryDate;
+        inventory.ExpiryDate = expiryDate;
         inventory.NeedsOwnerExpiry = false;
         inventory.IsManualExpiryOverride = true;
 
         if (!inventory.IsManualDiscountOverride)
         {
-            var discount = ResolveDiscount(request.ExpiryDate);
+            var discount = ResolveDiscount(expiryDate);
             inventory.DiscountPercent = discount;
             inventory.DiscountedUnitPrice = product.UnitPrice * (1m - discount / 100m);
         }
 
         await _db.SaveChangesAsync(cancellationToken);
 
-        return new SetExpiryResult(inventory.Id, sku, inventory.ExpiryDate, inventory.DiscountPercent);
+        return new SetExpiryResult(
+            inventory.Id,
+            ProductCodeResolver.DisplayCode(product),
+            product.Sku,
+            inventory.ExpiryDate,
+            inventory.DiscountPercent);
     }
 
     public async Task<ReceiveStockResult> ReceiveStockByBarcodeAsync(
@@ -823,8 +875,7 @@ public sealed class InventoryService : IInventoryService
 
         product.Name = request.Name.Trim();
         product.UnitPrice = request.UnitPrice;
-        if (!string.IsNullOrWhiteSpace(request.Sku))
-            product.Sku = request.Sku.Trim();
+        ProductCodeResolver.EnsureSku(product, request.Sku);
 
         var lot = string.IsNullOrWhiteSpace(request.LotNumber) ? "OWNER" : request.LotNumber.Trim();
         var inventory = await _db.Inventory

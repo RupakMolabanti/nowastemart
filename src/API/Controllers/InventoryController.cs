@@ -63,6 +63,10 @@ public sealed class InventoryController : ControllerBase
     public async Task<IActionResult> SetExpiryBySku([FromBody] SetExpiryBySkuRequest request, CancellationToken cancellationToken)
         => Ok(await _inventory.SetExpiryBySkuAsync(request, cancellationToken));
 
+    [HttpPost("set-expiry-by-barcode")]
+    public async Task<IActionResult> SetExpiryByBarcode([FromBody] SetExpiryByBarcodeRequest request, CancellationToken cancellationToken)
+        => Ok(await _inventory.SetExpiryByBarcodeAsync(request, cancellationToken));
+
     [HttpPost("upload")]
     public async Task<IActionResult> Upload(IFormFile file, CancellationToken cancellationToken)
     {
