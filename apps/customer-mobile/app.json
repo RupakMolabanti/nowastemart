@@ -11,7 +11,32 @@
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#060608"
+      },
+      "permissions": [
+        "CAMERA",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "Scan product barcodes to find near-expiry deals.",
+        "NSLocationWhenInUseUsageDescription": "Find participating supermarkets near you."
       }
-    }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow NoWasteMart to scan product barcodes."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow NoWasteMart to find stores near you."
+        }
+      ]
+    ]
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiFetch, formatApiError } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import {
   downloadPosRestockCsv,
@@ -374,14 +374,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         }),
       });
 
-      const body = await res.json().catch(() => ({}));
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
-        const errList = body.errors ?? body.Errors;
-        setError(
-          Array.isArray(errList) && errList.length > 0
-            ? errList.join(" ")
-            : body.title ?? "Could not confirm restock sheet."
-        );
+        setError(formatApiError(body, "Could not confirm restock sheet."));
         return;
       }
 

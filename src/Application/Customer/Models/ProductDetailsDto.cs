@@ -7,4 +7,7 @@ public sealed record ProductDetailsDto(
     string Category,
     decimal UnitPrice,
     string? ImageUrl,
+    string? Barcode,
+    string? Sku,
+    string? NutritionSummary,
     IReadOnlyList<DiscountProductDto> Offers);

@@ -12,11 +12,13 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 {
     private readonly IApplicationDbContext _db;
     private readonly IAiChatClient _ai;
+    private readonly INutritionLookupService _nutrition;
 
-    public CustomerCatalogService(IApplicationDbContext db, IAiChatClient ai)
+    public CustomerCatalogService(IApplicationDbContext db, IAiChatClient ai, INutritionLookupService nutrition)
     {
         _db = db;
         _ai = ai;
+        _nutrition = nutrition;
     }
 
     public async Task<PagedResult<DiscountProductDto>> GetHomeDiscountsAsync(int page, int pageSize, CancellationToken cancellationToken = default)
@@ -117,7 +119,21 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .Select(MapOffer())
             .ToListAsync(cancellationToken);
 
-        return new ProductDetailsDto(product.Id, product.Name, product.Description, product.Category, product.UnitPrice, product.ImageUrl, offers);
+        string? nutritionSummary = null;
+        if (!string.IsNullOrWhiteSpace(product.Barcode))
+            nutritionSummary = await _nutrition.GetSummaryByBarcodeAsync(product.Barcode, cancellationToken);
+
+        return new ProductDetailsDto(
+            product.Id,
+            product.Name,
+            product.Description,
+            product.Category,
+            product.UnitPrice,
+            product.ImageUrl,
+            product.Barcode,
+            product.Sku,
+            nutritionSummary,
+            offers);
     }
 
     public async Task<IReadOnlyList<StoreDto>> GetNearbyStoresAsync(double latitude, double longitude, double radiusKm, CancellationToken cancellationToken = default)
@@ -153,11 +169,25 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
         var topOffers = candidates.Take(5).ToList();
         var nutritionHint = ResolveNutritionHint(normalized, topOffers);
+        string? nutritionNote = nutritionHint;
+
+        var barcodeForLookup = topOffers
+            .Select(o => o.Barcode)
+            .FirstOrDefault(b => !string.IsNullOrWhiteSpace(b));
+
+        if (!string.IsNullOrWhiteSpace(barcodeForLookup))
+        {
+            var offSummary = await _nutrition.GetSummaryByBarcodeAsync(barcodeForLookup!, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(offSummary))
+                nutritionNote = string.IsNullOrWhiteSpace(nutritionNote)
+                    ? offSummary
+                    : $"{nutritionNote} {offSummary}";
+        }
 
         var context = new AiAssistantContext(normalized, topOffers, nutritionHint);
         var reply = await _ai.GenerateReplyAsync(context, cancellationToken);
 
-        return new AiChatResponse(reply, topOffers);
+        return new AiChatResponse(reply, topOffers, nutritionNote);
     }
 
     private static System.Linq.Expressions.Expression<Func<Domain.Entities.InventoryItem, DiscountProductDto>> MapOffer() =>
@@ -173,7 +203,10 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             i.ExpiryDate,
             i.Quantity - i.ReservedQuantity,
             i.IsDamaged,
-            i.DamageNotes);
+            i.DamageNotes,
+            i.Product.Barcode,
+            i.Product.Sku,
+            i.Product.ImageUrl);
 
     private static string ExtractSearchTerm(string query)
     {

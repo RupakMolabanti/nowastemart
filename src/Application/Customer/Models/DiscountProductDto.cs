@@ -12,4 +12,7 @@ public sealed record DiscountProductDto(
     DateOnly ExpiryDate,
     int AvailableQuantity,
     bool IsDamaged,
-    string? DamageNotes);
+    string? DamageNotes,
+    string? Barcode = null,
+    string? Sku = null,
+    string? ImageUrl = null);

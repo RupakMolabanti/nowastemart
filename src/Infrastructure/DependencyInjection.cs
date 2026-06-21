@@ -27,6 +27,7 @@ using Supermarket.Infrastructure.Barcode;
 using Supermarket.Infrastructure.Comms;
 using Supermarket.Infrastructure.Customer;
 using Supermarket.Infrastructure.PickupVisits;
+using Supermarket.Infrastructure.Integrations;
 using Supermarket.Infrastructure.Inventory;
 using Supermarket.Infrastructure.Notifications;
 using Supermarket.Infrastructure.OwnerTasks;
@@ -110,6 +111,11 @@ public static class DependencyInjection
         {
             client.Timeout = TimeSpan.FromSeconds(8);
         });
+        services.AddHttpClient<OpenFoodFactsNutritionService>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(8);
+        });
+        services.AddScoped<INutritionLookupService>(sp => sp.GetRequiredService<OpenFoodFactsNutritionService>());
         services.AddScoped<IExternalBarcodeProvider>(sp => sp.GetRequiredService<OpenFactsBarcodeProvider>());
         services.AddScoped<IBarcodeScanService, BarcodeScanService>();
         services.AddScoped<IImageStorageService, CloudinaryImageStorageService>();

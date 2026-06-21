@@ -56,6 +56,24 @@ export function clearTokens() {
   notifyAuthChanged();
 }
 
+/** Flatten ASP.NET / FluentValidation error payloads into one readable string. */
+export function formatApiError(body: Record<string, unknown>, fallback = "Request failed."): string {
+  const err = body.errors ?? body.Errors;
+  if (Array.isArray(err) && err.length > 0) {
+    return err.map(String).join(" ");
+  }
+  if (err && typeof err === "object") {
+    const messages = Object.entries(err as Record<string, unknown>).flatMap(([field, value]) => {
+      if (Array.isArray(value)) return value.map((msg) => `${field}: ${String(msg)}`);
+      if (value != null) return [`${field}: ${String(value)}`];
+      return [];
+    });
+    if (messages.length > 0) return messages.join(" ");
+  }
+  const title = body.title ?? body.Title;
+  return typeof title === "string" && title.length > 0 ? title : fallback;
+}
+
 export async function apiFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
   const token = getAccessToken();
 

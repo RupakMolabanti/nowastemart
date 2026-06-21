@@ -62,7 +62,6 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             throw new InvalidOperationException("Not enough stock.");
 
         var cart = await _db.Carts
-            .Include(c => c.Items)
             .FirstOrDefaultAsync(c => c.CustomerId == customerId && c.StoreId == storeId && c.IsActive, cancellationToken);
 
         if (cart is null)
@@ -77,18 +76,21 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             _db.Carts.Add(cart);
         }
 
-        var item = cart.Items.FirstOrDefault(i => i.ProductId == productId);
-        if (item is null)
+        var existingItem = await _db.CartItems
+            .FirstOrDefaultAsync(i => i.CartId == cart.Id && i.ProductId == productId, cancellationToken);
+
+        if (existingItem is null)
         {
-            cart.Items.Add(new CartItem
+            _db.CartItems.Add(new CartItem
             {
+                CartId = cart.Id,
                 ProductId = productId,
                 Quantity = quantity
             });
         }
         else
         {
-            item.Quantity = quantity;
+            existingItem.Quantity += quantity;
         }
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -160,7 +162,7 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         await _db.SaveChangesAsync(cancellationToken);
 
         return await GetActiveCartAsync(product.StoreId, cancellationToken)
-               ?? new CartDto(cart.Id, cart.StoreId, Array.Empty<CartItemDto>());
+               ?? new CartDto(cart.Id, cart.StoreId, "Store", Array.Empty<CartItemDto>());
     }
 
     public async Task<CartDto?> GetActiveCartAsync(Guid storeId, CancellationToken cancellationToken = default)
@@ -177,11 +179,41 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
 
         if (cart is null) return null;
 
+        var store = await _db.Stores.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == storeId, cancellationToken);
+
+        var productIds = cart.Items.Select(i => i.ProductId).ToList();
+        var products = await _db.Products.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        var inventoryRows = await _db.Inventory.AsNoTracking()
+            .Where(i => productIds.Contains(i.ProductId) && i.DiscountPercent > 0)
+            .Select(i => new { i.ProductId, i.DiscountedUnitPrice })
+            .ToListAsync(cancellationToken);
+
+        var discountedByProduct = inventoryRows
+            .GroupBy(i => i.ProductId)
+            .ToDictionary(g => g.Key, g => (decimal?)g.Min(x => x.DiscountedUnitPrice));
+
         var items = cart.Items
-            .Select(i => new CartItemDto(i.ProductId, i.Quantity))
+            .Select(i =>
+            {
+                products.TryGetValue(i.ProductId, out var product);
+                discountedByProduct.TryGetValue(i.ProductId, out var discounted);
+                return new CartItemDto(
+                    i.ProductId,
+                    product?.Name ?? "Product",
+                    product?.Barcode,
+                    product?.Sku,
+                    product?.UnitPrice ?? 0m,
+                    discounted,
+                    i.Quantity,
+                    product?.ImageUrl);
+            })
             .ToList();
 
-        return new CartDto(cart.Id, cart.StoreId, items);
+        return new CartDto(cart.Id, cart.StoreId, store?.Name ?? "Store", items);
     }
 
     public async Task<WishlistDto> AddToWishlistAsync(Guid productId, CancellationToken cancellationToken = default)
@@ -234,7 +266,25 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         var items = await _db.WishlistItems
             .AsNoTracking()
             .Where(w => w.CustomerId == _currentUser.UserId)
-            .Select(w => new WishlistItemDto(w.ProductId))
+            .Join(
+                _db.Products.AsNoTracking().Where(p => p.IsActive),
+                w => w.ProductId,
+                p => p.Id,
+                (w, p) => new { w.ProductId, p })
+            .Join(
+                _db.Stores.AsNoTracking(),
+                x => x.p.StoreId,
+                s => s.Id,
+                (x, s) => new WishlistItemDto(
+                    x.p.Id,
+                    x.p.Name,
+                    x.p.Barcode,
+                    x.p.Sku,
+                    x.p.Category,
+                    x.p.UnitPrice,
+                    x.p.StoreId,
+                    s.Name,
+                    x.p.ImageUrl))
             .ToListAsync(cancellationToken);
 
         return new WishlistDto(_currentUser.UserId, items);

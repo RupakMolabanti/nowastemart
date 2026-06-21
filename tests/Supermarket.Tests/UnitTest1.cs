@@ -236,6 +236,14 @@ public sealed class CustomerCommerceServiceTests
 
         await commerce.AddToCartAsync(product.Id, 2);
 
+        var cart = await commerce.GetActiveCartAsync(store.Id);
+        Assert.NotNull(cart);
+        Assert.Equal("Main Store", cart!.StoreName);
+        Assert.Single(cart.Items);
+        Assert.Equal("Yogurt", cart.Items[0].ProductName);
+        Assert.Equal(2, cart.Items[0].Quantity);
+        Assert.Equal(8m, cart.Items[0].DiscountedUnitPrice);
+
         var pickupAt = DateTime.UtcNow.AddHours(3);
         var visit = await commerce.SchedulePickupAsync(store.Id, pickupAt, "Please keep chilled");
 
@@ -255,6 +263,60 @@ public sealed class CustomerCommerceServiceTests
 
         var updatedInventory = await db.Inventory.AsNoTracking().FirstAsync(i => i.Id == inventory.Id);
         Assert.Equal(10, updatedInventory.Quantity);
+    }
+
+    [Fact]
+    public async Task AddToCart_Increments_Quantity_For_Existing_Item()
+    {
+        await using var db = TestDbFactory.Create();
+
+        var customer = new User
+        {
+            Email = "customer2@test.com",
+            PasswordHash = "x",
+            FullName = "Customer",
+            Role = UserRole.Customer,
+            IsActive = true
+        };
+
+        var store = new Store { Name = "Main Store", IsActive = true };
+        var product = new Product
+        {
+            StoreId = store.Id,
+            Name = "Milk",
+            Category = "Dairy",
+            UnitPrice = 5m,
+            IsActive = true
+        };
+
+        db.Users.Add(customer);
+        db.Stores.Add(store);
+        db.Products.Add(product);
+        db.Inventory.Add(new InventoryItem
+        {
+            ProductId = product.Id,
+            Quantity = 20,
+            ReservedQuantity = 0,
+            ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5)),
+            DiscountPercent = 0m,
+            DiscountedUnitPrice = 5m,
+            IsDamaged = false
+        });
+        await db.SaveChangesAsync();
+
+        var commerce = new CustomerCommerceService(
+            db,
+            new FakeCurrentUser(customer.Id, UserRole.Customer),
+            new FakeEmailSender(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CustomerCommerceService>.Instance);
+
+        await commerce.AddToCartAsync(product.Id, 2);
+        await commerce.AddToCartAsync(product.Id, 3);
+
+        var cart = await commerce.GetActiveCartAsync(store.Id);
+        Assert.NotNull(cart);
+        Assert.Single(cart!.Items);
+        Assert.Equal(5, cart.Items[0].Quantity);
     }
 }
 
