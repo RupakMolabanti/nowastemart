@@ -380,13 +380,18 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         return;
       }
 
-      const saved = body.savedLines ?? body.SavedLines ?? sheetLines.length;
-      const pausedUntil = body.wooCommerceSyncPausedUntilUtc ?? body.WooCommerceSyncPausedUntilUtc;
+      const saved = Number(body.savedLines ?? body.SavedLines ?? sheetLines.length);
+      const pausedUntilRaw = body.wooCommerceSyncPausedUntilUtc ?? body.WooCommerceSyncPausedUntilUtc;
+      const pausedUntil =
+        typeof pausedUntilRaw === "string" || typeof pausedUntilRaw === "number"
+          ? new Date(pausedUntilRaw)
+          : null;
       setExportLines([...sheetLines]);
       setSheetLines([]);
-      const pauseNote = pausedUntil
-        ? ` WooCommerce sync paused until ${new Date(pausedUntil).toLocaleString()} while you update POS.`
-        : "";
+      const pauseNote =
+        pausedUntil && !Number.isNaN(pausedUntil.getTime())
+          ? ` WooCommerce sync paused until ${pausedUntil.toLocaleString()} while you update POS.`
+          : "";
       setSuccess(
         `Confirmed ${saved} product(s) in your catalog.${pauseNote} Export for POS below.`
       );
