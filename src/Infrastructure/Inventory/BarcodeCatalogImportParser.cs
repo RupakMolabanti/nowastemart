@@ -6,7 +6,7 @@ using ExcelDataReader;
 
 namespace Supermarket.Infrastructure.Inventory;
 
-internal sealed record BarcodeCatalogImportRow(string Barcode, string Name, decimal UnitPrice);
+internal sealed record BarcodeCatalogImportRow(string Barcode, string Name, decimal UnitPrice, string? StockCode = null);
 
 internal static class BarcodeCatalogImportParser
 {
@@ -36,6 +36,7 @@ internal static class BarcodeCatalogImportParser
             return Array.Empty<BarcodeCatalogImportRow>();
 
         var headers = csv.HeaderRecord ?? Array.Empty<string>();
+        var stockCodeIdx = FindColumn(headers, "stockcode", "stock code");
         var barcodeIdx = FindColumn(headers, "barcode", "scan code", "scancode", "ean", "upc", "code");
         var nameIdx = FindColumn(headers, "name", "description", "productname", "product name", "item");
         var priceIdx = FindColumn(headers, "price", "unitprice", "unit price", "selling price", "sell price");
@@ -55,7 +56,8 @@ internal static class BarcodeCatalogImportParser
             if (!TryParsePrice(priceText, out var price))
                 continue;
 
-            rows.Add(new BarcodeCatalogImportRow(barcode, name, price));
+            var stockCode = stockCodeIdx >= 0 ? csv.GetField(stockCodeIdx)?.Trim() : null;
+            rows.Add(new BarcodeCatalogImportRow(barcode, name, price, string.IsNullOrWhiteSpace(stockCode) ? null : stockCode));
         }
 
         return rows;
@@ -68,6 +70,10 @@ internal static class BarcodeCatalogImportParser
         var rows = new List<BarcodeCatalogImportRow>();
         var rowNum = 0;
         var idealposMode = false;
+        var idealStockCodeIdx = -1;
+        var idealScanIdx = 0;
+        var idealDescIdx = 3;
+        var idealPriceIdx = 12;
 
         while (reader.Read())
         {
@@ -84,13 +90,19 @@ internal static class BarcodeCatalogImportParser
                     && cells.Any(c => c.Equals("Description", StringComparison.OrdinalIgnoreCase)))
                 {
                     idealposMode = true;
-                }
-
-                if (idealposMode)
+                    idealStockCodeIdx = FindColumn(cells, "stockcode", "stock code");
+                    idealScanIdx = FindColumn(cells, "scan code", "scancode", "barcode", "ean", "upc");
+                    idealDescIdx = FindColumn(cells, "description", "name", "productname", "product name");
+                    idealPriceIdx = FindColumn(cells, "price", "unitprice", "unit price", "selling price", "sell price");
+                    if (idealScanIdx < 0) idealScanIdx = 0;
+                    if (idealDescIdx < 0) idealDescIdx = 3;
+                    if (idealPriceIdx < 0) idealPriceIdx = 12;
                     continue;
+                }
 
                 if (rowNum == 1)
                 {
+                    var stockCodeIdx = FindColumn(cells, "stockcode", "stock code");
                     var barcodeIdx = FindColumn(cells, "barcode", "scan code", "scancode", "ean", "upc", "code");
                     var nameIdx = FindColumn(cells, "name", "description", "productname", "product name", "item");
                     var priceIdx = FindColumn(cells, "price", "unitprice", "unit price", "selling price", "sell price");
@@ -106,7 +118,8 @@ internal static class BarcodeCatalogImportParser
                             var priceText = Get(priceIdx);
                             if (!TryParsePrice(priceText, out var price))
                                 continue;
-                            rows.Add(new BarcodeCatalogImportRow(barcode, name, price));
+                            var importedStockCode = stockCodeIdx >= 0 ? Get(stockCodeIdx) : null;
+                            rows.Add(new BarcodeCatalogImportRow(barcode, name, price, string.IsNullOrWhiteSpace(importedStockCode) ? null : importedStockCode));
                         }
 
                         return rows;
@@ -116,10 +129,11 @@ internal static class BarcodeCatalogImportParser
                 continue;
             }
 
-            var scan = Get(0);
-            var description = Get(3);
-            var tier = Get(11);
-            var priceValue = Get(12);
+            var stockCode = idealStockCodeIdx >= 0 ? Get(idealStockCodeIdx) : "";
+            var scan = Get(idealScanIdx);
+            var description = Get(idealDescIdx);
+            var tier = idealPriceIdx == 11 ? Get(11) : "";
+            var priceValue = Get(idealPriceIdx);
 
             if (string.IsNullOrWhiteSpace(scan) && !string.IsNullOrWhiteSpace(tier) && tier.Contains(':'))
                 continue;
@@ -133,7 +147,7 @@ internal static class BarcodeCatalogImportParser
             if (!TryParsePrice(priceValue, out var unitPrice))
                 continue;
 
-            rows.Add(new BarcodeCatalogImportRow(scan, description, unitPrice));
+            rows.Add(new BarcodeCatalogImportRow(scan, description, unitPrice, string.IsNullOrWhiteSpace(stockCode) ? null : stockCode));
         }
 
         if (!idealposMode && rows.Count == 0)

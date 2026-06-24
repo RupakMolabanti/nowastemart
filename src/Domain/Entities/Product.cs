@@ -13,6 +13,8 @@ public sealed class Product : AuditableEntity
     public string? Barcode { get; set; }
     /// <summary>Optional internal code; auto-filled from barcode when absent. Used for legacy POS/WooCommerce.</summary>
     public string? Sku { get; set; }
+    /// <summary>Idealpos / POS stock code (short internal code). Distinct from barcode and WooCommerce SKU.</summary>
+    public string? StockCode { get; set; }
     public decimal UnitPrice { get; set; }
     public string? ImageUrl { get; set; }
     public bool IsActive { get; set; } = true;

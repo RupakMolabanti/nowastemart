@@ -341,11 +341,12 @@ public sealed class AnalyticsService : IAnalyticsService
     {
         private readonly Dictionary<string, Product> _byBarcode;
         private readonly Dictionary<string, Product> _bySku;
+        private readonly Dictionary<string, Product> _byStockCode;
         private readonly Dictionary<string, Product> _byNormalized;
 
         public CatalogProductLookup(IReadOnlyList<Product> products)
         {
-            (_byBarcode, _bySku, _byNormalized) = ProductCodeResolver.BuildLookups(products);
+            (_byBarcode, _bySku, _byStockCode, _byNormalized) = ProductCodeResolver.BuildLookups(products);
         }
 
         public Product? Resolve(SaleEvent sale)
@@ -356,7 +357,7 @@ public sealed class AnalyticsService : IAnalyticsService
             if (string.IsNullOrWhiteSpace(sale.Sku))
                 return null;
 
-            return ProductCodeResolver.TryResolveFromLookups(sale.Sku, _byBarcode, _bySku, _byNormalized, out var product)
+            return ProductCodeResolver.TryResolveFromLookups(sale.Sku, _byBarcode, _bySku, _byStockCode, _byNormalized, out var product)
                 ? product
                 : null;
         }

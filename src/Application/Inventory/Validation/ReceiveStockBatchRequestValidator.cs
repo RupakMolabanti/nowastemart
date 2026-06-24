@@ -14,6 +14,7 @@ public sealed class ReceiveStockBatchRequestValidator : AbstractValidator<Receiv
             line.RuleFor(l => l.Barcode).NotEmpty().MaximumLength(32);
             line.RuleFor(l => l.Name).NotEmpty().MaximumLength(200);
             line.RuleFor(l => l.Sku).MaximumLength(64);
+            line.RuleFor(l => l.StockCode).MaximumLength(32);
             line.RuleFor(l => l.Category).MaximumLength(120);
             line.RuleFor(l => l.UnitPrice).GreaterThan(0);
             line.RuleFor(l => l.UnitCostPrice).GreaterThanOrEqualTo(0);

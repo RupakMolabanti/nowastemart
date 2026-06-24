@@ -30,4 +30,5 @@ public sealed record CreateProductFromBarcodeRequest(
     int QuantityToAdd = 0,
     DateOnly? ExpiryDate = null,
     Guid? LinkToProductId = null,
-    string? SupplierName = null);
+    string? SupplierName = null,
+    string? StockCode = null);

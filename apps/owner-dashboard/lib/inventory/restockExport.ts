@@ -4,6 +4,7 @@ export type RestockSheetLine = {
   id: string;
   mode: "receive" | "new" | "manual";
   barcode: string;
+  stockCode: string;
   name: string;
   sku: string;
   category: string;
@@ -35,15 +36,17 @@ function escapeCsv(value: string | number) {
 
 export function buildPosRestockCsv(lines: RestockSheetLine[], includeExpiry: boolean) {
   const headers = includeExpiry
-    ? ["Barcode", "SKU", "Name", "Quantity", "UnitCost", "UnitPrice", "Tax", "TotalCost", "ExpiryDate"]
-    : ["Barcode", "SKU", "Name", "Quantity", "UnitCost", "UnitPrice", "Tax", "TotalCost"];
+    ? ["Barcode", "StockCode", "SKU", "Name", "Quantity", "UnitCost", "UnitPrice", "Tax", "TotalCost", "ExpiryDate"]
+    : ["Barcode", "StockCode", "SKU", "Name", "Quantity", "UnitCost", "UnitPrice", "Tax", "TotalCost"];
 
   const rows = lines.map((line) => {
     const totalCost = line.unitCostPrice * line.quantityToAdd;
     const digits = line.barcode.replace(/\D/g, "");
     const sku = line.sku || (digits.length >= 8 ? digits : "");
+    const stockCode = line.stockCode || sku;
     const base = [
       line.barcode,
+      stockCode,
       sku,
       line.name,
       line.quantityToAdd,

@@ -31,6 +31,8 @@ type ProductFields = {
   ProductId?: string;
   sku?: string;
   Sku?: string;
+  stockCode?: string;
+  StockCode?: string;
   barcode?: string;
   Barcode?: string;
   name?: string;
@@ -81,6 +83,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [barcode, setBarcode] = useState("");
   const [name, setName] = useState("");
   const [sku, setSku] = useState("");
+  const [stockCode, setStockCode] = useState("");
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
   const [costPrice, setCostPrice] = useState("");
@@ -110,6 +113,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setBarcode("");
     setName("");
     setSku("");
+    setStockCode("");
     setCategory("");
     setPrice("");
     setCostPrice("");
@@ -143,6 +147,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setCatalogProductId(productIdOf(product) || null);
     setName(product.name ?? product.Name ?? "");
     setSku(product.sku ?? product.Sku ?? defaultSkuFromBarcode(scannedBarcode));
+    setStockCode(product.stockCode ?? product.StockCode ?? "");
     setPrice(String(product.unitPrice ?? product.UnitPrice ?? ""));
     setCurrentStock(product.stockOnHand ?? product.StockOnHand ?? 0);
     setQtyToAdd("");
@@ -164,6 +169,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setCatalogProductId(null);
     setName(productName);
     setSku(defaultSkuFromBarcode(scannedBarcode));
+    setStockCode("");
     setCategory(productCategory);
     setPrice("");
     setCostPrice("");
@@ -180,6 +186,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setCatalogProductId(null);
     setName("");
     setSku(defaultSkuFromBarcode(scannedBarcode));
+    setStockCode("");
     setCategory("");
     setPrice("");
     setCostPrice("");
@@ -321,6 +328,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       id: crypto.randomUUID(),
       mode,
       barcode: barcode.trim(),
+      stockCode: stockCode.trim(),
       name: name.trim(),
       sku: sku.trim() || defaultSkuFromBarcode(barcode),
       category: category.trim(),
@@ -361,6 +369,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             barcode: line.barcode,
             name: line.name,
             sku: line.sku || null,
+            stockCode: line.stockCode || null,
             category: line.category || null,
             unitPrice: line.unitPrice,
             unitCostPrice: line.unitCostPrice,
@@ -467,7 +476,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
             <input className="input" placeholder="EAN" value={barcode} readOnly />
             <input className="input" placeholder="Product name" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input" placeholder="Internal code (optional — defaults to EAN)" value={sku} onChange={(e) => setSku(e.target.value)} />
+            <input className="input" placeholder="Stock code (POS)" value={stockCode} onChange={(e) => setStockCode(e.target.value)} />
+            <input className="input" placeholder="SKU / internal code (optional)" value={sku} onChange={(e) => setSku(e.target.value)} />
             <input
               className="input"
               placeholder="Shelf price (AUD)"
@@ -550,6 +560,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             <table className="data-table">
               <thead>
                 <tr>
+                  <th>Stock code</th>
                   <th>Barcode</th>
                   <th>Name</th>
                   <th>SKU</th>
@@ -566,6 +577,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               <tbody>
                 {sheetLines.map((line) => (
                   <tr key={line.id}>
+                    <td>{line.stockCode || "—"}</td>
                     <td>{line.barcode}</td>
                     <td>{line.name}</td>
                     <td>{line.sku || "—"}</td>

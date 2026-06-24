@@ -142,6 +142,39 @@ public sealed class ProductsController : ControllerBase
         }
     }
 
+    [HttpPost("stores/{storeId:guid}/stock-code-mapping")]
+    public async Task<IActionResult> ApplyStockCodeMapping(
+        Guid storeId,
+        [FromBody] IReadOnlyList<StockCodeMappingLine> lines,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return Ok(await _products.ApplyStockCodeMappingAsync(new ApplyStockCodeMappingRequest(storeId, lines), cancellationToken));
+    }
+
+    [HttpPost("stores/{storeId:guid}/stock-code-mapping/import")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<IActionResult> ImportStockCodeMappingFile(
+        Guid storeId,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { title = "File is required." });
+
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            return Ok(await _products.ImportStockCodeMappingFileAsync(storeId, stream, file.FileName, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+    }
+
     [HttpGet("{productId:guid}")]
     public async Task<IActionResult> Get(
         Guid productId,

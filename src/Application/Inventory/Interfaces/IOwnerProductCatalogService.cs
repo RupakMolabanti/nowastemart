@@ -49,4 +49,14 @@ public interface IOwnerProductCatalogService
         Stream fileStream,
         string fileName,
         CancellationToken cancellationToken = default);
+
+    Task<StockCodeMappingResult> ApplyStockCodeMappingAsync(
+        ApplyStockCodeMappingRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<StockCodeMappingResult> ImportStockCodeMappingFileAsync(
+        Guid storeId,
+        Stream fileStream,
+        string fileName,
+        CancellationToken cancellationToken = default);
 }

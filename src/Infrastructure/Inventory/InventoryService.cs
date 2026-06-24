@@ -876,6 +876,7 @@ public sealed class InventoryService : IInventoryService
         product.Name = request.Name.Trim();
         product.UnitPrice = request.UnitPrice;
         ProductCodeResolver.EnsureSku(product, request.Sku);
+        ProductCodeResolver.EnsureStockCode(product, request.StockCode);
 
         var lot = string.IsNullOrWhiteSpace(request.LotNumber) ? "OWNER" : request.LotNumber.Trim();
         var inventory = await _db.Inventory
@@ -942,6 +943,7 @@ public sealed class InventoryService : IInventoryService
             inventory.Id,
             BarcodeNormalizer.DigitsOnly(request.Barcode),
             product.Sku ?? "",
+            ProductCodeResolver.PosStockCode(product),
             product.Name,
             previousOnHand,
             request.QuantityToAdd,
@@ -991,7 +993,8 @@ public sealed class InventoryService : IInventoryService
                                 line.QuantityToAdd,
                                 line.ExpiryDate,
                                 line.ProductId,
-                                line.SupplierName),
+                                line.SupplierName,
+                                line.StockCode),
                             cancellationToken);
                     }
                     else
@@ -1009,7 +1012,8 @@ public sealed class InventoryService : IInventoryService
                                 line.ExpiryDate,
                                 line.ProductId,
                                 LotNumber: null,
-                                SupplierName: line.SupplierName),
+                                SupplierName: line.SupplierName,
+                                StockCode: line.StockCode),
                             cancellationToken);
                         results.Add(result);
                     }

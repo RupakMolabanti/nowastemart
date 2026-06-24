@@ -14,13 +14,15 @@ public sealed record ReceiveStockByBarcodeRequest(
     DateOnly ExpiryDate,
     Guid? ProductId = null,
     string? LotNumber = null,
-    string? SupplierName = null);
+    string? SupplierName = null,
+    string? StockCode = null);
 
 public sealed record ReceiveStockResult(
     Guid ProductId,
     Guid InventoryItemId,
     string Barcode,
     string Sku,
+    string? StockCode,
     string Name,
     int PreviousOnHand,
     int AddedQuantity,

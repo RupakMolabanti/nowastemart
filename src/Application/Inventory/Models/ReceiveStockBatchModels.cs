@@ -14,7 +14,8 @@ public sealed record ReceiveStockBatchLineRequest(
     DateOnly ExpiryDate,
     Guid? ProductId = null,
     bool CreateIfMissing = false,
-    string? SupplierName = null);
+    string? SupplierName = null,
+    string? StockCode = null);
 
 public sealed record ReceiveStockBatchRequest(
     Guid StoreId,

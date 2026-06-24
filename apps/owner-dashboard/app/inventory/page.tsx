@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getAccessToken, apiFetch } from "../../lib/api";
 import { EanScanPanel } from "../../components/inventory/EanScanPanel";
 import { BarcodeCatalogImportPanel } from "../../components/inventory/BarcodeCatalogImportPanel";
+import { StockCodeMappingPanel } from "../../components/inventory/StockCodeMappingPanel";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -126,6 +127,7 @@ export default function InventoryPage() {
           storeId={storeId}
           onImported={(message) => setResult(message)}
         />
+        <StockCodeMappingPanel storeId={storeId} onMapped={(message) => setResult(message)} />
 
         <div className="card wide" id="pending-expiry">
           <h3 style={{ marginTop: 0 }}>Pending expiry ({pending.length})</h3>

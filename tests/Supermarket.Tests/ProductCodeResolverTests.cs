@@ -68,9 +68,9 @@ public sealed class ProductCodeResolverTests
             UnitPrice = 2m
         };
 
-        var (byBarcode, bySku, byNormalized) = ProductCodeResolver.BuildLookups([product]);
+        var (byBarcode, bySku, byStockCode, byNormalized) = ProductCodeResolver.BuildLookups([product]);
 
-        Assert.True(ProductCodeResolver.TryResolveFromLookups("9300633626211", byBarcode, bySku, byNormalized, out var match));
+        Assert.True(ProductCodeResolver.TryResolveFromLookups("9300633626211", byBarcode, bySku, byStockCode, byNormalized, out var match));
         Assert.Equal(product.Id, match.Id);
     }
 }

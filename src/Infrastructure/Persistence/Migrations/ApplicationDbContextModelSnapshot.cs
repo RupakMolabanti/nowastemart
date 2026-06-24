@@ -56,7 +56,6 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Supermarket.Domain.Entities.CartItem", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("CartId")
@@ -633,6 +632,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("StockCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<Guid>("StoreId")
                         .HasColumnType("uuid");
 
@@ -661,6 +664,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.HasIndex("StoreId", "Sku")
                         .IsUnique()
                         .HasFilter("\"Sku\" IS NOT NULL AND \"Sku\" <> ''");
+
+                    b.HasIndex("StoreId", "StockCode")
+                        .IsUnique()
+                        .HasFilter("\"StockCode\" IS NOT NULL AND \"StockCode\" <> ''");
 
                     b.ToTable("Products", (string)null);
                 });

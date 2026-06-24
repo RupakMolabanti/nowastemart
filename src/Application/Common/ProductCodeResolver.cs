@@ -47,11 +47,37 @@ public static class ProductCodeResolver
         return string.IsNullOrWhiteSpace(trimmedSku) ? null : trimmedSku;
     }
 
-    public static (Dictionary<string, Product> ByBarcode, Dictionary<string, Product> BySku, Dictionary<string, Product> ByNormalized)
+    public static void EnsureStockCode(Product product, string? explicitStockCode = null)
+    {
+        if (!string.IsNullOrWhiteSpace(explicitStockCode))
+            product.StockCode = explicitStockCode.Trim();
+    }
+
+    public static string? PosStockCode(Product product)
+    {
+        if (!string.IsNullOrWhiteSpace(product.StockCode))
+            return product.StockCode.Trim();
+
+        if (string.IsNullOrWhiteSpace(product.Sku))
+            return null;
+
+        var sku = product.Sku.Trim();
+        if (sku.Length == 0 || sku.Length > 16)
+            return null;
+
+        var barcodeDigits = BarcodeNormalizer.DigitsOnly(product.Barcode);
+        if (barcodeDigits.Length >= 8 && string.Equals(sku, barcodeDigits, StringComparison.Ordinal))
+            return null;
+
+        return sku;
+    }
+
+    public static (Dictionary<string, Product> ByBarcode, Dictionary<string, Product> BySku, Dictionary<string, Product> ByStockCode, Dictionary<string, Product> ByNormalized)
         BuildLookups(IReadOnlyList<Product> products)
     {
         var byBarcode = new Dictionary<string, Product>(StringComparer.Ordinal);
         var bySku = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
+        var byStockCode = new Dictionary<string, Product>(StringComparer.OrdinalIgnoreCase);
         var byNormalized = new Dictionary<string, Product>(StringComparer.Ordinal);
 
         foreach (var product in products)
@@ -60,6 +86,18 @@ public static class ProductCodeResolver
             {
                 foreach (var key in BarcodeNormalizer.MatchKeys(product.Barcode))
                     byBarcode.TryAdd(key, product);
+            }
+
+            if (!string.IsNullOrWhiteSpace(product.StockCode))
+            {
+                var stockCode = product.StockCode.Trim();
+                if (stockCode.Length > 0)
+                {
+                    byStockCode.TryAdd(stockCode, product);
+                    var normalized = NormalizeNumericKey(stockCode);
+                    if (normalized is not null)
+                        byNormalized.TryAdd($"sc:{normalized}", product);
+                }
             }
 
             if (string.IsNullOrWhiteSpace(product.Sku))
@@ -71,18 +109,19 @@ public static class ProductCodeResolver
 
             bySku.TryAdd(sku, product);
 
-            var normalized = NormalizeNumericKey(sku);
-            if (normalized is not null)
-                byNormalized.TryAdd(normalized, product);
+            var normalizedSku = NormalizeNumericKey(sku);
+            if (normalizedSku is not null)
+                byNormalized.TryAdd(normalizedSku, product);
         }
 
-        return (byBarcode, bySku, byNormalized);
+        return (byBarcode, bySku, byStockCode, byNormalized);
     }
 
     public static bool TryResolveFromLookups(
         string? code,
         Dictionary<string, Product> byBarcode,
         Dictionary<string, Product> bySku,
+        Dictionary<string, Product> byStockCode,
         Dictionary<string, Product> byNormalized,
         out Product product)
     {
@@ -95,12 +134,21 @@ public static class ProductCodeResolver
         var trimmed = code?.Trim();
         if (!string.IsNullOrWhiteSpace(trimmed))
         {
+            if (byStockCode.TryGetValue(trimmed, out product!))
+                return true;
+
             if (bySku.TryGetValue(trimmed, out product!))
                 return true;
 
             var normalized = NormalizeNumericKey(trimmed);
-            if (normalized is not null && byNormalized.TryGetValue(normalized, out product!))
-                return true;
+            if (normalized is not null)
+            {
+                if (byNormalized.TryGetValue($"sc:{normalized}", out product!))
+                    return true;
+
+                if (byNormalized.TryGetValue(normalized, out product!))
+                    return true;
+            }
         }
 
         product = null!;

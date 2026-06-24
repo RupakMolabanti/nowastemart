@@ -172,7 +172,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                                 || (p.Sku != null && skus.Contains(p.Sku))))
                         .ToListAsync(cancellationToken);
 
-                    var (productsByBarcode, productsBySku, productsByNormalized) = ProductCodeResolver.BuildLookups(candidates);
+                    var (productsByBarcode, productsBySku, productsByStockCode, productsByNormalized) = ProductCodeResolver.BuildLookups(candidates);
 
                     var productIds = candidates.Select(p => p.Id).ToList();
                     const string syncLot = "WC-SYNC";
@@ -203,6 +203,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                                 barcodeDigits.Length >= 8 ? barcodeDigits : null,
                                 productsByBarcode,
                                 productsBySku,
+                                productsByStockCode,
                                 productsByNormalized,
                                 inventoryByProductId,
                                 syncRunId,
@@ -502,7 +503,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                                     || (p.Barcode != null && barcodeCodes.Contains(p.Barcode))))
                             .ToListAsync(cancellationToken);
 
-                    var (productsByBarcode, productsBySku, productsByNormalized) = ProductCodeResolver.BuildLookups(orderCandidates);
+                    var (productsByBarcode, productsBySku, productsByStockCode, productsByNormalized) = ProductCodeResolver.BuildLookups(orderCandidates);
 
                     foreach (var order in batch)
                     {
@@ -529,7 +530,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                                     continue;
                                 }
 
-                                if (!ProductCodeResolver.TryResolveFromLookups(importCode, productsByBarcode, productsBySku, productsByNormalized, out var product))
+                                if (!ProductCodeResolver.TryResolveFromLookups(importCode, productsByBarcode, productsBySku, productsByStockCode, productsByNormalized, out var product))
                                 {
                                     skippedLineItems++;
                                     errors.Add($"Order {order.Id} code {importCode}: product not in catalog — sync products first");
@@ -612,6 +613,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         string? barcodeDigits,
         Dictionary<string, Product> productsByBarcode,
         Dictionary<string, Product> productsBySku,
+        Dictionary<string, Product> productsByStockCode,
         Dictionary<string, Product> productsByNormalized,
         Dictionary<Guid, InventoryItem> inventoryByProductId,
         Guid syncRunId,
@@ -632,7 +634,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
 
         Product? product = null;
         if (barcode.Length >= 8)
-            ProductCodeResolver.TryResolveFromLookups(barcode, productsByBarcode, productsBySku, productsByNormalized, out product);
+            ProductCodeResolver.TryResolveFromLookups(barcode, productsByBarcode, productsBySku, productsByStockCode, productsByNormalized, out product);
         if (product is null && !string.IsNullOrWhiteSpace(sku) && productsBySku.TryGetValue(sku, out var bySku))
             product = bySku;
 

@@ -76,7 +76,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
         var storeProducts = await _db.Products
             .Where(p => p.StoreId == storeId && (p.Barcode != null || p.Sku != null))
             .ToListAsync(cancellationToken);
-        var (productsByBarcode, productsBySku, productsByNormalizedCode) = ProductCodeResolver.BuildLookups(storeProducts);
+        var (productsByBarcode, productsBySku, productsByStockCode, productsByNormalizedCode) = ProductCodeResolver.BuildLookups(storeProducts);
 
         if (storeProducts.Count == 0)
             warnings.Add("No catalog synced yet — sales will import by barcode or SKU until you sync products.");
@@ -111,7 +111,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
                 continue;
             }
 
-            if (!ProductCodeResolver.TryResolveFromLookups(importCode, productsByBarcode, productsBySku, productsByNormalizedCode, out var product))
+            if (!ProductCodeResolver.TryResolveFromLookups(importCode, productsByBarcode, productsBySku, productsByStockCode, productsByNormalizedCode, out var product))
             {
                 if (row.UnitPrice <= 0)
                 {

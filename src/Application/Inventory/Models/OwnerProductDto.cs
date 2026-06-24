@@ -3,6 +3,7 @@ namespace Supermarket.Application.Inventory.Models;
 public sealed record OwnerProductDto(
     Guid ProductId,
     string? Sku,
+    string? StockCode,
     string? Barcode,
     string Name,
     string Category,

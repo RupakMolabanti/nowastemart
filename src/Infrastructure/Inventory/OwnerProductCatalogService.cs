@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
-using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
@@ -57,6 +56,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             {
                 p.Id,
                 p.Sku,
+                p.StockCode,
                 p.Barcode,
                 p.Name,
                 p.Category,
@@ -76,6 +76,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         var items = rows.Select(r => new OwnerProductDto(
             r.Id,
             r.Sku,
+            r.StockCode,
             r.Barcode,
             r.Name,
             r.Category,
@@ -102,6 +103,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             {
                 p.Id,
                 p.Sku,
+                p.StockCode,
                 p.Barcode,
                 p.Name,
                 p.Category,
@@ -123,6 +125,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             : new OwnerProductDto(
                 row.Id,
                 row.Sku,
+                row.StockCode,
                 row.Barcode,
                 row.Name,
                 row.Category,
@@ -154,6 +157,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             {
                 p.Id,
                 p.Sku,
+                p.StockCode,
                 p.Barcode,
                 p.Name,
                 p.Category,
@@ -181,6 +185,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             : new OwnerProductDto(
                 match.Id,
                 match.Sku,
+                match.StockCode,
                 match.Barcode,
                 match.Name,
                 match.Category,
@@ -225,6 +230,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
 
             linked.Barcode = barcode;
             ProductCodeResolver.EnsureSku(linked, sku);
+            ProductCodeResolver.EnsureStockCode(linked, request.StockCode);
             linked.UnitPrice = request.UnitPrice;
             if (!string.IsNullOrWhiteSpace(category))
                 linked.Category = category;
@@ -262,6 +268,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 bySku.Barcode = barcode;
                 bySku.UnitPrice = request.UnitPrice;
                 ProductCodeResolver.EnsureSku(bySku, sku);
+                ProductCodeResolver.EnsureStockCode(bySku, request.StockCode);
 
                 await AddOrIncrementInventoryAsync(
                     bySku,
@@ -297,6 +304,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             IsActive = true
         };
         ProductCodeResolver.EnsureSku(product, sku);
+        ProductCodeResolver.EnsureStockCode(product, request.StockCode);
 
         _db.Products.Add(product);
 
@@ -393,6 +401,118 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         return best;
     }
 
+    public async Task<StockCodeMappingResult> ApplyStockCodeMappingAsync(
+        ApplyStockCodeMappingRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
+
+        var products = await _db.Products
+            .Where(p => p.StoreId == request.StoreId && p.IsActive)
+            .ToListAsync(cancellationToken);
+
+        var byName = products
+            .GroupBy(p => NormalizeProductName(p.Name))
+            .Where(g => g.Key.Length > 0)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var usedStockCodes = products
+            .Where(p => !string.IsNullOrWhiteSpace(p.StockCode))
+            .Select(p => p.StockCode!.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var updated = 0;
+        var notFound = 0;
+        var skipped = 0;
+        var errors = new List<string>();
+
+        foreach (var (line, index) in request.Lines.Select((line, index) => (line, index)))
+        {
+            var stockCode = line.StockCode?.Trim() ?? "";
+            var productName = line.ProductName?.Trim() ?? "";
+
+            if (stockCode.Length == 0 || productName.Length == 0)
+            {
+                skipped++;
+                continue;
+            }
+
+            var nameKey = NormalizeProductName(productName);
+            if (!byName.TryGetValue(nameKey, out var matches))
+            {
+                var tokens = TokenizeName(productName);
+                var fuzzy = products
+                    .Select(p => new { Product = p, Score = ScoreNameSimilarity(p.Name, tokens) })
+                    .Where(x => x.Score > 0)
+                    .OrderByDescending(x => x.Score)
+                    .ThenBy(x => x.Product.Name.Length)
+                    .FirstOrDefault();
+
+                if (fuzzy is null || fuzzy.Score < Math.Min(2, tokens.Count))
+                {
+                    notFound++;
+                    errors.Add($"Row {index + 1}: no product named “{productName}”.");
+                    continue;
+                }
+
+                matches = [fuzzy.Product];
+            }
+
+            if (matches.Count > 1)
+            {
+                var exact = matches.FirstOrDefault(p => string.Equals(p.Name, productName, StringComparison.OrdinalIgnoreCase));
+                if (exact is null)
+                {
+                    notFound++;
+                    errors.Add($"Row {index + 1}: multiple products match “{productName}” — use the exact catalog name.");
+                    continue;
+                }
+
+                matches = [exact];
+            }
+
+            var product = matches[0];
+            if (string.Equals(product.StockCode, stockCode, StringComparison.OrdinalIgnoreCase))
+            {
+                skipped++;
+                continue;
+            }
+
+            if (usedStockCodes.Contains(stockCode) && !string.Equals(product.StockCode, stockCode, StringComparison.OrdinalIgnoreCase))
+            {
+                var conflict = products.First(p => string.Equals(p.StockCode, stockCode, StringComparison.OrdinalIgnoreCase));
+                errors.Add($"Row {index + 1}: stock code {stockCode} is already used by “{conflict.Name}”.");
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(product.StockCode))
+                usedStockCodes.Remove(product.StockCode.Trim());
+
+            product.StockCode = stockCode;
+            usedStockCodes.Add(stockCode);
+            updated++;
+        }
+
+        if (updated > 0)
+            await _db.SaveChangesAsync(cancellationToken);
+
+        return new StockCodeMappingResult(updated, notFound, skipped, errors);
+    }
+
+    public async Task<StockCodeMappingResult> ImportStockCodeMappingFileAsync(
+        Guid storeId,
+        Stream fileStream,
+        string fileName,
+        CancellationToken cancellationToken = default)
+    {
+        var parsed = StockCodeMappingImportParser.Parse(fileStream, fileName);
+        var lines = parsed
+            .Select(row => new StockCodeMappingLine(row.StockCode, row.ProductName))
+            .ToList();
+
+        return await ApplyStockCodeMappingAsync(new ApplyStockCodeMappingRequest(storeId, lines), cancellationToken);
+    }
+
     public async Task<BarcodeCatalogImportResult> ImportBarcodeCatalogAsync(
         Guid storeId,
         Stream fileStream,
@@ -474,6 +594,13 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                     changed = true;
                 }
 
+                if (!string.IsNullOrWhiteSpace(row.StockCode)
+                    && !string.Equals(product.StockCode, row.StockCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    product.StockCode = row.StockCode.Trim();
+                    changed = true;
+                }
+
                 if (changed)
                     updated++;
                 else
@@ -507,6 +634,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 }
 
                 ProductCodeResolver.EnsureSku(matchedByName);
+                ProductCodeResolver.EnsureStockCode(matchedByName, row.StockCode);
 
                 byBarcode[barcode] = matchedByName;
                 byNormalizedName.Remove(nameKey);
@@ -529,6 +657,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 IsActive = true
             };
             ProductCodeResolver.EnsureSku(createdProduct);
+            ProductCodeResolver.EnsureStockCode(createdProduct, row.StockCode);
 
             _db.Products.Add(createdProduct);
             byBarcode[barcode] = createdProduct;
@@ -631,6 +760,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             {
                 p.Id,
                 p.Sku,
+                p.StockCode,
                 p.Barcode,
                 p.Name,
                 p.Category,
@@ -651,6 +781,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             .Select(r => new OwnerProductDto(
                 r.Id,
                 r.Sku,
+                r.StockCode,
                 r.Barcode,
                 r.Name,
                 r.Category,
@@ -670,7 +801,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
 
         return string.Join(
             ' ',
-            value.Trim().ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            value.Trim().Trim('`').ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static IQueryable<Product> ApplySearchFilter(IQueryable<Product> query, string? search)
@@ -685,12 +816,14 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             return query.Where(p =>
                 p.Name.ToLower().Contains(term) ||
                 (p.Sku != null && p.Sku.ToLower().Contains(term)) ||
+                (p.StockCode != null && p.StockCode.ToLower().Contains(term)) ||
                 (p.Barcode != null && p.Barcode.ToLower().Contains(term)));
         }
 
         return query.Where(p =>
             p.Name.ToLower().Contains(term) ||
             (p.Sku != null && p.Sku.ToLower().Contains(term)) ||
+            (p.StockCode != null && p.StockCode.ToLower().Contains(term)) ||
             (p.Barcode != null && p.Barcode.ToLower().Contains(term)) ||
             p.Category.ToLower().Contains(term));
     }
