@@ -231,6 +231,68 @@ public sealed class AnalyticsService : IAnalyticsService
             skipForNow.Take(40).ToList());
     }
 
+    public async Task<RestockListSupplierResponse> GetRestockListSupplierSuggestionAsync(
+        Guid storeId,
+        RestockListSupplierRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var productIds = request.Lines.Select(l => l.ProductId).Distinct().ToList();
+
+        var products = await _db.Products
+            .AsNoTracking()
+            .Where(p => p.StoreId == storeId && productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+
+        var lines = request.Lines
+            .Where(l => products.ContainsKey(l.ProductId))
+            .Select(l => new RestockListSupplierHelper.LineInput(
+                l.ProductId,
+                products[l.ProductId],
+                l.Quantity))
+            .ToList();
+
+        if (lines.Count == 0)
+        {
+            return new RestockListSupplierResponse(
+                null,
+                null,
+                "No matching catalog products found for this list.",
+                Array.Empty<RestockListSupplierQuoteDto>());
+        }
+
+        var receipts = await _db.StockReceipts
+            .AsNoTracking()
+            .Where(r => r.StoreId == storeId
+                        && r.SupplierName != null
+                        && r.SupplierName != ""
+                        && productIds.Contains(r.ProductId))
+            .ToListAsync(cancellationToken);
+
+        var result = RestockListSupplierHelper.Resolve(lines, receipts);
+
+        var quotes = result.Quotes
+            .Select(q => new RestockListSupplierQuoteDto(
+                q.SupplierName,
+                q.LinesCovered,
+                q.TotalLines,
+                q.EstimatedTotalCost,
+                q.CoversFullList,
+                q.Lines.Select(l => new RestockListSupplierLineBreakdownDto(
+                    l.ProductId,
+                    l.ProductLabel,
+                    l.Quantity,
+                    l.UnitCost,
+                    l.LineTotal)).ToList(),
+                q.MissingProductLabels))
+            .ToList();
+
+        return new RestockListSupplierResponse(
+            result.RecommendedSupplierName,
+            result.RecommendedTotalCost,
+            result.Summary,
+            quotes);
+    }
+
     public async Task<CatalogInsightsResponse> GetCatalogInsightsAsync(
         Guid storeId,
         CancellationToken cancellationToken = default)

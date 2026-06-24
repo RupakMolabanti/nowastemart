@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.Analytics.Interfaces;
+using Supermarket.Application.Analytics.Models;
 using Supermarket.Application.Auth.Interfaces;
 
 namespace Supermarket.Api.Controllers;
@@ -46,5 +47,15 @@ public sealed class AnalyticsController : ControllerBase
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
         return Ok(await _analytics.GetOrderSuggestionsAsync(storeId, from, to, cancellationToken));
+    }
+
+    [HttpPost("stores/{storeId:guid}/restock-list-supplier")]
+    public async Task<IActionResult> RestockListSupplier(
+        Guid storeId,
+        [FromBody] RestockListSupplierRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return Ok(await _analytics.GetRestockListSupplierSuggestionAsync(storeId, request, cancellationToken));
     }
 }

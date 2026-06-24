@@ -7,6 +7,7 @@ import { BrandLogo } from "./BrandLogo";
 const NAV_MAIN = [
   { href: "/", label: "Overview", icon: "◆" },
   { href: "/products", label: "Products", icon: "▦" },
+  { href: "/restock-planning", label: "Order plan", icon: "▤" },
   { href: "/inventory", label: "Inventory", icon: "◎" },
   { href: "/todos", label: "To-do", icon: "▥" },
   { href: "/alerts", label: "Alerts", icon: "◉" },

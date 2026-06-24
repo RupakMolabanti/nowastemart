@@ -19,4 +19,9 @@ public interface IAnalyticsService
         DateTime? fromUtc = null,
         DateTime? toUtc = null,
         CancellationToken cancellationToken = default);
+
+    Task<RestockListSupplierResponse> GetRestockListSupplierSuggestionAsync(
+        Guid storeId,
+        RestockListSupplierRequest request,
+        CancellationToken cancellationToken = default);
 }
