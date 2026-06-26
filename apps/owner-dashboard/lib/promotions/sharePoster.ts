@@ -14,13 +14,15 @@ export function buildWhatsAppCaption(
   productName: string,
   originalPrice: number,
   salePrice: number | null,
-  storeName: string
+  storeName: string,
+  issueDescription?: string | null
 ) {
   const hasSale = salePrice !== null && salePrice > 0 && salePrice < originalPrice;
   const priceLine = hasSale
     ? `Now ${formatAud(salePrice)} (was ${formatAud(originalPrice)})`
     : formatAud(originalPrice);
-  return `${productName} — ${priceLine} at ${storeName}. Visit us today!`;
+  const issueLine = issueDescription?.trim() ? `\nIssue: ${issueDescription.trim()}` : "";
+  return `${productName} — ${priceLine} at ${storeName}.${issueLine}\nVisit us today!`;
 }
 
 export async function sharePosterOnWhatsApp(

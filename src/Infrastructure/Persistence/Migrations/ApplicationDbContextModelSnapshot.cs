@@ -357,6 +357,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("StoreId")
                         .HasColumnType("uuid");
 
@@ -835,6 +838,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("InventoryItemId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasColumnType("text");
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");

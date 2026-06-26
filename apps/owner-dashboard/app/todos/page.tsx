@@ -152,6 +152,43 @@ export default function TodosPage() {
   }
 
   const openCount = tasks.filter((t) => !(pick<boolean>(t as Record<string, unknown>, "isCompleted", "IsCompleted") ?? false)).length;
+  const [dragTaskId, setDragTaskId] = useState<string | null>(null);
+
+  function getTaskId(task: OwnerTask) {
+    return pick<string>(task as Record<string, unknown>, "id", "Id") ?? "";
+  }
+
+  function isTaskDone(task: OwnerTask) {
+    return pick<boolean>(task as Record<string, unknown>, "isCompleted", "IsCompleted") ?? false;
+  }
+
+  async function reorderOpenTasks(fromId: string, toId: string) {
+    if (!storeId || fromId === toId) return;
+
+    const openTasks = tasks.filter((task) => !isTaskDone(task));
+    const fromIndex = openTasks.findIndex((task) => getTaskId(task) === fromId);
+    const toIndex = openTasks.findIndex((task) => getTaskId(task) === toId);
+    if (fromIndex < 0 || toIndex < 0) return;
+
+    const reordered = [...openTasks];
+    const [moved] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, moved);
+    const completedTasks = tasks.filter((task) => isTaskDone(task));
+    setTasks([...reordered, ...completedTasks]);
+
+    const res = await apiFetch("/api/owner-tasks/reorder", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        storeId,
+        orderedTaskIds: reordered.map((task) => getTaskId(task)),
+      }),
+    });
+    if (!res.ok) {
+      setStatus(`Could not save task order (${res.status}).`);
+      await loadTasks();
+    }
+  }
 
   if (!token) {
     return (
@@ -255,23 +292,45 @@ export default function TodosPage() {
 
         <div className="card wide">
           <h3 style={{ marginTop: 0 }}>Tasks {loading ? "(loading…)" : `(${tasks.length})`}</h3>
+          <p className="muted" style={{ marginTop: 0 }}>Drag open tasks to reorder your day.</p>
           {tasks.length === 0 ? (
             <p className="muted">No tasks yet. Add your first item above.</p>
           ) : (
             <ul className="alert-list">
               {tasks.map((task) => {
-                const id = pick<string>(task as Record<string, unknown>, "id", "Id") ?? "";
+                const id = getTaskId(task);
                 const taskTitle = pick<string>(task as Record<string, unknown>, "title", "Title") ?? "Task";
                 const taskNotes = pick<string>(task as Record<string, unknown>, "notes", "Notes");
                 const due = pick<string>(task as Record<string, unknown>, "dueDate", "DueDate");
-                const done = pick<boolean>(task as Record<string, unknown>, "isCompleted", "IsCompleted") ?? false;
+                const done = isTaskDone(task);
                 return (
-                  <li key={id} className={done ? "alert-item" : "alert-item unread"}>
+                  <li
+                    key={id}
+                    className={`${done ? "alert-item" : "alert-item unread todo-draggable"}${dragTaskId === id ? " todo-dragging" : ""}`}
+                    draggable={!done}
+                    onDragStart={() => setDragTaskId(id)}
+                    onDragEnd={() => setDragTaskId(null)}
+                    onDragOver={(e) => {
+                      if (!done) e.preventDefault();
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragTaskId && !done) void reorderOpenTasks(dragTaskId, id);
+                      setDragTaskId(null);
+                    }}
+                  >
                     <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
-                      <div>
-                        <strong style={{ textDecoration: done ? "line-through" : "none" }}>{taskTitle}</strong>
-                        {taskNotes ? <p className="muted" style={{ margin: "4px 0" }}>{taskNotes}</p> : null}
-                        {due ? <span className="muted">Due {due}</span> : null}
+                      <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                        {!done ? (
+                          <span className="todo-drag-handle" aria-hidden title="Drag to reorder">
+                            ⋮⋮
+                          </span>
+                        ) : null}
+                        <div>
+                          <strong style={{ textDecoration: done ? "line-through" : "none" }}>{taskTitle}</strong>
+                          {taskNotes ? <p className="muted" style={{ margin: "4px 0" }}>{taskNotes}</p> : null}
+                          {due ? <span className="muted">Due {due}</span> : null}
+                        </div>
                       </div>
                       <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
                         <button className="btn-secondary" type="button" onClick={() => void toggleComplete(task)}>

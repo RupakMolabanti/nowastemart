@@ -19,7 +19,9 @@ public sealed record ReceiveStockBatchLineRequest(
 
 public sealed record ReceiveStockBatchRequest(
     Guid StoreId,
-    IReadOnlyList<ReceiveStockBatchLineRequest> Lines);
+    IReadOnlyList<ReceiveStockBatchLineRequest> Lines,
+    string? SupplierName = null,
+    string? InvoiceNumber = null);
 
 public sealed record ReceiveStockBatchResult(
     int SavedLines,

@@ -9,6 +9,8 @@ public sealed class ReceiveStockBatchRequestValidator : AbstractValidator<Receiv
     {
         RuleFor(x => x.StoreId).NotEmpty();
         RuleFor(x => x.Lines).NotEmpty().WithMessage("Add at least one product to the restock sheet.");
+        RuleFor(x => x.SupplierName).MaximumLength(200);
+        RuleFor(x => x.InvoiceNumber).MaximumLength(100);
         RuleForEach(x => x.Lines).ChildRules(line =>
         {
             line.RuleFor(l => l.Barcode).NotEmpty().MaximumLength(32);

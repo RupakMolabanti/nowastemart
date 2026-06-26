@@ -91,7 +91,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [currentStock, setCurrentStock] = useState(0);
   const [qtyToAdd, setQtyToAdd] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
-  const [supplierName, setSupplierName] = useState("");
+  const [globalSupplierName, setGlobalSupplierName] = useState("");
+  const [globalInvoiceNumber, setGlobalInvoiceNumber] = useState("");
+  const [nameSearch, setNameSearch] = useState("");
+  const [nameSearchResults, setNameSearchResults] = useState<ProductFields[]>([]);
+  const [nameSearchLoading, setNameSearchLoading] = useState(false);
   const [catalogProductId, setCatalogProductId] = useState<string | null>(null);
   const [similarPrompt, setSimilarPrompt] = useState<SimilarPrompt | null>(null);
   const [similarBypassed, setSimilarBypassed] = useState(false);
@@ -121,7 +125,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setCurrentStock(0);
     setQtyToAdd("");
     setExpiryDate("");
-    setSupplierName("");
     setError("");
     setHint("");
     setCatalogProductId(null);
@@ -226,6 +229,41 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }
     fillFromNewProduct(scannedBarcode, scannedLabel, category);
     setHint("Creating as a separate product — edit details below.");
+  }
+
+  async function searchProductsByName() {
+    const query = nameSearch.trim();
+    if (!storeId || !query) return;
+
+    setNameSearchLoading(true);
+    setError("");
+    try {
+      const params = new URLSearchParams({ storeId, search: query, page: "1", pageSize: "20" });
+      const res = await apiFetch(`/api/products?${params.toString()}`);
+      const body = (await res.json().catch(() => ({}))) as { items?: ProductFields[]; Items?: ProductFields[] };
+      if (!res.ok) {
+        setError(formatApiError(body, "Product search failed."));
+        setNameSearchResults([]);
+        return;
+      }
+      setNameSearchResults(body.items ?? body.Items ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Product search failed.");
+      setNameSearchResults([]);
+    } finally {
+      setNameSearchLoading(false);
+    }
+  }
+
+  function selectProductFromNameSearch(product: ProductFields) {
+    const code = displayProductCode(product);
+    if (!code || code === "—") {
+      setError("Selected product has no barcode — scan or add a barcode first.");
+      return;
+    }
+    setNameSearchResults([]);
+    setNameSearch("");
+    void lookup(code);
   }
 
   async function lookup(code: string) {
@@ -338,7 +376,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       quantityToAdd: addQty,
       expiryDate,
       catalogProductId,
-      supplierName: supplierName.trim(),
+      supplierName: globalSupplierName.trim(),
     };
 
     setSheetLines((prev) => [...prev, line]);
@@ -365,6 +403,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId,
+          supplierName: globalSupplierName.trim() || null,
+          invoiceNumber: globalInvoiceNumber.trim() || null,
           lines: sheetLines.map((line) => ({
             barcode: line.barcode,
             name: line.name,
@@ -378,7 +418,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             expiryDate: line.expiryDate,
             productId: line.catalogProductId,
             createIfMissing: line.mode === "new" || line.mode === "manual",
-            supplierName: line.supplierName || null,
           })),
         }),
       });
@@ -438,6 +477,24 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           confirm to save. Export the CSV for your POS — nothing is pushed to WooCommerce from this screen.
         </p>
 
+        <div style={{ display: "grid", gap: 12, maxWidth: 560, marginBottom: 20 }}>
+          <p className="muted" style={{ margin: 0 }}>
+            Set supplier once for this delivery — applies to every product you add until you change it.
+          </p>
+          <input
+            className="input"
+            placeholder="Supplier / distributor name (optional)"
+            value={globalSupplierName}
+            onChange={(e) => setGlobalSupplierName(e.target.value)}
+          />
+          <input
+            className="input"
+            placeholder="Invoice number (optional)"
+            value={globalInvoiceNumber}
+            onChange={(e) => setGlobalInvoiceNumber(e.target.value)}
+          />
+        </div>
+
         <div style={{ display: "grid", gap: 12, maxWidth: 560 }}>
           <input
             ref={inputRef}
@@ -458,6 +515,54 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           >
             {loading ? "Looking up…" : "Look up"}
           </button>
+        </div>
+
+        <div style={{ display: "grid", gap: 12, maxWidth: 560, marginTop: 20 }}>
+          <p className="muted" style={{ margin: 0 }}>
+            Or search by product name — pick a match to load it for receiving.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void searchProductsByName();
+            }}
+            style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+          >
+            <input
+              className="input"
+              placeholder='Search name (e.g. "parle")…'
+              value={nameSearch}
+              onChange={(e) => setNameSearch(e.target.value)}
+              style={{ flex: "1 1 200px" }}
+              disabled={!storeId || loading}
+            />
+            <button className="btn-secondary" type="submit" disabled={!storeId || nameSearchLoading || !nameSearch.trim()}>
+              {nameSearchLoading ? "Searching…" : "Search"}
+            </button>
+          </form>
+          {nameSearchResults.length > 0 ? (
+            <div style={{ display: "grid", gap: 8 }}>
+              {nameSearchResults.map((p) => {
+                const id = productIdOf(p);
+                const label = p.name ?? p.Name ?? id;
+                const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className="similar-option"
+                    onClick={() => selectProductFromNameSearch(p)}
+                  >
+                    <strong>{label}</strong>
+                    <span className="muted">
+                      {" "}
+                      · {displayProductCode(p)} · {stock} on hand
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
 
         {hint && !error ? <p className="muted" style={{ marginTop: 12 }}>{hint}</p> : null}
@@ -531,13 +636,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
             <input
               className="input"
-              placeholder="Supplier (optional — for reorder suggestions, not exported to POS)"
-              value={supplierName}
-              onChange={(e) => setSupplierName(e.target.value)}
-            />
-
-            <input
-              className="input"
               type="date"
               value={expiryDate}
               onChange={(e) => setExpiryDate(e.target.value)}
@@ -555,6 +653,18 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           <h3 style={{ marginTop: 0 }}>Restock sheet ({sheetLines.length})</h3>
           <p className="muted" style={{ marginTop: 0 }}>
             Review lines before confirming. Total cost: <strong>{formatAud(sheetGrandTotalCost(sheetLines))}</strong>
+            {globalSupplierName.trim() ? (
+              <>
+                {" "}
+                · Supplier: <strong>{globalSupplierName.trim()}</strong>
+              </>
+            ) : null}
+            {globalInvoiceNumber.trim() ? (
+              <>
+                {" "}
+                · Invoice: <strong>{globalInvoiceNumber.trim()}</strong>
+              </>
+            ) : null}
           </p>
           <div className="table-wrap">
             <table className="data-table">
@@ -566,7 +676,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   <th>SKU</th>
                   <th>Qty</th>
                   <th>Cost ea.</th>
-                  <th>Supplier</th>
                   <th>Total cost</th>
                   <th>Sell</th>
                   <th>Tax</th>
@@ -583,7 +692,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                     <td>{line.sku || "—"}</td>
                     <td>{line.quantityToAdd}</td>
                     <td>{formatAud(line.unitCostPrice)}</td>
-                    <td>{line.supplierName || "—"}</td>
                     <td>{formatAud(sheetLineTotalCost(line))}</td>
                     <td>{formatAud(line.unitPrice)}</td>
                     <td>{line.taxType === "Gst" ? "GST" : line.taxType === "GstFree" ? "GST-free" : "N/A"}</td>

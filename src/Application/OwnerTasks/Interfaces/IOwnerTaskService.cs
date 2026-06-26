@@ -16,4 +16,6 @@ public interface IOwnerTaskService
     Task<OwnerTaskDto> SetCompletedAsync(Guid taskId, bool isCompleted, CancellationToken cancellationToken = default);
 
     Task DeleteAsync(Guid taskId, CancellationToken cancellationToken = default);
+
+    Task ReorderAsync(ReorderOwnerTasksRequest request, CancellationToken cancellationToken = default);
 }

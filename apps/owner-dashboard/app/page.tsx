@@ -24,6 +24,19 @@ type Overview = {
   OpenTodoCount?: number;
   pendingExpiryCount?: number;
   PendingExpiryCount?: number;
+  scheduledPickupCount?: number;
+  ScheduledPickupCount?: number;
+};
+
+type PickupVisitRow = {
+  visitId?: string;
+  VisitId?: string;
+  customerFullName?: string;
+  CustomerFullName?: string;
+  plannedPickupAtUtc?: string;
+  PlannedPickupAtUtc?: string;
+  items?: Array<{ productName?: string; ProductName?: string; quantity?: number; Quantity?: number }>;
+  Items?: PickupVisitRow["items"];
 };
 
 function setRangeDays(days: number) {
@@ -39,6 +52,7 @@ function setRangeDays(days: number) {
 export default function HomePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [reorderCount, setReorderCount] = useState<number | null>(null);
+  const [pickupVisits, setPickupVisits] = useState<PickupVisitRow[]>([]);
   const [token, setToken] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,19 +71,24 @@ export default function HomePage() {
         const storesRes = await apiFetch("/api/stores");
         if (!storesRes.ok) return;
         const stores = (await storesRes.json()) as { storeId?: string; StoreId?: string }[];
-        const storeId = stores[0]?.storeId ?? stores[0]?.StoreId;
-        if (!storeId) return;
+        const firstStoreId = stores[0]?.storeId ?? stores[0]?.StoreId;
+        if (!firstStoreId) return;
 
         const { from, to } = setRangeDays(30);
         const params = new URLSearchParams({
           from: new Date(`${from}T00:00:00Z`).toISOString(),
           to: new Date(`${to}T23:59:59Z`).toISOString(),
         });
-        const res = await apiFetch(`/api/analytics/stores/${storeId}/order-suggestions?${params}`);
+        const res = await apiFetch(`/api/analytics/stores/${firstStoreId}/order-suggestions?${params}`);
         if (!res.ok) return;
         const body = (await res.json()) as { orderNow?: unknown[]; OrderNow?: unknown[] };
         const orderNow = body.orderNow ?? body.OrderNow ?? [];
         setReorderCount(orderNow.length);
+
+        const pickupRes = await apiFetch(`/api/pickupvisits?storeId=${firstStoreId}`);
+        if (pickupRes.ok) {
+          setPickupVisits((await pickupRes.json()) as PickupVisitRow[]);
+        }
       } catch {
         setReorderCount(null);
       }
@@ -84,6 +103,8 @@ export default function HomePage() {
   const unreadShelfVacancy = overview?.unreadShelfVacancyAlerts ?? overview?.UnreadShelfVacancyAlerts ?? 0;
   const openTodos = overview?.openTodoCount ?? overview?.OpenTodoCount ?? 0;
   const pendingExpiry = overview?.pendingExpiryCount ?? overview?.PendingExpiryCount ?? 0;
+  const scheduledPickups =
+    overview?.scheduledPickupCount ?? overview?.ScheduledPickupCount ?? pickupVisits.length;
 
   return (
     <section>
@@ -145,6 +166,16 @@ export default function HomePage() {
         />
 
         <KpiLink
+          href="/alerts#pickup-visits"
+          icon="🛍"
+          label="Awaiting pickup"
+          value={token ? scheduledPickups : "—"}
+          detail="Customer app orders scheduled for in-store collection."
+          accent
+          disabled={!token}
+        />
+
+        <KpiLink
           href="/todos"
           icon="▥"
           label="Open to-dos"
@@ -186,6 +217,45 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="muted">Login required</div>
+          )}
+        </div>
+
+        <div className="card wide" id="pickup-visits">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+            <h3 style={{ margin: 0 }}>Customer orders awaiting pickup ({pickupVisits.length})</h3>
+            <Link className="btn-secondary" href="/alerts#pickup-visits" style={{ padding: "8px 14px", fontSize: 13 }}>
+              View all
+            </Link>
+          </div>
+          <p className="muted" style={{ marginTop: 8 }}>
+            Items customers added in the app and scheduled to collect — not yet picked up.
+          </p>
+          {pickupVisits.length === 0 ? (
+            <p className="muted">No pending customer pickups right now.</p>
+          ) : (
+            <ul className="alert-list">
+              {pickupVisits.slice(0, 8).map((v) => {
+                const id = v.visitId ?? v.VisitId ?? "";
+                const name = v.customerFullName ?? v.CustomerFullName ?? "Customer";
+                const when = v.plannedPickupAtUtc ?? v.PlannedPickupAtUtc;
+                const items = v.items ?? v.Items ?? [];
+                return (
+                  <li key={id} className="alert-item unread">
+                    <strong>{name}</strong>
+                    {when ? (
+                      <p className="muted" style={{ margin: "4px 0" }}>
+                        Pickup {new Date(when).toLocaleString()}
+                      </p>
+                    ) : null}
+                    <p className="muted" style={{ margin: "4px 0" }}>
+                      {items
+                        .map((i) => `${i.productName ?? i.ProductName ?? "Item"} × ${i.quantity ?? i.Quantity ?? 1}`)
+                        .join(" · ")}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
 

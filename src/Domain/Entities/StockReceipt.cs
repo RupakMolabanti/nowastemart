@@ -9,6 +9,7 @@ public sealed class StockReceipt : AuditableEntity
     public Guid ProductId { get; set; }
     public Guid InventoryItemId { get; set; }
     public string? SupplierName { get; set; }
+    public string? InvoiceNumber { get; set; }
     public int Quantity { get; set; }
     public decimal UnitCostPrice { get; set; }
     public DateOnly ExpiryDate { get; set; }

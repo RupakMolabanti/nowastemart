@@ -9,4 +9,5 @@ public sealed record OwnerOperationsOverviewDto(
     int UnreadExpiryAlerts,
     int UnreadLowStockAlerts,
     int UnreadShelfVacancyAlerts,
-    int OpenTodoCount);
+    int OpenTodoCount,
+    int ScheduledPickupCount);

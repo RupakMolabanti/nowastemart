@@ -32,7 +32,8 @@ public sealed class OwnerTaskService : IOwnerTaskService
             query = query.Where(t => !t.IsCompleted);
 
         var tasks = await query
-            .OrderByDescending(t => t.IsCompleted)
+            .OrderBy(t => t.IsCompleted)
+            .ThenBy(t => t.SortOrder)
             .ThenBy(t => t.DueDate)
             .ThenByDescending(t => t.CreatedAtUtc)
             .ToListAsync(cancellationToken);
@@ -48,13 +49,19 @@ public sealed class OwnerTaskService : IOwnerTaskService
         if (string.IsNullOrWhiteSpace(title))
             throw new InvalidOperationException("Task title is required.");
 
+        var maxSort = await _db.OwnerTasks
+            .Where(t => t.StoreId == request.StoreId)
+            .Select(t => (int?)t.SortOrder)
+            .MaxAsync(cancellationToken) ?? -1;
+
         var task = new OwnerTask
         {
             StoreId = request.StoreId,
             Title = title,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
             DueDate = request.DueDate,
-            IsCompleted = false
+            IsCompleted = false,
+            SortOrder = maxSort + 1
         };
 
         _db.OwnerTasks.Add(task);
@@ -103,6 +110,30 @@ public sealed class OwnerTaskService : IOwnerTaskService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task ReorderAsync(ReorderOwnerTasksRequest request, CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
+
+        if (request.OrderedTaskIds.Count == 0)
+            return;
+
+        var tasks = await _db.OwnerTasks
+            .Where(t => t.StoreId == request.StoreId && request.OrderedTaskIds.Contains(t.Id))
+            .ToListAsync(cancellationToken);
+
+        if (tasks.Count != request.OrderedTaskIds.Count)
+            throw new InvalidOperationException("One or more tasks were not found for this store.");
+
+        var orderLookup = request.OrderedTaskIds
+            .Select((id, index) => (id, index))
+            .ToDictionary(x => x.id, x => x.index);
+
+        foreach (var task in tasks)
+            task.SortOrder = orderLookup[task.Id];
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
     private async Task<OwnerTask> FindAccessibleTaskAsync(Guid taskId, CancellationToken cancellationToken)
     {
         var task = await _db.OwnerTasks
@@ -129,5 +160,6 @@ public sealed class OwnerTaskService : IOwnerTaskService
             task.DueDate,
             task.IsCompleted,
             task.CompletedAtUtc,
-            task.CreatedAtUtc);
+            task.CreatedAtUtc,
+            task.SortOrder);
 }

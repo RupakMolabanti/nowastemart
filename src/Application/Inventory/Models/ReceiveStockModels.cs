@@ -15,6 +15,7 @@ public sealed record ReceiveStockByBarcodeRequest(
     Guid? ProductId = null,
     string? LotNumber = null,
     string? SupplierName = null,
+    string? InvoiceNumber = null,
     string? StockCode = null);
 
 public sealed record ReceiveStockResult(

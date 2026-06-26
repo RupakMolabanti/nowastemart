@@ -329,7 +329,7 @@ function AlertsPageContent() {
           )}
         </div>
 
-        <div className="card wide">
+        <div className="card wide" id="pickup-visits">
           <h3 style={{ marginTop: 0 }}>Scheduled customer visits ({pickupVisits.length})</h3>
           <p className="muted">Customers who added items and chose a time to pay & collect in store.</p>
           {pickupVisits.length === 0 ? (

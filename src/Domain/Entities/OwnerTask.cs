@@ -10,6 +10,7 @@ public sealed class OwnerTask : AuditableEntity
     public DateOnly? DueDate { get; set; }
     public bool IsCompleted { get; set; }
     public DateTime? CompletedAtUtc { get; set; }
+    public int SortOrder { get; set; }
 
     public Store Store { get; set; } = null!;
 }

@@ -8,4 +8,5 @@ public sealed record OwnerTaskDto(
     DateOnly? DueDate,
     bool IsCompleted,
     DateTime? CompletedAtUtc,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    int SortOrder);

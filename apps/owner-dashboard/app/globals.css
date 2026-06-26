@@ -527,6 +527,23 @@ a {
   color: var(--gold-bright);
 }
 
+.todo-draggable {
+  cursor: grab;
+}
+
+.todo-draggable.todo-dragging {
+  opacity: 0.55;
+  cursor: grabbing;
+}
+
+.todo-drag-handle {
+  color: var(--text-muted, #94a3b8);
+  font-size: 14px;
+  line-height: 1;
+  padding-top: 2px;
+  user-select: none;
+}
+
 .main {
   min-width: 0;
   padding: 20px 40px 56px;

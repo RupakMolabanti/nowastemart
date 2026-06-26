@@ -452,6 +452,12 @@ public sealed class InventoryService : IInventoryService
                 .Where(t => storeIds.Contains(t.StoreId) && !t.IsCompleted)
                 .CountAsync(cancellationToken);
 
+        var scheduledPickups = storeIds.Count == 0
+            ? 0
+            : await _db.PickupVisits.AsNoTracking()
+                .Where(v => storeIds.Contains(v.StoreId) && v.Status == PickupVisitStatus.Scheduled)
+                .CountAsync(cancellationToken);
+
         return new OwnerOperationsOverviewDto(
             slowItems.Count,
             unreadSlow,
@@ -461,7 +467,8 @@ public sealed class InventoryService : IInventoryService
             unreadExpiry,
             unreadLowStock,
             unreadShelfVacancy,
-            openTodos);
+            openTodos,
+            scheduledPickups);
     }
 
     public async Task<int> CreateSlowMovingStockAlertsAsync(int lookbackDays = 14, List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
@@ -927,6 +934,7 @@ public sealed class InventoryService : IInventoryService
             ProductId = product.Id,
             InventoryItemId = inventory.Id,
             SupplierName = NormalizeSupplierName(request.SupplierName),
+            InvoiceNumber = NormalizeInvoiceNumber(request.InvoiceNumber),
             Quantity = request.QuantityToAdd,
             UnitCostPrice = request.UnitCostPrice,
             ExpiryDate = request.ExpiryDate,
@@ -976,6 +984,8 @@ public sealed class InventoryService : IInventoryService
         {
             foreach (var (line, index) in request.Lines.Select((line, index) => (line, index)))
             {
+                var supplierName = line.SupplierName ?? request.SupplierName;
+                var invoiceNumber = request.InvoiceNumber;
                 try
                 {
                     if (line.CreateIfMissing)
@@ -993,7 +1003,8 @@ public sealed class InventoryService : IInventoryService
                                 line.QuantityToAdd,
                                 line.ExpiryDate,
                                 line.ProductId,
-                                line.SupplierName,
+                                supplierName,
+                                invoiceNumber,
                                 line.StockCode),
                             cancellationToken);
                     }
@@ -1012,7 +1023,8 @@ public sealed class InventoryService : IInventoryService
                                 line.ExpiryDate,
                                 line.ProductId,
                                 LotNumber: null,
-                                SupplierName: line.SupplierName,
+                                SupplierName: supplierName,
+                                InvoiceNumber: invoiceNumber,
                                 StockCode: line.StockCode),
                             cancellationToken);
                         results.Add(result);
@@ -1051,6 +1063,14 @@ public sealed class InventoryService : IInventoryService
     }
 
     private static string? NormalizeSupplierName(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        return value.Trim();
+    }
+
+    private static string? NormalizeInvoiceNumber(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
             return null;

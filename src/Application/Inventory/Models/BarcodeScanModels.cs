@@ -31,4 +31,5 @@ public sealed record CreateProductFromBarcodeRequest(
     DateOnly? ExpiryDate = null,
     Guid? LinkToProductId = null,
     string? SupplierName = null,
+    string? InvoiceNumber = null,
     string? StockCode = null);

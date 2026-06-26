@@ -47,4 +47,13 @@ public sealed class OwnerTasksController : ControllerBase
         await _tasks.DeleteAsync(taskId, cancellationToken);
         return NoContent();
     }
+
+    [HttpPost("reorder")]
+    public async Task<IActionResult> Reorder(
+        [FromBody] ReorderOwnerTasksRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _tasks.ReorderAsync(request, cancellationToken);
+        return NoContent();
+    }
 }

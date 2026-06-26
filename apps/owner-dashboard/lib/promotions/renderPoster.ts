@@ -164,6 +164,22 @@ export async function renderPoster(input: PosterInput): Promise<Blob> {
   });
   ctx.restore();
 
+  if (input.issueDescription?.trim()) {
+    ctx.save();
+    drawRoundedRect(ctx, 96, 990, WIDTH - 192, 90, 16);
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.fill();
+    ctx.fillStyle = "#475569";
+    ctx.font = "22px Segoe UI, Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const issueLines = wrapText(ctx, input.issueDescription.trim(), WIDTH - 240);
+    issueLines.forEach((line, i) => {
+      ctx.fillText(line, WIDTH / 2, 1010 + i * 28);
+    });
+    ctx.restore();
+  }
+
   // Footer
   ctx.fillStyle = "rgba(2, 6, 23, 0.88)";
   ctx.fillRect(0, HEIGHT - 220, WIDTH, 220);

@@ -11,6 +11,7 @@ export type PosterInput = {
   storeAddress: string;
   storeLogoUrl: string | null;
   validUntil: string | null;
+  issueDescription?: string | null;
 };
 
 export type ProductRow = {

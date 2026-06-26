@@ -13,6 +13,7 @@ public sealed class StockReceiptConfiguration : IEntityTypeConfiguration<StockRe
         builder.HasKey(r => r.Id);
 
         builder.Property(r => r.SupplierName).HasMaxLength(200);
+        builder.Property(r => r.InvoiceNumber).HasMaxLength(100);
         builder.Property(r => r.UnitCostPrice).HasPrecision(18, 2);
 
         builder.HasIndex(r => new { r.StoreId, r.ProductId, r.ReceivedAtUtc });

@@ -59,6 +59,9 @@ export function PromoPosterBuilder({
     isClearance ? "damaged_product" : "special_offer"
   );
   const [removeBg, setRemoveBg] = useState(true);
+  const [issueDescription, setIssueDescription] = useState("");
+  const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
+  const [uploadedImageBlob, setUploadedImageBlob] = useState<Blob | null>(null);
 
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
@@ -118,6 +121,29 @@ export function PromoPosterBuilder({
     const suggested = suggestedSalePrice(unit, discount);
     setSalePrice(suggested !== null ? String(suggested) : "");
     setValidUntil(formatValidUntil(p.nearestExpiry ?? p.NearestExpiry));
+    setIssueDescription("");
+    clearUploadedImage();
+    setPosterUrl(null);
+    setPosterBlob(null);
+    setStatus("");
+  }
+
+  function clearUploadedImage() {
+    if (uploadedImageUrl) URL.revokeObjectURL(uploadedImageUrl);
+    setUploadedImageUrl(null);
+    setUploadedImageBlob(null);
+  }
+
+  function onImageFileSelected(file: File | null) {
+    clearUploadedImage();
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setStatus("Please choose an image file.");
+      return;
+    }
+    setUploadedImageBlob(file);
+    setUploadedImageUrl(URL.createObjectURL(file));
+    setImageUrl("");
     setPosterUrl(null);
     setPosterBlob(null);
     setStatus("");
@@ -141,18 +167,24 @@ export function PromoPosterBuilder({
     setPosterBlob(null);
 
     try {
-      let imageBlob: Blob | null = null;
-      if (removeBg && imageUrl.trim()) {
+      let imageBlob: Blob | null = uploadedImageBlob;
+      const imageSourceUrl = uploadedImageBlob ? null : imageUrl.trim() || null;
+      if (removeBg && (uploadedImageBlob || imageSourceUrl)) {
         try {
-          imageBlob = await removeProductBackground(imageUrl.trim());
+          if (uploadedImageBlob) {
+            imageBlob = await removeProductBackground(URL.createObjectURL(uploadedImageBlob));
+          } else if (imageSourceUrl) {
+            imageBlob = await removeProductBackground(imageSourceUrl);
+          }
         } catch {
           setStatus("Background removal failed — using original image.");
+          imageBlob = uploadedImageBlob;
         }
       }
 
       const blob = await renderPoster({
         productName: productName.trim(),
-        productImageUrl: imageUrl.trim() || null,
+        productImageUrl: imageSourceUrl,
         productImageBlob: imageBlob,
         originalPrice: original,
         salePrice: parseOptionalPrice(salePrice),
@@ -161,6 +193,7 @@ export function PromoPosterBuilder({
         storeAddress: formatStoreAddress(currentStore),
         storeLogoUrl: currentStore.logoUrl ?? currentStore.LogoUrl ?? null,
         validUntil: validUntil.trim() || null,
+        issueDescription: isClearance ? issueDescription.trim() || null : null,
       });
 
       const url = URL.createObjectURL(blob);
@@ -177,8 +210,9 @@ export function PromoPosterBuilder({
   useEffect(() => {
     return () => {
       if (posterUrl) URL.revokeObjectURL(posterUrl);
+      if (uploadedImageUrl) URL.revokeObjectURL(uploadedImageUrl);
     };
-  }, [posterUrl]);
+  }, [posterUrl, uploadedImageUrl]);
 
   async function onDownload() {
     if (!posterBlob) return;
@@ -192,7 +226,8 @@ export function PromoPosterBuilder({
       productName,
       original,
       parseOptionalPrice(salePrice),
-      currentStore.name ?? currentStore.Name ?? "Our store"
+      currentStore.name ?? currentStore.Name ?? "Our store",
+      isClearance ? issueDescription : null
     );
     const result = await sharePosterOnWhatsApp(posterBlob, caption);
     if (result === "download_fallback") {
@@ -290,14 +325,43 @@ export function PromoPosterBuilder({
 
           <label className="promo-label">
             Product image URL
-            <input className="input" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
-            <span className="muted promo-hint">From WooCommerce catalog — change if needed.</span>
+            <input className="input" value={imageUrl} onChange={(e) => {
+              setImageUrl(e.target.value);
+              if (e.target.value.trim()) clearUploadedImage();
+            }} />
+            <span className="muted promo-hint">From WooCommerce catalog — or upload your own photo below.</span>
           </label>
 
-          {imageUrl ? (
+          <label className="promo-label">
+            Upload product photo
+            <input
+              className="input"
+              type="file"
+              accept="image/*"
+              onChange={(e) => onImageFileSelected(e.target.files?.[0] ?? null)}
+            />
+          </label>
+
+          {uploadedImageUrl ? (
+            <img src={uploadedImageUrl} alt="" className="promo-image-preview" />
+          ) : imageUrl ? (
             <img src={imageUrl} alt="" className="promo-image-preview" onError={(e) => {
               (e.target as HTMLImageElement).src = PLACEHOLDER;
             }} />
+          ) : null}
+
+          {isClearance ? (
+            <label className="promo-label">
+              Issue description
+              <textarea
+                className="input"
+                rows={3}
+                value={issueDescription}
+                onChange={(e) => setIssueDescription(e.target.value)}
+                placeholder="e.g. Crushed corner on box, seal intact"
+              />
+              <span className="muted promo-hint">Shown on the poster and WhatsApp caption so customers know what is imperfect.</span>
+            </label>
           ) : null}
 
           <div className="promo-price-row">

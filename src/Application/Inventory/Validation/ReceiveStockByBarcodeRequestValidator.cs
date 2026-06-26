@@ -19,5 +19,6 @@ public sealed class ReceiveStockByBarcodeRequestValidator : AbstractValidator<Re
         RuleFor(x => x.QuantityToAdd).GreaterThan(0);
         RuleFor(x => x.ExpiryDate).GreaterThan(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)));
         RuleFor(x => x.SupplierName).MaximumLength(200);
+        RuleFor(x => x.InvoiceNumber).MaximumLength(100);
     }
 }
