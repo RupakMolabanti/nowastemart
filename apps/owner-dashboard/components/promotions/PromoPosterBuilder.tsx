@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
-import { CLEARANCE_OFFER_TYPE, PROMO_OFFER_TYPES } from "../../lib/promotions/offerTypes";
+import { CLEARANCE_OFFER_TYPE, PROMO_OFFER_TYPES, getOfferMeta } from "../../lib/promotions/offerTypes";
 import {
   formatStoreAddress,
   formatValidUntil,
@@ -20,6 +20,7 @@ import {
   sharePosterOnWhatsApp,
 } from "../../lib/promotions/sharePoster";
 import type { OfferType, ProductRow, StoreRow } from "../../lib/promotions/types";
+import { normalizeHexColor } from "../../lib/promotions/posterColors";
 
 type ProductListResponse = {
   items?: ProductRow[];
@@ -54,6 +55,7 @@ export function PromoPosterBuilder({
   const [validUntil, setValidUntil] = useState("");
   const isClearance = variant === "clearance";
   const offerTypes = isClearance ? [CLEARANCE_OFFER_TYPE] : PROMO_OFFER_TYPES;
+  const defaultMeta = isClearance ? CLEARANCE_OFFER_TYPE : PROMO_OFFER_TYPES[0];
 
   const [offerType, setOfferType] = useState<OfferType>(
     isClearance ? "damaged_product" : "special_offer"
@@ -62,6 +64,8 @@ export function PromoPosterBuilder({
   const [issueDescription, setIssueDescription] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [uploadedImageBlob, setUploadedImageBlob] = useState<Blob | null>(null);
+  const [primaryColor, setPrimaryColor] = useState(defaultMeta.primary);
+  const [secondaryColor, setSecondaryColor] = useState(defaultMeta.secondary);
 
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
@@ -109,6 +113,22 @@ export function PromoPosterBuilder({
     const timer = setTimeout(loadProducts, 300);
     return () => clearTimeout(timer);
   }, [selectedStoreId, search, loadProducts]);
+
+  useEffect(() => {
+    const meta = getOfferMeta(offerType);
+    setPrimaryColor(meta.primary);
+    setSecondaryColor(meta.secondary);
+  }, [offerType]);
+
+  function applyTemplateColors() {
+    const meta = getOfferMeta(offerType);
+    setPrimaryColor(meta.primary);
+    setSecondaryColor(meta.secondary);
+  }
+
+  const activeMeta = getOfferMeta(offerType);
+  const resolvedPrimary = normalizeHexColor(primaryColor, activeMeta.primary);
+  const resolvedSecondary = normalizeHexColor(secondaryColor, activeMeta.secondary);
 
   function applyProduct(p: ProductRow) {
     const id = productId(p);
@@ -194,6 +214,8 @@ export function PromoPosterBuilder({
         storeLogoUrl: currentStore.logoUrl ?? currentStore.LogoUrl ?? null,
         validUntil: validUntil.trim() || null,
         issueDescription: isClearance ? issueDescription.trim() || null : null,
+        primaryColor: resolvedPrimary,
+        secondaryColor: resolvedSecondary,
       });
 
       const url = URL.createObjectURL(blob);
@@ -407,7 +429,7 @@ export function PromoPosterBuilder({
             <span
               className="promo-offer-swatch"
               style={{
-                background: `linear-gradient(135deg, ${CLEARANCE_OFFER_TYPE.primary}, ${CLEARANCE_OFFER_TYPE.secondary})`,
+                background: `linear-gradient(135deg, ${resolvedPrimary}, ${resolvedSecondary})`,
               }}
             />
             <strong>{CLEARANCE_OFFER_TYPE.label}</strong>
@@ -432,6 +454,57 @@ export function PromoPosterBuilder({
             ))}
           </div>
         )}
+
+        <h3>4. Poster colours</h3>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Choose your brand colours — they drive the background, badges, price accents, and footer.
+        </p>
+        <div
+          className="promo-color-preview"
+          style={{
+            background: `linear-gradient(135deg, ${resolvedPrimary}, ${resolvedSecondary})`,
+          }}
+          aria-hidden
+        />
+        <div className="promo-color-grid">
+          <label className="promo-label">
+            Primary colour
+            <div className="promo-color-input-row">
+              <input
+                type="color"
+                value={resolvedPrimary}
+                onChange={(e) => setPrimaryColor(e.target.value)}
+                aria-label="Primary colour"
+              />
+              <input
+                className="input"
+                value={primaryColor}
+                onChange={(e) => setPrimaryColor(e.target.value)}
+                placeholder="#b8943f"
+              />
+            </div>
+          </label>
+          <label className="promo-label">
+            Secondary colour
+            <div className="promo-color-input-row">
+              <input
+                type="color"
+                value={resolvedSecondary}
+                onChange={(e) => setSecondaryColor(e.target.value)}
+                aria-label="Secondary colour"
+              />
+              <input
+                className="input"
+                value={secondaryColor}
+                onChange={(e) => setSecondaryColor(e.target.value)}
+                placeholder="#f0d78c"
+              />
+            </div>
+          </label>
+        </div>
+        <button type="button" className="btn-secondary" onClick={applyTemplateColors}>
+          Reset to template colours
+        </button>
 
         <label className="promo-checkbox">
           <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />

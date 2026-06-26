@@ -12,6 +12,8 @@ export type PosterInput = {
   storeLogoUrl: string | null;
   validUntil: string | null;
   issueDescription?: string | null;
+  primaryColor?: string;
+  secondaryColor?: string;
 };
 
 export type ProductRow = {

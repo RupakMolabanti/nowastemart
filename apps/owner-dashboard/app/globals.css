@@ -1259,6 +1259,38 @@ pre {
 .promo-offer-card.selected { border-color: rgba(212, 175, 90, 0.45); background: var(--gold-dim); }
 .promo-offer-swatch { height: 6px; border-radius: 999px; margin-bottom: 8px; }
 
+.promo-color-preview {
+  height: 72px;
+  border-radius: 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.promo-color-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.promo-color-input-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.promo-color-input-row input[type="color"] {
+  width: 52px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .promo-preview-empty {
   min-height: 420px;
   display: grid;
@@ -1304,6 +1336,7 @@ pre {
   .chart-row { grid-template-columns: 1fr; }
   .promo-builder-grid { grid-template-columns: 1fr; }
   .promo-price-row { grid-template-columns: 1fr; }
+  .promo-color-grid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {
