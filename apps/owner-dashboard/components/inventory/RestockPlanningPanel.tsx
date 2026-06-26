@@ -285,7 +285,8 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
       });
 
       if (!res.ok) {
-        setError(formatApiError(await res.text(), res.status));
+        const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        setError(formatApiError(body, `Could not compare suppliers (${res.status}).`));
         return;
       }
 
