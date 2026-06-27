@@ -391,7 +391,7 @@ export function PromoPosterBuilder({
                 rows={3}
                 value={issueDescription}
                 onChange={(e) => setIssueDescription(e.target.value)}
-                placeholder="e.g. Crushed corner on box, seal intact"
+                placeholder="e.g. Damaged during transport, seal intact"
               />
               <span className="muted promo-hint">Shown on the poster and WhatsApp caption so customers know what is imperfect.</span>
             </label>
