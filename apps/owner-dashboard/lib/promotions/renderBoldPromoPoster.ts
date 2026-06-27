@@ -7,6 +7,7 @@ import type { PosterInput } from "./types";
 
 const WIDTH = 1080;
 const HEIGHT = 1350;
+const HEADER_HEIGHT = 248;
 const FONT = "Segoe UI, system-ui, -apple-system, Arial, sans-serif";
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines = 3): string[] {
@@ -80,27 +81,30 @@ function drawBrushBand(
 }
 
 function drawTexturedBackground(ctx: CanvasRenderingContext2D, primary: string, cream: string) {
-  const base = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  base.addColorStop(0, mixHex(primary, "#000000", 0.35));
+  ctx.fillStyle = primary;
+  ctx.fillRect(0, HEADER_HEIGHT, WIDTH, HEIGHT - HEADER_HEIGHT);
+
+  const base = ctx.createLinearGradient(0, HEADER_HEIGHT, 0, HEIGHT);
+  base.addColorStop(0, mixHex(primary, "#000000", 0.12));
   base.addColorStop(0.5, primary);
-  base.addColorStop(1, mixHex(primary, "#000000", 0.25));
+  base.addColorStop(1, mixHex(primary, "#000000", 0.22));
   ctx.fillStyle = base;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillRect(0, HEADER_HEIGHT, WIDTH, HEIGHT - HEADER_HEIGHT);
 
   ctx.save();
-  ctx.globalAlpha = 0.06;
+  ctx.globalAlpha = 0.04;
   ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 2;
-  for (let i = -HEIGHT; i < WIDTH + HEIGHT; i += 48) {
+  ctx.lineWidth = 1.5;
+  for (let i = -HEIGHT; i < WIDTH + HEIGHT; i += 64) {
     ctx.beginPath();
-    ctx.moveTo(i, 0);
+    ctx.moveTo(i, HEADER_HEIGHT);
     ctx.lineTo(i + HEIGHT, HEIGHT);
     ctx.stroke();
   }
   ctx.restore();
 
   ctx.save();
-  ctx.globalAlpha = 0.35;
+  ctx.globalAlpha = 0.3;
   ctx.fillStyle = cream;
   ctx.beginPath();
   ctx.moveTo(0, HEIGHT - 80);
@@ -131,27 +135,36 @@ function drawHeader(
   headerTop: string,
   headerBottom: string,
   secondary: string,
-  accent: string
+  primary: string
 ) {
-  drawBrushBand(ctx, -20, 28, WIDTH + 40, 200, secondary, 0.4);
+  ctx.fillStyle = secondary;
+  ctx.fillRect(0, 0, WIDTH, HEADER_HEIGHT);
+
+  drawBrushBand(ctx, -20, 12, WIDTH + 40, HEADER_HEIGHT - 20, secondary, 0.4);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = "#141414";
-  ctx.font = `900 68px ${FONT}`;
-  ctx.fillText(headerTop, WIDTH / 2, 108);
+  ctx.font = `900 64px ${FONT}`;
+  ctx.fillText(headerTop, WIDTH / 2, 88);
 
-  ctx.fillStyle = mixHex(accent, "#000000", 0.15);
-  ctx.font = `900 92px ${FONT}`;
-  ctx.fillText(headerBottom, WIDTH / 2, 188);
+  ctx.fillStyle = primary;
+  ctx.font = `900 76px ${FONT}`;
+  ctx.strokeStyle = withAlpha("#ffffff", 0.85);
+  ctx.lineWidth = 3;
+  ctx.strokeText(headerBottom, WIDTH / 2, 168);
+  ctx.fillText(headerBottom, WIDTH / 2, 168);
 
-  drawSpeedLines(ctx, WIDTH / 2 - 210, 188, mixHex(accent, "#ffffff", 0.2), true);
-  drawSpeedLines(ctx, WIDTH / 2 + 210, 188, mixHex(accent, "#ffffff", 0.2), false);
+  drawSpeedLines(ctx, WIDTH / 2 - 200, 168, withAlpha("#ffffff", 0.55), true);
+  drawSpeedLines(ctx, WIDTH / 2 + 200, 168, withAlpha("#ffffff", 0.55), false);
+
+  ctx.fillStyle = primary;
+  ctx.fillRect(0, HEADER_HEIGHT - 6, WIDTH, 6);
 }
 
 function drawProductTitle(ctx: CanvasRenderingContext2D, productName: string) {
   const x = 56;
-  const y = 268;
+  const y = HEADER_HEIGHT + 28;
   const maxW = 500;
 
   ctx.textAlign = "left";
@@ -339,7 +352,7 @@ function drawPriceBox(
 }
 
 function drawProductImage(ctx: CanvasRenderingContext2D, productImg: HTMLImageElement | null) {
-  const box = { x: 520, y: 300, w: 500, h: 680 };
+  const box = { x: 520, y: HEADER_HEIGHT + 40, w: 500, h: 640 };
   if (!productImg) {
     ctx.fillStyle = withAlpha("#ffffff", 0.08);
     drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 20);
@@ -357,13 +370,20 @@ function drawProductImage(ctx: CanvasRenderingContext2D, productImg: HTMLImageEl
   const dh = productImg.height * scale;
   const dx = box.x + (box.w - dw) / 2;
   const dy = box.y + (box.h - dh) / 2;
+  const cx = dx + dw / 2;
+  const cy = dy + dh / 2;
 
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,0.45)";
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 16;
-  ctx.drawImage(productImg, dx, dy, dw, dh);
-  ctx.restore();
+  const glow = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.max(dw, dh) * 0.65);
+  glow.addColorStop(0, withAlpha("#ffffff", 0.22));
+  glow.addColorStop(1, withAlpha("#ffffff", 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(box.x, box.y, box.w, box.h);
+
+  ctx.fillStyle = withAlpha("#000000", 0.22);
+  ctx.beginPath();
+  ctx.ellipse(cx, dy + dh + 14, dw * 0.38, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.drawImage(productImg, dx, dy, dw, dh);
 }
 
@@ -512,25 +532,33 @@ function drawTrustFooter(ctx: CanvasRenderingContext2D, primary: string, badges:
 }
 
 function drawStoreStrip(ctx: CanvasRenderingContext2D, input: PosterInput, accent: string) {
-  const y = HEIGHT - 148 - 52;
+  const stripH = input.storeAddress?.trim() ? 68 : 52;
+  const y = HEIGHT - 148 - stripH;
+
   ctx.fillStyle = withAlpha("#000000", 0.35);
-  ctx.fillRect(0, y, WIDTH, 52);
+  ctx.fillRect(0, y, WIDTH, stripH);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = `600 20px ${FONT}`;
   ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  const storeLine = input.storeAddress
-    ? `${input.storeName} · ${input.storeAddress}`
-    : input.storeName;
-  const clipped = storeLine.length > 72 ? `${storeLine.slice(0, 69)}…` : storeLine;
-  ctx.fillText(clipped, 40, y + 26);
+  ctx.textBaseline = "top";
+  ctx.font = `bold 20px ${FONT}`;
+  ctx.fillText(input.storeName, 40, y + 12);
+
+  if (input.storeAddress?.trim()) {
+    ctx.font = `600 17px ${FONT}`;
+    ctx.fillStyle = withAlpha("#ffffff", 0.9);
+    const addressLines = wrapText(ctx, input.storeAddress.trim(), WIDTH - 280, 2);
+    addressLines.forEach((line, i) => {
+      ctx.fillText(line, 40, y + 36 + i * 22);
+    });
+  }
 
   if (input.validUntil) {
     ctx.textAlign = "right";
-    ctx.font = `600 18px ${FONT}`;
+    ctx.textBaseline = "middle";
+    ctx.font = `600 17px ${FONT}`;
     ctx.fillStyle = accent;
-    ctx.fillText(`Valid until ${input.validUntil}`, WIDTH - 40, y + 26);
+    ctx.fillText(`Valid until ${input.validUntil}`, WIDTH - 40, y + stripH / 2);
   }
 }
 
@@ -556,10 +584,10 @@ export async function renderBoldPromoPoster(input: PosterInput): Promise<Blob> {
   drawTexturedBackground(ctx, primary, cream);
   drawHeader(ctx, content.headerTop, content.headerBottom, secondary, primary);
   drawProductTitle(ctx, input.productName);
-  drawRichLine(ctx, content.subtitleParts, 56, 380, 500, accent);
+  drawRichLine(ctx, content.subtitleParts, 56, HEADER_HEIGHT + 140, 500, accent);
 
   content.bullets.forEach((bullet, i) => {
-    drawCheckBullet(ctx, 56, 440 + i * 50, bullet.text, accent, bullet.highlight);
+    drawCheckBullet(ctx, 56, HEADER_HEIGHT + 200 + i * 50, bullet.text, accent, bullet.highlight);
   });
 
   drawPriceBox(

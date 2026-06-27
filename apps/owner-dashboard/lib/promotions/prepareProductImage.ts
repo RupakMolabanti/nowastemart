@@ -47,8 +47,7 @@ export async function prepareProductImageBlob(source: Blob, useAi: boolean): Pro
 
   try {
     const { removeProductBackgroundFromBlob } = await import("./removeBackground");
-    const cutout = await removeProductBackgroundFromBlob(source);
-    return softenLightBackground(cutout, 250);
+    return removeProductBackgroundFromBlob(source);
   } catch {
     return softenLightBackground(source);
   }
