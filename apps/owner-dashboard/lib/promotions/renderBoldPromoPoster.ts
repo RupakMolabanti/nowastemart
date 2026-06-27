@@ -297,19 +297,23 @@ function drawPriceBox(
   ctx.stroke();
 
   const splitY = box.y + 100;
-  const priceGradient = ctx.createLinearGradient(box.x, splitY, box.x, box.y + box.h);
-  priceGradient.addColorStop(0, mixHex(primary, "#ffffff", 0.06));
-  priceGradient.addColorStop(1, mixHex(primary, "#000000", 0.12));
-  ctx.fillStyle = priceGradient;
-  ctx.fillRect(box.x, splitY, box.w, box.h - 100);
 
   ctx.fillStyle = withAlpha("#1a1a1a", 0.55);
   ctx.font = `600 14px ${FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  ctx.fillText("ORIGINAL PRICE", box.x + box.w / 2, box.y + 24);
 
   if (onSale && sale !== null) {
+    const priceGradient = ctx.createLinearGradient(box.x, splitY, box.x, box.y + box.h);
+    priceGradient.addColorStop(0, mixHex(primary, "#ffffff", 0.06));
+    priceGradient.addColorStop(1, mixHex(primary, "#000000", 0.12));
+    ctx.fillStyle = priceGradient;
+    ctx.fillRect(box.x, splitY, box.w, box.h - 100);
+
+    ctx.fillStyle = withAlpha("#1a1a1a", 0.55);
+    ctx.font = `600 14px ${FONT}`;
+    ctx.fillText("ORIGINAL PRICE", box.x + box.w / 2, box.y + 24);
+
     drawStrikethroughPrice(ctx, box.x + box.w / 2, box.y + 62, priceAmount(original), withAlpha(primary, 0.55));
 
     ctx.fillStyle = withAlpha("#ffffff", 0.85);
@@ -339,19 +343,20 @@ function drawPriceBox(
       }
     }
   } else {
-    ctx.fillStyle = mixHex("#1a1a1a", "#000000", 0.2);
-    ctx.font = `600 44px ${FONT}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(priceAmount(original), box.x + box.w / 2, box.y + 62);
-
-    ctx.fillStyle = withAlpha("#ffffff", 0.85);
-    ctx.font = `600 16px ${FONT}`;
+    ctx.fillStyle = withAlpha("#1a1a1a", 0.55);
+    ctx.font = `600 14px ${FONT}`;
     ctx.textBaseline = "top";
-    ctx.fillText("IN STORE", box.x + box.w / 2, splitY + 26);
-    ctx.fillStyle = accent;
-    ctx.font = `700 48px ${FONT}`;
-    ctx.fillText("TODAY", box.x + box.w / 2, splitY + 92);
+    ctx.fillText("PRICE", box.x + box.w / 2, box.y + 28);
+
+    ctx.fillStyle = primary;
+    ctx.font = `700 72px ${FONT}`;
+    ctx.textBaseline = "middle";
+    ctx.fillText(priceAmount(original), box.x + box.w / 2, box.y + box.h / 2 - 8);
+
+    ctx.fillStyle = withAlpha("#1a1a1a", 0.45);
+    ctx.font = `600 15px ${FONT}`;
+    ctx.textBaseline = "bottom";
+    ctx.fillText("Available in store", box.x + box.w / 2, box.y + box.h - 24);
   }
 }
 

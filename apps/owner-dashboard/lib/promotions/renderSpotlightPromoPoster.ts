@@ -95,7 +95,7 @@ export async function renderSpotlightPromoPoster(input: PosterInput): Promise<Bl
   } else {
     ctx.fillStyle = withAlpha("#ffffff", 0.7);
     ctx.font = `600 18px ${POSTER_FONT}`;
-    ctx.fillText("IN STORE", priceX, textY + 8);
+    ctx.fillText("PRICE", priceX, textY + 8);
     ctx.fillStyle = accent;
     ctx.font = `800 72px ${POSTER_FONT}`;
     ctx.fillText(priceAmount(input.originalPrice), priceX, textY + 44);

@@ -102,10 +102,13 @@ function drawClassicPrice(
   } else {
     ctx.fillStyle = withAlpha("#1a1a1a", 0.55);
     ctx.font = `600 15px ${POSTER_FONT}`;
-    ctx.fillText("IN STORE TODAY", x + boxW / 2, y + 48);
+    ctx.fillText("PRICE", x + boxW / 2, y + 40);
     ctx.fillStyle = primary;
     ctx.font = `800 64px ${POSTER_FONT}`;
-    ctx.fillText(priceAmount(original), x + boxW / 2, y + 112);
+    ctx.fillText(priceAmount(original), x + boxW / 2, y + 108);
+    ctx.fillStyle = withAlpha("#1a1a1a", 0.45);
+    ctx.font = `600 14px ${POSTER_FONT}`;
+    ctx.fillText("Available in store", x + boxW / 2, y + 148);
   }
 }
 
