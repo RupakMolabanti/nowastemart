@@ -12,7 +12,8 @@ import {
   storeId,
   suggestedSalePrice,
 } from "../../lib/promotions/productHelpers";
-import { removeProductBackground } from "../../lib/promotions/removeBackground";
+import { prepareProductImageBlob, prepareProductImageFromUrl } from "../../lib/promotions/prepareProductImage";
+import { preloadBackgroundRemoval } from "../../lib/promotions/removeBackground";
 import { renderPoster } from "../../lib/promotions/renderPoster";
 import {
   buildWhatsAppCaption,
@@ -86,6 +87,7 @@ export function PromoPosterBuilder({
       const first = json[0] ? storeId(json[0]) : "";
       if (first) setSelectedStoreId(first);
     });
+    void preloadBackgroundRemoval();
   }, [token]);
 
   const loadProducts = useCallback(async () => {
@@ -182,30 +184,32 @@ export function PromoPosterBuilder({
     }
 
     setGenerating(true);
-    setStatus(removeBg && imageUrl ? "Removing background and building poster…" : "Building poster…");
+    setStatus(
+      removeBg && (uploadedImageBlob || imageUrl.trim())
+        ? "Removing background and building poster…"
+        : "Building poster…"
+    );
     setPosterUrl(null);
     setPosterBlob(null);
 
     try {
-      let imageBlob: Blob | null = uploadedImageBlob;
+      let processedImageBlob: Blob | null = null;
       const imageSourceUrl = uploadedImageBlob ? null : imageUrl.trim() || null;
-      if (removeBg && (uploadedImageBlob || imageSourceUrl)) {
-        try {
-          if (uploadedImageBlob) {
-            imageBlob = await removeProductBackground(URL.createObjectURL(uploadedImageBlob));
-          } else if (imageSourceUrl) {
-            imageBlob = await removeProductBackground(imageSourceUrl);
-          }
-        } catch {
-          setStatus("Background removal failed — using original image.");
-          imageBlob = uploadedImageBlob;
+
+      if (uploadedImageBlob || imageSourceUrl) {
+        if (removeBg) {
+          processedImageBlob = uploadedImageBlob
+            ? await prepareProductImageBlob(uploadedImageBlob, true)
+            : await prepareProductImageFromUrl(imageSourceUrl!, true);
+        } else if (uploadedImageBlob) {
+          processedImageBlob = uploadedImageBlob;
         }
       }
 
       const blob = await renderPoster({
         productName: productName.trim(),
-        productImageUrl: imageSourceUrl,
-        productImageBlob: imageBlob,
+        productImageUrl: processedImageBlob ? null : imageSourceUrl,
+        productImageBlob: processedImageBlob,
         originalPrice: original,
         salePrice: parseOptionalPrice(salePrice),
         offerType,
@@ -508,7 +512,7 @@ export function PromoPosterBuilder({
 
         <label className="promo-checkbox">
           <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
-          Remove product background (AI — first run may take 15–30 seconds)
+          Remove product background (AI + cleanup — first run may take 15–30 seconds)
         </label>
 
         <button type="button" className="btn promo-generate-btn" onClick={generatePoster} disabled={generating}>
