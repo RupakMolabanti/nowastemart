@@ -62,7 +62,7 @@ export function PromoPosterBuilder({
   const [offerType, setOfferType] = useState<OfferType>(
     isClearance ? "damaged_product" : "special_offer"
   );
-  const [removeBg, setRemoveBg] = useState(false);
+  const [removeBg, setRemoveBg] = useState(true);
   const [showDiscountPercent, setShowDiscountPercent] = useState(true);
   const [issueDescription, setIssueDescription] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
@@ -147,7 +147,7 @@ export function PromoPosterBuilder({
     setValidUntil(formatValidUntil(p.nearestExpiry ?? p.NearestExpiry));
     setIssueDescription("");
     clearUploadedImage();
-    setRemoveBg(false);
+    setRemoveBg(true);
     setPosterUrl(null);
     setPosterBlob(null);
     setStatus("");
@@ -188,14 +188,11 @@ export function PromoPosterBuilder({
     }
 
     const imageSourceUrl = uploadedImageBlob ? null : imageUrl.trim() || null;
-    const isCatalogImage = !uploadedImageBlob && !!imageSourceUrl;
-    const useBgRemoval = removeBg && !isCatalogImage;
+    const useBgRemoval = removeBg && !!(uploadedImageBlob || imageSourceUrl);
 
     setGenerating(true);
     setStatus(
-      useBgRemoval && (uploadedImageBlob || imageSourceUrl)
-        ? "Removing background and building poster…"
-        : "Building poster…"
+      useBgRemoval ? "Removing background and building poster…" : "Building poster…"
     );
     setPosterUrl(null);
     setPosterBlob(null);
@@ -541,13 +538,8 @@ export function PromoPosterBuilder({
         </button>
 
         <label className="promo-checkbox">
-          <input
-            type="checkbox"
-            checked={removeBg}
-            onChange={(e) => setRemoveBg(e.target.checked)}
-            disabled={!!imageUrl.trim() && !uploadedImageBlob}
-          />
-          Remove product background (uploaded photos only — catalog images use the full pack shot)
+          <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
+          Remove product background (catalog and uploaded photos — first run may take 15–30 seconds)
         </label>
 
         <button type="button" className="btn promo-generate-btn" onClick={generatePoster} disabled={generating}>

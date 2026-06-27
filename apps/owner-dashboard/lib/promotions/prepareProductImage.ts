@@ -42,6 +42,32 @@ export async function softenLightBackground(source: Blob, threshold = 242): Prom
   });
 }
 
+/** Binarize soft AI alpha so packaging does not render as a ghost on posters. */
+export async function solidifyCutoutAlpha(source: Blob, threshold = 48): Promise<Blob> {
+  const image = await loadImageFromBlob(source);
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas not supported.");
+
+  ctx.drawImage(image, 0, 0);
+  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+  for (let i = 3; i < data.length; i += 4) {
+    data[i] = data[i] >= threshold ? 255 : 0;
+  }
+
+  ctx.putImageData(new ImageData(data, width, height), 0, 0);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error("Could not process image."));
+    }, "image/png");
+  });
+}
+
 /** AI cutouts with lots of semi-transparent pixels look ghostly on posters. */
 export function isCutoutLowQuality(image: HTMLImageElement): boolean {
   const canvas = document.createElement("canvas");
@@ -70,30 +96,28 @@ export function isCutoutLowQuality(image: HTMLImageElement): boolean {
 
 export async function prepareProductImageBlob(
   source: Blob,
-  useAi: boolean,
-  options?: { allowAi?: boolean }
+  useAi: boolean
 ): Promise<Blob> {
-  if (!useAi || options?.allowAi === false) return source;
+  if (!useAi) return source;
 
   try {
     const { removeProductBackgroundFromBlob } = await import("./removeBackground");
     const cutout = await removeProductBackgroundFromBlob(source);
-    const image = await loadImageFromBlob(cutout);
-    if (isCutoutLowQuality(image)) return source;
-    return cutout;
+    const solid = await solidifyCutoutAlpha(cutout);
+    const image = await loadImageFromBlob(solid);
+    if (isCutoutLowQuality(image)) {
+      return softenLightBackground(source);
+    }
+    return solid;
   } catch {
     return softenLightBackground(source);
   }
 }
 
-export async function prepareProductImageFromUrl(
-  imageUrl: string,
-  useAi: boolean,
-  options?: { allowAi?: boolean }
-): Promise<Blob> {
+export async function prepareProductImageFromUrl(imageUrl: string, useAi: boolean): Promise<Blob> {
   const proxyUrl = `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(imageUrl)}`;
   const response = await fetch(proxyUrl);
   if (!response.ok) throw new Error("Could not fetch product image.");
   const source = await response.blob();
-  return prepareProductImageBlob(source, useAi, options);
+  return prepareProductImageBlob(source, useAi);
 }
