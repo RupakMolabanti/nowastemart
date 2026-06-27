@@ -1,5 +1,5 @@
 import { discountPercentFromPrices } from "./discountPercent";
-import { loadImageForCanvas, loadImageFromBlob } from "./loadImage";
+import { isCleanCutoutForPoster, loadPosterProductImage } from "./posterCanvasUtils";
 import { getOfferMeta } from "./offerTypes";
 import { getPosterContent } from "./posterContent";
 import { mixHex, normalizeHexColor, withAlpha } from "./posterColors";
@@ -61,27 +61,6 @@ function fitTitleLines(
 
   ctx.font = `700 24px ${FONT}`;
   return { lines: wrapText(ctx, productName.toUpperCase(), maxWidth, maxLines), fontSize: 24 };
-}
-
-function hasMeaningfulTransparency(img: HTMLImageElement): boolean {
-  const w = Math.min(96, img.width);
-  const h = Math.min(96, img.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return false;
-
-  ctx.drawImage(img, 0, 0, w, h);
-  const { data } = ctx.getImageData(0, 0, w, h);
-  let transparent = 0;
-  const total = w * h;
-
-  for (let i = 3; i < data.length; i += 4) {
-    if (data[i] < 235) transparent++;
-  }
-
-  return transparent / total > 0.08;
 }
 
 function priceAmount(amount: number): string {
@@ -399,7 +378,7 @@ function drawProductImage(ctx: CanvasRenderingContext2D, productImg: HTMLImageEl
   const dx = box.x + (box.w - dw) / 2;
   const dy = box.y + (box.h - dh) / 2;
   const cx = dx + dw / 2;
-  const isCutout = hasMeaningfulTransparency(productImg);
+  const isCutout = isCleanCutoutForPoster(productImg);
 
   if (isCutout) {
     const glow = ctx.createRadialGradient(cx, dy + dh / 2, 24, cx, dy + dh / 2, Math.max(dw, dh) * 0.72);
@@ -416,6 +395,10 @@ function drawProductImage(ctx: CanvasRenderingContext2D, productImg: HTMLImageEl
     ctx.drawImage(productImg, dx, dy, dw, dh);
     return;
   }
+
+  ctx.fillStyle = withAlpha("#000000", 0.1);
+  drawRoundedRect(ctx, box.x + 2, box.y + 4, box.w, box.h, 20);
+  ctx.fill();
 
   ctx.save();
   drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 20);
@@ -490,16 +473,7 @@ export async function renderBoldPromoPoster(input: PosterInput): Promise<Blob> {
   drawPremiumBackground(ctx, primary, accent);
   drawHeader(ctx, content.headerTop, content.headerBottom, secondary, primary);
 
-  let productImg: HTMLImageElement | null = null;
-  try {
-    if (input.productImageBlob) {
-      productImg = await loadImageFromBlob(input.productImageBlob);
-    } else if (input.productImageUrl) {
-      productImg = await loadImageForCanvas(input.productImageUrl);
-    }
-  } catch {
-    productImg = null;
-  }
+  let productImg: HTMLImageElement | null = await loadPosterProductImage(input);
 
   drawProductImage(ctx, productImg, accent);
 

@@ -68,9 +68,9 @@ export function wrapText(
   return lines.slice(0, maxLines);
 }
 
-export function hasMeaningfulTransparency(img: HTMLImageElement): boolean {
-  const w = Math.min(96, img.width);
-  const h = Math.min(96, img.height);
+export function isCleanCutoutForPoster(img: HTMLImageElement): boolean {
+  const w = Math.min(128, img.width);
+  const h = Math.min(128, img.height);
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -79,14 +79,43 @@ export function hasMeaningfulTransparency(img: HTMLImageElement): boolean {
 
   ctx.drawImage(img, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
-  let transparent = 0;
+
+  let clear = 0;
+  let fringe = 0;
+  let solid = 0;
   const total = w * h;
 
   for (let i = 3; i < data.length; i += 4) {
-    if (data[i] < 235) transparent++;
+    const alpha = data[i];
+    if (alpha < 24) clear++;
+    else if (alpha < 245) fringe++;
+    else solid++;
   }
 
-  return transparent / total > 0.08;
+  if (clear / total < 0.08) return false;
+
+  const painted = fringe + solid;
+  if (painted > 0 && fringe / painted > 0.14) return false;
+
+  const cornerSize = Math.max(8, Math.floor(Math.min(w, h) * 0.22));
+  let cornerClear = 0;
+  let cornerTotal = 0;
+
+  for (const [ox, oy] of [
+    [0, 0],
+    [w - cornerSize, 0],
+    [0, h - cornerSize],
+    [w - cornerSize, h - cornerSize],
+  ] as const) {
+    for (let y = oy; y < oy + cornerSize; y++) {
+      for (let x = ox; x < ox + cornerSize; x++) {
+        cornerTotal++;
+        if (data[(y * w + x) * 4 + 3] < 24) cornerClear++;
+      }
+    }
+  }
+
+  return cornerTotal > 0 && cornerClear / cornerTotal >= 0.55;
 }
 
 export async function loadPosterProductImage(input: PosterInput): Promise<HTMLImageElement | null> {
@@ -171,7 +200,7 @@ export function drawProductInBox(
   const dx = box.x + (box.w - dw) / 2;
   const dy = box.y + (box.h - dh) / 2;
   const cx = dx + dw / 2;
-  const isCutout = hasMeaningfulTransparency(productImg);
+  const isCutout = isCleanCutoutForPoster(productImg);
 
   if (isCutout) {
     const glow = ctx.createRadialGradient(cx, dy + dh / 2, 24, cx, dy + dh / 2, Math.max(dw, dh) * 0.72);
@@ -188,6 +217,10 @@ export function drawProductInBox(
     ctx.drawImage(productImg, dx, dy, dw, dh);
     return;
   }
+
+  ctx.fillStyle = withAlpha("#000000", 0.1);
+  drawRoundedRect(ctx, box.x + 2, box.y + 4, box.w, box.h, 20);
+  ctx.fill();
 
   ctx.save();
   drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 20);

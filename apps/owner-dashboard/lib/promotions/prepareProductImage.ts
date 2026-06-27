@@ -155,11 +155,16 @@ export function cleanCutoutImageData(
   return { data, stats };
 }
 
-export function isCutoutAcceptable(stats: CutoutStats): boolean {
+export function isCutoutAcceptable(stats: CutoutStats, catalogPackShot = false): boolean {
   if (stats.opaquePixels < 1200) return false;
   if (stats.coverage < 0.04 || stats.coverage > 0.88) return false;
   if (stats.componentCount > 6) return false;
   if (stats.speckleRatio > 0.04) return false;
+  if (catalogPackShot) {
+    if (stats.componentCount > 2) return false;
+    if (stats.coverage < 0.18 || stats.coverage > 0.72) return false;
+    if (stats.speckleRatio > 0.02) return false;
+  }
   return true;
 }
 
@@ -243,7 +248,7 @@ export async function prepareProductImageBlob(source: Blob, mode: BgRemovalMode)
   const catalogPackShot = isMostlyOpaqueCatalogImage(originalImage);
 
   if (mode === "none") {
-    return catalogPackShot ? softenLightBackground(source) : source;
+    return source;
   }
 
   try {
@@ -256,7 +261,7 @@ export async function prepareProductImageBlob(source: Blob, mode: BgRemovalMode)
       return cutout;
     }
 
-    if (refined && isCutoutAcceptable(refined.stats)) {
+    if (refined && isCutoutAcceptable(refined.stats, catalogPackShot)) {
       const strippedTooMuch = catalogPackShot && refined.stats.coverage < 0.14;
       if (!strippedTooMuch) {
         return refined.blob;
@@ -264,10 +269,6 @@ export async function prepareProductImageBlob(source: Blob, mode: BgRemovalMode)
     }
   } catch {
     // Fall through to original pack shot.
-  }
-
-  if (catalogPackShot) {
-    return softenLightBackground(source);
   }
 
   return source;

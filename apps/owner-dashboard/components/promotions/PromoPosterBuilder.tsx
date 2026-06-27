@@ -614,8 +614,9 @@ export function PromoPosterBuilder({
               <div className="promo-retry-section">
                 <h4>Not happy with the product image?</h4>
                 <p className="muted">
-                  We start with full background removal. If the cutout looks faulty, try the next option — smart
-                  cleanup works better for catalog pack shots. If that still looks wrong, use the original photo.
+                  We start with full background removal. If the cutout looks faulty, try smart cleanup — it
+                  uses the full catalog pack shot when AI removal is not clean enough. If that still looks
+                  wrong, use the original photo.
                 </p>
                 <div className="promo-retry-actions">
                   {bgRemovalMode !== "full" ? (
@@ -635,7 +636,7 @@ export function PromoPosterBuilder({
                       disabled={generating}
                       onClick={() => void generatePoster("smart")}
                     >
-                      Try smart cleanup (pack shots)
+                      Try smart cleanup (full pack shot)
                     </button>
                   ) : null}
                   {bgRemovalMode !== "none" ? (
