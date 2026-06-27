@@ -14,25 +14,25 @@ export const PROMO_OFFER_TYPES: OfferTypeMeta[] = [
   {
     id: "special_offer",
     label: "Special Offer",
-    subtitle: "Bold sale poster",
-    primary: "#8f1212",
-    secondary: "#f5c518",
+    subtitle: "Premium sale poster",
+    primary: "#1a2332",
+    secondary: "#c9a962",
     badgeText: "Special Offer",
   },
   {
     id: "weekly_offer",
     label: "Weekly Offer",
-    subtitle: "Bold weekly deal poster",
-    primary: "#1e4d8c",
-    secondary: "#fbbf24",
+    subtitle: "Premium weekly deal poster",
+    primary: "#1e3a5f",
+    secondary: "#d4b86a",
     badgeText: "Weekly Offer",
   },
   {
     id: "back_in_stock",
     label: "Back in Stock",
-    subtitle: "Bold restock poster",
-    primary: "#166534",
-    secondary: "#fcd34d",
+    subtitle: "Premium restock poster",
+    primary: "#1e3d38",
+    secondary: "#e8d5a3",
     badgeText: "Back in Stock",
   },
 ];
@@ -41,9 +41,9 @@ export const PROMO_OFFER_TYPES: OfferTypeMeta[] = [
 export const CLEARANCE_OFFER_TYPE: OfferTypeMeta = {
   id: "damaged_product",
   label: "Imperfect Sale",
-  subtitle: "Bold imperfect-goods poster",
-  primary: "#8f1212",
-  secondary: "#f5c518",
+  subtitle: "Premium imperfect-goods poster",
+  primary: "#2a2220",
+  secondary: "#c9a962",
   badgeText: "Imperfect Sale",
 };
 

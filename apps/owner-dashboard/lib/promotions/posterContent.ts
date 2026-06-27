@@ -4,14 +4,11 @@ export type RichPart = { text: string; highlight: boolean };
 
 export type PosterBullet = { text: string; highlight?: string };
 
-export type FooterBadge = { label: string; icon: "clock" | "store" | "star" | "tag" | "truck" | "shield" | "wheat" | "box" };
-
 export type PosterContent = {
   headerTop: string;
   headerBottom: string;
   subtitleParts: RichPart[];
   bullets: PosterBullet[];
-  footerBadges: FooterBadge[];
   tagline: string;
 };
 
@@ -34,13 +31,12 @@ function imperfectSubtitle(issueDescription: string | null | undefined): RichPar
   if (!trimmed) {
     return [
       { text: "Packaging may be ", highlight: false },
-      { text: "IMPERFECT", highlight: true },
+      { text: "imperfect", highlight: true },
       { text: " — contents are fine", highlight: false },
     ];
   }
-  const withPrefix = trimmed.toLowerCase().startsWith("product") ? trimmed : trimmed;
   const keywords = /\b(damaged|crushed|dented|torn|expired|short[- ]dated|scuffed|leaking|opened|imperfect)\b/i;
-  return highlightKeywords(withPrefix, keywords);
+  return highlightKeywords(trimmed, keywords);
 }
 
 export function getPosterContent(input: PosterInput): PosterContent {
@@ -53,16 +49,10 @@ export function getPosterContent(input: PosterInput): PosterContent {
         headerBottom: "SALE",
         subtitleParts: imperfectSubtitle(input.issueDescription),
         bullets: [
-          { text: "Everything inside is GOOD", highlight: "GOOD" },
-          { text: "Same quality you trust!" },
+          { text: "Everything inside is good", highlight: "good" },
+          { text: "Same quality you trust" },
         ],
-        footerBadges: [
-          { label: "PACKAGING\nMAY VARY", icon: "truck" },
-          { label: "CONTENTS\nARE GOOD", icon: "shield" },
-          { label: "PREMIUM\nQUALITY", icon: "wheat" },
-          { label: "GREAT VALUE\nFOR LESS", icon: "tag" },
-        ],
-        tagline: "Great value — same great product!",
+        tagline: "Great value — same great product",
       };
 
     case "weekly_offer":
@@ -77,13 +67,7 @@ export function getPosterContent(input: PosterInput): PosterContent {
           { text: "Valid this week only", highlight: "week" },
           { text: "Save on everyday essentials" },
         ],
-        footerBadges: [
-          { label: "WEEKLY\nDEAL", icon: "clock" },
-          { label: "IN STORE\nNOW", icon: "store" },
-          { label: "TOP\nPICKS", icon: "star" },
-          { label: "SAVE\nMORE", icon: "tag" },
-        ],
-        tagline: `Shop this week's best deal at ${store}!`,
+        tagline: `This week's best deal at ${store}`,
       };
 
     case "back_in_stock":
@@ -92,20 +76,14 @@ export function getPosterContent(input: PosterInput): PosterContent {
         headerBottom: "STOCK",
         subtitleParts: [
           { text: "Fresh stock just ", highlight: false },
-          { text: "ARRIVED", highlight: true },
-          { text: " — grab yours today!", highlight: false },
+          { text: "arrived", highlight: true },
+          { text: " — grab yours today", highlight: false },
         ],
         bullets: [
           { text: "Popular item restocked", highlight: "restocked" },
           { text: "Available in store now" },
         ],
-        footerBadges: [
-          { label: "JUST\nRESTOCKED", icon: "box" },
-          { label: "IN STORE\nNOW", icon: "store" },
-          { label: "CUSTOMER\nFAVOURITE", icon: "star" },
-          { label: "GET\nYOURS", icon: "tag" },
-        ],
-        tagline: `Back on shelves at ${store}!`,
+        tagline: `Now available at ${store}`,
       };
 
     case "special_offer":
@@ -115,19 +93,13 @@ export function getPosterContent(input: PosterInput): PosterContent {
         headerBottom: "OFFER",
         subtitleParts: [
           { text: "Limited time savings — ", highlight: false },
-          { text: "don't miss out!", highlight: true },
+          { text: "don't miss out", highlight: true },
         ],
         bullets: [
           { text: "Limited time only", highlight: "Limited" },
           { text: "While stocks last" },
         ],
-        footerBadges: [
-          { label: "LIMITED\nTIME", icon: "clock" },
-          { label: "IN STORE\nNOW", icon: "store" },
-          { label: "TOP\nQUALITY", icon: "star" },
-          { label: "GREAT\nVALUE", icon: "tag" },
-        ],
-        tagline: `Your deal awaits at ${store}!`,
+        tagline: `Your deal awaits at ${store}`,
       };
   }
 }
