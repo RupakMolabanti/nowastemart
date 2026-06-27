@@ -1,4 +1,5 @@
 import { loadImageFromBlob } from "./loadImage";
+import type { BgRemovalMode } from "./types";
 
 export type CutoutStats = {
   opaquePixels: number;
@@ -237,11 +238,11 @@ function isMostlyOpaqueCatalogImage(img: HTMLImageElement): boolean {
   return opaque / total > 0.78;
 }
 
-export async function prepareProductImageBlob(source: Blob, useAi: boolean): Promise<Blob> {
+export async function prepareProductImageBlob(source: Blob, mode: BgRemovalMode): Promise<Blob> {
   const originalImage = await loadImageFromBlob(source);
   const catalogPackShot = isMostlyOpaqueCatalogImage(originalImage);
 
-  if (!useAi) {
+  if (mode === "none") {
     return catalogPackShot ? softenLightBackground(source) : source;
   }
 
@@ -249,6 +250,12 @@ export async function prepareProductImageBlob(source: Blob, useAi: boolean): Pro
     const { removeProductBackgroundFromBlob } = await import("./removeBackground");
     const cutout = await removeProductBackgroundFromBlob(source);
     const refined = await refineCutout(cutout);
+
+    if (mode === "full") {
+      if (refined) return refined.blob;
+      return cutout;
+    }
+
     if (refined && isCutoutAcceptable(refined.stats)) {
       const strippedTooMuch = catalogPackShot && refined.stats.coverage < 0.14;
       if (!strippedTooMuch) {
@@ -266,10 +273,10 @@ export async function prepareProductImageBlob(source: Blob, useAi: boolean): Pro
   return source;
 }
 
-export async function prepareProductImageFromUrl(imageUrl: string, useAi: boolean): Promise<Blob> {
+export async function prepareProductImageFromUrl(imageUrl: string, mode: BgRemovalMode): Promise<Blob> {
   const proxyUrl = `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(imageUrl)}`;
   const response = await fetch(proxyUrl);
   if (!response.ok) throw new Error("Could not fetch product image.");
   const source = await response.blob();
-  return prepareProductImageBlob(source, useAi);
+  return prepareProductImageBlob(source, mode);
 }

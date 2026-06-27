@@ -14,6 +14,7 @@ import {
 } from "../../lib/promotions/productHelpers";
 import { discountPercentFromPrices } from "../../lib/promotions/discountPercent";
 import { prepareProductImageBlob, prepareProductImageFromUrl } from "../../lib/promotions/prepareProductImage";
+import { POSTER_DESIGNS } from "../../lib/promotions/posterDesigns";
 import { preloadBackgroundRemoval } from "../../lib/promotions/removeBackground";
 import { renderPoster } from "../../lib/promotions/renderPoster";
 import {
@@ -21,7 +22,7 @@ import {
   downloadPosterBlob,
   sharePosterOnWhatsApp,
 } from "../../lib/promotions/sharePoster";
-import type { OfferType, ProductRow, StoreRow } from "../../lib/promotions/types";
+import type { BgRemovalMode, OfferType, PosterDesignId, ProductRow, StoreRow } from "../../lib/promotions/types";
 import { normalizeHexColor } from "../../lib/promotions/posterColors";
 
 type ProductListResponse = {
@@ -36,6 +37,18 @@ const PLACEHOLDER =
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240"><rect fill="#1f2937" width="320" height="240"/><text x="50%" y="50%" fill="#94a3b8" font-size="14" text-anchor="middle" dominant-baseline="middle">No image</text></svg>'
   );
+
+const BG_MODE_LABELS: Record<BgRemovalMode, string> = {
+  full: "Full background removal",
+  smart: "Smart cleanup",
+  none: "Original photo",
+};
+
+const BG_MODE_STATUS: Record<BgRemovalMode, string> = {
+  full: "Removing background completely and building poster…",
+  smart: "Running smart background cleanup and building poster…",
+  none: "Building poster with original product photo…",
+};
 
 export function PromoPosterBuilder({
   token,
@@ -62,7 +75,8 @@ export function PromoPosterBuilder({
   const [offerType, setOfferType] = useState<OfferType>(
     isClearance ? "damaged_product" : "special_offer"
   );
-  const [removeBg, setRemoveBg] = useState(true);
+  const [posterDesign, setPosterDesign] = useState<PosterDesignId>("premium");
+  const [bgRemovalMode, setBgRemovalMode] = useState<BgRemovalMode>("full");
   const [showDiscountPercent, setShowDiscountPercent] = useState(true);
   const [issueDescription, setIssueDescription] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
@@ -147,7 +161,7 @@ export function PromoPosterBuilder({
     setValidUntil(formatValidUntil(p.nearestExpiry ?? p.NearestExpiry));
     setIssueDescription("");
     clearUploadedImage();
-    setRemoveBg(true);
+    setBgRemovalMode("full");
     setPosterUrl(null);
     setPosterBlob(null);
     setStatus("");
@@ -169,13 +183,13 @@ export function PromoPosterBuilder({
     setUploadedImageBlob(file);
     setUploadedImageUrl(URL.createObjectURL(file));
     setImageUrl("");
-    setRemoveBg(true);
+    setBgRemovalMode("full");
     setPosterUrl(null);
     setPosterBlob(null);
     setStatus("");
   }
 
-  async function generatePoster() {
+  async function generatePoster(overrideMode?: BgRemovalMode) {
     if (!currentStore || !productName.trim()) {
       setStatus("Select a product and enter a name.");
       return;
@@ -188,28 +202,21 @@ export function PromoPosterBuilder({
     }
 
     const imageSourceUrl = uploadedImageBlob ? null : imageUrl.trim() || null;
-    const useBgRemoval = removeBg && !!(uploadedImageBlob || imageSourceUrl);
+    const mode = overrideMode ?? bgRemovalMode;
+    const hasImage = !!(uploadedImageBlob || imageSourceUrl);
 
     setGenerating(true);
-    setStatus(
-      useBgRemoval ? "Removing background and building poster…" : "Building poster…"
-    );
+    setStatus(hasImage ? BG_MODE_STATUS[mode] : "Building poster…");
     setPosterUrl(null);
     setPosterBlob(null);
 
     try {
       let processedImageBlob: Blob | null = null;
 
-      if (uploadedImageBlob || imageSourceUrl) {
-        if (useBgRemoval) {
-          processedImageBlob = uploadedImageBlob
-            ? await prepareProductImageBlob(uploadedImageBlob, true)
-            : await prepareProductImageFromUrl(imageSourceUrl!, true);
-        } else if (uploadedImageBlob) {
-          processedImageBlob = uploadedImageBlob;
-        } else if (imageSourceUrl) {
-          processedImageBlob = await prepareProductImageFromUrl(imageSourceUrl, false);
-        }
+      if (hasImage) {
+        processedImageBlob = uploadedImageBlob
+          ? await prepareProductImageBlob(uploadedImageBlob, mode)
+          : await prepareProductImageFromUrl(imageSourceUrl!, mode);
       }
 
       const blob = await renderPoster({
@@ -219,6 +226,7 @@ export function PromoPosterBuilder({
         originalPrice: original,
         salePrice: parseOptionalPrice(salePrice),
         offerType,
+        designId: posterDesign,
         storeName: currentStore.name ?? currentStore.Name ?? "Our Store",
         storeAddress: formatStoreAddress(currentStore),
         storeLogoUrl: currentStore.logoUrl ?? currentStore.LogoUrl ?? null,
@@ -232,7 +240,12 @@ export function PromoPosterBuilder({
       const url = URL.createObjectURL(blob);
       setPosterUrl(url);
       setPosterBlob(blob);
-      setStatus("Poster ready — download or share on WhatsApp.");
+      setBgRemovalMode(mode);
+      setStatus(
+        hasImage && mode === "full"
+          ? "Poster ready — if the cutout looks wrong, try the image options below."
+          : "Poster ready — download or share on WhatsApp."
+      );
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Failed to generate poster.");
     } finally {
@@ -488,7 +501,36 @@ export function PromoPosterBuilder({
           </div>
         )}
 
-        <h3>4. Poster colours</h3>
+        <h3>4. Poster design</h3>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Pick a layout — all designs use your offer type copy and brand colours.
+        </p>
+        <div className="promo-design-grid">
+          {POSTER_DESIGNS.map((design) => (
+            <button
+              key={design.id}
+              type="button"
+              className={`promo-design-card${posterDesign === design.id ? " selected" : ""}`}
+              onClick={() => {
+                setPosterDesign(design.id);
+                setPosterUrl(null);
+                setPosterBlob(null);
+              }}
+            >
+              <span
+                className={`promo-design-preview promo-design-preview-${design.id}`}
+                style={{
+                  background: `linear-gradient(135deg, ${resolvedPrimary}, ${resolvedSecondary})`,
+                }}
+                aria-hidden
+              />
+              <strong>{design.label}</strong>
+              <span className="muted">{design.subtitle}</span>
+            </button>
+          ))}
+        </div>
+
+        <h3>5. Poster colours</h3>
         <p className="muted" style={{ marginTop: 0 }}>
           Choose your brand colours — they drive the background, badges, price accents, and footer.
         </p>
@@ -539,12 +581,12 @@ export function PromoPosterBuilder({
           Reset to template colours
         </button>
 
-        <label className="promo-checkbox">
-          <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
-          Remove product background (auto-falls back to full pack shot if cutout looks faulty)
-        </label>
+        <p className="muted promo-hint" style={{ marginTop: 16 }}>
+          Product photos start with <strong>full background removal</strong>. If the cutout looks wrong after
+          generating, use the image options in the preview panel to try smart cleanup or the original photo.
+        </p>
 
-        <button type="button" className="btn promo-generate-btn" onClick={generatePoster} disabled={generating}>
+        <button type="button" className="btn promo-generate-btn" onClick={() => generatePoster()} disabled={generating}>
           {generating ? "Generating poster…" : "Generate poster"}
         </button>
 
@@ -555,6 +597,9 @@ export function PromoPosterBuilder({
         <h3 style={{ marginTop: 0 }}>Poster preview</h3>
         {posterUrl ? (
           <>
+            <p className="muted promo-bg-mode-label">
+              Image mode: <strong>{BG_MODE_LABELS[bgRemovalMode]}</strong>
+            </p>
             <img src={posterUrl} alt="Generated promotion poster" className="promo-poster-preview" />
             <div className="promo-preview-actions">
               <button type="button" className="btn-secondary" onClick={onDownload}>
@@ -564,6 +609,48 @@ export function PromoPosterBuilder({
                 Share on WhatsApp
               </button>
             </div>
+
+            {(uploadedImageBlob || imageUrl.trim()) ? (
+              <div className="promo-retry-section">
+                <h4>Not happy with the product image?</h4>
+                <p className="muted">
+                  We start with full background removal. If the cutout looks faulty, try the next option — smart
+                  cleanup works better for catalog pack shots. If that still looks wrong, use the original photo.
+                </p>
+                <div className="promo-retry-actions">
+                  {bgRemovalMode !== "full" ? (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={generating}
+                      onClick={() => void generatePoster("full")}
+                    >
+                      Try full background removal
+                    </button>
+                  ) : null}
+                  {bgRemovalMode !== "smart" ? (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={generating}
+                      onClick={() => void generatePoster("smart")}
+                    >
+                      Try smart cleanup (pack shots)
+                    </button>
+                  ) : null}
+                  {bgRemovalMode !== "none" ? (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={generating}
+                      onClick={() => void generatePoster("none")}
+                    >
+                      Use original photo (no removal)
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
           </>
         ) : (
           <div className="promo-preview-empty muted">
