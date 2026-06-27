@@ -42,21 +42,58 @@ export async function softenLightBackground(source: Blob, threshold = 242): Prom
   });
 }
 
-export async function prepareProductImageBlob(source: Blob, useAi: boolean): Promise<Blob> {
-  if (!useAi) return source;
+/** AI cutouts with lots of semi-transparent pixels look ghostly on posters. */
+export function isCutoutLowQuality(image: HTMLImageElement): boolean {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return true;
+
+  ctx.drawImage(image, 0, 0);
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+  let partial = 0;
+  let solid = 0;
+
+  for (let i = 3; i < data.length; i += 4) {
+    const alpha = data[i];
+    if (alpha < 12) continue;
+    if (alpha >= 248) solid++;
+    else partial++;
+  }
+
+  const productPixels = solid + partial;
+  if (productPixels === 0) return true;
+  return partial / productPixels > 0.05;
+}
+
+export async function prepareProductImageBlob(
+  source: Blob,
+  useAi: boolean,
+  options?: { allowAi?: boolean }
+): Promise<Blob> {
+  if (!useAi || options?.allowAi === false) return source;
 
   try {
     const { removeProductBackgroundFromBlob } = await import("./removeBackground");
-    return removeProductBackgroundFromBlob(source);
+    const cutout = await removeProductBackgroundFromBlob(source);
+    const image = await loadImageFromBlob(cutout);
+    if (isCutoutLowQuality(image)) return source;
+    return cutout;
   } catch {
     return softenLightBackground(source);
   }
 }
 
-export async function prepareProductImageFromUrl(imageUrl: string, useAi: boolean): Promise<Blob> {
+export async function prepareProductImageFromUrl(
+  imageUrl: string,
+  useAi: boolean,
+  options?: { allowAi?: boolean }
+): Promise<Blob> {
   const proxyUrl = `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(imageUrl)}`;
   const response = await fetch(proxyUrl);
   if (!response.ok) throw new Error("Could not fetch product image.");
   const source = await response.blob();
-  return prepareProductImageBlob(source, useAi);
+  return prepareProductImageBlob(source, useAi, options);
 }

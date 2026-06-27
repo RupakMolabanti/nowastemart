@@ -371,10 +371,31 @@ function drawProductImage(ctx: CanvasRenderingContext2D, productImg: HTMLImageEl
   const dx = box.x + (box.w - dw) / 2;
   const dy = box.y + (box.h - dh) / 2;
   const cx = dx + dw / 2;
-  const cy = dy + dh / 2;
 
-  const glow = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.max(dw, dh) * 0.65);
-  glow.addColorStop(0, withAlpha("#ffffff", 0.22));
+  const fullPhoto = isMostlyOpaqueImage(productImg);
+
+  if (fullPhoto) {
+    const pad = 14;
+    const card = { x: dx - pad, y: dy - pad, w: dw + pad * 2, h: dh + pad * 2 };
+
+    ctx.fillStyle = withAlpha("#000000", 0.18);
+    drawRoundedRect(ctx, card.x + 4, card.y + 8, card.w, card.h, 20);
+    ctx.fill();
+
+    drawRoundedRect(ctx, card.x, card.y, card.w, card.h, 20);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+
+    ctx.save();
+    drawRoundedRect(ctx, card.x, card.y, card.w, card.h, 20);
+    ctx.clip();
+    ctx.drawImage(productImg, dx, dy, dw, dh);
+    ctx.restore();
+    return;
+  }
+
+  const glow = ctx.createRadialGradient(cx, dy + dh / 2, 20, cx, dy + dh / 2, Math.max(dw, dh) * 0.65);
+  glow.addColorStop(0, withAlpha("#ffffff", 0.18));
   glow.addColorStop(1, withAlpha("#ffffff", 0));
   ctx.fillStyle = glow;
   ctx.fillRect(box.x, box.y, box.w, box.h);
@@ -385,6 +406,27 @@ function drawProductImage(ctx: CanvasRenderingContext2D, productImg: HTMLImageEl
   ctx.fill();
 
   ctx.drawImage(productImg, dx, dy, dw, dh);
+}
+
+function isMostlyOpaqueImage(img: HTMLImageElement): boolean {
+  const sampleW = 48;
+  const sampleH = 48;
+  const canvas = document.createElement("canvas");
+  canvas.width = sampleW;
+  canvas.height = sampleH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return true;
+
+  ctx.drawImage(img, 0, 0, sampleW, sampleH);
+  const { data } = ctx.getImageData(0, 0, sampleW, sampleH);
+  let opaque = 0;
+  const total = sampleW * sampleH;
+
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] > 235) opaque++;
+  }
+
+  return opaque / total > 0.78;
 }
 
 function drawTagline(ctx: CanvasRenderingContext2D, tagline: string, accent: string) {

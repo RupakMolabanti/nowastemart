@@ -62,7 +62,7 @@ export function PromoPosterBuilder({
   const [offerType, setOfferType] = useState<OfferType>(
     isClearance ? "damaged_product" : "special_offer"
   );
-  const [removeBg, setRemoveBg] = useState(true);
+  const [removeBg, setRemoveBg] = useState(false);
   const [showDiscountPercent, setShowDiscountPercent] = useState(true);
   const [issueDescription, setIssueDescription] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
@@ -147,6 +147,7 @@ export function PromoPosterBuilder({
     setValidUntil(formatValidUntil(p.nearestExpiry ?? p.NearestExpiry));
     setIssueDescription("");
     clearUploadedImage();
+    setRemoveBg(false);
     setPosterUrl(null);
     setPosterBlob(null);
     setStatus("");
@@ -168,6 +169,7 @@ export function PromoPosterBuilder({
     setUploadedImageBlob(file);
     setUploadedImageUrl(URL.createObjectURL(file));
     setImageUrl("");
+    setRemoveBg(true);
     setPosterUrl(null);
     setPosterBlob(null);
     setStatus("");
@@ -185,9 +187,13 @@ export function PromoPosterBuilder({
       return;
     }
 
+    const imageSourceUrl = uploadedImageBlob ? null : imageUrl.trim() || null;
+    const isCatalogImage = !uploadedImageBlob && !!imageSourceUrl;
+    const useBgRemoval = removeBg && !isCatalogImage;
+
     setGenerating(true);
     setStatus(
-      removeBg && (uploadedImageBlob || imageUrl.trim())
+      useBgRemoval && (uploadedImageBlob || imageSourceUrl)
         ? "Removing background and building poster…"
         : "Building poster…"
     );
@@ -196,10 +202,9 @@ export function PromoPosterBuilder({
 
     try {
       let processedImageBlob: Blob | null = null;
-      const imageSourceUrl = uploadedImageBlob ? null : imageUrl.trim() || null;
 
       if (uploadedImageBlob || imageSourceUrl) {
-        if (removeBg) {
+        if (useBgRemoval) {
           processedImageBlob = uploadedImageBlob
             ? await prepareProductImageBlob(uploadedImageBlob, true)
             : await prepareProductImageFromUrl(imageSourceUrl!, true);
@@ -536,8 +541,13 @@ export function PromoPosterBuilder({
         </button>
 
         <label className="promo-checkbox">
-          <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
-          Remove product background (AI + cleanup — first run may take 15–30 seconds)
+          <input
+            type="checkbox"
+            checked={removeBg}
+            onChange={(e) => setRemoveBg(e.target.checked)}
+            disabled={!!imageUrl.trim() && !uploadedImageBlob}
+          />
+          Remove product background (uploaded photos only — catalog images use the full pack shot)
         </label>
 
         <button type="button" className="btn promo-generate-btn" onClick={generatePoster} disabled={generating}>
