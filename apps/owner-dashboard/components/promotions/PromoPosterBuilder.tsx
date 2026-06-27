@@ -207,6 +207,8 @@ export function PromoPosterBuilder({
             : await prepareProductImageFromUrl(imageSourceUrl!, true);
         } else if (uploadedImageBlob) {
           processedImageBlob = uploadedImageBlob;
+        } else if (imageSourceUrl) {
+          processedImageBlob = await prepareProductImageFromUrl(imageSourceUrl, false);
         }
       }
 

@@ -9,23 +9,79 @@ const WIDTH = 1080;
 const HEIGHT = 1350;
 const HEADER_HEIGHT = 220;
 const FOOTER_HEIGHT = 88;
+const LEFT_COL_X = 56;
+const PRODUCT_COL_X = 520;
+const LEFT_COL_MAX = PRODUCT_COL_X - LEFT_COL_X - 24;
 const FONT = "Segoe UI, system-ui, -apple-system, Arial, sans-serif";
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines = 3): string[] {
-  const words = text.split(/\s+/);
+  const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
+
   for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = test;
+    let remaining = word;
+    while (remaining) {
+      const test = line ? `${line} ${remaining}` : remaining;
+      if (ctx.measureText(test).width <= maxWidth) {
+        line = test;
+        remaining = "";
+      } else if (line) {
+        lines.push(line);
+        line = "";
+        if (lines.length >= maxLines) return lines;
+      } else {
+        let cut = remaining.length;
+        while (cut > 1 && ctx.measureText(remaining.slice(0, cut)).width > maxWidth) cut--;
+        lines.push(remaining.slice(0, cut));
+        remaining = remaining.slice(cut);
+        if (lines.length >= maxLines) return lines;
+      }
     }
   }
+
   if (line) lines.push(line);
   return lines.slice(0, maxLines);
+}
+
+function fitTitleLines(
+  ctx: CanvasRenderingContext2D,
+  productName: string,
+  maxWidth: number,
+  maxLines: number
+): { lines: string[]; fontSize: number } {
+  for (let fontSize = 34; fontSize >= 24; fontSize -= 2) {
+    ctx.font = `700 ${fontSize}px ${FONT}`;
+    const lines = wrapText(ctx, productName.toUpperCase(), maxWidth, maxLines);
+    const widest = Math.max(...lines.map((line) => ctx.measureText(line).width), 0);
+    if (widest <= maxWidth && lines.length <= maxLines) {
+      return { lines, fontSize };
+    }
+  }
+
+  ctx.font = `700 24px ${FONT}`;
+  return { lines: wrapText(ctx, productName.toUpperCase(), maxWidth, maxLines), fontSize: 24 };
+}
+
+function hasMeaningfulTransparency(img: HTMLImageElement): boolean {
+  const w = Math.min(96, img.width);
+  const h = Math.min(96, img.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return false;
+
+  ctx.drawImage(img, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  let transparent = 0;
+  const total = w * h;
+
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 235) transparent++;
+  }
+
+  return transparent / total > 0.08;
 }
 
 function priceAmount(amount: number): string {
@@ -94,23 +150,71 @@ function drawHeader(
   ctx.fillText(headerBottom, WIDTH / 2, 152);
 }
 
-function drawProductTitle(ctx: CanvasRenderingContext2D, productName: string, accent: string) {
-  const x = 56;
+function drawProductTitle(ctx: CanvasRenderingContext2D, productName: string, accent: string): number {
+  const x = LEFT_COL_X;
   const y = HEADER_HEIGHT + 36;
-  const maxW = 500;
 
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillStyle = "#ffffff";
-  ctx.font = `700 34px ${FONT}`;
-  const lines = wrapText(ctx, productName.toUpperCase(), maxW, 2);
+  const { lines, fontSize } = fitTitleLines(ctx, productName, LEFT_COL_MAX, 3);
+  const lineHeight = fontSize + 8;
+
   lines.forEach((line, i) => {
-    ctx.fillText(line, x, y + i * 42);
+    ctx.font = `700 ${fontSize}px ${FONT}`;
+    ctx.fillText(line, x, y + i * lineHeight);
   });
 
-  const underlineY = y + lines.length * 42 + 12;
+  const underlineY = y + lines.length * lineHeight + 10;
+  ctx.font = `700 ${fontSize}px ${FONT}`;
   ctx.fillStyle = accent;
-  ctx.fillRect(x, underlineY, Math.min(120, ctx.measureText(lines[0]).width + 8), 2);
+  ctx.fillRect(x, underlineY, Math.min(120, ctx.measureText(lines[0] ?? "").width + 8), 2);
+
+  return underlineY + 12;
+}
+
+type RichToken = { text: string; highlight: boolean };
+
+function tokenizeRichParts(parts: { text: string; highlight: boolean }[]): RichToken[] {
+  const tokens: RichToken[] = [];
+  for (const part of parts) {
+    const words = part.text.split(/(\s+)/);
+    for (const word of words) {
+      if (!word) continue;
+      tokens.push({ text: word, highlight: part.highlight && !/^\s+$/.test(word) });
+    }
+  }
+  return tokens;
+}
+
+function layoutRichLines(
+  ctx: CanvasRenderingContext2D,
+  tokens: RichToken[],
+  maxWidth: number,
+  maxLines: number
+): RichToken[][] {
+  const lines: RichToken[][] = [];
+  let current: RichToken[] = [];
+  let lineWidth = 0;
+
+  for (const token of tokens) {
+    ctx.font = token.highlight ? `600 24px ${FONT}` : `400 24px ${FONT}`;
+    const tokenWidth = ctx.measureText(token.text).width;
+    const nextWidth = lineWidth + tokenWidth;
+
+    if (current.length > 0 && nextWidth > maxWidth) {
+      lines.push(current);
+      current = [];
+      lineWidth = 0;
+      if (lines.length >= maxLines) break;
+    }
+
+    current.push(token);
+    lineWidth += tokenWidth;
+  }
+
+  if (current.length > 0 && lines.length < maxLines) lines.push(current);
+  return lines;
 }
 
 function drawRichLine(
@@ -121,25 +225,22 @@ function drawRichLine(
   maxWidth: number,
   accent: string
 ) {
-  let cx = x;
-  let cy = y;
+  const tokens = tokenizeRichParts(parts);
+  const lines = layoutRichLines(ctx, tokens, maxWidth, 3);
   const lineHeight = 32;
 
-  for (const part of parts) {
-    const words = part.text.split(/(\s+)/);
-    for (const word of words) {
-      if (!word) continue;
-      ctx.font = part.highlight ? `600 24px ${FONT}` : `400 24px ${FONT}`;
-      ctx.fillStyle = part.highlight ? accent : withAlpha("#ffffff", 0.92);
-      const w = ctx.measureText(word).width;
-      if (cx + w > x + maxWidth && cx > x) {
-        cx = x;
-        cy += lineHeight;
-      }
-      ctx.fillText(word, cx, cy);
-      cx += w;
+  lines.forEach((line, lineIndex) => {
+    let cx = x;
+    const cy = y + lineIndex * lineHeight;
+    for (const token of line) {
+      ctx.font = token.highlight ? `600 24px ${FONT}` : `400 24px ${FONT}`;
+      ctx.fillStyle = token.highlight ? accent : withAlpha("#ffffff", 0.92);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText(token.text, cx, cy);
+      cx += ctx.measureText(token.text).width;
     }
-  }
+  });
 }
 
 function drawCheckBullet(
@@ -207,7 +308,7 @@ function drawPriceBox(
   onSale: boolean,
   showDiscountPercent: boolean
 ) {
-  const box = { x: 56, y: 720, w: 320, h: 248 };
+  const box = { x: LEFT_COL_X, y: 720, w: 320, h: 248 };
 
   drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 20);
   ctx.fillStyle = "#ffffff";
@@ -276,7 +377,7 @@ function drawPriceBox(
 }
 
 function drawProductImage(ctx: CanvasRenderingContext2D, productImg: HTMLImageElement | null, accent: string) {
-  const box = { x: 520, y: HEADER_HEIGHT + 48, w: 500, h: 660 };
+  const box = { x: PRODUCT_COL_X, y: HEADER_HEIGHT + 48, w: WIDTH - PRODUCT_COL_X - 40, h: 660 };
   if (!productImg) {
     drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 24);
     ctx.fillStyle = withAlpha("#ffffff", 0.06);
@@ -297,22 +398,27 @@ function drawProductImage(ctx: CanvasRenderingContext2D, productImg: HTMLImageEl
   const dh = productImg.height * scale;
   const dx = box.x + (box.w - dw) / 2;
   const dy = box.y + (box.h - dh) / 2;
-  const pad = 18;
-  const card = { x: dx - pad, y: dy - pad, w: dw + pad * 2, h: dh + pad * 2 };
+  const cx = dx + dw / 2;
+  const isCutout = hasMeaningfulTransparency(productImg);
 
-  ctx.fillStyle = withAlpha("#000000", 0.12);
-  drawRoundedRect(ctx, card.x + 2, card.y + 6, card.w, card.h, 24);
-  ctx.fill();
+  if (isCutout) {
+    const glow = ctx.createRadialGradient(cx, dy + dh / 2, 24, cx, dy + dh / 2, Math.max(dw, dh) * 0.72);
+    glow.addColorStop(0, withAlpha("#ffffff", 0.16));
+    glow.addColorStop(1, withAlpha("#ffffff", 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(box.x, box.y, box.w, box.h);
 
-  drawRoundedRect(ctx, card.x, card.y, card.w, card.h, 24);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.strokeStyle = withAlpha(accent, 0.22);
-  ctx.lineWidth = 1;
-  ctx.stroke();
+    ctx.fillStyle = withAlpha("#000000", 0.22);
+    ctx.beginPath();
+    ctx.ellipse(cx, dy + dh + 14, dw * 0.4, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.drawImage(productImg, dx, dy, dw, dh);
+    return;
+  }
 
   ctx.save();
-  drawRoundedRect(ctx, card.x + 1, card.y + 1, card.w - 2, card.h - 2, 23);
+  drawRoundedRect(ctx, box.x, box.y, box.w, box.h, 20);
   ctx.clip();
   ctx.drawImage(productImg, dx, dy, dw, dh);
   ctx.restore();
@@ -383,22 +489,6 @@ export async function renderBoldPromoPoster(input: PosterInput): Promise<Blob> {
 
   drawPremiumBackground(ctx, primary, accent);
   drawHeader(ctx, content.headerTop, content.headerBottom, secondary, primary);
-  drawProductTitle(ctx, input.productName, accent);
-  drawRichLine(ctx, content.subtitleParts, 56, HEADER_HEIGHT + 148, 500, accent);
-
-  content.bullets.forEach((bullet, i) => {
-    drawCheckBullet(ctx, 56, HEADER_HEIGHT + 204 + i * 46, bullet.text, accent, bullet.highlight);
-  });
-
-  drawPriceBox(
-    ctx,
-    input.originalPrice,
-    input.salePrice,
-    primary,
-    accent,
-    onSale,
-    input.showDiscountPercent !== false
-  );
 
   let productImg: HTMLImageElement | null = null;
   try {
@@ -412,6 +502,31 @@ export async function renderBoldPromoPoster(input: PosterInput): Promise<Blob> {
   }
 
   drawProductImage(ctx, productImg, accent);
+
+  const titleBottom = drawProductTitle(ctx, input.productName, accent);
+  drawRichLine(ctx, content.subtitleParts, LEFT_COL_X, titleBottom + 8, LEFT_COL_MAX, accent);
+
+  const subtitleLineCount = layoutRichLines(
+    ctx,
+    tokenizeRichParts(content.subtitleParts),
+    LEFT_COL_MAX,
+    3
+  ).length;
+  const bulletsTop = titleBottom + 8 + subtitleLineCount * 32 + 16;
+
+  content.bullets.forEach((bullet, i) => {
+    drawCheckBullet(ctx, LEFT_COL_X, bulletsTop + i * 46, bullet.text, accent, bullet.highlight);
+  });
+
+  drawPriceBox(
+    ctx,
+    input.originalPrice,
+    input.salePrice,
+    primary,
+    accent,
+    onSale,
+    input.showDiscountPercent !== false
+  );
 
   drawTagline(ctx, content.tagline, accent);
   drawStoreFooter(ctx, input, primary, accent);

@@ -238,10 +238,12 @@ function isMostlyOpaqueCatalogImage(img: HTMLImageElement): boolean {
 }
 
 export async function prepareProductImageBlob(source: Blob, useAi: boolean): Promise<Blob> {
-  if (!useAi) return source;
-
   const originalImage = await loadImageFromBlob(source);
   const catalogPackShot = isMostlyOpaqueCatalogImage(originalImage);
+
+  if (!useAi) {
+    return catalogPackShot ? softenLightBackground(source) : source;
+  }
 
   try {
     const { removeProductBackgroundFromBlob } = await import("./removeBackground");
@@ -255,6 +257,10 @@ export async function prepareProductImageBlob(source: Blob, useAi: boolean): Pro
     }
   } catch {
     // Fall through to original pack shot.
+  }
+
+  if (catalogPackShot) {
+    return softenLightBackground(source);
   }
 
   return source;
