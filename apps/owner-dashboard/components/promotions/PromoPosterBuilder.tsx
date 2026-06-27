@@ -539,7 +539,7 @@ export function PromoPosterBuilder({
 
         <label className="promo-checkbox">
           <input type="checkbox" checked={removeBg} onChange={(e) => setRemoveBg(e.target.checked)} />
-          Remove product background (catalog and uploaded photos — first run may take 15–30 seconds)
+          Remove product background (auto-falls back to full pack shot if cutout looks faulty)
         </label>
 
         <button type="button" className="btn promo-generate-btn" onClick={generatePoster} disabled={generating}>
