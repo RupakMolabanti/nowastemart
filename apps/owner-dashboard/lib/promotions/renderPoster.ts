@@ -1,4 +1,5 @@
 import { formatAud } from "../currency";
+import { discountPercentFromPrices } from "./discountPercent";
 import { getOfferMeta } from "./offerTypes";
 import { loadImageForCanvas, loadImageFromBlob } from "./loadImage";
 import { mixHex, normalizeHexColor, readableTextColor, withAlpha } from "./posterColors";
@@ -120,7 +121,8 @@ function drawPriceCard(
   original: number,
   sale: number | null,
   primary: string,
-  onSale: boolean
+  onSale: boolean,
+  showDiscountPercent: boolean
 ) {
   const cardW = 320;
   const cardH = onSale ? 118 : 92;
@@ -144,8 +146,8 @@ function drawPriceCard(
     ctx.font = `bold 42px ${FONT}`;
     ctx.fillText(formatAud(sale), x + cardW / 2, y + 82);
 
-    const savings = Math.round(((original - sale) / original) * 100);
-    if (savings > 0) {
+    const savings = discountPercentFromPrices(original, sale);
+    if (showDiscountPercent && savings > 0) {
       const pillText = `-${savings}%`;
       ctx.font = `bold 22px ${FONT}`;
       const pillW = ctx.measureText(pillText).width + 36;
@@ -330,7 +332,14 @@ export async function renderPoster(input: PosterInput): Promise<Blob> {
   drawBackground(ctx, primary, secondary);
   drawHeaderBand(ctx, primary, secondary);
   drawOfferBadge(ctx, meta.badgeText, primary, secondary);
-  drawPriceCard(ctx, input.originalPrice, input.salePrice, primary, onSale);
+  drawPriceCard(
+    ctx,
+    input.originalPrice,
+    input.salePrice,
+    primary,
+    onSale,
+    input.showDiscountPercent !== false
+  );
 
   let productImg: HTMLImageElement | null = null;
   try {

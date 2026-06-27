@@ -12,6 +12,7 @@ import {
   storeId,
   suggestedSalePrice,
 } from "../../lib/promotions/productHelpers";
+import { discountPercentFromPrices } from "../../lib/promotions/discountPercent";
 import { prepareProductImageBlob, prepareProductImageFromUrl } from "../../lib/promotions/prepareProductImage";
 import { preloadBackgroundRemoval } from "../../lib/promotions/removeBackground";
 import { renderPoster } from "../../lib/promotions/renderPoster";
@@ -62,6 +63,7 @@ export function PromoPosterBuilder({
     isClearance ? "damaged_product" : "special_offer"
   );
   const [removeBg, setRemoveBg] = useState(true);
+  const [showDiscountPercent, setShowDiscountPercent] = useState(true);
   const [issueDescription, setIssueDescription] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [uploadedImageBlob, setUploadedImageBlob] = useState<Blob | null>(null);
@@ -220,6 +222,7 @@ export function PromoPosterBuilder({
         issueDescription: isClearance ? issueDescription.trim() || null : null,
         primaryColor: resolvedPrimary,
         secondaryColor: resolvedSecondary,
+        showDiscountPercent,
       });
 
       const url = URL.createObjectURL(blob);
@@ -268,6 +271,10 @@ export function PromoPosterBuilder({
     previewSale !== null &&
     Number.isFinite(previewOriginal) &&
     previewSale < previewOriginal;
+  const posterDiscountPercent =
+    showSuggestedHint && previewSale !== null
+      ? discountPercentFromPrices(previewOriginal, previewSale)
+      : 0;
 
   return (
     <div className="promo-builder-grid">
@@ -420,6 +427,24 @@ export function PromoPosterBuilder({
               )}
             </label>
           </div>
+          {posterDiscountPercent > 0 && showDiscountPercent ? (
+            <p className="muted promo-hint" style={{ margin: "-0.25rem 0 0" }}>
+              Poster discount badge: <strong>-{posterDiscountPercent}%</strong> (from was/now prices)
+            </p>
+          ) : null}
+
+          <label className="promo-checkbox">
+            <input
+              type="checkbox"
+              checked={showDiscountPercent}
+              onChange={(e) => setShowDiscountPercent(e.target.checked)}
+              disabled={!showSuggestedHint}
+            />
+            Show discount percentage on poster
+          </label>
+          {!showSuggestedHint ? (
+            <span className="muted promo-hint">Add a sale price lower than original to enable the discount badge.</span>
+          ) : null}
 
           <label className="promo-label">
             Valid until

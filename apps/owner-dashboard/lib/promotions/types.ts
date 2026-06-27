@@ -14,6 +14,7 @@ export type PosterInput = {
   issueDescription?: string | null;
   primaryColor?: string;
   secondaryColor?: string;
+  showDiscountPercent?: boolean;
 };
 
 export type ProductRow = {

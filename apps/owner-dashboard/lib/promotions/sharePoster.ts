@@ -1,4 +1,5 @@
 import { formatAud } from "../currency";
+import { discountPercentFromPrices } from "./discountPercent";
 
 export function downloadPosterBlob(blob: Blob, productName: string) {
   const safeName = productName.replace(/[^\w\-]+/g, "_").slice(0, 40) || "poster";
@@ -18,8 +19,11 @@ export function buildWhatsAppCaption(
   issueDescription?: string | null
 ) {
   const hasSale = salePrice !== null && salePrice > 0 && salePrice < originalPrice;
+  const discount = hasSale ? discountPercentFromPrices(originalPrice, salePrice) : 0;
   const priceLine = hasSale
-    ? `Now ${formatAud(salePrice)} (was ${formatAud(originalPrice)})`
+    ? discount > 0
+      ? `Now ${formatAud(salePrice)} (was ${formatAud(originalPrice)}) — ${discount}% off`
+      : `Now ${formatAud(salePrice)} (was ${formatAud(originalPrice)})`
     : formatAud(originalPrice);
   const issueLine = issueDescription?.trim() ? `\nIssue: ${issueDescription.trim()}` : "";
   return `${productName} — ${priceLine} at ${storeName}.${issueLine}\nVisit us today!`;
