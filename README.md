@@ -15,10 +15,10 @@ apps/
   customer-mobile/
 ```
 
-## Neon-first local setup
+## Local setup
 
 1. Copy `.env.example` values to your local environment (or set env vars directly).
-2. Set `ConnectionStrings__DefaultConnection` to your Neon connection string.
+2. Set `ConnectionStrings__DefaultConnection` to a PostgreSQL connection string (local or Azure).
 3. Run from repo root:
 
 ```bash
@@ -40,9 +40,15 @@ This starts API + owner dashboard + customer mobile together.
 - WhatsApp is intentionally on hold
 - Email campaigns use SMTP settings
 
-## Deployment targets
+## Production (Azure)
 
-- Owner dashboard: Vercel
-- Backend API: Render free tier
-- Database: Neon PostgreSQL
-- Storage: Cloudinary
+| Component | Resource | URL |
+|-----------|----------|-----|
+| API | App Service `nowastemart-api` | https://api.nowastemart.com |
+| Owner dashboard | Static Web App `nowastemart-manager` | https://manager.nowastemart.com |
+| Database | PostgreSQL `nwm-postgres-prod` / `nowastemart` | — |
+| Storage | Blob `nowastemartstorage` | `poster-backgrounds`, `product-images`, `pos-inbox` |
+
+Deployments run via GitHub Actions (`.github/workflows/`). The dashboard build must set `NEXT_PUBLIC_API_BASE_URL=https://api.nowastemart.com` at build time.
+
+Database migration from Neon: `scripts/migrate-neon-to-azure.ps1`
