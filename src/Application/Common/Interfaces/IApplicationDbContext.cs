@@ -31,6 +31,7 @@ public interface IApplicationDbContext
     DbSet<WooCommerceStoreConnection> WooCommerceStoreConnections { get; }
     DbSet<OwnerTask> OwnerTasks { get; }
     DbSet<StockReceipt> StockReceipts { get; }
+    DbSet<PosterBackgroundCache> PosterBackgroundCaches { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -1,4 +1,5 @@
 import { discountPercentFromPrices } from "./discountPercent";
+import { drawFullCanvasAiBackground } from "./drawAiPosterBackground";
 import { isCleanCutoutForPoster, loadPosterProductImage } from "./posterCanvasUtils";
 import { getOfferMeta } from "./offerTypes";
 import { getPosterContent } from "./posterContent";
@@ -475,7 +476,11 @@ export async function renderBoldPromoPoster(input: PosterInput): Promise<Blob> {
   const content = getPosterContent(input);
   const onSale = hasSalePrice(input.originalPrice, input.salePrice);
 
-  drawPremiumBackground(ctx, primary, accent);
+  if (input.useAiBackground && input.backgroundImageUrl) {
+    await drawFullCanvasAiBackground(ctx, input.backgroundImageUrl, WIDTH, HEIGHT, primary, FOOTER_HEIGHT);
+  } else {
+    drawPremiumBackground(ctx, primary, accent);
+  }
   drawHeader(ctx, content.headerTop, content.headerBottom, secondary, primary);
 
   let productImg: HTMLImageElement | null = await loadPosterProductImage(input);

@@ -1,4 +1,5 @@
 import { discountPercentFromPrices } from "./discountPercent";
+import { drawFullCanvasAiBackground } from "./drawAiPosterBackground";
 import { getOfferMeta } from "./offerTypes";
 import { getPosterContent } from "./posterContent";
 import {
@@ -126,12 +127,16 @@ export async function renderClassicPromoPoster(input: PosterInput): Promise<Blob
   const content = getPosterContent(input);
   const onSale = hasSalePrice(input.originalPrice, input.salePrice);
 
-  const bodyGradient = ctx.createLinearGradient(0, HEADER_HEIGHT, 0, POSTER_HEIGHT);
-  bodyGradient.addColorStop(0, mixHex(primary, "#000000", 0.06));
-  bodyGradient.addColorStop(0.5, primary);
-  bodyGradient.addColorStop(1, mixHex(primary, "#000000", 0.2));
-  ctx.fillStyle = bodyGradient;
-  ctx.fillRect(0, HEADER_HEIGHT, POSTER_WIDTH, POSTER_HEIGHT - HEADER_HEIGHT);
+  if (input.useAiBackground && input.backgroundImageUrl) {
+    await drawFullCanvasAiBackground(ctx, input.backgroundImageUrl, POSTER_WIDTH, POSTER_HEIGHT, primary, POSTER_FOOTER_HEIGHT);
+  } else {
+    const bodyGradient = ctx.createLinearGradient(0, HEADER_HEIGHT, 0, POSTER_HEIGHT);
+    bodyGradient.addColorStop(0, mixHex(primary, "#000000", 0.06));
+    bodyGradient.addColorStop(0.5, primary);
+    bodyGradient.addColorStop(1, mixHex(primary, "#000000", 0.2));
+    ctx.fillStyle = bodyGradient;
+    ctx.fillRect(0, HEADER_HEIGHT, POSTER_WIDTH, POSTER_HEIGHT - HEADER_HEIGHT);
+  }
 
   drawClassicHeader(ctx, content.headerTop, content.headerBottom, secondary, primary);
 

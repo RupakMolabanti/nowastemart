@@ -34,7 +34,7 @@ This starts API + owner dashboard + customer mobile together.
 
 ## Free-first operations
 
-- POS inbox folder: `C:/SupermarketMarketplace/pos-inbox`
+- POS inbox: local folder `C:/SupermarketMarketplace/pos-inbox` in dev; Azure Blob container `pos-inbox` in production
 - POS sales file naming: `<store-guid>_sales.csv`
 - Scheduled POS sync runs every 30 minutes via Hangfire
 - WhatsApp is intentionally on hold

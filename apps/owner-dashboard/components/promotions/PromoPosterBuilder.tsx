@@ -13,6 +13,7 @@ import {
   suggestedSalePrice,
 } from "../../lib/promotions/productHelpers";
 import { discountPercentFromPrices } from "../../lib/promotions/discountPercent";
+import { fetchPosterBackground } from "../../lib/promotions/fetchPosterBackground";
 import { prepareProductImageBlob, prepareProductImageFromUrl } from "../../lib/promotions/prepareProductImage";
 import { POSTER_DESIGNS } from "../../lib/promotions/posterDesigns";
 import { preloadBackgroundRemoval } from "../../lib/promotions/removeBackground";
@@ -77,6 +78,8 @@ export function PromoPosterBuilder({
   );
   const [posterDesign, setPosterDesign] = useState<PosterDesignId>("premium");
   const [bgRemovalMode, setBgRemovalMode] = useState<BgRemovalMode>("full");
+  const [useAiBackground, setUseAiBackground] = useState(true);
+  const [regenerateAiBackground, setRegenerateAiBackground] = useState(false);
   const [showDiscountPercent, setShowDiscountPercent] = useState(true);
   const [issueDescription, setIssueDescription] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
@@ -189,7 +192,7 @@ export function PromoPosterBuilder({
     setStatus("");
   }
 
-  async function generatePoster(overrideMode?: BgRemovalMode) {
+  async function generatePoster(overrideMode?: BgRemovalMode, forceNewAiBackground = false) {
     if (!currentStore || !productName.trim()) {
       setStatus("Select a product and enter a name.");
       return;
@@ -204,9 +207,16 @@ export function PromoPosterBuilder({
     const imageSourceUrl = uploadedImageBlob ? null : imageUrl.trim() || null;
     const mode = overrideMode ?? bgRemovalMode;
     const hasImage = !!(uploadedImageBlob || imageSourceUrl);
+    const wantsAiBackground = useAiBackground || forceNewAiBackground;
 
     setGenerating(true);
-    setStatus(hasImage ? BG_MODE_STATUS[mode] : "Building poster…");
+    setStatus(
+      wantsAiBackground
+        ? "Generating AI scene and building poster…"
+        : hasImage
+          ? BG_MODE_STATUS[mode]
+          : "Building poster…"
+    );
     setPosterUrl(null);
     setPosterBlob(null);
 
@@ -217,6 +227,24 @@ export function PromoPosterBuilder({
         processedImageBlob = uploadedImageBlob
           ? await prepareProductImageBlob(uploadedImageBlob, mode)
           : await prepareProductImageFromUrl(imageSourceUrl!, mode);
+      }
+
+      let backgroundImageUrl: string | null = null;
+      let aiBackgroundMessage: string | null = null;
+
+      if (wantsAiBackground) {
+        const bg = await fetchPosterBackground({
+          offerType,
+          primaryColor: resolvedPrimary,
+          secondaryColor: resolvedSecondary,
+          storeName: currentStore.name ?? currentStore.Name ?? "Our Store",
+          regenerate: forceNewAiBackground || regenerateAiBackground,
+        });
+        backgroundImageUrl = bg.backgroundUrl;
+        aiBackgroundMessage = bg.message;
+        if (forceNewAiBackground || regenerateAiBackground) {
+          setRegenerateAiBackground(false);
+        }
       }
 
       const blob = await renderPoster({
@@ -235,6 +263,8 @@ export function PromoPosterBuilder({
         primaryColor: resolvedPrimary,
         secondaryColor: resolvedSecondary,
         showDiscountPercent,
+        useAiBackground: wantsAiBackground && !!backgroundImageUrl,
+        backgroundImageUrl,
       });
 
       const url = URL.createObjectURL(blob);
@@ -242,9 +272,13 @@ export function PromoPosterBuilder({
       setPosterBlob(blob);
       setBgRemovalMode(mode);
       setStatus(
-        hasImage && mode === "full"
-          ? "Poster ready — if the cutout looks wrong, try the image options below."
-          : "Poster ready — download or share on WhatsApp."
+        aiBackgroundMessage
+          ? `${aiBackgroundMessage} Poster ready — download or share on WhatsApp.`
+          : wantsAiBackground && backgroundImageUrl
+            ? "Poster ready with AI background — download or share on WhatsApp."
+            : hasImage && mode === "full"
+              ? "Poster ready — if the cutout looks wrong, try the image options below."
+              : "Poster ready — download or share on WhatsApp."
       );
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Failed to generate poster.");
@@ -581,6 +615,15 @@ export function PromoPosterBuilder({
           Reset to template colours
         </button>
 
+        <label className="promo-checkbox">
+          <input type="checkbox" checked={useAiBackground} onChange={(e) => setUseAiBackground(e.target.checked)} />
+          Use AI-generated background scene
+        </label>
+
+        <p className="muted promo-hint" style={{ marginTop: -8 }}>
+          Product photo, prices, and store details stay exact. AI only paints the backdrop. Requires OpenAI API key on the server.
+        </p>
+
         <p className="muted promo-hint" style={{ marginTop: 16 }}>
           Product photos start with <strong>full background removal</strong>. If the cutout looks wrong after
           generating, use the image options in the preview panel to try smart cleanup or the original photo.
@@ -609,6 +652,25 @@ export function PromoPosterBuilder({
                 Share on WhatsApp
               </button>
             </div>
+
+            {useAiBackground ? (
+              <div className="promo-retry-section">
+                <h4>Want a different AI scene?</h4>
+                <p className="muted">
+                  Regenerate only the backdrop. Product photo, prices, and text stay the same.
+                </p>
+                <div className="promo-retry-actions">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={generating}
+                    onClick={() => void generatePoster(undefined, true)}
+                  >
+                    Regenerate AI background
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
             {(uploadedImageBlob || imageUrl.trim()) ? (
               <div className="promo-retry-section">

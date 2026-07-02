@@ -29,7 +29,8 @@ public sealed class OwnerSalesCsvImportTests
             1019,1,5.99,2026-06-01T08:00:00Z
             """;
 
-        var service = new PosIntegrationService(db, Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()), Microsoft.Extensions.Logging.Abstractions.NullLogger<PosIntegrationService>.Instance);
+        var inbox = new LocalPosInboxReader(Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()));
+        var service = new PosIntegrationService(db, inbox);
         var from = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = new DateTime(2026, 4, 30, 23, 59, 59, DateTimeKind.Utc);
 
@@ -65,7 +66,8 @@ public sealed class OwnerSalesCsvImportTests
             MISSING,1,1.00,2026-03-15T10:00:00Z
             """;
 
-        var service = new PosIntegrationService(db, Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()), Microsoft.Extensions.Logging.Abstractions.NullLogger<PosIntegrationService>.Instance);
+        var inbox = new LocalPosInboxReader(Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()));
+        var service = new PosIntegrationService(db, inbox);
         var from = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = new DateTime(2026, 3, 31, 23, 59, 59, DateTimeKind.Utc);
 
@@ -99,7 +101,8 @@ public sealed class OwnerSalesCsvImportTests
             0112,Basmati Rice 5kg,Rice,3,4.32,2026-03-15T10:00:00Z
             """;
 
-        var service = new PosIntegrationService(db, Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()), Microsoft.Extensions.Logging.Abstractions.NullLogger<PosIntegrationService>.Instance);
+        var inbox = new LocalPosInboxReader(Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()));
+        var service = new PosIntegrationService(db, inbox);
         var from = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = new DateTime(2026, 3, 31, 23, 59, 59, DateTimeKind.Utc);
 
@@ -134,7 +137,8 @@ public sealed class OwnerSalesCsvImportTests
             0112,3,4.32,2026-03-31T23:59:59Z
             """;
 
-        var service = new PosIntegrationService(db, Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()), Microsoft.Extensions.Logging.Abstractions.NullLogger<PosIntegrationService>.Instance);
+        var inbox = new LocalPosInboxReader(Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()));
+        var service = new PosIntegrationService(db, inbox);
         var from = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = new DateTime(2026, 3, 31, 23, 59, 59, DateTimeKind.Utc);
 
@@ -174,7 +178,8 @@ public sealed class OwnerSalesCsvImportTests
             SKU1,2,10,2026-03-10T14:00:00Z
             """;
 
-        var service = new PosIntegrationService(db, Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()), Microsoft.Extensions.Logging.Abstractions.NullLogger<PosIntegrationService>.Instance);
+        var inbox = new LocalPosInboxReader(Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()));
+        var service = new PosIntegrationService(db, inbox);
         var from = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = new DateTime(2026, 3, 31, 23, 59, 59, DateTimeKind.Utc);
 
@@ -218,7 +223,8 @@ public sealed class OwnerSalesCsvImportTests
             UNKNOWN,2,0,2026-03-10T14:00:00Z
             """;
 
-        var service = new PosIntegrationService(db, Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()), Microsoft.Extensions.Logging.Abstractions.NullLogger<PosIntegrationService>.Instance);
+        var inbox = new LocalPosInboxReader(Microsoft.Extensions.Options.Options.Create(new PosSyncOptions()));
+        var service = new PosIntegrationService(db, inbox);
         var from = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
         var to = new DateTime(2026, 3, 31, 23, 59, 59, DateTimeKind.Utc);
 

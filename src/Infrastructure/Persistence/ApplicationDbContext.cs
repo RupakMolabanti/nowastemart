@@ -34,6 +34,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<WooCommerceStoreConnection> WooCommerceStoreConnections => Set<WooCommerceStoreConnection>();
     public DbSet<OwnerTask> OwnerTasks => Set<OwnerTask>();
     public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
+    public DbSet<PosterBackgroundCache> PosterBackgroundCaches => Set<PosterBackgroundCache>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,8 +1,6 @@
 ﻿using CsvHelper;
 using CsvHelper.Configuration;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using System.Globalization;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
@@ -15,14 +13,12 @@ namespace Supermarket.Infrastructure.Pos;
 public sealed class PosIntegrationService : IPosIntegrationService
 {
     private readonly IApplicationDbContext _db;
-    private readonly PosSyncOptions _options;
-    private readonly ILogger<PosIntegrationService> _logger;
+    private readonly IPosInboxReader _inbox;
 
-    public PosIntegrationService(IApplicationDbContext db, IOptions<PosSyncOptions> options, ILogger<PosIntegrationService> logger)
+    public PosIntegrationService(IApplicationDbContext db, IPosInboxReader inbox)
     {
         _db = db;
-        _options = options.Value;
-        _logger = logger;
+        _inbox = inbox;
     }
 
     public async Task<PosSalesUploadResult> ImportSalesCsvAsync(Guid storeId, Stream csvStream, CancellationToken cancellationToken = default)
@@ -302,11 +298,7 @@ public sealed class PosIntegrationService : IPosIntegrationService
 
     public async Task<PosInboxSyncResult> ProcessSalesInboxAsync(CancellationToken cancellationToken = default)
     {
-        var dir = _options.InboxDirectory;
-        if (!Directory.Exists(dir))
-            return new PosInboxSyncResult(0, 0, 0);
-
-        var files = Directory.GetFiles(dir, "*_sales.csv");
+        var files = await _inbox.ListPendingSalesFilesAsync(cancellationToken);
         var processed = 0;
         var imported = 0;
         var failed = 0;
@@ -314,26 +306,14 @@ public sealed class PosIntegrationService : IPosIntegrationService
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var name = Path.GetFileName(file);
-            var prefix = name.Split('_')[0];
-            if (!Guid.TryParse(prefix, out var storeId))
-            {
-                failed++;
-                _logger.LogWarning("POS file ignored, invalid store prefix: {File}", name);
-                continue;
-            }
 
-            await using var stream = File.OpenRead(file);
-            var result = await ImportSalesCsvAsync(storeId, stream, cancellationToken);
+            await using var stream = await _inbox.OpenReadAsync(file, cancellationToken);
+            var result = await ImportSalesCsvAsync(file.StoreId, stream, cancellationToken);
             imported += result.ImportedRows;
             failed += result.FailedRows;
             processed++;
 
-            var archiveDir = Path.Combine(dir, "processed");
-            Directory.CreateDirectory(archiveDir);
-            var target = Path.Combine(archiveDir, name);
-            if (File.Exists(target)) File.Delete(target);
-            File.Move(file, target);
+            await _inbox.ArchiveAsync(file, cancellationToken);
         }
 
         return new PosInboxSyncResult(processed, imported, failed);

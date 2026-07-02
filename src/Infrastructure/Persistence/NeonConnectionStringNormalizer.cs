@@ -2,7 +2,7 @@ using Npgsql;
 
 namespace Supermarket.Infrastructure.Persistence;
 
-internal static class NeonConnectionStringNormalizer
+public static class PostgresConnectionStringNormalizer
 {
     public static string Normalize(string raw)
     {

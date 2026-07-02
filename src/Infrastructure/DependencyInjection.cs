@@ -16,6 +16,7 @@ using Supermarket.Application.Inventory.Models;
 using Supermarket.Application.Inventory.Validation;
 using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.OwnerTasks.Interfaces;
+using Supermarket.Application.Posters.Interfaces;
 using Supermarket.Application.PickupVisits.Interfaces;
 using Supermarket.Application.Pos.Interfaces;
 using Supermarket.Application.Profile.Interfaces;
@@ -33,6 +34,7 @@ using Supermarket.Infrastructure.Notifications;
 using Supermarket.Infrastructure.OwnerTasks;
 using Supermarket.Infrastructure.Persistence;
 using Supermarket.Infrastructure.Persistence.Interceptors;
+using Supermarket.Infrastructure.Posters;
 using Supermarket.Infrastructure.Pos;
 using Supermarket.Infrastructure.Profile;
 using Supermarket.Infrastructure.Storage;
@@ -45,11 +47,13 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = NeonConnectionStringNormalizer.Normalize(
+        var connectionString = PostgresConnectionStringNormalizer.Normalize(
             configuration.GetConnectionString("DefaultConnection") ?? string.Empty);
 
         var ai = BuildAiOptions(configuration);
+        var posterAi = BuildPosterAiOptions(configuration);
         services.AddSingleton(ai);
+        services.AddSingleton(posterAi);
         services.AddTransient(sp => new OpenAiChatClient(new HttpClient(), new Microsoft.Extensions.Options.OptionsWrapper<AiProviderOptions>(sp.GetRequiredService<AiProviderOptions>())));
         services.AddTransient(sp => new OllamaChatClient(new HttpClient(), new Microsoft.Extensions.Options.OptionsWrapper<AiProviderOptions>(sp.GetRequiredService<AiProviderOptions>())));
         services.AddScoped<IAiChatClient>(sp =>
@@ -63,12 +67,13 @@ public static class DependencyInjection
             };
         });
 
-        services.Configure<CloudinaryOptions>(o =>
+        services.Configure<AzureStorageOptions>(o =>
         {
-            var section = configuration.GetSection(CloudinaryOptions.SectionName);
-            o.CloudName = section["CloudName"] ?? string.Empty;
-            o.ApiKey = section["ApiKey"] ?? string.Empty;
-            o.ApiSecret = section["ApiSecret"] ?? string.Empty;
+            var section = configuration.GetSection(AzureStorageOptions.SectionName);
+            o.ConnectionString = section["ConnectionString"] ?? string.Empty;
+            o.ProductImagesContainer = section["ProductImagesContainer"] ?? "product-images";
+            o.PosterBackgroundsContainer = section["PosterBackgroundsContainer"] ?? "poster-backgrounds";
+            o.PosInboxContainer = section["PosInboxContainer"] ?? "pos-inbox";
         });
         services.Configure<SmtpOptions>(o =>
         {
@@ -86,6 +91,15 @@ public static class DependencyInjection
         {
             var p = configuration.GetSection(PosSyncOptions.SectionName);
             o.InboxDirectory = p["InboxDirectory"] ?? "C:/SupermarketMarketplace/pos-inbox";
+        });
+        services.AddScoped<LocalPosInboxReader>();
+        services.AddScoped<AzureBlobPosInboxReader>();
+        services.AddScoped<IPosInboxReader>(sp =>
+        {
+            var azure = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<AzureStorageOptions>>().Value;
+            return azure.IsConfigured
+                ? sp.GetRequiredService<AzureBlobPosInboxReader>()
+                : sp.GetRequiredService<LocalPosInboxReader>();
         });
         services.Configure<WooCommerceOptions>(o =>
         {
@@ -115,10 +129,14 @@ public static class DependencyInjection
         {
             client.Timeout = TimeSpan.FromSeconds(8);
         });
+        services.AddHttpClient<OpenAiImageClient>((sp, client) =>
+        {
+            client.Timeout = TimeSpan.FromMinutes(2);
+        });
         services.AddScoped<INutritionLookupService>(sp => sp.GetRequiredService<OpenFoodFactsNutritionService>());
         services.AddScoped<IExternalBarcodeProvider>(sp => sp.GetRequiredService<OpenFactsBarcodeProvider>());
         services.AddScoped<IBarcodeScanService, BarcodeScanService>();
-        services.AddScoped<IImageStorageService, CloudinaryImageStorageService>();
+        services.AddScoped<IImageStorageService, AzureBlobImageStorageService>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
 
         services.AddSingleton<AuditableEntityInterceptor>();
@@ -153,6 +171,7 @@ public static class DependencyInjection
         services.AddScoped<IOwnerTaskService, OwnerTaskService>();
         services.AddScoped<IOwnerProfileService, OwnerProfileService>();
         services.AddScoped<IWooCommerceIntegrationService, WooCommerceIntegrationService>();
+        services.AddScoped<IPosterBackgroundService, PosterBackgroundService>();
 
         services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
         services.AddScoped<IValidator<RequestRegistrationInviteRequest>, RequestRegistrationInviteRequestValidator>();
@@ -179,6 +198,20 @@ public static class DependencyInjection
             OpenAiBaseUrl = section["OpenAiBaseUrl"] ?? "https://api.openai.com/v1",
             OllamaBaseUrl = section["OllamaBaseUrl"] ?? "http://localhost:11434",
             OllamaModel = section["OllamaModel"] ?? "llama3.1"
+        };
+    }
+
+    private static PosterAiOptions BuildPosterAiOptions(IConfiguration configuration)
+    {
+        var section = configuration.GetSection(PosterAiOptions.SectionName);
+        return new PosterAiOptions
+        {
+            Enabled = !bool.TryParse(section["Enabled"], out var enabled) || enabled,
+            ImageModel = section["ImageModel"] ?? "dall-e-3",
+            ImageSize = section["ImageSize"] ?? "1024x1792",
+            ImageQuality = section["ImageQuality"] ?? "standard",
+            CacheHours = int.TryParse(section["CacheHours"], out var hours) ? hours : 168,
+            PromptVersion = section["PromptVersion"] ?? "v1"
         };
     }
 }

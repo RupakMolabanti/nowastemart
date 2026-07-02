@@ -1,3 +1,4 @@
+import { drawFullCanvasAiBackground } from "./drawAiPosterBackground";
 import { discountPercentFromPrices } from "./discountPercent";
 import { getOfferMeta } from "./offerTypes";
 import { getPosterContent } from "./posterContent";
@@ -32,19 +33,23 @@ export async function renderSpotlightPromoPoster(input: PosterInput): Promise<Bl
   const content = getPosterContent(input);
   const onSale = hasSalePrice(input.originalPrice, input.salePrice);
 
-  const bg = ctx.createRadialGradient(
-    POSTER_WIDTH / 2,
-    POSTER_HEIGHT * 0.38,
-    80,
-    POSTER_WIDTH / 2,
-    POSTER_HEIGHT * 0.38,
-    POSTER_WIDTH * 0.85
-  );
-  bg.addColorStop(0, mixHex(primary, "#ffffff", 0.1));
-  bg.addColorStop(0.45, primary);
-  bg.addColorStop(1, mixHex(primary, "#000000", 0.28));
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
+  if (input.useAiBackground && input.backgroundImageUrl) {
+    await drawFullCanvasAiBackground(ctx, input.backgroundImageUrl, POSTER_WIDTH, POSTER_HEIGHT, primary, POSTER_FOOTER_HEIGHT);
+  } else {
+    const bg = ctx.createRadialGradient(
+      POSTER_WIDTH / 2,
+      POSTER_HEIGHT * 0.38,
+      80,
+      POSTER_WIDTH / 2,
+      POSTER_HEIGHT * 0.38,
+      POSTER_WIDTH * 0.85
+    );
+    bg.addColorStop(0, mixHex(primary, "#ffffff", 0.1));
+    bg.addColorStop(0.45, primary);
+    bg.addColorStop(1, mixHex(primary, "#000000", 0.28));
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
+  }
 
   drawRoundedRect(ctx, 48, 48, 320, 88, 16);
   ctx.fillStyle = withAlpha(secondary, 0.95);

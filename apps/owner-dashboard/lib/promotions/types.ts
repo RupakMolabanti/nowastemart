@@ -21,6 +21,8 @@ export type PosterInput = {
   primaryColor?: string;
   secondaryColor?: string;
   showDiscountPercent?: boolean;
+  useAiBackground?: boolean;
+  backgroundImageUrl?: string | null;
 };
 
 export type ProductRow = {
