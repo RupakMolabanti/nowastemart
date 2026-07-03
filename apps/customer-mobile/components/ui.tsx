@@ -14,13 +14,13 @@ import {
 import { formatAud } from "../lib/currency";
 import { displayProductCode } from "../lib/normalize";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_MARK, SUPPORT_EMAIL } from "../lib/brand";
-import { colors, radii, spacing, typography } from "../theme";
+import { colors, radii, shadows, spacing, typography } from "../theme";
 
 export function AmbientBackground() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <View style={[styles.orb, styles.orbGold]} />
-      <View style={[styles.orb, styles.orbGoldMuted]} />
+      <View style={[styles.orb, styles.orbNavy]} />
+      <View style={[styles.orb, styles.orbSky]} />
     </View>
   );
 }
@@ -143,7 +143,7 @@ export function StatusBanner({ type, message }: { type: "notice" | "error"; mess
 }
 
 export function LoadingSpinner() {
-  return <ActivityIndicator color={colors.goldBright} size="small" />;
+  return <ActivityIndicator color={colors.primary} size="small" />;
 }
 
 export function EmptyState({ message }: { message: string }) {
@@ -248,27 +248,21 @@ export function OfferCard({
 export function BottomNav({
   active,
   onHome,
-  onImperfectSale,
   onSearch,
-  onAi,
   onList,
   onWishlist,
 }: {
-  active: string;
+  active: "home" | "search" | "list" | "wishlist";
   onHome: () => void;
-  onImperfectSale: () => void;
   onSearch: () => void;
-  onAi: () => void;
   onList: () => void;
   onWishlist: () => void;
 }) {
   const items = [
-    { key: "home", label: "Deals", onPress: onHome },
-    { key: "imperfectSale", label: "Imperfect", onPress: onImperfectSale },
-    { key: "search", label: "Search", onPress: onSearch },
-    { key: "ai", label: "AI", onPress: onAi },
-    { key: "shoppingList", label: "List", onPress: onList },
-    { key: "wishlist", label: "Saved", onPress: onWishlist },
+    { key: "home" as const, label: "Deals", onPress: onHome },
+    { key: "search" as const, label: "Search", onPress: onSearch },
+    { key: "list" as const, label: "List", onPress: onList },
+    { key: "wishlist" as const, label: "Saved", onPress: onWishlist },
   ];
 
   return (
@@ -277,8 +271,9 @@ export function BottomNav({
         const isActive = active === item.key;
         return (
           <Pressable key={item.key} onPress={item.onPress} style={styles.navItem}>
-            <View style={[styles.navDot, isActive && styles.navDotActive]} />
-            <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>{item.label}</Text>
+            <View style={[styles.navPill, isActive && styles.navPillActive]}>
+              <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>{item.label}</Text>
+            </View>
           </Pressable>
         );
       })}
@@ -482,28 +477,29 @@ const styles = StyleSheet.create({
   orb: {
     position: "absolute",
     borderRadius: 999,
-    opacity: 0.35,
+    opacity: 0.2,
   },
-  orbGold: {
-    width: 280,
-    height: 280,
-    top: -80,
-    right: -60,
-    backgroundColor: colors.gold,
+  orbNavy: {
+    width: 300,
+    height: 300,
+    top: -100,
+    right: -80,
+    backgroundColor: colors.primaryBright,
   },
-  orbGoldMuted: {
-    width: 220,
-    height: 220,
-    bottom: 120,
-    left: -80,
-    backgroundColor: colors.goldMuted,
+  orbSky: {
+    width: 240,
+    height: 240,
+    bottom: 100,
+    left: -90,
+    backgroundColor: colors.teal,
   },
   hero: {
-    backgroundColor: colors.bgElevated,
+    backgroundColor: colors.bgSurface,
     borderRadius: radii.lg,
     padding: spacing.lg,
     borderWidth: 1,
     borderColor: colors.border,
+    ...shadows.card,
   },
   brandRow: {
     flexDirection: "row",
@@ -514,18 +510,18 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: colors.gold,
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   brandMarkText: {
     fontSize: 24,
     fontWeight: "700",
-    color: "#1a1510",
+    color: colors.onPrimary,
   },
   brandTitle: {
     fontSize: 26,
-    fontWeight: "600",
+    fontWeight: "700",
     color: colors.text,
     letterSpacing: -0.3,
   },
@@ -542,6 +538,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.sm,
+    ...shadows.card,
   },
   input: {
     backgroundColor: colors.bgInput,
@@ -554,7 +551,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   btnPrimary: {
-    backgroundColor: colors.gold,
+    backgroundColor: colors.primary,
     borderRadius: radii.sm,
     paddingVertical: 12,
     paddingHorizontal: 16,
@@ -562,12 +559,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   btnPrimaryText: {
-    color: "#1a1510",
+    color: colors.onPrimary,
     fontWeight: "700",
     fontSize: 14,
   },
   btnSecondary: {
-    backgroundColor: "rgba(255,255,255,0.03)",
+    backgroundColor: colors.bgMuted,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.border,
@@ -577,7 +574,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   btnSecondaryText: {
-    color: colors.goldBright,
+    color: colors.primaryMuted,
     fontWeight: "600",
     fontSize: 14,
   },
@@ -590,15 +587,15 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.98 }],
   },
   btnSecondaryPressed: {
-    backgroundColor: colors.goldDim,
-    borderColor: colors.borderGold,
+    backgroundColor: colors.primaryDim,
+    borderColor: colors.borderAccent,
   },
   btnSecondaryActive: {
-    backgroundColor: colors.goldDimStrong,
-    borderColor: colors.borderGold,
+    backgroundColor: colors.primaryDimStrong,
+    borderColor: colors.borderAccent,
   },
   btnSecondaryTextActive: {
-    color: colors.goldBright,
+    color: colors.primary,
   },
   btnDisabled: {
     opacity: 0.5,
@@ -616,23 +613,24 @@ const styles = StyleSheet.create({
   },
   bannerNotice: {
     backgroundColor: colors.successDim,
-    borderColor: colors.borderGold,
+    borderColor: colors.borderAccent,
   },
   bannerError: {
     backgroundColor: colors.errorDim,
-    borderColor: "rgba(212,175,90,0.35)",
+    borderColor: "rgba(220, 38, 38, 0.25)",
   },
   bannerText: { fontSize: 13, lineHeight: 18 },
   noticeText: { color: colors.success },
   errorText: { color: colors.error },
   offerCard: {
-    backgroundColor: colors.bgElevated,
+    backgroundColor: colors.bgSurface,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
     gap: spacing.sm,
     marginTop: spacing.sm,
+    ...shadows.card,
   },
   offerHeaderRow: {
     flexDirection: "row",
@@ -647,13 +645,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   lineItem: {
-    backgroundColor: colors.bgElevated,
+    backgroundColor: colors.bgSurface,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
     gap: spacing.sm,
     marginTop: spacing.sm,
+    ...shadows.card,
   },
   lineItemTop: {
     flexDirection: "row",
@@ -665,7 +664,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   lineItemPrice: {
-    color: colors.goldBright,
+    color: colors.primary,
     fontSize: 14,
     fontWeight: "600",
     marginTop: 4,
@@ -680,25 +679,25 @@ const styles = StyleSheet.create({
   },
   statusPill: {
     alignSelf: "flex-start",
-    color: colors.goldBright,
+    color: colors.primaryMuted,
     fontSize: 12,
     fontWeight: "700",
-    backgroundColor: colors.goldDim,
+    backgroundColor: colors.primaryDim,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radii.pill,
     overflow: "hidden",
   },
   nutritionBox: {
-    backgroundColor: colors.goldDim,
+    backgroundColor: colors.tealDim,
     borderRadius: radii.sm,
     padding: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.borderGold,
+    borderColor: colors.borderAccent,
     gap: 4,
   },
   aiOffer: {
-    backgroundColor: colors.bgElevated,
+    backgroundColor: colors.bgSoft,
     borderRadius: radii.sm,
     padding: spacing.sm,
     borderWidth: 1,
@@ -710,29 +709,29 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   discountPill: {
-    backgroundColor: colors.goldDim,
+    backgroundColor: colors.dealDim,
     borderRadius: radii.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: colors.borderGold,
+    borderColor: colors.dealBorder,
   },
   discountPillText: {
-    color: colors.goldBright,
+    color: colors.deal,
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 0.5,
   },
   damagedPill: {
-    backgroundColor: colors.goldDimStrong,
+    backgroundColor: colors.tealDim,
     borderRadius: radii.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: colors.borderGold,
+    borderColor: colors.borderAccent,
   },
   damagedPillText: {
-    color: colors.goldBright,
+    color: colors.teal,
     fontSize: 11,
     fontWeight: "700",
   },
@@ -752,7 +751,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   priceNow: {
-    color: colors.goldBright,
+    color: colors.deal,
     fontSize: 22,
     fontWeight: "700",
   },
@@ -771,39 +770,35 @@ const styles = StyleSheet.create({
     right: spacing.md,
     bottom: spacing.md,
     flexDirection: "row",
-    backgroundColor: "rgba(18,17,20,0.95)",
+    backgroundColor: colors.bgSurface,
     borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    justifyContent: "space-around",
+    borderColor: colors.border,
+    padding: 6,
+    justifyContent: "space-between",
+    ...shadows.nav,
   },
   navItem: {
+    flex: 1,
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 2,
-    minWidth: 44,
   },
-  navDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "transparent",
+  navPill: {
+    width: "100%",
+    alignItems: "center",
+    paddingVertical: 10,
+    borderRadius: radii.sm,
   },
-  navDotActive: {
-    backgroundColor: colors.goldBright,
-    width: 20,
-    height: 4,
-    borderRadius: 2,
+  navPillActive: {
+    backgroundColor: colors.primaryDim,
   },
   navLabel: {
-    fontSize: 10,
+    fontSize: 12,
     color: colors.muted,
     fontWeight: "600",
   },
   navLabelActive: {
-    color: colors.goldBright,
+    color: colors.primary,
+    fontWeight: "700",
   },
   jsonPanel: {
     backgroundColor: colors.bgInput,

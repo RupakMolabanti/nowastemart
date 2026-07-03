@@ -215,11 +215,65 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CustomerNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("DeliveryAddressLine1")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("DeliveryAddressLine2")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("DeliveryCity")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("DeliveryEtaUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("DeliveryFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<double?>("DeliveryLatitude")
+                        .HasPrecision(10, 7)
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("DeliveryLongitude")
+                        .HasPrecision(10, 7)
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("DeliveryPhone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("DeliveryPostalCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<int>("FulfillmentType")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PayInStoreReceivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PaymentMethod")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PaymentStatus")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("PlacedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("PlannedPickupAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Status")
@@ -232,6 +286,18 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("ThirdPartyProvider")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ThirdPartyQuoteId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("ThirdPartyTrackingId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -243,9 +309,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Status");
 
-                    b.HasIndex("StoreId");
-
                     b.HasIndex("CustomerId", "StoreId");
+
+                    b.HasIndex("StoreId", "FulfillmentType", "Status");
 
                     b.ToTable("Orders", (string)null);
                 });
@@ -940,12 +1006,19 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<bool>("AllowCashOnDelivery")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("City")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("DeliveryRadiusKm")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("double precision");
 
                     b.Property<string>("Description")
                         .HasMaxLength(2000)
@@ -970,6 +1043,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasPrecision(10, 7)
                         .HasColumnType("double precision");
 
+                    b.Property<int>("MinExpiryBufferHoursForDelivery")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -982,9 +1058,32 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<bool>("PickupEnabled")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("PostalCode")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("StoreDeliveryEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("StoreDeliveryEtaHours")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("StoreDeliveryFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("StoreDeliveryMinOrder")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("ThirdPartyDeliveryEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ThirdPartyDeliveryEtaHours")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");

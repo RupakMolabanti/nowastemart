@@ -1,0 +1,730 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Supermarket.Application.Auth.Interfaces;
+using Supermarket.Application.Comms.Interfaces;
+using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Orders.Interfaces;
+using Supermarket.Application.Orders.Models;
+using Supermarket.Domain.Entities;
+using Supermarket.Domain.Enums;
+
+namespace Supermarket.Infrastructure.Orders;
+
+public sealed class OrderService : IOrderService
+{
+    private readonly IApplicationDbContext _db;
+    private readonly ICurrentUser _currentUser;
+    private readonly IStoreScopeService _storeScope;
+    private readonly IEmailSender _emailSender;
+    private readonly ILogger<OrderService> _logger;
+
+    public OrderService(
+        IApplicationDbContext db,
+        ICurrentUser currentUser,
+        IStoreScopeService storeScope,
+        IEmailSender emailSender,
+        ILogger<OrderService> logger)
+    {
+        _db = db;
+        _currentUser = currentUser;
+        _storeScope = storeScope;
+        _emailSender = emailSender;
+        _logger = logger;
+    }
+
+    public async Task<FulfillmentOptionsDto> GetFulfillmentOptionsAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var store = await _db.Stores.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Store not found.");
+
+        var cart = await LoadActiveCartAsync(storeId, cancellationToken);
+        var expiryCheck = await EvaluateDeliveryExpiryAsync(store, cart, cancellationToken);
+
+        var options = new List<FulfillmentOptionDto>();
+
+        if (store.PickupEnabled)
+        {
+            options.Add(new FulfillmentOptionDto(
+                FulfillmentType.StorePickup,
+                cart.Items.Count > 0,
+                cart.Items.Count == 0 ? "Add products to your list first." : null,
+                null,
+                null,
+                [PaymentMethod.PayInStore]));
+        }
+
+        if (store.StoreDeliveryEnabled)
+        {
+            var blockReason = expiryCheck.BlockReason;
+            if (cart.Items.Count == 0)
+                blockReason = "Add products to your list first.";
+
+            var payments = new List<PaymentMethod> { PaymentMethod.OnlineCard };
+            if (store.AllowCashOnDelivery)
+                payments.Add(PaymentMethod.CashOnDelivery);
+
+            options.Add(new FulfillmentOptionDto(
+                FulfillmentType.StoreDelivery,
+                blockReason is null && cart.Items.Count > 0,
+                blockReason,
+                store.StoreDeliveryFee,
+                store.StoreDeliveryEtaHours,
+                payments));
+        }
+
+        if (store.ThirdPartyDeliveryEnabled)
+        {
+            var blockReason = expiryCheck.BlockReason;
+            if (cart.Items.Count == 0)
+                blockReason = "Add products to your list first.";
+
+            options.Add(new FulfillmentOptionDto(
+                FulfillmentType.ThirdPartyDelivery,
+                blockReason is null && cart.Items.Count > 0,
+                blockReason,
+                store.StoreDeliveryFee,
+                store.ThirdPartyDeliveryEtaHours,
+                [PaymentMethod.OnlineCard]));
+        }
+
+        return new FulfillmentOptionsDto(store.Id, store.Name, options);
+    }
+
+    public async Task<CustomerOrderDto> PlaceOrderAsync(
+        PlaceOrderRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var store = await _db.Stores
+            .FirstOrDefaultAsync(s => s.Id == request.StoreId && s.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Store not found.");
+
+        ValidateFulfillmentEnabled(store, request.FulfillmentType);
+        ValidatePaymentRules(request.FulfillmentType, request.PaymentMethod, store);
+
+        if (request.FulfillmentType == FulfillmentType.StorePickup)
+        {
+            if (request.PlannedPickupAtUtc is null)
+                throw new InvalidOperationException("Pickup time is required.");
+            if (request.PlannedPickupAtUtc <= DateTime.UtcNow.AddMinutes(-5))
+                throw new InvalidOperationException("Pickup time must be in the future.");
+        }
+        else
+        {
+            if (request.DeliveryAddress is null || string.IsNullOrWhiteSpace(request.DeliveryAddress.Line1))
+                throw new InvalidOperationException("Delivery address is required.");
+        }
+
+        var customerId = _currentUser.UserId;
+        var customer = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == customerId && u.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Customer not found.");
+
+        var cart = await LoadActiveCartAsync(request.StoreId, cancellationToken);
+        if (cart.Items.Count == 0)
+            throw new InvalidOperationException("Add products to your list before checkout.");
+
+        var etaHours = request.FulfillmentType switch
+        {
+            FulfillmentType.StoreDelivery => store.StoreDeliveryEtaHours,
+            FulfillmentType.ThirdPartyDelivery => store.ThirdPartyDeliveryEtaHours,
+            _ => 0
+        };
+
+        if (request.FulfillmentType is FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery)
+        {
+            var expiryCheck = await EvaluateDeliveryExpiryAsync(store, cart, cancellationToken, etaHours);
+            if (expiryCheck.BlockReason is not null)
+                throw new InvalidOperationException(expiryCheck.BlockReason);
+
+            if (request.DeliveryAddress?.Latitude is double lat &&
+                request.DeliveryAddress.Longitude is double lng &&
+                store.Latitude is double storeLat &&
+                store.Longitude is double storeLng)
+            {
+                var distanceKm = HaversineKm(storeLat, storeLng, lat, lng);
+                if (distanceKm > store.DeliveryRadiusKm)
+                    throw new InvalidOperationException($"Delivery address is outside the {store.DeliveryRadiusKm:0.#} km delivery radius.");
+            }
+        }
+
+        var lineItems = await BuildOrderLinesAsync(cart, cancellationToken);
+        var subtotal = lineItems.Sum(l => l.UnitPrice * l.Quantity);
+        var discountedTotal = lineItems.Sum(l => l.DiscountedUnitPrice * l.Quantity);
+        var discountAmount = subtotal - discountedTotal;
+
+        var deliveryFee = request.FulfillmentType switch
+        {
+            FulfillmentType.StoreDelivery => store.StoreDeliveryFee,
+            FulfillmentType.ThirdPartyDelivery => store.StoreDeliveryFee,
+            _ => 0m
+        };
+
+        if (request.FulfillmentType == FulfillmentType.StoreDelivery &&
+            discountedTotal < store.StoreDeliveryMinOrder)
+        {
+            throw new InvalidOperationException(
+                $"Minimum order for store delivery is {store.StoreDeliveryMinOrder:C}.");
+        }
+
+        var total = discountedTotal + deliveryFee;
+        var now = DateTime.UtcNow;
+
+        var paymentStatus = request.PaymentMethod switch
+        {
+            PaymentMethod.PayInStore => PaymentStatus.NotRequired,
+            PaymentMethod.CashOnDelivery => PaymentStatus.NotRequired,
+            PaymentMethod.OnlineCard => PaymentStatus.Pending,
+            _ => PaymentStatus.NotRequired
+        };
+
+        var order = new Order
+        {
+            CustomerId = customerId,
+            StoreId = store.Id,
+            Status = OrderStatus.Placed,
+            FulfillmentType = request.FulfillmentType,
+            PaymentMethod = request.PaymentMethod,
+            PaymentStatus = paymentStatus,
+            SubtotalAmount = subtotal,
+            DiscountAmount = discountAmount,
+            DeliveryFee = deliveryFee,
+            TotalAmount = total,
+            PlacedAtUtc = now,
+            PlannedPickupAtUtc = request.FulfillmentType == FulfillmentType.StorePickup
+                ? request.PlannedPickupAtUtc!.Value.ToUniversalTime()
+                : null,
+            DeliveryEtaUtc = request.FulfillmentType is FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery
+                ? now.AddHours(etaHours)
+                : null,
+            CustomerNotes = string.IsNullOrWhiteSpace(request.CustomerNotes) ? null : request.CustomerNotes.Trim(),
+            ThirdPartyProvider = request.FulfillmentType == FulfillmentType.ThirdPartyDelivery ? "uber" : null
+        };
+
+        if (request.DeliveryAddress is not null)
+        {
+            order.DeliveryAddressLine1 = request.DeliveryAddress.Line1.Trim();
+            order.DeliveryAddressLine2 = string.IsNullOrWhiteSpace(request.DeliveryAddress.Line2)
+                ? null
+                : request.DeliveryAddress.Line2.Trim();
+            order.DeliveryCity = request.DeliveryAddress.City.Trim();
+            order.DeliveryPostalCode = request.DeliveryAddress.PostalCode.Trim();
+            order.DeliveryPhone = string.IsNullOrWhiteSpace(request.DeliveryAddress.Phone)
+                ? customer.PhoneNumber
+                : request.DeliveryAddress.Phone.Trim();
+            order.DeliveryLatitude = request.DeliveryAddress.Latitude;
+            order.DeliveryLongitude = request.DeliveryAddress.Longitude;
+        }
+
+        foreach (var line in lineItems)
+        {
+            order.Items.Add(new OrderItem
+            {
+                ProductId = line.ProductId,
+                InventoryItemId = line.InventoryItemId,
+                Quantity = line.Quantity,
+                UnitPrice = line.UnitPrice,
+                DiscountPercent = line.DiscountPercent,
+                DiscountedUnitPrice = line.DiscountedUnitPrice,
+                IsDamaged = line.IsDamaged,
+                ExpiryDate = line.ExpiryDate,
+                DamageNotes = line.DamageNotes
+            });
+        }
+
+        order.StatusHistory.Add(new OrderStatusHistory
+        {
+            Status = OrderStatus.Placed,
+            Notes = "Order placed"
+        });
+
+        _db.Orders.Add(order);
+
+        cart.IsActive = false;
+        _db.CartItems.RemoveRange(cart.Items);
+
+        await NotifyOwnerAsync(order, store, customer, lineItems, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        order.Store = store;
+        return ToCustomerDto(order, store.Name);
+    }
+
+    public async Task<IReadOnlyList<CustomerOrderDto>> GetMyOrdersAsync(
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var orders = await _db.Orders.AsNoTracking()
+            .Include(o => o.Items).ThenInclude(i => i.Product)
+            .Include(o => o.Store)
+            .Where(o => o.CustomerId == _currentUser.UserId)
+            .OrderByDescending(o => o.PlacedAtUtc)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        return orders.Select(o => ToCustomerDto(o, o.Store.Name)).ToList();
+    }
+
+    public async Task<IReadOnlyList<OwnerOrderDto>> ListForStoreAsync(
+        Guid storeId,
+        FulfillmentType? fulfillmentType = null,
+        OrderStatus? status = null,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var query = _db.Orders.AsNoTracking()
+            .Include(o => o.Items).ThenInclude(i => i.Product)
+            .Include(o => o.Customer)
+            .Include(o => o.Store)
+            .Where(o => o.StoreId == storeId);
+
+        if (fulfillmentType.HasValue)
+            query = query.Where(o => o.FulfillmentType == fulfillmentType.Value);
+
+        if (status.HasValue)
+            query = query.Where(o => o.Status == status.Value);
+        else
+            query = query.Where(o => o.Status != OrderStatus.Delivered && o.Status != OrderStatus.Cancelled);
+
+        var orders = await query
+            .OrderByDescending(o => o.PlacedAtUtc)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        return orders.Select(ToOwnerDto).ToList();
+    }
+
+    public async Task<OwnerOrderDto> UpdateStatusAsync(
+        Guid orderId,
+        UpdateOrderStatusRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _db.Orders
+            .Include(o => o.Items)
+            .Include(o => o.Customer)
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        await _storeScope.EnsureCanAccessStoreAsync(order.StoreId, cancellationToken);
+        ValidateStatusTransition(order, request.Status);
+
+        if (request.Status == OrderStatus.Processing &&
+            order.PaymentMethod == PaymentMethod.OnlineCard &&
+            order.PaymentStatus != PaymentStatus.Paid)
+        {
+            throw new InvalidOperationException("Cannot prepare order until online payment is received.");
+        }
+
+        order.Status = request.Status;
+        order.StatusHistory.Add(new OrderStatusHistory
+        {
+            Status = request.Status,
+            Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim()
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return ToOwnerDto(order);
+    }
+
+    public async Task<OwnerOrderDto> MarkPaymentReceivedAsync(
+        Guid orderId,
+        MarkOrderPaymentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _db.Orders
+            .Include(o => o.Items)
+            .Include(o => o.Customer)
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        await _storeScope.EnsureCanAccessStoreAsync(order.StoreId, cancellationToken);
+
+        if (!request.Received)
+            throw new InvalidOperationException("Use status updates to manage unpaid orders.");
+
+        if (order.PaymentMethod == PaymentMethod.PayInStore)
+        {
+            order.PayInStoreReceivedAtUtc = DateTime.UtcNow;
+        }
+        else if (order.PaymentMethod == PaymentMethod.OnlineCard)
+        {
+            order.PaymentStatus = PaymentStatus.Paid;
+        }
+        else if (order.PaymentMethod == PaymentMethod.CashOnDelivery &&
+                 order.Status == OrderStatus.Delivered)
+        {
+            order.PaymentStatus = PaymentStatus.Paid;
+        }
+        else
+        {
+            throw new InvalidOperationException("Payment can be marked received for pay-in-store or paid online orders.");
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return ToOwnerDto(order);
+    }
+
+    private void EnsureCustomer()
+    {
+        if (_currentUser.Role != UserRole.Customer)
+            throw new UnauthorizedAccessException("Customer access required.");
+    }
+
+    private async Task<Cart> LoadActiveCartAsync(Guid storeId, CancellationToken cancellationToken)
+    {
+        return await _db.Carts
+            .Include(c => c.Items)
+            .FirstOrDefaultAsync(
+                c => c.CustomerId == _currentUser.UserId && c.StoreId == storeId && c.IsActive,
+                cancellationToken)
+            ?? new Cart { StoreId = storeId, Items = [] };
+    }
+
+    private static void ValidateFulfillmentEnabled(Store store, FulfillmentType type)
+    {
+        var enabled = type switch
+        {
+            FulfillmentType.StorePickup => store.PickupEnabled,
+            FulfillmentType.StoreDelivery => store.StoreDeliveryEnabled,
+            FulfillmentType.ThirdPartyDelivery => store.ThirdPartyDeliveryEnabled,
+            _ => false
+        };
+
+        if (!enabled)
+            throw new InvalidOperationException($"{type} is not available at this store.");
+    }
+
+    private static void ValidatePaymentRules(
+        FulfillmentType fulfillment,
+        PaymentMethod payment,
+        Store store)
+    {
+        switch (fulfillment)
+        {
+            case FulfillmentType.StorePickup:
+                if (payment != PaymentMethod.PayInStore)
+                    throw new InvalidOperationException("Pickup orders are pay in store only.");
+                break;
+            case FulfillmentType.ThirdPartyDelivery:
+                if (payment != PaymentMethod.OnlineCard)
+                    throw new InvalidOperationException("Third-party delivery requires online payment.");
+                break;
+            case FulfillmentType.StoreDelivery:
+                if (payment == PaymentMethod.PayInStore)
+                    throw new InvalidOperationException("Store delivery cannot use pay in store.");
+                if (payment == PaymentMethod.CashOnDelivery && !store.AllowCashOnDelivery)
+                    throw new InvalidOperationException("Cash on delivery is not available at this store.");
+                break;
+        }
+    }
+
+    private static void ValidateStatusTransition(Order order, OrderStatus next)
+    {
+        if (next == OrderStatus.Cancelled)
+            return;
+
+        var allowed = order.FulfillmentType switch
+        {
+            FulfillmentType.StorePickup => next is OrderStatus.Confirmed or OrderStatus.ReadyForPickup
+                or OrderStatus.Delivered or OrderStatus.Processing,
+            FulfillmentType.StoreDelivery => next is OrderStatus.Confirmed or OrderStatus.Processing
+                or OrderStatus.OutForDelivery or OrderStatus.Delivered,
+            FulfillmentType.ThirdPartyDelivery => next is OrderStatus.Confirmed or OrderStatus.Processing
+                or OrderStatus.OutForDelivery or OrderStatus.Delivered,
+            _ => false
+        };
+
+        if (!allowed && next != order.Status)
+            throw new InvalidOperationException($"Status {next} is not valid for {order.FulfillmentType}.");
+    }
+
+    private sealed record OrderLineBuild(
+        Guid ProductId,
+        Guid? InventoryItemId,
+        int Quantity,
+        decimal UnitPrice,
+        decimal DiscountPercent,
+        decimal DiscountedUnitPrice,
+        bool IsDamaged,
+        DateOnly? ExpiryDate,
+        string? DamageNotes,
+        string ProductName);
+
+    private async Task<List<OrderLineBuild>> BuildOrderLinesAsync(
+        Cart cart,
+        CancellationToken cancellationToken)
+    {
+        var productIds = cart.Items.Select(i => i.ProductId).Distinct().ToList();
+        var products = await _db.Products.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        var inventory = await _db.Inventory
+            .Where(i => productIds.Contains(i.ProductId))
+            .OrderBy(i => i.ExpiryDate)
+            .ToListAsync(cancellationToken);
+
+        var lines = new List<OrderLineBuild>();
+
+        foreach (var cartItem in cart.Items)
+        {
+            if (!products.TryGetValue(cartItem.ProductId, out var product))
+                throw new InvalidOperationException($"Product {cartItem.ProductId} is no longer available.");
+
+            var remaining = cartItem.Quantity;
+            var lots = inventory
+                .Where(i => i.ProductId == cartItem.ProductId && i.Quantity - i.ReservedQuantity > 0)
+                .OrderBy(i => i.ExpiryDate);
+
+            foreach (var lot in lots)
+            {
+                if (remaining <= 0) break;
+
+                var take = Math.Min(remaining, lot.Quantity - lot.ReservedQuantity);
+                if (take <= 0) continue;
+
+                var discountPercent = lot.DiscountPercent;
+                var discounted = lot.DiscountPercent > 0 ? lot.DiscountedUnitPrice : product.UnitPrice;
+
+                lines.Add(new OrderLineBuild(
+                    product.Id,
+                    lot.Id,
+                    take,
+                    product.UnitPrice,
+                    discountPercent,
+                    discounted,
+                    lot.IsDamaged,
+                    lot.ExpiryDate,
+                    lot.DamageNotes,
+                    product.Name));
+
+                remaining -= take;
+            }
+
+            if (remaining > 0)
+                throw new InvalidOperationException($"Not enough stock for {product.Name}.");
+        }
+
+        return lines;
+    }
+
+    private sealed record ExpiryCheckResult(string? BlockReason);
+
+    private async Task<ExpiryCheckResult> EvaluateDeliveryExpiryAsync(
+        Store store,
+        Cart cart,
+        CancellationToken cancellationToken,
+        int? etaHoursOverride = null)
+    {
+        if (cart.Items.Count == 0)
+            return new ExpiryCheckResult(null);
+
+        var etaHours = etaHoursOverride ?? Math.Min(store.StoreDeliveryEtaHours, store.ThirdPartyDeliveryEtaHours);
+        if (etaHours <= 0) etaHours = 1;
+
+        var deliveryEta = DateTime.UtcNow.AddHours(etaHours);
+        var bufferHours = store.MinExpiryBufferHoursForDelivery;
+
+        var productIds = cart.Items.Select(i => i.ProductId).Distinct().ToList();
+        var productNames = await _db.Products.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
+
+        var inventory = await _db.Inventory.AsNoTracking()
+            .Where(i => productIds.Contains(i.ProductId))
+            .OrderBy(i => i.ExpiryDate)
+            .ToListAsync(cancellationToken);
+
+        foreach (var cartItem in cart.Items)
+        {
+            var remaining = cartItem.Quantity;
+            foreach (var lot in inventory.Where(i => i.ProductId == cartItem.ProductId))
+            {
+                if (remaining <= 0) break;
+                var available = lot.Quantity - lot.ReservedQuantity;
+                if (available <= 0) continue;
+
+                var take = Math.Min(remaining, available);
+                remaining -= take;
+
+                var expiryAt = lot.ExpiryDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(1);
+                var hoursUntilExpiry = (expiryAt - deliveryEta).TotalHours;
+                if (hoursUntilExpiry <= bufferHours)
+                {
+                    var name = productNames.GetValueOrDefault(cartItem.ProductId, "item");
+                    return new ExpiryCheckResult(
+                        $"Delivery unavailable: {name} expires too soon for safe delivery (need {bufferHours}+ hours after ETA).");
+                }
+            }
+        }
+
+        return new ExpiryCheckResult(null);
+    }
+
+    private async Task NotifyOwnerAsync(
+        Order order,
+        Store store,
+        User customer,
+        IReadOnlyList<OrderLineBuild> lines,
+        CancellationToken cancellationToken)
+    {
+        var fulfillmentLabel = order.FulfillmentType switch
+        {
+            FulfillmentType.StorePickup => "Pickup",
+            FulfillmentType.StoreDelivery => "Store delivery",
+            FulfillmentType.ThirdPartyDelivery => "Third-party delivery",
+            _ => "Order"
+        };
+
+        var itemLines = lines
+            .GroupBy(l => l.ProductName)
+            .Select(g => $"• {g.Key} × {g.Sum(x => x.Quantity)}")
+            .ToList();
+
+        var customerContact = string.Join(
+            " · ",
+            new[] { customer.Email, customer.PhoneNumber }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        var whenLine = order.FulfillmentType == FulfillmentType.StorePickup
+            ? $"Planned pickup: {order.PlannedPickupAtUtc!.Value.ToLocalTime():ddd d MMM yyyy, h:mm tt}"
+            : $"Delivery ETA: {order.DeliveryEtaUtc!.Value.ToLocalTime():ddd d MMM yyyy, h:mm tt}";
+
+        var message = $"""
+            {customer.FullName} placed a {fulfillmentLabel.ToLower()} order ({order.PaymentMethod}).
+
+            {whenLine}
+            Total: {order.TotalAmount:C}
+
+            Items:
+            {string.Join(Environment.NewLine, itemLines)}
+            {(string.IsNullOrWhiteSpace(customerContact) ? "" : $"{Environment.NewLine}Contact: {customerContact}")}
+            {(string.IsNullOrWhiteSpace(order.CustomerNotes) ? "" : $"{Environment.NewLine}Note: {order.CustomerNotes}")}
+            """.Trim();
+
+        _db.Notifications.Add(new Notification
+        {
+            UserId = store.OwnerId,
+            Title = $"{fulfillmentLabel} order — {store.Name}",
+            Message = message,
+            Type = NotificationType.OrderUpdate,
+            IsRead = false,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
+        var ownerEmail = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == store.OwnerId)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(ownerEmail))
+        {
+            try
+            {
+                await _emailSender.SendAsync(
+                    ownerEmail,
+                    $"{fulfillmentLabel} order — {store.Name}",
+                    message,
+                    cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Order notification email failed for store {StoreId}", store.Id);
+            }
+        }
+    }
+
+    internal static CustomerOrderDto ToCustomerDto(Order order, string storeName)
+    {
+        var items = order.Items
+            .Select(i => new CustomerOrderItemDto(
+                i.ProductId,
+                i.Product?.Name ?? "Product",
+                i.Quantity,
+                i.UnitPrice,
+                i.DiscountedUnitPrice,
+                i.ExpiryDate))
+            .ToList();
+
+        DeliveryAddressDto? address = order.DeliveryAddressLine1 is null
+            ? null
+            : new DeliveryAddressDto(
+                order.DeliveryAddressLine1,
+                order.DeliveryAddressLine2,
+                order.DeliveryCity ?? "",
+                order.DeliveryPostalCode ?? "",
+                order.DeliveryPhone,
+                order.DeliveryLatitude,
+                order.DeliveryLongitude);
+
+        return new CustomerOrderDto(
+            order.Id,
+            order.StoreId,
+            storeName,
+            order.FulfillmentType,
+            order.PaymentMethod,
+            order.PaymentStatus,
+            order.Status,
+            order.SubtotalAmount,
+            order.DiscountAmount,
+            order.DeliveryFee,
+            order.TotalAmount,
+            order.PlacedAtUtc ?? order.CreatedAtUtc,
+            order.PlannedPickupAtUtc,
+            order.DeliveryEtaUtc,
+            order.CustomerNotes,
+            address,
+            items,
+            order.PaymentStatus == PaymentStatus.Pending);
+    }
+
+    internal static OwnerOrderDto ToOwnerDto(Order order)
+    {
+        var customerDto = ToCustomerDto(order, order.Store.Name);
+        return new OwnerOrderDto(
+            customerDto.OrderId,
+            customerDto.StoreId,
+            customerDto.StoreName,
+            customerDto.FulfillmentType,
+            customerDto.PaymentMethod,
+            customerDto.PaymentStatus,
+            customerDto.Status,
+            customerDto.SubtotalAmount,
+            customerDto.DiscountAmount,
+            customerDto.DeliveryFee,
+            customerDto.TotalAmount,
+            customerDto.PlacedAtUtc,
+            customerDto.PlannedPickupAtUtc,
+            customerDto.DeliveryEtaUtc,
+            customerDto.CustomerNotes,
+            customerDto.DeliveryAddress,
+            order.Customer.FullName,
+            order.Customer.Email,
+            order.Customer.PhoneNumber,
+            order.PayInStoreReceivedAtUtc,
+            customerDto.Items);
+    }
+
+    private static double HaversineKm(double lat1, double lon1, double lat2, double lon2)
+    {
+        const double R = 6371;
+        var dLat = DegreesToRadians(lat2 - lat1);
+        var dLon = DegreesToRadians(lon2 - lon1);
+        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                Math.Cos(DegreesToRadians(lat1)) * Math.Cos(DegreesToRadians(lat2)) *
+                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        return R * c;
+    }
+
+    private static double DegreesToRadians(double degrees) => degrees * Math.PI / 180;
+}

@@ -13,11 +13,33 @@ public sealed class Order : AuditableEntity
 
     public OrderStatus Status { get; set; }
 
+    public FulfillmentType FulfillmentType { get; set; }
+    public PaymentMethod PaymentMethod { get; set; }
+    public PaymentStatus PaymentStatus { get; set; }
+
     public decimal SubtotalAmount { get; set; }
     public decimal DiscountAmount { get; set; }
+    public decimal DeliveryFee { get; set; }
     public decimal TotalAmount { get; set; }
 
     public DateTime? PlacedAtUtc { get; set; }
+    public DateTime? PlannedPickupAtUtc { get; set; }
+    public DateTime? DeliveryEtaUtc { get; set; }
+
+    public string? CustomerNotes { get; set; }
+
+    public string? DeliveryAddressLine1 { get; set; }
+    public string? DeliveryAddressLine2 { get; set; }
+    public string? DeliveryCity { get; set; }
+    public string? DeliveryPostalCode { get; set; }
+    public string? DeliveryPhone { get; set; }
+    public double? DeliveryLatitude { get; set; }
+    public double? DeliveryLongitude { get; set; }
+
+    public DateTime? PayInStoreReceivedAtUtc { get; set; }
+    public string? ThirdPartyProvider { get; set; }
+    public string? ThirdPartyQuoteId { get; set; }
+    public string? ThirdPartyTrackingId { get; set; }
 
     public ICollection<OrderItem> Items { get; set; } = [];
     public ICollection<OrderStatusHistory> StatusHistory { get; set; } = [];

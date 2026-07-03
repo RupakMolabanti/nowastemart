@@ -28,6 +28,10 @@ public sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.HasIndex(s => s.OwnerId);
         builder.HasIndex(s => new { s.City, s.IsActive });
 
+        builder.Property(s => s.StoreDeliveryFee).HasPrecision(18, 2);
+        builder.Property(s => s.StoreDeliveryMinOrder).HasPrecision(18, 2);
+        builder.Property(s => s.DeliveryRadiusKm).HasPrecision(8, 2);
+
         builder.HasMany(s => s.Products)
             .WithOne(p => p.Store)
             .HasForeignKey(p => p.StoreId)

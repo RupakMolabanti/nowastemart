@@ -7,8 +7,10 @@ using Supermarket.Application.Inventory.Validation;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
 using Supermarket.Infrastructure.Auth;
+using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Infrastructure.Customer;
 using Supermarket.Infrastructure.Inventory;
+using Supermarket.Infrastructure.Orders;
 using Supermarket.Infrastructure.Stores;
 
 namespace Supermarket.Tests;
@@ -228,11 +230,7 @@ public sealed class CustomerCommerceServiceTests
         db.Inventory.Add(inventory);
         await db.SaveChangesAsync();
 
-        var commerce = new CustomerCommerceService(
-            db,
-            new FakeCurrentUser(customer.Id, UserRole.Customer),
-            new FakeEmailSender(),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CustomerCommerceService>.Instance);
+        var commerce = CustomerCommerceTestFactory.CreateCustomerCommerce(db, customer);
 
         await commerce.AddToCartAsync(product.Id, 2);
 
@@ -256,7 +254,7 @@ public sealed class CustomerCommerceServiceTests
         Assert.Null(clearedCart);
 
         var ownerNotification = await db.Notifications.AsNoTracking()
-            .FirstOrDefaultAsync(n => n.UserId == owner.Id && n.Type == NotificationType.PickupVisit);
+            .FirstOrDefaultAsync(n => n.UserId == owner.Id && n.Type == NotificationType.OrderUpdate);
         Assert.NotNull(ownerNotification);
         Assert.Contains("Yogurt", ownerNotification!.Message);
         Assert.Contains("Customer", ownerNotification.Message);
@@ -304,11 +302,7 @@ public sealed class CustomerCommerceServiceTests
         });
         await db.SaveChangesAsync();
 
-        var commerce = new CustomerCommerceService(
-            db,
-            new FakeCurrentUser(customer.Id, UserRole.Customer),
-            new FakeEmailSender(),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<CustomerCommerceService>.Instance);
+        var commerce = CustomerCommerceTestFactory.CreateCustomerCommerce(db, customer);
 
         await commerce.AddToCartAsync(product.Id, 2);
         await commerce.AddToCartAsync(product.Id, 3);
@@ -317,6 +311,39 @@ public sealed class CustomerCommerceServiceTests
         Assert.NotNull(cart);
         Assert.Single(cart!.Items);
         Assert.Equal(5, cart.Items[0].Quantity);
+    }
+}
+
+internal sealed class FakeStoreScopeService : IStoreScopeService
+{
+    public bool CanAccessAllStores => false;
+
+    public Task EnsureCanAccessStoreAsync(Guid storeId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task<IReadOnlyList<Guid>> GetAccessibleStoreIdsAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
+}
+
+internal static class CustomerCommerceTestFactory
+{
+    public static CustomerCommerceService CreateCustomerCommerce(TestApplicationDbContext db, User customer)
+    {
+        var currentUser = new FakeCurrentUser(customer.Id, UserRole.Customer);
+        var email = new FakeEmailSender();
+        var orderService = new OrderService(
+            db,
+            currentUser,
+            new FakeStoreScopeService(),
+            email,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<OrderService>.Instance);
+
+        return new CustomerCommerceService(
+            db,
+            currentUser,
+            email,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<CustomerCommerceService>.Instance,
+            orderService);
     }
 }
 

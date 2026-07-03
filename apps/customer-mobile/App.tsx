@@ -3,11 +3,11 @@ import * as Location from "expo-location";
 import React, { useEffect, useMemo, useState } from "react";
 import { SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
+import { AppTopBar, AuthHero, FeedHeader, QuickActionGrid, ScreenBody } from "./components/layout";
 import {
   AiResponseCard,
   AmbientBackground,
   BottomNav,
-  BrandHeader,
   ButtonRow,
   Card,
   CartItemRow,
@@ -32,14 +32,18 @@ import {
   formatVisitWhen,
   normalizeCartItem,
   normalizeOffer,
-  normalizePickupVisit,
+  normalizeOrder,
+  normalizeFulfillmentOption,
   normalizeStore,
   normalizeWishlistItem,
+  FULFILLMENT_LABELS,
+  PAYMENT_LABELS,
+  type FulfillmentOption,
+  type NormalizedOrder,
   num,
   pick,
   str,
   type NormalizedOffer,
-  type NormalizedPickupVisit,
   type NormalizedStore,
   type NormalizedWishlistItem,
 } from "./lib/normalize";
@@ -103,6 +107,62 @@ function authTitle(screen: Screen): string {
   return "Reset password";
 }
 
+function screenTitle(screen: Screen): string {
+  switch (screen) {
+    case "home":
+      return "Today's deals";
+    case "imperfectSale":
+      return "Imperfect sale";
+    case "search":
+      return "Search";
+    case "ai":
+      return "AI shopping guide";
+    case "shoppingList":
+      return "Checkout";
+    case "wishlist":
+      return "Saved items";
+    case "product":
+      return "Product";
+    case "pickupVisits":
+      return "My orders";
+    case "scheduleConfirm":
+      return "Visit scheduled";
+    default:
+      return "NoWasteMart";
+  }
+}
+
+function screenSubtitle(screen: Screen): string | undefined {
+  switch (screen) {
+    case "home":
+      return "Near-expiry savings from local stores";
+    case "imperfectSale":
+      return "Clearance and marked-down stock";
+    case "search":
+      return "Search by name, category, or barcode";
+    case "ai":
+      return "Diet tips and deal ideas";
+    case "shoppingList":
+      return "Pickup or delivery from one store";
+    case "wishlist":
+      return "Products you want to buy later";
+    default:
+      return undefined;
+  }
+}
+
+function bottomNavTab(screen: Screen): "home" | "search" | "list" | "wishlist" {
+  if (screen === "search") return "search";
+  if (screen === "shoppingList") return "list";
+  if (screen === "wishlist") return "wishlist";
+  return "home";
+}
+
+function canGoBack(screen: Screen): boolean {
+  return screen === "product" || screen === "pickupVisits" || screen === "scheduleConfirm"
+    || screen === "imperfectSale" || screen === "ai";
+}
+
 function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
   const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
   const mapped = itemsRaw.map(normalizeOffer);
@@ -151,8 +211,8 @@ export default function App() {
   const [cart, setCart] = useState<CartState | null>(null);
   const [wishlistItems, setWishlistItems] = useState<NormalizedWishlistItem[]>([]);
 
-  const [pickupVisits, setPickupVisits] = useState<NormalizedPickupVisit[]>([]);
-  const [lastScheduledVisit, setLastScheduledVisit] = useState<NormalizedPickupVisit | null>(null);
+  const [lastOrder, setLastOrder] = useState<NormalizedOrder | null>(null);
+  const [myOrders, setMyOrders] = useState<NormalizedOrder[]>([]);
 
   const [pickupDate, setPickupDate] = useState(() => {
     const d = new Date();
@@ -161,6 +221,14 @@ export default function App() {
   });
   const [pickupTime, setPickupTime] = useState("10:00");
   const [pickupNotes, setPickupNotes] = useState("");
+
+  const [fulfillmentType, setFulfillmentType] = useState(0);
+  const [paymentMethod, setPaymentMethod] = useState(0);
+  const [fulfillmentOptions, setFulfillmentOptions] = useState<FulfillmentOption[]>([]);
+  const [deliveryLine1, setDeliveryLine1] = useState("");
+  const [deliveryCity, setDeliveryCity] = useState("");
+  const [deliveryPostal, setDeliveryPostal] = useState("");
+  const [deliveryPhone, setDeliveryPhone] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -581,6 +649,7 @@ export default function App() {
         return;
       }
       applyCartBody(body);
+      await loadFulfillmentOptions(cartStoreId);
       setScreen("shoppingList");
     } finally {
       setLoading(false);
@@ -647,7 +716,21 @@ export default function App() {
     }
   }
 
-  async function schedulePickup() {
+  async function loadFulfillmentOptions(storeId: string) {
+    const res = await authedFetch(`/api/customer/fulfillment-options?storeId=${storeId}`, { method: "GET" });
+    if (!res.ok) return;
+    const body = await res.json().catch(() => ({}));
+    const optionsRaw = pick<unknown[]>(body, "options", "Options") ?? [];
+    const options = optionsRaw.map(normalizeFulfillmentOption);
+    setFulfillmentOptions(options);
+    const firstAvailable = options.find((o) => o.available);
+    if (firstAvailable) {
+      setFulfillmentType(firstAvailable.type);
+      setPaymentMethod(firstAvailable.allowedPaymentMethods[0] ?? 0);
+    }
+  }
+
+  async function placeOrder() {
     if (!cartStoreId) {
       setError("Add products to your list first.");
       return;
@@ -655,50 +738,85 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const planned = new Date(`${pickupDate}T${pickupTime}:00`);
-      if (Number.isNaN(planned.getTime())) {
-        setError("Enter a valid date and time.");
-        return;
+      let plannedPickupAtUtc: string | null = null;
+      if (fulfillmentType === 0) {
+        const planned = new Date(`${pickupDate}T${pickupTime}:00`);
+        if (Number.isNaN(planned.getTime())) {
+          setError("Enter a valid pickup date and time.");
+          return;
+        }
+        plannedPickupAtUtc = planned.toISOString();
+      } else {
+        if (!deliveryLine1.trim() || !deliveryCity.trim() || !deliveryPostal.trim()) {
+          setError("Enter your delivery address.");
+          return;
+        }
       }
-      const res = await authedFetch(`/api/customer/cart/schedule-pickup`, {
+
+      const res = await authedFetch(`/api/customer/orders`, {
         method: "POST",
         body: JSON.stringify({
           storeId: cartStoreId,
-          plannedPickupAtUtc: planned.toISOString(),
-          notes: pickupNotes.trim() || null,
+          fulfillmentType,
+          paymentMethod,
+          plannedPickupAtUtc,
+          deliveryAddress:
+            fulfillmentType === 0
+              ? null
+              : {
+                  line1: deliveryLine1.trim(),
+                  line2: null,
+                  city: deliveryCity.trim(),
+                  postalCode: deliveryPostal.trim(),
+                  phone: deliveryPhone.trim() || null,
+                  latitude: null,
+                  longitude: null,
+                },
+          customerNotes: pickupNotes.trim() || null,
         }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body?.message ?? body?.title ?? `Could not schedule visit (${res.status})`);
+        setError(body?.message ?? body?.title ?? `Checkout failed (${res.status})`);
         return;
       }
-      setLastScheduledVisit(normalizePickupVisit(body));
+      const order = normalizeOrder(body);
+      setLastOrder(order);
       setCart(null);
       setCartStoreId("");
       void AsyncStorage.removeItem("cartStoreId");
-      setNotice("Store notified — they'll expect you at your chosen time.");
+      if (order.paymentRequired) {
+        setNotice("Order placed — online payment will be available soon. The store has been notified.");
+      } else if (fulfillmentType === 0) {
+        setNotice("Store notified — pay when you collect.");
+      } else {
+        setNotice("Order placed — the store will prepare your delivery.");
+      }
       setScreen("scheduleConfirm");
     } finally {
       setLoading(false);
     }
   }
 
-  async function loadPickupVisits() {
+  async function loadMyOrders() {
     setLoading(true);
     setError(null);
     try {
-      const res = await authedFetch(`/api/customer/pickup-visits`, { method: "GET" });
+      const res = await authedFetch(`/api/customer/orders`, { method: "GET" });
       const body = await res.json().catch(() => []);
       if (!res.ok) {
-        setError(`Could not load visits (${res.status})`);
+        setError(`Could not load orders (${res.status})`);
         return;
       }
-      setPickupVisits((Array.isArray(body) ? body : []).map(normalizePickupVisit));
+      setMyOrders((Array.isArray(body) ? body : []).map(normalizeOrder));
       setScreen("pickupVisits");
     } finally {
       setLoading(false);
     }
+  }
+
+  async function loadPickupVisits() {
+    await loadMyOrders();
   }
 
   function onBarcodeScanned(value: string) {
@@ -717,10 +835,68 @@ export default function App() {
   const listHasMore = screen === "home" ? homeHasMore : screen === "imperfectSale" ? imperfectHasMore : searchHasMore;
   const listPage = screen === "home" ? homePage : screen === "imperfectSale" ? imperfectPage : searchPage;
 
+  function goBack() {
+    if (screen === "product") setScreen("home");
+    else if (screen === "pickupVisits") setScreen("shoppingList");
+    else if (screen === "scheduleConfirm") setScreen("home");
+    else setScreen("home");
+  }
+
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
   const showBottomNav = !showAuth && NAV_SCREENS.includes(screen);
 
   const bestOffer = productDetails?.offers[0];
+
+  const offerList = (
+    <>
+      {currentList.length === 0 ? (
+        <EmptyState
+          message={
+            screen === "home"
+              ? loading
+                ? "Loading deals…"
+                : "No discounted deals right now. Check back soon."
+              : screen === "imperfectSale"
+                ? "No imperfect-sale items right now."
+                : "Search by name, category, or EAN barcode."
+          }
+        />
+      ) : null}
+      {currentList.map((offer) => (
+        <OfferCard
+          key={`${offer.productId}-${offer.storeId}-${offer.expiryDate}`}
+          name={offer.productName}
+          storeName={offer.storeName}
+          discountPercent={offer.discountPercent}
+          originalPrice={offer.originalPrice}
+          discountedPrice={offer.discountedPrice}
+          quantity={offer.availableQuantity}
+          expiryDate={offer.expiryDate}
+          isDamaged={offer.isDamaged}
+          barcode={offer.barcode}
+          sku={offer.sku}
+          imageUrl={offer.imageUrl}
+          inList={cartProductIds.has(offer.productId)}
+          saved={wishlistProductIds.has(offer.productId)}
+          onDetails={() => void loadProduct(offer.productId)}
+          onAddCart={() => void addToCart(offer.productId, 1)}
+          onWishlist={() => void addToWishlist(offer.productId)}
+        />
+      ))}
+      {listHasMore ? (
+        <LoadMoreButton
+          label="Load more"
+          disabled={loading}
+          onPress={() => {
+            const next = listPage + 1;
+            if (screen === "home") void loadHome(next, true);
+            else if (screen === "imperfectSale") void loadImperfectSale(next, true);
+            else void runSearch(next, true);
+          }}
+        />
+      ) : null}
+    </>
+  );
 
   if (booting) {
     return (
@@ -738,74 +914,94 @@ export default function App() {
     <SafeAreaView style={shared.safe}>
       <AmbientBackground />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
-      <ScrollView contentContainerStyle={shared.scroll}>
-        <BrandHeader
-          subtitle={
-            showAuth
-              ? "Sign in to unlock near-expiry & imperfect-sale deals"
-              : screen === "imperfectSale"
-                ? "Imperfect Sale — great value on marked-down stock"
-                : "Smart savings on near-expiry deals"
-          }
-        />
 
+      {!showAuth ? (
+        <AppTopBar
+          title={screenTitle(screen)}
+          subtitle={screenSubtitle(screen)}
+          onBack={canGoBack(screen) ? goBack : undefined}
+          onSignOut={logout}
+        />
+      ) : null}
+
+      <ScrollView contentContainerStyle={showAuth ? shared.authScroll : shared.feedScroll}>
         {loading ? <LoadingSpinner /> : null}
         {notice ? <StatusBanner type="notice" message={notice} /> : null}
         {error ? <StatusBanner type="error" message={error} /> : null}
 
         {showAuth ? (
-          <Card>
-            <Text style={typography.label}>Account</Text>
-            <SectionTitle>{authTitle(screen)}</SectionTitle>
-            {screen === "register" ? (
-              <Text style={typography.body}>Enter your email and we will send you a secure link to finish signing up.</Text>
-            ) : null}
-            <PremiumInput value={email} onChangeText={setEmail} placeholder="Email" keyboardType="email-address" autoCapitalize="none" />
-            {screen !== "forgot" && screen !== "register" ? (
-              <PremiumInput value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry />
-            ) : null}
-            <ButtonRow>
-              <PrimaryButton
-                label={screen === "login" ? "Sign in" : screen === "register" ? "Send registration link" : "Send reset link"}
-                onPress={screen === "login" ? login : screen === "register" ? register : forgotPassword}
-                disabled={loading}
-              />
-              {screen !== "forgot" ? (
-                <SecondaryButton label={screen === "login" ? "Register" : "Sign in"} onPress={() => setScreen(screen === "login" ? "register" : "login")} />
-              ) : (
-                <SecondaryButton label="Back to sign in" onPress={() => setScreen("login")} />
-              )}
-              {screen === "login" ? <SecondaryButton label="Forgot?" onPress={() => setScreen("forgot")} /> : null}
-            </ButtonRow>
-          </Card>
-        ) : (
           <>
-            {!NAV_SCREENS.includes(screen) ? (
-              <Card>
-                <ButtonRow>
-                  <SecondaryButton label="← Back to deals" onPress={() => setScreen("home")} />
-                  <SecondaryButton label="Sign out" onPress={logout} />
-                </ButtonRow>
-              </Card>
-            ) : (
-              <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-                <SecondaryButton label="Sign out" onPress={logout} compact />
-              </View>
-            )}
+            <AuthHero />
+            <Card>
+              <Text style={typography.label}>Account</Text>
+              <SectionTitle>{authTitle(screen)}</SectionTitle>
+              {screen === "register" ? (
+                <Text style={typography.body}>Enter your email and we will send you a secure link to finish signing up.</Text>
+              ) : null}
+              <PremiumInput value={email} onChangeText={setEmail} placeholder="Email" keyboardType="email-address" autoCapitalize="none" />
+              {screen !== "forgot" && screen !== "register" ? (
+                <PremiumInput value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry />
+              ) : null}
+              <ButtonRow>
+                <PrimaryButton
+                  label={screen === "login" ? "Sign in" : screen === "register" ? "Send registration link" : "Send reset link"}
+                  onPress={screen === "login" ? login : screen === "register" ? register : forgotPassword}
+                  disabled={loading}
+                />
+                {screen !== "forgot" ? (
+                  <SecondaryButton label={screen === "login" ? "Register" : "Sign in"} onPress={() => setScreen(screen === "login" ? "register" : "login")} />
+                ) : (
+                  <SecondaryButton label="Back to sign in" onPress={() => setScreen("login")} />
+                )}
+                {screen === "login" ? <SecondaryButton label="Forgot?" onPress={() => setScreen("forgot")} /> : null}
+              </ButtonRow>
+            </Card>
+          </>
+        ) : (
+          <ScreenBody>
+            {screen === "home" ? (
+              <>
+                <QuickActionGrid
+                  onSearch={() => setScreen("search")}
+                  onScan={() => setScannerOpen(true)}
+                  onImperfect={() => setScreen("imperfectSale")}
+                  onAi={() => setScreen("ai")}
+                  onNearby={() => {
+                    setScreen("search");
+                    void loadNearbyStores();
+                  }}
+                />
+                <FeedHeader label="Today" title="Featured deals" />
+                {offerList}
+              </>
+            ) : null}
+
+            {screen === "imperfectSale" ? (
+              <>
+                <FeedHeader
+                  label="Clearance"
+                  title="Imperfect sale picks"
+                  description="Packaging dents, short-dated, or clearance lines — same quality, lower price."
+                />
+                {offerList}
+              </>
+            ) : null}
 
             {screen === "search" ? (
               <>
                 <Card>
-                  <Text style={typography.label}>Discover</Text>
-                  <SectionTitle>Search offers</SectionTitle>
-                  <PremiumInput value={search} onChangeText={setSearch} placeholder="Product name, category, or EAN…" onSubmitEditing={() => void runSearch(1, false)} />
+                  <PremiumInput
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Product name, category, or EAN…"
+                    onSubmitEditing={() => void runSearch(1, false)}
+                  />
                   <ButtonRow>
                     <PrimaryButton label="Search" onPress={() => void runSearch(1, false)} disabled={loading} />
-                    <SecondaryButton label="Scan EAN" onPress={() => setScannerOpen(true)} />
+                    <SecondaryButton label="Scan barcode" onPress={() => setScannerOpen(true)} />
                   </ButtonRow>
                 </Card>
                 <Card>
-                  <Text style={typography.label}>Stores</Text>
                   <SectionTitle>Nearby supermarkets</SectionTitle>
                   <Text style={typography.body}>Find participating stores close to you.</Text>
                   <PrimaryButton label="Use my location" onPress={() => void loadNearbyStores()} disabled={loading} />
@@ -823,13 +1019,17 @@ export default function App() {
                     ))
                   )}
                 </Card>
+                {searchItems.length > 0 || loading ? (
+                  <>
+                    <FeedHeader label="Results" title="Matching offers" />
+                    {offerList}
+                  </>
+                ) : null}
               </>
             ) : null}
 
             {screen === "ai" ? (
               <Card>
-                <Text style={typography.label}>Assistant</Text>
-                <SectionTitle>AI shopping guide</SectionTitle>
                 <PremiumInput value={query} onChangeText={setQuery} placeholder="e.g. budget high-protein breakfast" multiline />
                 <PrimaryButton label="Ask NoWasteMart AI" onPress={() => void askAi()} disabled={loading} />
                 {aiResponse ? (
@@ -851,66 +1051,6 @@ export default function App() {
               </Card>
             ) : null}
 
-            {screen === "home" || screen === "imperfectSale" || screen === "search" ? (
-              <Card>
-                <Text style={typography.label}>
-                  {screen === "home" ? "Today" : screen === "imperfectSale" ? "Imperfect Sale" : "Results"}
-                </Text>
-                <SectionTitle>
-                  {screen === "home" ? "Featured deals" : screen === "imperfectSale" ? "Imperfect Sale picks" : "Search results"}
-                </SectionTitle>
-                {screen === "imperfectSale" ? (
-                  <Text style={typography.body}>Packaging dents, short-dated, or clearance lines — same quality, lower price.</Text>
-                ) : null}
-                {currentList.length === 0 ? (
-                  <EmptyState
-                    message={
-                      screen === "home"
-                        ? loading
-                          ? "Loading deals…"
-                          : "No discounted deals right now. Check back soon."
-                        : screen === "imperfectSale"
-                          ? "No imperfect-sale items right now."
-                          : "Search by name, category, or EAN barcode."
-                    }
-                  />
-                ) : null}
-                {currentList.map((offer) => (
-                  <OfferCard
-                    key={`${offer.productId}-${offer.storeId}-${offer.expiryDate}`}
-                    name={offer.productName}
-                    storeName={offer.storeName}
-                    discountPercent={offer.discountPercent}
-                    originalPrice={offer.originalPrice}
-                    discountedPrice={offer.discountedPrice}
-                    quantity={offer.availableQuantity}
-                    expiryDate={offer.expiryDate}
-                    isDamaged={offer.isDamaged}
-                    barcode={offer.barcode}
-                    sku={offer.sku}
-                    imageUrl={offer.imageUrl}
-                    inList={cartProductIds.has(offer.productId)}
-                    saved={wishlistProductIds.has(offer.productId)}
-                    onDetails={() => void loadProduct(offer.productId)}
-                    onAddCart={() => void addToCart(offer.productId, 1)}
-                    onWishlist={() => void addToWishlist(offer.productId)}
-                  />
-                ))}
-                {listHasMore ? (
-                  <LoadMoreButton
-                    label="Load more"
-                    disabled={loading}
-                    onPress={() => {
-                      const next = listPage + 1;
-                      if (screen === "home") void loadHome(next, true);
-                      else if (screen === "imperfectSale") void loadImperfectSale(next, true);
-                      else void runSearch(next, true);
-                    }}
-                  />
-                ) : null}
-              </Card>
-            ) : null}
-
             {screen === "product" && productDetails ? (
               <Card>
                 <Text style={typography.label}>Product</Text>
@@ -924,14 +1064,14 @@ export default function App() {
                 </View>
                 {productDetails.description ? <Text style={typography.body}>{productDetails.description}</Text> : null}
                 {bestOffer ? (
-                  <Text style={{ color: colors.goldBright, fontSize: 24, fontWeight: "700" }}>
+                  <Text style={{ color: colors.deal, fontSize: 24, fontWeight: "700" }}>
                     {formatAud(bestOffer.discountedPrice)}{" "}
                     <Text style={{ fontSize: 14, color: colors.muted, textDecorationLine: "line-through" }}>
                       {formatAud(productDetails.unitPrice)}
                     </Text>
                   </Text>
                 ) : (
-                  <Text style={{ color: colors.goldBright, fontSize: 24, fontWeight: "700" }}>{formatAud(productDetails.unitPrice)}</Text>
+                  <Text style={{ color: colors.primary, fontSize: 24, fontWeight: "700" }}>{formatAud(productDetails.unitPrice)}</Text>
                 )}
                 {productDetails.nutritionSummary ? (
                   <View style={{ marginTop: 8 }}>
@@ -967,9 +1107,9 @@ export default function App() {
 
             {screen === "shoppingList" ? (
               <Card>
-                <Text style={typography.label}>Your list</Text>
-                <SectionTitle>{cart?.storeName ? `Collect at ${cart.storeName}` : "Collect in store"}</SectionTitle>
-                <Text style={typography.body}>Pick when you will visit to pay and collect. The store owner is notified automatically.</Text>
+                <Text style={typography.label}>Checkout</Text>
+                <SectionTitle>{cart?.storeName ? `From ${cart.storeName}` : "Your order"}</SectionTitle>
+                <Text style={typography.body}>One store per cart — pickup or delivery from that store only.</Text>
                 {!cart || cart.items.length === 0 ? (
                   <EmptyState message="Your list is empty. Add deals from Home or Search." />
                 ) : (
@@ -989,14 +1129,66 @@ export default function App() {
                     />
                   ))
                 )}
-                <Text style={typography.label}>When will you visit?</Text>
-                <PremiumInput value={pickupDate} onChangeText={setPickupDate} placeholder="YYYY-MM-DD" />
-                <PremiumInput value={pickupTime} onChangeText={setPickupTime} placeholder="HH:MM (24h)" />
+
+                {fulfillmentOptions.length > 0 ? (
+                  <>
+                    <Text style={typography.label}>How do you want it?</Text>
+                    {fulfillmentOptions.map((option) => (
+                      <SecondaryButton
+                        key={option.type}
+                        label={`${FULFILLMENT_LABELS[option.type] ?? "Option"}${option.deliveryFee ? ` · ${formatAud(option.deliveryFee)} fee` : ""}${option.available ? "" : " (unavailable)"}`}
+                        onPress={() => {
+                          if (!option.available) return;
+                          setFulfillmentType(option.type);
+                          setPaymentMethod(option.allowedPaymentMethods[0] ?? 0);
+                        }}
+                        active={fulfillmentType === option.type}
+                      />
+                    ))}
+                    {fulfillmentOptions.find((o) => o.type === fulfillmentType && !o.available)?.blockReason ? (
+                      <Text style={{ color: colors.deal, marginTop: 6 }}>{fulfillmentOptions.find((o) => o.type === fulfillmentType)?.blockReason}</Text>
+                    ) : null}
+                  </>
+                ) : null}
+
+                {fulfillmentType === 0 ? (
+                  <>
+                    <Text style={typography.label}>When will you collect?</Text>
+                    <PremiumInput value={pickupDate} onChangeText={setPickupDate} placeholder="YYYY-MM-DD" />
+                    <PremiumInput value={pickupTime} onChangeText={setPickupTime} placeholder="HH:MM (24h)" />
+                    <Text style={typography.body}>Pay in store when you collect — no online payment for pickup.</Text>
+                  </>
+                ) : (
+                  <>
+                    <Text style={typography.label}>Delivery address</Text>
+                    <PremiumInput value={deliveryLine1} onChangeText={setDeliveryLine1} placeholder="Street address" />
+                    <PremiumInput value={deliveryCity} onChangeText={setDeliveryCity} placeholder="City" />
+                    <PremiumInput value={deliveryPostal} onChangeText={setDeliveryPostal} placeholder="Postcode" />
+                    <PremiumInput value={deliveryPhone} onChangeText={setDeliveryPhone} placeholder="Phone (optional)" />
+                    <Text style={typography.label}>Payment</Text>
+                    {(fulfillmentOptions.find((o) => o.type === fulfillmentType)?.allowedPaymentMethods ?? []).map((pm) => (
+                      <SecondaryButton
+                        key={pm}
+                        label={PAYMENT_LABELS[pm] ?? "Payment"}
+                        onPress={() => setPaymentMethod(pm)}
+                        active={paymentMethod === pm}
+                      />
+                    ))}
+                    {fulfillmentType === 2 ? (
+                      <Text style={typography.body}>Courier delivery requires online prepayment.</Text>
+                    ) : null}
+                  </>
+                )}
+
                 <PremiumInput value={pickupNotes} onChangeText={setPickupNotes} placeholder="Optional note for the store" multiline />
                 <ButtonRow>
                   <SecondaryButton label="Refresh" onPress={() => void openCart()} />
-                  <PrimaryButton label="Notify store" onPress={() => void schedulePickup()} disabled={loading || !cart?.items.length} />
-                  <SecondaryButton label="My visits" onPress={() => void loadPickupVisits()} />
+                  <PrimaryButton
+                    label="Place order"
+                    onPress={() => void placeOrder()}
+                    disabled={loading || !cart?.items.length || !fulfillmentOptions.some((o) => o.type === fulfillmentType && o.available)}
+                  />
+                  <SecondaryButton label="My orders" onPress={() => void loadMyOrders()} />
                 </ButtonRow>
               </Card>
             ) : null}
@@ -1027,19 +1219,25 @@ export default function App() {
               </Card>
             ) : null}
 
-            {screen === "scheduleConfirm" && lastScheduledVisit ? (
+            {screen === "scheduleConfirm" && lastOrder ? (
               <Card>
-                <Text style={typography.label}>Scheduled</Text>
-                <SectionTitle>Visit confirmed</SectionTitle>
-                <Text style={typography.body}>The store has been notified. Pay and collect your items when you arrive.</Text>
+                <Text style={typography.label}>Confirmed</Text>
+                <SectionTitle>{lastOrder.fulfillmentType !== 0 ? "Order placed" : "Visit confirmed"}</SectionTitle>
+                <Text style={typography.body}>
+                  {lastOrder.paymentRequired
+                    ? "Your order is recorded. Online payment integration is coming soon."
+                    : lastOrder.fulfillmentType !== 0
+                      ? "The store has been notified and will prepare your delivery."
+                      : "The store has been notified. Pay and collect your items when you arrive."}
+                </Text>
                 <VisitCard
-                  storeName={lastScheduledVisit.storeName}
-                  when={formatVisitWhen(lastScheduledVisit.plannedPickupAtUtc)}
-                  status={lastScheduledVisit.status}
-                  items={lastScheduledVisit.items}
+                  storeName={lastOrder.storeName}
+                  when={formatVisitWhen(lastOrder.plannedPickupAtUtc ?? lastOrder.deliveryEtaUtc ?? lastOrder.placedAtUtc)}
+                  status={lastOrder.status}
+                  items={lastOrder.items}
                 />
                 <ButtonRow>
-                  <PrimaryButton label="My visits" onPress={() => void loadPickupVisits()} />
+                  <PrimaryButton label="My orders" onPress={() => void loadMyOrders()} />
                   <SecondaryButton label="Browse deals" onPress={() => setScreen("home")} />
                 </ButtonRow>
               </Card>
@@ -1048,38 +1246,36 @@ export default function App() {
             {screen === "pickupVisits" ? (
               <Card>
                 <Text style={typography.label}>History</Text>
-                <SectionTitle>Scheduled visits</SectionTitle>
-                {pickupVisits.length === 0 ? (
-                  <EmptyState message="No pickup visits yet." />
+                <SectionTitle>My orders</SectionTitle>
+                {myOrders.length === 0 ? (
+                  <EmptyState message="No orders yet." />
                 ) : (
-                  pickupVisits.map((visit) => (
+                  myOrders.map((order) => (
                     <VisitCard
-                      key={visit.visitId}
-                      storeName={visit.storeName}
-                      when={formatVisitWhen(visit.plannedPickupAtUtc)}
-                      status={visit.status}
-                      items={visit.items}
+                      key={order.orderId}
+                      storeName={`${order.storeName} · ${FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"}`}
+                      when={formatVisitWhen(order.plannedPickupAtUtc ?? order.deliveryEtaUtc ?? order.placedAtUtc)}
+                      status={order.status}
+                      items={order.items}
                     />
                   ))
                 )}
                 <ButtonRow>
-                  <SecondaryButton label="Back to list" onPress={() => setScreen("shoppingList")} />
+                  <SecondaryButton label="Back to checkout" onPress={() => setScreen("shoppingList")} />
                 </ButtonRow>
               </Card>
             ) : null}
-          </>
+          </ScreenBody>
         )}
 
-        <HelpSupport />
+        {!showAuth ? <HelpSupport /> : null}
       </ScrollView>
 
       {showBottomNav ? (
         <BottomNav
-          active={screen}
+          active={bottomNavTab(screen)}
           onHome={() => setScreen("home")}
-          onImperfectSale={() => setScreen("imperfectSale")}
           onSearch={() => setScreen("search")}
-          onAi={() => setScreen("ai")}
           onList={() => void openCart()}
           onWishlist={() => void openWishlist()}
         />

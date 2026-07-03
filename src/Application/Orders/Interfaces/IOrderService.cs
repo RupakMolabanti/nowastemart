@@ -1,0 +1,34 @@
+using Supermarket.Application.Orders.Models;
+using Supermarket.Domain.Enums;
+
+namespace Supermarket.Application.Orders.Interfaces;
+
+public interface IOrderService
+{
+    Task<FulfillmentOptionsDto> GetFulfillmentOptionsAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
+
+    Task<CustomerOrderDto> PlaceOrderAsync(
+        PlaceOrderRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<CustomerOrderDto>> GetMyOrdersAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<OwnerOrderDto>> ListForStoreAsync(
+        Guid storeId,
+        FulfillmentType? fulfillmentType = null,
+        OrderStatus? status = null,
+        CancellationToken cancellationToken = default);
+
+    Task<OwnerOrderDto> UpdateStatusAsync(
+        Guid orderId,
+        UpdateOrderStatusRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<OwnerOrderDto> MarkPaymentReceivedAsync(
+        Guid orderId,
+        MarkOrderPaymentRequest request,
+        CancellationToken cancellationToken = default);
+}

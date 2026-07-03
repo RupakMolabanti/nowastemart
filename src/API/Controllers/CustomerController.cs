@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
+using Supermarket.Application.Orders.Interfaces;
+using Supermarket.Application.Orders.Models;
 
 namespace Supermarket.Api.Controllers;
 
@@ -16,11 +18,16 @@ public sealed class CustomerController : ControllerBase
 {
     private readonly ICustomerCatalogService _service;
     private readonly ICustomerCommerceService _commerce;
+    private readonly IOrderService _orders;
 
-    public CustomerController(ICustomerCatalogService service, ICustomerCommerceService commerce)
+    public CustomerController(
+        ICustomerCatalogService service,
+        ICustomerCommerceService commerce,
+        IOrderService orders)
     {
         _service = service;
         _commerce = commerce;
+        _orders = orders;
     }
 
     [HttpGet("home")]
@@ -105,4 +112,23 @@ public sealed class CustomerController : ControllerBase
     [HttpGet("pickup-visits")]
     public async Task<ActionResult<IReadOnlyList<PickupVisitDto>>> MyPickupVisits(CancellationToken cancellationToken)
         => Ok(await _commerce.GetMyPickupVisitsAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("fulfillment-options")]
+    public async Task<ActionResult<FulfillmentOptionsDto>> FulfillmentOptions(
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken)
+        => Ok(await _orders.GetFulfillmentOptionsAsync(storeId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("orders")]
+    public async Task<ActionResult<CustomerOrderDto>> PlaceOrder(
+        [FromBody] PlaceOrderRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _orders.PlaceOrderAsync(request, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("orders")]
+    public async Task<ActionResult<IReadOnlyList<CustomerOrderDto>>> MyOrders(CancellationToken cancellationToken)
+        => Ok(await _orders.GetMyOrdersAsync(cancellationToken));
 }

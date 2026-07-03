@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: spacing.lg,
     gap: spacing.sm,
-    backgroundColor: colors.bgDeep,
+    backgroundColor: colors.bg,
   },
   overlay: {
     position: "absolute",
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   closeText: {
-    color: colors.goldBright,
+    color: colors.primary,
     fontWeight: "700",
   },
 });

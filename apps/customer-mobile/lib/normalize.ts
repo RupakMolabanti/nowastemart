@@ -151,3 +151,78 @@ export function formatVisitWhen(iso: string) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
 }
+
+export type FulfillmentOption = {
+  type: number;
+  available: boolean;
+  blockReason?: string;
+  deliveryFee?: number;
+  etaHours?: number;
+  allowedPaymentMethods: number[];
+};
+
+export function normalizeFulfillmentOption(raw: unknown): FulfillmentOption {
+  const paymentsRaw = pick<unknown[]>(raw, "allowedPaymentMethods", "AllowedPaymentMethods") ?? [];
+  return {
+    type: num(raw, "type", "Type"),
+    available: Boolean(pick(raw, "available", "Available")),
+    blockReason: str(raw, "blockReason", "BlockReason") || undefined,
+    deliveryFee: num(raw, "deliveryFee", "DeliveryFee") || undefined,
+    etaHours: num(raw, "etaHours", "EtaHours") || undefined,
+    allowedPaymentMethods: paymentsRaw.map((p) => Number(p)),
+  };
+}
+
+export type NormalizedOrder = {
+  orderId: string;
+  storeId: string;
+  storeName: string;
+  fulfillmentType: number;
+  paymentMethod: number;
+  paymentStatus: number;
+  status: string;
+  totalAmount: number;
+  deliveryFee: number;
+  placedAtUtc: string;
+  plannedPickupAtUtc?: string;
+  deliveryEtaUtc?: string;
+  paymentRequired: boolean;
+  items: { productId: string; productName: string; quantity: number }[];
+};
+
+export function normalizeOrder(raw: unknown): NormalizedOrder {
+  const itemsRaw = pick<unknown[]>(raw, "items", "Items") ?? [];
+  return {
+    orderId: str(raw, "orderId", "OrderId"),
+    storeId: str(raw, "storeId", "StoreId"),
+    storeName: str(raw, "storeName", "StoreName"),
+    fulfillmentType: num(raw, "fulfillmentType", "FulfillmentType"),
+    paymentMethod: num(raw, "paymentMethod", "PaymentMethod"),
+    paymentStatus: num(raw, "paymentStatus", "PaymentStatus"),
+    status: str(raw, "status", "Status"),
+    totalAmount: num(raw, "totalAmount", "TotalAmount"),
+    deliveryFee: num(raw, "deliveryFee", "DeliveryFee"),
+    placedAtUtc: str(raw, "placedAtUtc", "PlacedAtUtc"),
+    plannedPickupAtUtc: str(raw, "plannedPickupAtUtc", "PlannedPickupAtUtc") || undefined,
+    deliveryEtaUtc: str(raw, "deliveryEtaUtc", "DeliveryEtaUtc") || undefined,
+    paymentRequired: Boolean(pick(raw, "paymentRequired", "PaymentRequired")),
+    items: itemsRaw.map((item) => ({
+      productId: str(item, "productId", "ProductId"),
+      productName: str(item, "productName", "ProductName"),
+      quantity: num(item, "quantity", "Quantity"),
+    })),
+  };
+}
+
+export const FULFILLMENT_LABELS: Record<number, string> = {
+  0: "Collect in store",
+  1: "Store delivery",
+  2: "Courier delivery",
+};
+
+export const PAYMENT_LABELS: Record<number, string> = {
+  0: "Pay in store",
+  1: "Cash on delivery",
+  2: "Pay online",
+};
+

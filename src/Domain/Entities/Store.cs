@@ -18,6 +18,18 @@ public sealed class Store : AuditableEntity
     public string? ExternalStoreCode { get; set; }
     public string? WooCommerceSiteUrl { get; set; }
 
+    public bool PickupEnabled { get; set; } = true;
+    public bool StoreDeliveryEnabled { get; set; }
+    public bool ThirdPartyDeliveryEnabled { get; set; }
+    public double DeliveryRadiusKm { get; set; } = 8;
+    public decimal StoreDeliveryFee { get; set; }
+    public decimal StoreDeliveryMinOrder { get; set; }
+    public int StoreDeliveryEtaHours { get; set; } = 2;
+    public int ThirdPartyDeliveryEtaHours { get; set; } = 1;
+    public bool AllowCashOnDelivery { get; set; } = true;
+    /// <summary>Minimum hours between expected delivery and item expiry (short-dated rule).</summary>
+    public int MinExpiryBufferHoursForDelivery { get; set; } = 24;
+
     public User Owner { get; set; } = null!;
     public WooCommerceStoreConnection? WooCommerceConnection { get; set; }
     public ICollection<Product> Products { get; set; } = [];

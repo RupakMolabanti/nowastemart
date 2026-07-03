@@ -1,0 +1,26 @@
+namespace Supermarket.Application.Stores.Models;
+
+public sealed record StoreFulfillmentSettingsDto(
+    Guid StoreId,
+    bool PickupEnabled,
+    bool StoreDeliveryEnabled,
+    bool ThirdPartyDeliveryEnabled,
+    double DeliveryRadiusKm,
+    decimal StoreDeliveryFee,
+    decimal StoreDeliveryMinOrder,
+    int StoreDeliveryEtaHours,
+    int ThirdPartyDeliveryEtaHours,
+    bool AllowCashOnDelivery,
+    int MinExpiryBufferHoursForDelivery);
+
+public sealed record UpdateStoreFulfillmentSettingsRequest(
+    bool PickupEnabled,
+    bool StoreDeliveryEnabled,
+    bool ThirdPartyDeliveryEnabled,
+    double DeliveryRadiusKm,
+    decimal StoreDeliveryFee,
+    decimal StoreDeliveryMinOrder,
+    int StoreDeliveryEtaHours,
+    int ThirdPartyDeliveryEtaHours,
+    bool AllowCashOnDelivery,
+    int MinExpiryBufferHoursForDelivery);

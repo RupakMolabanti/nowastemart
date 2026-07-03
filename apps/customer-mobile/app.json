@@ -4,13 +4,13 @@
     "slug": "nowastemart-customer",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "splash": {
-      "backgroundColor": "#060608"
+      "backgroundColor": "#FFFFFF"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#060608"
+        "backgroundColor": "#1E3A8A"
       },
       "permissions": [
         "CAMERA",

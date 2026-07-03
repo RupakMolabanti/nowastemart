@@ -27,6 +27,10 @@ using Supermarket.Infrastructure.Auth;
 using Supermarket.Infrastructure.Barcode;
 using Supermarket.Infrastructure.Comms;
 using Supermarket.Infrastructure.Customer;
+using Supermarket.Application.Orders.Interfaces;
+using Supermarket.Application.Orders.Models;
+using Supermarket.Domain.Enums;
+using Supermarket.Infrastructure.Orders;
 using Supermarket.Infrastructure.PickupVisits;
 using Supermarket.Infrastructure.Integrations;
 using Supermarket.Infrastructure.Inventory;
@@ -162,6 +166,7 @@ public static class DependencyInjection
         services.AddScoped<IOwnerProductCatalogService, OwnerProductCatalogService>();
         services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
         services.AddScoped<ICustomerCommerceService, CustomerCommerceService>();
+        services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPickupVisitService, PickupVisitService>();
         services.AddScoped<IPosIntegrationService, PosIntegrationService>();
         services.AddScoped<IPosCredentialService, PosCredentialService>();

@@ -7,6 +7,8 @@ using Supermarket.Application.Customer.Models;
 using Supermarket.Application.PickupVisits.Interfaces;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
+using Supermarket.Application.Orders.Interfaces;
+using Supermarket.Application.Orders.Models;
 using Supermarket.Infrastructure.PickupVisits;
 
 namespace Supermarket.Infrastructure.Customer;
@@ -17,17 +19,20 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
     private readonly ICurrentUser _currentUser;
     private readonly IEmailSender _emailSender;
     private readonly ILogger<CustomerCommerceService> _logger;
+    private readonly IOrderService _orders;
 
     public CustomerCommerceService(
         IApplicationDbContext db,
         ICurrentUser currentUser,
         IEmailSender emailSender,
-        ILogger<CustomerCommerceService> logger)
+        ILogger<CustomerCommerceService> logger,
+        IOrderService orders)
     {
         _db = db;
         _currentUser = currentUser;
         _emailSender = emailSender;
         _logger = logger;
+        _orders = orders;
     }
 
     private void EnsureCustomer()
@@ -296,133 +301,50 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         string? notes = null,
         CancellationToken cancellationToken = default)
     {
-        EnsureCustomer();
+        var order = await _orders.PlaceOrderAsync(
+            new PlaceOrderRequest(
+                storeId,
+                FulfillmentType.StorePickup,
+                PaymentMethod.PayInStore,
+                plannedPickupAtUtc,
+                null,
+                notes),
+            cancellationToken);
 
-        if (plannedPickupAtUtc <= DateTime.UtcNow.AddMinutes(-5))
-            throw new InvalidOperationException("Pickup time must be in the future.");
-
-        var customerId = _currentUser.UserId;
-
-        var store = await _db.Stores.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken)
-            ?? throw new InvalidOperationException("Store not found.");
-
-        var customer = await _db.Users.AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == customerId && u.IsActive, cancellationToken)
-            ?? throw new InvalidOperationException("Customer not found.");
-
-        var cart = await _db.Carts
-            .Include(c => c.Items)
-            .FirstOrDefaultAsync(c => c.CustomerId == customerId && c.StoreId == storeId && c.IsActive, cancellationToken);
-
-        if (cart is null || cart.Items.Count == 0)
-            throw new InvalidOperationException("Add products to your list before scheduling a visit.");
-
-        var productIds = cart.Items.Select(i => i.ProductId).Distinct().ToList();
-        var products = await _db.Products.AsNoTracking()
-            .Where(p => productIds.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id, cancellationToken);
-
-        var visit = new PickupVisit
-        {
-            CustomerId = customerId,
-            StoreId = storeId,
-            PlannedPickupAtUtc = plannedPickupAtUtc.ToUniversalTime(),
-            SubmittedAtUtc = DateTime.UtcNow,
-            Status = PickupVisitStatus.Scheduled,
-            CustomerNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim()
-        };
-
-        foreach (var cartItem in cart.Items)
-        {
-            if (!products.TryGetValue(cartItem.ProductId, out var product))
-                throw new InvalidOperationException($"Product {cartItem.ProductId} is no longer available.");
-
-            visit.Items.Add(new PickupVisitItem
-            {
-                ProductId = product.Id,
-                ProductName = product.Name,
-                Quantity = cartItem.Quantity
-            });
-        }
-
-        _db.PickupVisits.Add(visit);
-
-        cart.IsActive = false;
-        _db.CartItems.RemoveRange(cart.Items);
-
-        var pickupLocal = visit.PlannedPickupAtUtc.ToLocalTime();
-        var itemLines = visit.Items
-            .Select(i => $"• {i.ProductName} × {i.Quantity}")
-            .ToList();
-
-        var customerContact = string.Join(
-            " · ",
-            new[] { customer.Email, customer.PhoneNumber }.Where(s => !string.IsNullOrWhiteSpace(s)));
-
-        var message = $"""
-            {customer.FullName} plans to visit and pay in store at {pickupLocal:ddd d MMM yyyy, h:mm tt}.
-
-            Items requested:
-            {string.Join(Environment.NewLine, itemLines)}
-            {(string.IsNullOrWhiteSpace(customerContact) ? "" : $"{Environment.NewLine}Contact: {customerContact}")}
-            {(string.IsNullOrWhiteSpace(visit.CustomerNotes) ? "" : $"{Environment.NewLine}Note: {visit.CustomerNotes}")}
-            """.Trim();
-
-        var notification = new Notification
-        {
-            UserId = store.OwnerId,
-            Title = $"Pickup visit — {store.Name}",
-            Message = message,
-            Type = NotificationType.PickupVisit,
-            IsRead = false,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        _db.Notifications.Add(notification);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        visit.Customer = customer;
-        var dto = PickupVisitService.ToDto(visit, store.Name, includeCustomer: false);
-
-        var ownerEmail = await _db.Users.AsNoTracking()
-            .Where(u => u.Id == store.OwnerId)
-            .Select(u => u.Email)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (!string.IsNullOrWhiteSpace(ownerEmail))
-        {
-            try
-            {
-                await _emailSender.SendAsync(
-                    ownerEmail,
-                    $"Customer pickup scheduled — {store.Name}",
-                    message,
-                    cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Pickup visit email failed for store {StoreId}", storeId);
-            }
-        }
-
-        return dto;
+        return OrderToPickupVisitDto(order);
     }
 
     public async Task<IReadOnlyList<PickupVisitDto>> GetMyPickupVisitsAsync(CancellationToken cancellationToken = default)
     {
         EnsureCustomer();
 
-        var visits = await _db.PickupVisits.AsNoTracking()
-            .Include(v => v.Items)
-            .Include(v => v.Store)
-            .Where(v => v.CustomerId == _currentUser.UserId)
-            .OrderByDescending(v => v.SubmittedAtUtc)
-            .Take(50)
-            .ToListAsync(cancellationToken);
-
-        return visits
-            .Select(v => PickupVisitService.ToDto(v, v.Store.Name, includeCustomer: false))
+        var orders = await _orders.GetMyOrdersAsync(cancellationToken);
+        return orders
+            .Where(o => o.FulfillmentType == FulfillmentType.StorePickup)
+            .Select(OrderToPickupVisitDto)
             .ToList();
+    }
+
+    private static PickupVisitDto OrderToPickupVisitDto(CustomerOrderDto order)
+    {
+        var status = order.Status switch
+        {
+            OrderStatus.Cancelled => PickupVisitStatus.Cancelled,
+            OrderStatus.Delivered => PickupVisitStatus.Completed,
+            _ => PickupVisitStatus.Scheduled
+        };
+
+        var items = order.Items
+            .Select(i => new PickupVisitItemDto(i.ProductId, i.ProductName, i.Quantity))
+            .ToList();
+
+        return new PickupVisitDto(
+            order.OrderId,
+            order.StoreId,
+            order.StoreName,
+            order.PlannedPickupAtUtc ?? order.PlacedAtUtc,
+            status,
+            order.PlacedAtUtc,
+            items);
     }
 }

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
+using Supermarket.Application.Stores.Models;
 using Supermarket.Domain.Entities;
 
 namespace Supermarket.Api.Controllers;
@@ -82,4 +83,60 @@ public sealed class StoresController : ControllerBase
                 store.Latitude,
                 store.Longitude));
     }
+
+    [HttpGet("{storeId:guid}/fulfillment")]
+    public async Task<ActionResult<StoreFulfillmentSettingsDto>> GetFulfillmentSettings(
+        Guid storeId,
+        CancellationToken cancellationToken)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var store = await _db.Stores.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken);
+
+        return store is null ? NotFound() : Ok(ToFulfillmentDto(store));
+    }
+
+    [HttpPatch("{storeId:guid}/fulfillment")]
+    public async Task<ActionResult<StoreFulfillmentSettingsDto>> UpdateFulfillmentSettings(
+        Guid storeId,
+        [FromBody] UpdateStoreFulfillmentSettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var store = await _db.Stores
+            .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken);
+
+        if (store is null)
+            return NotFound();
+
+        store.PickupEnabled = request.PickupEnabled;
+        store.StoreDeliveryEnabled = request.StoreDeliveryEnabled;
+        store.ThirdPartyDeliveryEnabled = request.ThirdPartyDeliveryEnabled;
+        store.DeliveryRadiusKm = request.DeliveryRadiusKm;
+        store.StoreDeliveryFee = request.StoreDeliveryFee;
+        store.StoreDeliveryMinOrder = request.StoreDeliveryMinOrder;
+        store.StoreDeliveryEtaHours = Math.Max(1, request.StoreDeliveryEtaHours);
+        store.ThirdPartyDeliveryEtaHours = Math.Max(1, request.ThirdPartyDeliveryEtaHours);
+        store.AllowCashOnDelivery = request.AllowCashOnDelivery;
+        store.MinExpiryBufferHoursForDelivery = Math.Max(0, request.MinExpiryBufferHoursForDelivery);
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return Ok(ToFulfillmentDto(store));
+    }
+
+    private static StoreFulfillmentSettingsDto ToFulfillmentDto(Store store) =>
+        new(
+            store.Id,
+            store.PickupEnabled,
+            store.StoreDeliveryEnabled,
+            store.ThirdPartyDeliveryEnabled,
+            store.DeliveryRadiusKm,
+            store.StoreDeliveryFee,
+            store.StoreDeliveryMinOrder,
+            store.StoreDeliveryEtaHours,
+            store.ThirdPartyDeliveryEtaHours,
+            store.AllowCashOnDelivery,
+            store.MinExpiryBufferHoursForDelivery);
 }
