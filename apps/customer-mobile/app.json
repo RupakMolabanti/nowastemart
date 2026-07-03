@@ -34,7 +34,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow NoWasteMart to find stores near you."
+          "locationWhenInUsePermission": "Allow NoWasteMart to find stores near you and confirm delivery to your address."
         }
       ]
     ]

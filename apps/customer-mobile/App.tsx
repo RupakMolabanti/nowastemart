@@ -229,6 +229,9 @@ export default function App() {
   const [deliveryCity, setDeliveryCity] = useState("");
   const [deliveryPostal, setDeliveryPostal] = useState("");
   const [deliveryPhone, setDeliveryPhone] = useState("");
+  const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
+  const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
+  const [locatingDelivery, setLocatingDelivery] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -730,6 +733,40 @@ export default function App() {
     }
   }
 
+  async function useMyLocationForDelivery() {
+    setLocatingDelivery(true);
+    setError(null);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) {
+        setError("Location permission is needed to confirm delivery to your address.");
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      const { latitude, longitude } = position.coords;
+      setDeliveryLat(latitude);
+      setDeliveryLng(longitude);
+
+      try {
+        const places = await Location.reverseGeocodeAsync({ latitude, longitude });
+        const place = places[0];
+        if (place) {
+          const line1 = [place.streetNumber, place.street].filter(Boolean).join(" ").trim();
+          if (line1) setDeliveryLine1(line1);
+          if (place.city) setDeliveryCity(place.city);
+          if (place.postalCode) setDeliveryPostal(place.postalCode);
+        }
+      } catch {
+        // Coordinates are still valid even if reverse geocoding fails.
+      }
+
+      setNotice("Location captured — check your address looks correct.");
+    } finally {
+      setLocatingDelivery(false);
+    }
+  }
+
   async function placeOrder() {
     if (!cartStoreId) {
       setError("Add products to your list first.");
@@ -751,6 +788,10 @@ export default function App() {
           setError("Enter your delivery address.");
           return;
         }
+        if (deliveryLat == null || deliveryLng == null) {
+          setError('Tap "Use my location" so we can confirm delivery is in range.');
+          return;
+        }
       }
 
       const res = await authedFetch(`/api/customer/orders`, {
@@ -769,8 +810,8 @@ export default function App() {
                   city: deliveryCity.trim(),
                   postalCode: deliveryPostal.trim(),
                   phone: deliveryPhone.trim() || null,
-                  latitude: null,
-                  longitude: null,
+                  latitude: deliveryLat,
+                  longitude: deliveryLng,
                 },
           customerNotes: pickupNotes.trim() || null,
         }),
@@ -1161,6 +1202,19 @@ export default function App() {
                 ) : (
                   <>
                     <Text style={typography.label}>Delivery address</Text>
+                    <SecondaryButton
+                      label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
+                      onPress={() => void useMyLocationForDelivery()}
+                      active={deliveryLat != null}
+                      disabled={locatingDelivery}
+                    />
+                    {deliveryLat != null ? (
+                      <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
+                        GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
+                      </Text>
+                    ) : (
+                      <Text style={typography.body}>We need your precise location to check the store&apos;s delivery radius.</Text>
+                    )}
                     <PremiumInput value={deliveryLine1} onChangeText={setDeliveryLine1} placeholder="Street address" />
                     <PremiumInput value={deliveryCity} onChangeText={setDeliveryCity} placeholder="City" />
                     <PremiumInput value={deliveryPostal} onChangeText={setDeliveryPostal} placeholder="Postcode" />
