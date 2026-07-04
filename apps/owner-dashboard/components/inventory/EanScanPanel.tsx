@@ -10,6 +10,7 @@ import {
   type RestockSheetLine,
   type RestockTaxType,
 } from "../../lib/inventory/restockExport";
+import { dedupeProductsByName, displayRestockCode } from "../../lib/inventory/productSearchDisplay";
 
 type ScanResponse = {
   source?: string;
@@ -66,8 +67,8 @@ function defaultSkuFromBarcode(code: string) {
   return digits.length >= 8 ? digits : "";
 }
 
-function displayProductCode(p: ProductFields) {
-  return p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? p.stockCode ?? p.StockCode ?? "—";
+function catalogScanCode(p: ProductFields) {
+  return p.barcode ?? p.Barcode ?? p.stockCode ?? p.StockCode ?? "";
 }
 
 function scanCodeLabel(code: string) {
@@ -88,7 +89,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [formReady, setFormReady] = useState(false);
   const [barcode, setBarcode] = useState("");
   const [name, setName] = useState("");
-  const [sku, setSku] = useState("");
   const [stockCode, setStockCode] = useState("");
   const [category, setCategory] = useState("");
   const [price, setPrice] = useState("");
@@ -122,7 +122,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setFormReady(false);
     setBarcode("");
     setName("");
-    setSku("");
     setStockCode("");
     setCategory("");
     setPrice("");
@@ -155,7 +154,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setBarcode(scannedBarcode);
     setCatalogProductId(productIdOf(product) || null);
     setName(product.name ?? product.Name ?? "");
-    setSku(product.sku ?? product.Sku ?? defaultSkuFromBarcode(scannedBarcode));
     setStockCode(product.stockCode ?? product.StockCode ?? "");
     setPrice(String(product.unitPrice ?? product.UnitPrice ?? ""));
     setCurrentStock(product.stockOnHand ?? product.StockOnHand ?? 0);
@@ -177,7 +175,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setBarcode(scannedBarcode);
     setCatalogProductId(null);
     setName(productName);
-    setSku(defaultSkuFromBarcode(scannedBarcode));
     setStockCode("");
     setCategory(productCategory);
     setPrice("");
@@ -194,7 +191,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setBarcode(scannedBarcode);
     setCatalogProductId(null);
     setName("");
-    setSku(defaultSkuFromBarcode(scannedBarcode));
     setStockCode("");
     setCategory("");
     setPrice("");
@@ -252,7 +248,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         setNameSearchResults([]);
         return;
       }
-      setNameSearchResults(body.items ?? body.Items ?? []);
+      setNameSearchResults(dedupeProductsByName(body.items ?? body.Items ?? []));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Product search failed.");
       setNameSearchResults([]);
@@ -262,11 +258,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   }
 
   function selectProductFromNameSearch(product: ProductFields) {
-    const code = displayProductCode(product);
+    const code = catalogScanCode(product);
     setNameSearchResults([]);
     setNameSearch("");
     resetForm();
-    fillFromCatalog(product, code !== "—" ? code : "");
+    fillFromCatalog(product, code);
     setHint("Loaded from catalog — enter quantity and expiry, then add to restock sheet.");
   }
 
@@ -378,7 +374,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       barcode: barcode.trim(),
       stockCode: stockCode.trim(),
       name: name.trim(),
-      sku: sku.trim() || defaultSkuFromBarcode(barcode),
+      sku: defaultSkuFromBarcode(barcode),
       category: category.trim(),
       unitPrice,
       unitCostPrice,
@@ -566,7 +562,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                     <strong>{label}</strong>
                     <span className="muted">
                       {" "}
-                      · {displayProductCode(p)} · {stock} on hand
+                      · {displayRestockCode(p)} · {stock} on hand
                     </span>
                   </button>
                 );
@@ -592,7 +588,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             <input className="input" placeholder="Scanned code" value={barcode} readOnly />
             <input className="input" placeholder="Product name" value={name} onChange={(e) => setName(e.target.value)} />
             <input className="input" placeholder="Stock code (POS)" value={stockCode} onChange={(e) => setStockCode(e.target.value)} />
-            <input className="input" placeholder="SKU / internal code (optional)" value={sku} onChange={(e) => setSku(e.target.value)} />
             <input
               className="input"
               placeholder="Shelf price (AUD)"
@@ -683,7 +678,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   <th>Stock code</th>
                   <th>Barcode</th>
                   <th>Name</th>
-                  <th>SKU</th>
                   <th>Qty</th>
                   <th>Cost ea.</th>
                   <th>Total cost</th>
@@ -699,7 +693,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                     <td>{line.stockCode || "—"}</td>
                     <td>{line.barcode}</td>
                     <td>{line.name}</td>
-                    <td>{line.sku || "—"}</td>
                     <td>{line.quantityToAdd}</td>
                     <td>{formatAud(line.unitCostPrice)}</td>
                     <td>{formatAud(sheetLineTotalCost(line))}</td>
@@ -767,7 +760,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             {similarPrompt.similar.map((p) => {
               const id = productIdOf(p);
               const label = p.name ?? p.Name ?? id;
-              const itemCode = displayProductCode(p);
+              const itemCode = displayRestockCode(p);
               const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
               const selected = similarPrompt.selectedId === id;
               return (
@@ -778,7 +771,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   onClick={() => setSimilarPrompt({ ...similarPrompt, selectedId: id })}
                 >
                   <strong>{label}</strong>
-                  <span className="muted"> · EAN {itemCode} · {stock} on hand</span>
+                  <span className="muted"> · {itemCode} · {stock} on hand</span>
                 </button>
               );
             })}

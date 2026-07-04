@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { dedupeProductsByName, displayRestockCode } from "../../lib/inventory/productSearchDisplay";
 import { apiFetch, formatApiError } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 
@@ -74,10 +75,6 @@ function productIdOf(p: ProductFields) {
   return p.productId ?? p.ProductId ?? "";
 }
 
-function displayBarcode(p: ProductFields) {
-  return p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? p.stockCode ?? p.StockCode ?? "";
-}
-
 export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
   const scanRef = useRef<HTMLInputElement>(null);
   const [scanCode, setScanCode] = useState("");
@@ -116,7 +113,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
     }
 
     const name = product.name ?? product.Name ?? "Product";
-    const barcode = displayBarcode(product);
+    const barcode = product.barcode ?? product.Barcode ?? "";
     const stockCode = product.stockCode ?? product.StockCode ?? "";
 
     setPlanLines((prev) => {
@@ -201,7 +198,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
         setSearchResults([]);
         return;
       }
-      setSearchResults(body.items ?? body.Items ?? []);
+      setSearchResults(dedupeProductsByName(body.items ?? body.Items ?? []));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed.");
       setSearchResults([]);
@@ -239,7 +236,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
         const qty = row.suggestedOrderQty ?? row.SuggestedOrderQty ?? 0;
         if (qty <= 0) continue;
 
-        const code = (row.barcode ?? row.Barcode ?? row.sku ?? row.Sku ?? "").trim();
+        const code = (row.barcode ?? row.Barcode ?? "").trim();
         if (!code) continue;
 
         const lookupRes = await apiFetch(
@@ -333,7 +330,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
           <input
             ref={scanRef}
             className="input"
-            placeholder="Scan or type EAN, SKU, or stock code…"
+            placeholder="Scan or type EAN or stock code…"
             value={scanCode}
             onChange={(e) => setScanCode(e.target.value)}
             onKeyDown={(e) => {
@@ -342,7 +339,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
                 void lookupBarcode();
               }
             }}
-            inputMode="numeric"
+            inputMode="text"
             autoComplete="off"
             disabled={!storeId || scanLoading}
           />
@@ -402,7 +399,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
                     <strong>{label}</strong>
                     <span className="muted">
                       {" "}
-                      · {displayBarcode(p) || "no code"} · {stock} on hand
+                      · {displayRestockCode(p)} · {stock} on hand
                     </span>
                   </button>
                 );
