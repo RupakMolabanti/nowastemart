@@ -425,6 +425,11 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             .Where(g => g.Key.Length > 0)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var bySku = products
+            .Where(p => !string.IsNullOrWhiteSpace(p.Sku))
+            .GroupBy(p => p.Sku!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
         var usedStockCodes = products
             .Where(p => !string.IsNullOrWhiteSpace(p.StockCode))
             .Select(p => p.StockCode!.Trim())
@@ -447,7 +452,11 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             }
 
             var nameKey = ProductNameNormalizer.Normalize(productName);
-            if (!byName.TryGetValue(nameKey, out var matches))
+            List<Product>? matches = null;
+            if (byName.TryGetValue(nameKey, out var byNameMatches))
+                matches = byNameMatches;
+
+            if (matches is null)
             {
                 var tokens = TokenizeName(productName);
                 var fuzzy = products
@@ -457,30 +466,23 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                     .ThenBy(x => x.Product.Name.Length)
                     .FirstOrDefault();
 
-                if (fuzzy is null || fuzzy.Score < Math.Min(2, tokens.Count))
-                {
-                    notFound++;
-                    errors.Add($"Row {index + 1}: no product named “{productName}”.");
-                    continue;
-                }
-
-                matches = [fuzzy.Product];
+                if (fuzzy is not null && fuzzy.Score >= Math.Min(2, tokens.Count))
+                    matches = [fuzzy.Product];
             }
 
-            if (matches.Count > 1)
+            if (matches is null && bySku.TryGetValue(stockCode, out var skuMatches))
+                matches = skuMatches;
+
+            if (matches is null || matches.Count == 0)
             {
-                var exact = matches.FirstOrDefault(p => string.Equals(p.Name, productName, StringComparison.OrdinalIgnoreCase));
-                if (exact is null)
-                {
-                    notFound++;
-                    errors.Add($"Row {index + 1}: multiple products match “{productName}” — use the exact catalog name.");
-                    continue;
-                }
-
-                matches = [exact];
+                notFound++;
+                errors.Add($"Row {index + 1}: no product named “{productName}”.");
+                continue;
             }
 
-            var product = matches[0];
+            var product = matches.Count == 1
+                ? matches[0]
+                : CatalogDuplicateMerger.PickCanonical(matches);
             if (string.Equals(product.StockCode, stockCode, StringComparison.OrdinalIgnoreCase))
             {
                 skipped++;

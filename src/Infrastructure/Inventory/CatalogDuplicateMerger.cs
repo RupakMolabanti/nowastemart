@@ -91,8 +91,11 @@ public static class CatalogDuplicateMerger
             .Where(p => ProductNameNormalizer.Normalize(p.Name) == key)
             .ToList();
 
-        return matches.Count == 0 ? null : SelectCanonical(matches);
+        return matches.Count == 0 ? null : PickCanonical(matches);
     }
+
+    public static Product PickCanonical(IReadOnlyList<Product> products)
+        => SelectCanonical(products);
 
     private static Product SelectCanonical(IReadOnlyList<Product> products)
     {
