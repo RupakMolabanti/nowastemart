@@ -27,6 +27,14 @@ var options = new DbContextOptionsBuilder<ApplicationDbContext>()
 
 await using var db = new ApplicationDbContext(options);
 
+if (args.Contains("--list-stores", StringComparer.OrdinalIgnoreCase))
+{
+    var stores = await db.Stores.AsNoTracking().OrderBy(s => s.Name).ToListAsync();
+    foreach (var store in stores)
+        Console.WriteLine($"{store.Name} | active={store.IsActive} | {store.Id}");
+    return 0;
+}
+
 IReadOnlyList<Guid> storeIds;
 if (args.Contains("--all", StringComparer.OrdinalIgnoreCase))
 {
@@ -61,6 +69,9 @@ var totalDeactivated = 0;
 foreach (var storeId in storeIds)
 {
     var storeName = await db.Stores.AsNoTracking().Where(s => s.Id == storeId).Select(s => s.Name).FirstOrDefaultAsync();
+    Console.WriteLine($"Processing {storeName}…");
+    var activeCount = await db.Products.CountAsync(p => p.StoreId == storeId && p.IsActive);
+    Console.WriteLine($"  Active products: {activeCount}");
     var result = await CatalogDuplicateMerger.MergeByNormalizedNameAsync(db, storeId);
     totalGroups += result.MergedGroups;
     totalDeactivated += result.DeactivatedProducts;

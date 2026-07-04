@@ -6,7 +6,7 @@ using Supermarket.Domain.Entities;
 
 namespace Supermarket.Infrastructure.Inventory;
 
-internal static class CatalogDuplicateMerger
+public static class CatalogDuplicateMerger
 {
     public static async Task<CatalogDuplicateMergeResult> MergeByNormalizedNameAsync(
         IApplicationDbContext db,
@@ -14,9 +14,32 @@ internal static class CatalogDuplicateMerger
         CancellationToken cancellationToken = default)
     {
         var products = await db.Products
-            .Include(p => p.InventoryItems)
             .Where(p => p.StoreId == storeId && p.IsActive)
             .ToListAsync(cancellationToken);
+
+        if (products.Count == 0)
+            return new CatalogDuplicateMergeResult(0, 0);
+
+        var productIds = products.Select(p => p.Id).ToList();
+        var inventoryByProductId = (await db.Inventory
+                .Where(i => productIds.Contains(i.ProductId))
+                .ToListAsync(cancellationToken))
+            .GroupBy(i => i.ProductId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var product in products)
+        {
+            product.InventoryItems = inventoryByProductId.GetValueOrDefault(product.Id) ?? [];
+        }
+
+        var usedSkus = products
+            .Where(p => !string.IsNullOrWhiteSpace(p.Sku))
+            .Select(p => p.Sku!.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var usedStockCodes = products
+            .Where(p => !string.IsNullOrWhiteSpace(p.StockCode))
+            .Select(p => p.StockCode!.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var mergedGroups = 0;
         var deactivated = 0;
@@ -30,17 +53,30 @@ internal static class CatalogDuplicateMerger
 
             foreach (var duplicate in list.Where(p => p.Id != canonical.Id))
             {
-                AbsorbDuplicate(db, canonical, duplicate);
+                var skuToCopy = string.IsNullOrWhiteSpace(duplicate.Sku) ? null : duplicate.Sku.Trim();
+                var stockCodeToCopy = string.IsNullOrWhiteSpace(duplicate.StockCode) ? null : duplicate.StockCode.Trim();
+                var barcodeToCopy = string.IsNullOrWhiteSpace(duplicate.Barcode) ? null : duplicate.Barcode.Trim();
+
+                if (skuToCopy is not null)
+                    usedSkus.Remove(skuToCopy);
+                if (stockCodeToCopy is not null)
+                    usedStockCodes.Remove(stockCodeToCopy);
+
+                ClearDuplicateIdentifiers(duplicate, usedSkus, usedStockCodes);
+                await db.SaveChangesAsync(cancellationToken);
+
+                ApplyAbsorbedCodes(canonical, skuToCopy, stockCodeToCopy, barcodeToCopy, usedSkus, usedStockCodes);
+                if (string.IsNullOrWhiteSpace(canonical.ImageUrl) && !string.IsNullOrWhiteSpace(duplicate.ImageUrl))
+                    canonical.ImageUrl = duplicate.ImageUrl;
+                AbsorbDuplicateInventory(db, canonical, duplicate);
                 await ReassignProductReferencesAsync(db, duplicate.Id, canonical.Id, cancellationToken);
                 duplicate.IsActive = false;
                 deactivated++;
+                await db.SaveChangesAsync(cancellationToken);
             }
 
             mergedGroups++;
         }
-
-        if (deactivated > 0)
-            await db.SaveChangesAsync(cancellationToken);
 
         return new CatalogDuplicateMergeResult(mergedGroups, deactivated);
     }
@@ -82,20 +118,32 @@ internal static class CatalogDuplicateMerger
     private static int TotalStock(Product product)
         => product.InventoryItems.Sum(i => i.Quantity);
 
-    private static void AbsorbDuplicate(IApplicationDbContext db, Product canonical, Product duplicate)
+    private static void ApplyAbsorbedCodes(
+        Product canonical,
+        string? sku,
+        string? stockCode,
+        string? barcode,
+        ISet<string> usedSkus,
+        ISet<string> usedStockCodes)
     {
-        if (string.IsNullOrWhiteSpace(canonical.Barcode) && !string.IsNullOrWhiteSpace(duplicate.Barcode))
-            canonical.Barcode = duplicate.Barcode.Trim();
+        if (string.IsNullOrWhiteSpace(canonical.Barcode) && !string.IsNullOrWhiteSpace(barcode))
+            canonical.Barcode = barcode;
 
-        if (string.IsNullOrWhiteSpace(canonical.Sku) && !string.IsNullOrWhiteSpace(duplicate.Sku))
-            canonical.Sku = duplicate.Sku.Trim();
+        if (string.IsNullOrWhiteSpace(canonical.Sku) && !string.IsNullOrWhiteSpace(sku) && !usedSkus.Contains(sku))
+        {
+            canonical.Sku = sku;
+            usedSkus.Add(sku);
+        }
 
-        if (string.IsNullOrWhiteSpace(canonical.StockCode) && !string.IsNullOrWhiteSpace(duplicate.StockCode))
-            canonical.StockCode = duplicate.StockCode.Trim();
+        if (string.IsNullOrWhiteSpace(canonical.StockCode) && !string.IsNullOrWhiteSpace(stockCode) && !usedStockCodes.Contains(stockCode))
+        {
+            canonical.StockCode = stockCode;
+            usedStockCodes.Add(stockCode);
+        }
+    }
 
-        if (string.IsNullOrWhiteSpace(canonical.ImageUrl) && !string.IsNullOrWhiteSpace(duplicate.ImageUrl))
-            canonical.ImageUrl = duplicate.ImageUrl;
-
+    private static void AbsorbDuplicateInventory(IApplicationDbContext db, Product canonical, Product duplicate)
+    {
         foreach (var duplicateInventory in duplicate.InventoryItems.ToList())
         {
             var match = canonical.InventoryItems.FirstOrDefault(i =>
@@ -119,12 +167,30 @@ internal static class CatalogDuplicateMerger
         }
     }
 
+    private static void ClearDuplicateIdentifiers(
+        Product duplicate,
+        ISet<string> usedSkus,
+        ISet<string> usedStockCodes)
+    {
+        if (!string.IsNullOrWhiteSpace(duplicate.Sku))
+            usedSkus.Remove(duplicate.Sku.Trim());
+        if (!string.IsNullOrWhiteSpace(duplicate.StockCode))
+            usedStockCodes.Remove(duplicate.StockCode.Trim());
+
+        duplicate.StockCode = null;
+        duplicate.Sku = null;
+        duplicate.Barcode = null;
+    }
+
     private static async Task ReassignProductReferencesAsync(
         IApplicationDbContext db,
         Guid fromProductId,
         Guid toProductId,
         CancellationToken cancellationToken)
     {
+        if (await TryExecuteUpdateAsync(db, fromProductId, toProductId, cancellationToken))
+            return;
+
         foreach (var item in await db.CartItems.Where(i => i.ProductId == fromProductId).ToListAsync(cancellationToken))
             item.ProductId = toProductId;
 
@@ -142,5 +208,48 @@ internal static class CatalogDuplicateMerger
 
         foreach (var item in await db.StockReceipts.Where(i => i.ProductId == fromProductId).ToListAsync(cancellationToken))
             item.ProductId = toProductId;
+    }
+
+    private static async Task<bool> TryExecuteUpdateAsync(
+        IApplicationDbContext db,
+        Guid fromProductId,
+        Guid toProductId,
+        CancellationToken cancellationToken)
+    {
+        if (db is not DbContext context || !context.Database.IsRelational())
+            return false;
+
+        try
+        {
+            await db.CartItems
+                .Where(i => i.ProductId == fromProductId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.ProductId, toProductId), cancellationToken);
+
+            await db.WishlistItems
+                .Where(i => i.ProductId == fromProductId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.ProductId, toProductId), cancellationToken);
+
+            await db.OrderItems
+                .Where(i => i.ProductId == fromProductId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.ProductId, toProductId), cancellationToken);
+
+            await db.PickupVisitItems
+                .Where(i => i.ProductId == fromProductId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.ProductId, toProductId), cancellationToken);
+
+            await db.SaleEvents
+                .Where(i => i.ProductId == fromProductId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.ProductId, toProductId), cancellationToken);
+
+            await db.StockReceipts
+                .Where(i => i.ProductId == fromProductId)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.ProductId, toProductId), cancellationToken);
+
+            return true;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
     }
 }
