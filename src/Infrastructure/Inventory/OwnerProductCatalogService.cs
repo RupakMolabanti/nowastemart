@@ -264,6 +264,43 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             }
         }
 
+        var storeProducts = await _db.Products
+            .Where(p => p.StoreId == request.StoreId && p.IsActive)
+            .ToListAsync(cancellationToken);
+        var byExactName = CatalogDuplicateMerger.FindExactNameMatch(storeProducts, name);
+        if (byExactName is not null && string.IsNullOrWhiteSpace(byExactName.Barcode))
+        {
+            await EnsureBarcodeNotUsedByOtherAsync(request.StoreId, barcode, byExactName.Id, cancellationToken);
+            byExactName.Barcode = barcode;
+            byExactName.UnitPrice = request.UnitPrice;
+            ProductCodeResolver.EnsureSku(byExactName, sku);
+            ProductCodeResolver.EnsureStockCode(byExactName, request.StockCode);
+            if (!string.IsNullOrWhiteSpace(category))
+                byExactName.Category = category;
+
+            await AddOrIncrementInventoryAsync(
+                byExactName,
+                quantity,
+                expiryDate,
+                request.UnitPrice,
+                request.UnitCostPrice,
+                request.TaxType,
+                request.ExpiryDate.HasValue,
+                cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
+            await RecordStockReceiptAsync(
+                request.StoreId,
+                byExactName.Id,
+                request.SupplierName,
+                request.InvoiceNumber,
+                quantity,
+                request.UnitCostPrice,
+                expiryDate,
+                "BARCODE-SCAN",
+                cancellationToken);
+            return (await GetProductAsync(request.StoreId, byExactName.Id, cancellationToken))!;
+        }
+
         var product = new Product
         {
             StoreId = request.StoreId,
@@ -346,7 +383,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
 
-        var normalized = NormalizeProductName(nameHint);
+        var normalized = ProductNameNormalizer.Normalize(nameHint);
         if (normalized.Length == 0)
             return null;
 
@@ -354,7 +391,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         if (candidates.Count == 0)
             return null;
 
-        var exact = candidates.FirstOrDefault(p => NormalizeProductName(p.Name) == normalized);
+        var exact = candidates.FirstOrDefault(p => ProductNameNormalizer.Normalize(p.Name) == normalized);
         if (exact is not null)
             return exact;
 
@@ -384,7 +421,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             .ToListAsync(cancellationToken);
 
         var byName = products
-            .GroupBy(p => NormalizeProductName(p.Name))
+            .GroupBy(p => ProductNameNormalizer.Normalize(p.Name))
             .Where(g => g.Key.Length > 0)
             .ToDictionary(g => g.Key, g => g.ToList());
 
@@ -409,7 +446,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 continue;
             }
 
-            var nameKey = NormalizeProductName(productName);
+            var nameKey = ProductNameNormalizer.Normalize(productName);
             if (!byName.TryGetValue(nameKey, out var matches))
             {
                 var tokens = TokenizeName(productName);
@@ -485,6 +522,11 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         return await ApplyStockCodeMappingAsync(new ApplyStockCodeMappingRequest(storeId, lines), cancellationToken);
     }
 
+    public Task<CatalogDuplicateMergeResult> MergeDuplicateProductsAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+        => CatalogDuplicateMerger.MergeByNormalizedNameAsync(_db, storeId, cancellationToken);
+
     public async Task<BarcodeCatalogImportResult> ImportBarcodeCatalogAsync(
         Guid storeId,
         Stream fileStream,
@@ -524,7 +566,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
 
             if (string.IsNullOrWhiteSpace(product.Barcode))
             {
-                var nameKey = NormalizeProductName(product.Name);
+                var nameKey = ProductNameNormalizer.Normalize(product.Name);
                 if (nameKey.Length > 0)
                     byNormalizedName.TryAdd(nameKey, product);
             }
@@ -581,7 +623,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 continue;
             }
 
-            var nameKey = NormalizeProductName(name);
+            var nameKey = ProductNameNormalizer.Normalize(name);
             if (byNormalizedName.TryGetValue(nameKey, out var matchedByName))
             {
                 await EnsureBarcodeNotUsedByOtherAsync(storeId, barcode, matchedByName.Id, cancellationToken);
@@ -766,15 +808,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             .ToList();
     }
 
-    private static string NormalizeProductName(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        return string.Join(
-            ' ',
-            value.Trim().Trim('`').ToLowerInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-    }
+    private static string NormalizeProductName(string? value) => ProductNameNormalizer.Normalize(value);
 
     private static IQueryable<Product> ApplySearchFilter(IQueryable<Product> query, string? search)
     {

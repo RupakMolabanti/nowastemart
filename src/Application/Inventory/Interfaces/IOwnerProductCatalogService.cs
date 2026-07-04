@@ -67,4 +67,8 @@ public interface IOwnerProductCatalogService
         Stream fileStream,
         string fileName,
         CancellationToken cancellationToken = default);
+
+    Task<CatalogDuplicateMergeResult> MergeDuplicateProductsAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
 }

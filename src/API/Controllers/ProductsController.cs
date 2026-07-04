@@ -175,6 +175,15 @@ public sealed class ProductsController : ControllerBase
         }
     }
 
+    [HttpPost("stores/{storeId:guid}/merge-duplicates")]
+    public async Task<IActionResult> MergeDuplicateProducts(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return Ok(await _products.MergeDuplicateProductsAsync(storeId, cancellationToken));
+    }
+
     [HttpGet("{productId:guid}")]
     public async Task<IActionResult> Get(
         Guid productId,

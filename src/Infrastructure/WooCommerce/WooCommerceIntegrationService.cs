@@ -9,6 +9,7 @@ using Supermarket.Application.WooCommerce.Interfaces;
 using Supermarket.Application.WooCommerce.Models;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
+using Supermarket.Infrastructure.Inventory;
 
 namespace Supermarket.Infrastructure.WooCommerce;
 
@@ -145,6 +146,10 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
 
         try
         {
+            var storeProducts = await _db.Products
+                .Where(p => p.StoreId == storeId && p.IsActive)
+                .ToListAsync(cancellationToken);
+
             await _client.ProcessProductsPagesAsync(
                 connection.SiteUrl,
                 connection.ConsumerKey,
@@ -206,6 +211,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                                 productsByStockCode,
                                 productsByNormalized,
                                 inventoryByProductId,
+                                storeProducts,
                                 syncRunId,
                                 syncTimeUtc);
 
@@ -236,6 +242,16 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
             connection.LastProductsSynced = totalFetched;
             connection.LastSyncError = errors.Count == 0 ? null : string.Join("; ", errors.Take(5));
             await _db.SaveChangesAsync(cancellationToken);
+
+            var mergeResult = await CatalogDuplicateMerger.MergeByNormalizedNameAsync(_db, storeId, cancellationToken);
+            if (mergeResult.DeactivatedProducts > 0)
+            {
+                _logger.LogInformation(
+                    "WooCommerce sync merged duplicate catalog rows for store {StoreId}: {Groups} groups, {Count} products deactivated",
+                    storeId,
+                    mergeResult.MergedGroups,
+                    mergeResult.DeactivatedProducts);
+            }
 
             return new WooCommerceCatalogSyncResult(storeId, created, updated, inventoryUpdated, skipped, salesInferredFromStock, productsWithStock, errors);
         }
@@ -616,6 +632,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         Dictionary<string, Product> productsByStockCode,
         Dictionary<string, Product> productsByNormalized,
         Dictionary<Guid, InventoryItem> inventoryByProductId,
+        List<Product> storeProducts,
         Guid syncRunId,
         DateTime syncTimeUtc)
     {
@@ -637,6 +654,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
             ProductCodeResolver.TryResolveFromLookups(barcode, productsByBarcode, productsBySku, productsByStockCode, productsByNormalized, out product);
         if (product is null && !string.IsNullOrWhiteSpace(sku) && productsBySku.TryGetValue(sku, out var bySku))
             product = bySku;
+        product ??= CatalogDuplicateMerger.FindExactNameMatch(storeProducts, name);
 
         var createdProduct = false;
         if (product is null)
@@ -655,6 +673,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
             };
             ProductCodeResolver.EnsureSku(product, sku);
             _db.Products.Add(product);
+            storeProducts.Add(product);
 
             if (!string.IsNullOrWhiteSpace(product.Barcode))
             {
