@@ -92,6 +92,52 @@ public static class TestExpirySeeder
         return new SeedTestExpiryResult(storeId, products.Count, created, updated, distribution);
     }
 
+    /// <summary>
+    /// Clears seeded / entered expiry dates so owners can set them again via pending expiry or restock.
+    /// Keeps columns; resets inventory to NeedsOwnerExpiry with a placeholder date and no expiry-based discount.
+    /// </summary>
+    public static async Task<ClearExpiryDataResult> ClearAsync(
+        IApplicationDbContext db,
+        Guid? storeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var placeholderExpiry = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(90));
+
+        var inventoryQuery = db.Inventory
+            .Include(i => i.Product)
+            .AsQueryable();
+
+        if (storeId.HasValue)
+            inventoryQuery = inventoryQuery.Where(i => i.Product.StoreId == storeId.Value);
+
+        var inventoryRows = await inventoryQuery.ToListAsync(cancellationToken);
+
+        foreach (var inventory in inventoryRows)
+        {
+            inventory.ExpiryDate = placeholderExpiry;
+            inventory.NeedsOwnerExpiry = true;
+            inventory.IsManualExpiryOverride = false;
+
+            if (!inventory.IsManualDiscountOverride)
+            {
+                inventory.DiscountPercent = 0m;
+                inventory.DiscountedUnitPrice = inventory.Product.UnitPrice;
+            }
+        }
+
+        var orderItemsQuery = db.OrderItems.AsQueryable();
+        if (storeId.HasValue)
+            orderItemsQuery = orderItemsQuery.Where(i => i.Order.StoreId == storeId.Value);
+
+        var orderItems = await orderItemsQuery.ToListAsync(cancellationToken);
+        foreach (var item in orderItems)
+            item.ExpiryDate = null;
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new ClearExpiryDataResult(storeId, inventoryRows.Count, orderItems.Count);
+    }
+
     private static string BucketLabel(int offsetDays) => offsetDays switch
     {
         <= 3 => "≤ 3 days",

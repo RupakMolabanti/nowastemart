@@ -75,7 +75,7 @@ function productIdOf(p: ProductFields) {
 }
 
 function displayBarcode(p: ProductFields) {
-  return p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "";
+  return p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? p.stockCode ?? p.StockCode ?? "";
 }
 
 export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
@@ -168,8 +168,11 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
       }
 
       const product = (body.product ?? body.Product) as ProductFields | undefined;
-      if (!product) {
-        setError("Product not found in your catalog.");
+      const source = String(body.source ?? body.Source ?? "");
+      if (!product || source === "not_found") {
+        setError(
+          (body.message as string) ?? (body.Message as string) ?? "Product not found for this code. Try name search.",
+        );
         return;
       }
 
@@ -330,7 +333,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
           <input
             ref={scanRef}
             className="input"
-            placeholder="Scan or type EAN-13…"
+            placeholder="Scan or type EAN, SKU, or stock code…"
             value={scanCode}
             onChange={(e) => setScanCode(e.target.value)}
             onKeyDown={(e) => {

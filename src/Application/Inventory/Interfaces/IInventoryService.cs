@@ -41,4 +41,6 @@ public interface IInventoryService
 
     /// <summary>Dev/testing — assign varied expiry dates in DB only (not pushed to POS/WC).</summary>
     Task<SeedTestExpiryResult> SeedTestExpiryDatesAsync(Guid storeId, CancellationToken cancellationToken = default);
+
+    Task<ClearExpiryDataResult> ClearExpiryDataAsync(Guid? storeId = null, CancellationToken cancellationToken = default);
 }

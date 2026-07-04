@@ -1117,4 +1117,16 @@ public sealed class InventoryService : IInventoryService
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
         return await TestExpirySeeder.SeedAsync(_db, storeId, cancellationToken);
     }
+
+    public async Task<ClearExpiryDataResult> ClearExpiryDataAsync(
+        Guid? storeId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (storeId.HasValue)
+            await _storeScope.EnsureCanAccessStoreAsync(storeId.Value, cancellationToken);
+        else if (!_storeScope.CanAccessAllStores)
+            throw new UnauthorizedAccessException("Admin access required to clear expiry for all stores.");
+
+        return await TestExpirySeeder.ClearAsync(_db, storeId, cancellationToken);
+    }
 }

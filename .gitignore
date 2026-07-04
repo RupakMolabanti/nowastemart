@@ -9,5 +9,6 @@ node_modules/
 .expo/
 dist/
 pos-inbox/*.csv
+scripts/*.dump
 .DS_Store
 Thumbs.db

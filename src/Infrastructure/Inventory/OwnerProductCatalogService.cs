@@ -141,60 +141,29 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         Guid storeId,
         string barcode,
         CancellationToken cancellationToken = default)
+        => await GetProductByScanCodeAsync(storeId, barcode, cancellationToken);
+
+    public async Task<OwnerProductDto?> GetProductByScanCodeAsync(
+        Guid storeId,
+        string code,
+        CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
 
-        var keys = BarcodeNormalizer.MatchKeys(barcode);
-        if (keys.Count == 0)
+        var trimmed = code?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
             return null;
 
-        var keySet = keys.ToHashSet(StringComparer.Ordinal);
-
-        var products = await _db.Products.AsNoTracking()
+        var productEntities = await _db.Products.AsNoTracking()
             .Where(p => p.StoreId == storeId && p.IsActive
-                && (p.Barcode != null || p.Sku != null))
-            .Select(p => new
-            {
-                p.Id,
-                p.Sku,
-                p.StockCode,
-                p.Barcode,
-                p.Name,
-                p.Category,
-                p.UnitPrice,
-                p.ImageUrl,
-                StockOnHand = p.InventoryItems.Sum(i => i.Quantity - i.ReservedQuantity),
-                MaxDiscountPercent = p.InventoryItems.Any()
-                    ? p.InventoryItems.Max(i => i.DiscountPercent)
-                    : 0m,
-                NearestExpiry = p.InventoryItems.Any()
-                    ? p.InventoryItems.Min(i => (DateOnly?)i.ExpiryDate)
-                    : null,
-                NeedsOwnerExpiry = p.InventoryItems.Any(i => i.NeedsOwnerExpiry && i.Quantity > 0)
-            })
+                && (p.Barcode != null || p.Sku != null || p.StockCode != null))
             .ToListAsync(cancellationToken);
 
-        var match = products.FirstOrDefault(p =>
-            (p.Barcode != null && keySet.Contains(p.Barcode.Trim()))
-            || (p.Barcode != null && keySet.Contains(BarcodeNormalizer.DigitsOnly(p.Barcode)))
-            || (p.Sku != null && keySet.Contains(p.Sku.Trim()))
-            || (p.Sku != null && keySet.Contains(BarcodeNormalizer.DigitsOnly(p.Sku))));
+        var (byBarcode, bySku, byStockCode, byNormalized) = ProductCodeResolver.BuildLookups(productEntities);
+        if (!ProductCodeResolver.TryResolveFromLookups(trimmed, byBarcode, bySku, byStockCode, byNormalized, out var match))
+            return null;
 
-        return match is null
-            ? null
-            : new OwnerProductDto(
-                match.Id,
-                match.Sku,
-                match.StockCode,
-                match.Barcode,
-                match.Name,
-                match.Category,
-                match.UnitPrice,
-                match.ImageUrl,
-                match.StockOnHand,
-                match.MaxDiscountPercent,
-                match.NearestExpiry,
-                match.NeedsOwnerExpiry);
+        return await GetProductAsync(storeId, match.Id, cancellationToken);
     }
 
     public async Task<OwnerProductDto> CreateProductFromBarcodeAsync(
@@ -211,7 +180,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         if (name.Length == 0)
             throw new InvalidOperationException("Product name is required.");
 
-        var existing = await GetProductByBarcodeAsync(request.StoreId, barcode, cancellationToken);
+        var existing = await GetProductByScanCodeAsync(request.StoreId, barcode, cancellationToken);
         if (existing is not null)
             return existing;
 

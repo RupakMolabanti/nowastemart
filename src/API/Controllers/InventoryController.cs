@@ -188,4 +188,17 @@ public sealed class InventoryController : ControllerBase
         var result = await _inventory.SeedTestExpiryDatesAsync(storeId, cancellationToken);
         return Ok(result);
     }
+
+    /// <summary>Reset expiry dates so owners can enter them again (pending expiry / restock).</summary>
+    [HttpPost("clear-expiry-data")]
+    public async Task<IActionResult> ClearExpiryData([FromQuery] Guid? storeId, CancellationToken cancellationToken)
+    {
+        if (storeId.HasValue)
+            await _storeScope.EnsureCanAccessStoreAsync(storeId.Value, cancellationToken);
+        else if (!_storeScope.CanAccessAllStores)
+            return Forbid();
+
+        var result = await _inventory.ClearExpiryDataAsync(storeId, cancellationToken);
+        return Ok(result);
+    }
 }

@@ -67,7 +67,13 @@ function defaultSkuFromBarcode(code: string) {
 }
 
 function displayProductCode(p: ProductFields) {
-  return p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "—";
+  return p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? p.stockCode ?? p.StockCode ?? "—";
+}
+
+function scanCodeLabel(code: string) {
+  return /^\d{8,}$/.test(code.replace(/\D/g, "")) && code.replace(/\D/g, "").length >= 8
+    ? "EAN"
+    : "Code";
 }
 
 export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
@@ -257,13 +263,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   function selectProductFromNameSearch(product: ProductFields) {
     const code = displayProductCode(product);
-    if (!code || code === "—") {
-      setError("Selected product has no barcode — scan or add a barcode first.");
-      return;
-    }
     setNameSearchResults([]);
     setNameSearch("");
-    void lookup(code);
+    resetForm();
+    fillFromCatalog(product, code !== "—" ? code : "");
+    setHint("Loaded from catalog — enter quantity and expiry, then add to restock sheet.");
   }
 
   async function lookup(code: string) {
@@ -298,7 +302,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         }
         fillFromCatalog(product, scannedBarcode);
         if (source === "catalog_by_name") {
-          setHint(body.message ?? body.Message ?? "Matched by name — SKU filled from your catalog.");
+          setHint(body.message ?? body.Message ?? "Matched by name — code filled from your catalog.");
+        } else if (body.message ?? body.Message) {
+          setHint(body.message ?? body.Message ?? "");
         }
       } else if (source === "external") {
         const external = body.external ?? body.External;
@@ -314,9 +320,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         } else {
           setHint(body.message ?? body.Message ?? "");
         }
-      } else {
+      } else if (source === "new_product") {
         fillFromManual(scannedBarcode);
         setHint(body.message ?? body.Message ?? "Enter product details — this EAN will be saved for next time.");
+      } else {
+        setError(body.message ?? body.Message ?? `No product found for "${trimmed}".`);
+        focusInput();
+        return;
       }
 
       setEan("");
@@ -499,11 +509,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           <input
             ref={inputRef}
             className="input"
-            placeholder="Scan or type EAN-13…"
+            placeholder="Scan or type EAN, SKU, or stock code…"
             value={ean}
             onChange={(e) => setEan(e.target.value)}
             onKeyDown={handleKeyDown}
-            inputMode="numeric"
+            inputMode="text"
             autoComplete="off"
             disabled={!storeId || loading}
           />
@@ -573,13 +583,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           <div style={{ display: "grid", gap: 12, maxWidth: 560, marginTop: 20 }}>
             <p className="muted" style={{ margin: 0 }}>
               {mode === "receive"
-                ? `EAN ${barcode} — ${catalogProductId ? "existing catalog item" : "in your catalog"} (${currentStock} on hand now)`
+                ? `${scanCodeLabel(barcode)} ${barcode} — existing catalog item (${currentStock} on hand now)`
                 : mode === "new"
                   ? `EAN ${barcode} — new product (edit before saving)`
                   : `EAN ${barcode} — new to your store (enter details below)`}
             </p>
 
-            <input className="input" placeholder="EAN" value={barcode} readOnly />
+            <input className="input" placeholder="Scanned code" value={barcode} readOnly />
             <input className="input" placeholder="Product name" value={name} onChange={(e) => setName(e.target.value)} />
             <input className="input" placeholder="Stock code (POS)" value={stockCode} onChange={(e) => setStockCode(e.target.value)} />
             <input className="input" placeholder="SKU / internal code (optional)" value={sku} onChange={(e) => setSku(e.target.value)} />

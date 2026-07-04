@@ -22,6 +22,14 @@ public interface IOwnerProductCatalogService
         string barcode,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Resolves a product by barcode, SKU, or POS stock code (same rules as POS import).
+    /// </summary>
+    Task<OwnerProductDto?> GetProductByScanCodeAsync(
+        Guid storeId,
+        string code,
+        CancellationToken cancellationToken = default);
+
     Task<OwnerProductDto> CreateProductFromBarcodeAsync(
         CreateProductFromBarcodeRequest request,
         CancellationToken cancellationToken = default);

@@ -1,5 +1,6 @@
 using Supermarket.Application.Common;
-using Supermarket.Application.Inventory.Interfaces;using Supermarket.Application.Inventory.Models;
+using Supermarket.Application.Inventory.Interfaces;
+using Supermarket.Application.Inventory.Models;
 
 namespace Supermarket.Infrastructure.Barcode;
 
@@ -21,26 +22,38 @@ public sealed class BarcodeScanService : IBarcodeScanService
         string code,
         CancellationToken cancellationToken = default)
     {
-        var digits = BarcodeNormalizer.DigitsOnly(code);
+        var trimmed = code.Trim();
+        if (trimmed.Length == 0)
+        {
+            return new BarcodeScanResult(
+                "not_found",
+                trimmed,
+                null,
+                null,
+                "Enter a product code or barcode.");
+        }
+
+        var catalogProduct = await _catalog.GetProductByScanCodeAsync(storeId, trimmed, cancellationToken);
+        if (catalogProduct is not null)
+        {
+            var hint = ResolveCatalogHint(catalogProduct, trimmed);
+            return new BarcodeScanResult(
+                "catalog",
+                trimmed,
+                catalogProduct,
+                null,
+                hint);
+        }
+
+        var digits = BarcodeNormalizer.DigitsOnly(trimmed);
         if (digits.Length < 8)
         {
             return new BarcodeScanResult(
                 "not_found",
-                code.Trim(),
+                trimmed,
                 null,
                 null,
-                "Enter a valid EAN/barcode (at least 8 digits).");
-        }
-
-        var catalogProduct = await _catalog.GetProductByBarcodeAsync(storeId, code, cancellationToken);
-        if (catalogProduct is not null)
-        {
-            return new BarcodeScanResult(
-                "catalog",
-                digits,
-                catalogProduct,
-                null,
-                null);
+                "No product found for this code. Search by name or scan a valid EAN barcode.");
         }
 
         foreach (var provider in _providers)
@@ -56,7 +69,7 @@ public sealed class BarcodeScanService : IBarcodeScanService
                     : !string.IsNullOrWhiteSpace(byName.Sku) ? byName.Sku.Trim() : "";
                 var skuHint = string.IsNullOrWhiteSpace(catalogCode)
                     ? "Matched by name in your catalog."
-                    : $"Matched by name in your catalog — EAN {catalogCode}.";
+                    : $"Matched by name in your catalog — code {catalogCode}.";
                 return new BarcodeScanResult(
                     "catalog_by_name",
                     digits,
@@ -75,10 +88,33 @@ public sealed class BarcodeScanService : IBarcodeScanService
         }
 
         return new BarcodeScanResult(
-            "not_found",
+            "new_product",
             digits,
             null,
             null,
             "Not in your catalog yet — enter product details below to save it for future scans.");
+    }
+
+    private static string? ResolveCatalogHint(OwnerProductDto product, string scannedCode)
+    {
+        if (!string.IsNullOrWhiteSpace(product.Barcode)
+            && string.Equals(product.Barcode.Trim(), scannedCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(product.Sku)
+            && string.Equals(product.Sku.Trim(), scannedCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Matched by SKU in your catalog.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(product.StockCode)
+            && string.Equals(product.StockCode.Trim(), scannedCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Matched by stock code in your catalog.";
+        }
+
+        return "Matched in your catalog.";
     }
 }
