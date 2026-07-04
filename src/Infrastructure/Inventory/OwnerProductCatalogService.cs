@@ -73,7 +73,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             })
             .ToListAsync(cancellationToken);
 
-        var items = rows.Select(r => new OwnerProductDto(
+        var items = await EnrichStockCodesAsync(storeId, rows.Select(r => new OwnerProductDto(
             r.Id,
             r.Sku,
             r.StockCode,
@@ -85,7 +85,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             r.StockOnHand,
             r.MaxDiscountPercent,
             r.NearestExpiry,
-            r.NeedsOwnerExpiry)).ToList();
+            r.NeedsOwnerExpiry)).ToList(), cancellationToken);
 
         return new OwnerProductListResponse(storeId, page, pageSize, totalCount, items);
     }
@@ -122,19 +122,21 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
 
         return row is null
             ? null
-            : new OwnerProductDto(
-                row.Id,
-                row.Sku,
-                row.StockCode,
-                row.Barcode,
-                row.Name,
-                row.Category,
-                row.UnitPrice,
-                row.ImageUrl,
-                row.StockOnHand,
-                row.MaxDiscountPercent,
-                row.NearestExpiry,
-                row.NeedsOwnerExpiry);
+            : (await EnrichStockCodesAsync(storeId, [
+                new OwnerProductDto(
+                    row.Id,
+                    row.Sku,
+                    row.StockCode,
+                    row.Barcode,
+                    row.Name,
+                    row.Category,
+                    row.UnitPrice,
+                    row.ImageUrl,
+                    row.StockOnHand,
+                    row.MaxDiscountPercent,
+                    row.NearestExpiry,
+                    row.NeedsOwnerExpiry)
+            ], cancellationToken)).FirstOrDefault();
     }
 
     public async Task<OwnerProductDto?> GetProductByBarcodeAsync(
@@ -482,7 +484,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
 
             var product = matches.Count == 1
                 ? matches[0]
-                : CatalogDuplicateMerger.PickCanonical(matches);
+                : CatalogDuplicateMerger.PickStockCodeTarget(matches);
             if (string.Equals(product.StockCode, stockCode, StringComparison.OrdinalIgnoreCase))
             {
                 skipped++;
@@ -808,6 +810,41 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 r.NearestExpiry,
                 r.NeedsOwnerExpiry))
             .ToList();
+    }
+
+    private async Task<IReadOnlyList<OwnerProductDto>> EnrichStockCodesAsync(
+        Guid storeId,
+        IReadOnlyList<OwnerProductDto> items,
+        CancellationToken cancellationToken)
+    {
+        if (items.Count == 0 || items.All(i => !string.IsNullOrWhiteSpace(i.StockCode)))
+            return items;
+
+        var siblingCodes = await _db.Products.AsNoTracking()
+            .Where(p => p.StoreId == storeId && p.IsActive && p.StockCode != null && p.StockCode != "")
+            .Select(p => new { p.Name, p.StockCode })
+            .ToListAsync(cancellationToken);
+
+        var codesByName = siblingCodes
+            .GroupBy(p => ProductNameNormalizer.Normalize(p.Name))
+            .Where(g => g.Key.Length > 0)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(x => x.StockCode!.Trim())
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList());
+
+        return items.Select(item =>
+        {
+            if (!string.IsNullOrWhiteSpace(item.StockCode))
+                return item;
+
+            var key = ProductNameNormalizer.Normalize(item.Name);
+            if (!codesByName.TryGetValue(key, out var codes) || codes.Count != 1)
+                return item;
+
+            return item with { StockCode = codes[0] };
+        }).ToList();
     }
 
     private static string NormalizeProductName(string? value) => ProductNameNormalizer.Normalize(value);

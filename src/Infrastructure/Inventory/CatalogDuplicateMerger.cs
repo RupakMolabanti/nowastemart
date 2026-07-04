@@ -97,6 +97,81 @@ public static class CatalogDuplicateMerger
     public static Product PickCanonical(IReadOnlyList<Product> products)
         => SelectCanonical(products);
 
+    public static Product PickStockCodeTarget(IReadOnlyList<Product> products)
+        => products
+            .OrderByDescending(p => string.IsNullOrWhiteSpace(p.Barcode) ? 0 : 10)
+            .ThenByDescending(CompletenessScore)
+            .ThenByDescending(TotalStock)
+            .ThenBy(p => p.CreatedAtUtc)
+            .First();
+
+    public static async Task<int> BackfillStockCodesFromNameSiblingsAsync(
+        IApplicationDbContext db,
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        var products = await db.Products
+            .Where(p => p.StoreId == storeId && p.IsActive)
+            .ToListAsync(cancellationToken);
+
+        var usedStockCodes = products
+            .Where(p => !string.IsNullOrWhiteSpace(p.StockCode))
+            .GroupBy(p => p.StockCode!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(p => p.Id).ToHashSet(), StringComparer.OrdinalIgnoreCase);
+
+        var updated = 0;
+        foreach (var group in products
+                     .GroupBy(p => ProductNameNormalizer.Normalize(p.Name))
+                     .Where(g => g.Key.Length > 0))
+        {
+            var codes = group
+                .Where(p => !string.IsNullOrWhiteSpace(p.StockCode))
+                .Select(p => p.StockCode!.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (codes.Count != 1)
+                continue;
+
+            var code = codes[0];
+            var cleared = false;
+
+            foreach (var duplicate in group.Where(p =>
+                         string.IsNullOrWhiteSpace(p.Barcode)
+                         && string.Equals(p.StockCode, code, StringComparison.OrdinalIgnoreCase)))
+            {
+                duplicate.StockCode = null;
+                if (usedStockCodes.TryGetValue(code, out var holders))
+                    holders.Remove(duplicate.Id);
+                cleared = true;
+            }
+
+            if (cleared)
+                await db.SaveChangesAsync(cancellationToken);
+
+            var targets = group
+                .Where(p => string.IsNullOrWhiteSpace(p.StockCode) && !string.IsNullOrWhiteSpace(p.Barcode))
+                .ToList();
+            if (targets.Count == 0)
+                continue;
+
+            if (usedStockCodes.TryGetValue(code, out var existingHolders) && existingHolders.Count > 0)
+                continue;
+
+            var target = PickStockCodeTarget(targets);
+            target.StockCode = code;
+            if (!usedStockCodes.TryGetValue(code, out var holderSet))
+            {
+                holderSet = [];
+                usedStockCodes[code] = holderSet;
+            }
+            holderSet.Add(target.Id);
+            updated++;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return updated;
+    }
+
     private static Product SelectCanonical(IReadOnlyList<Product> products)
     {
         return products

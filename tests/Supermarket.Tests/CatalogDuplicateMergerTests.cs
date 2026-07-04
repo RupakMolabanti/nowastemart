@@ -71,4 +71,50 @@ public sealed class CatalogDuplicateMergerTests
         Assert.Equal("SHARMA Y2", active[0].Sku);
         Assert.Equal(13, await db.Inventory.Where(i => i.ProductId == active[0].Id).SumAsync(i => i.Quantity));
     }
+
+    [Fact]
+    public async Task BackfillStockCodesFromNameSiblings_moves_code_onto_barcode_row()
+    {
+        await using var db = TestDbFactory.Create();
+
+        var owner = new User { Email = "backfill@test.com", PasswordHash = "x", FullName = "O", Role = UserRole.Owner, IsActive = true };
+        var store = new Store { OwnerId = owner.Id, Name = "S", IsActive = true };
+
+        var skuProduct = new Product
+        {
+            StoreId = store.Id,
+            Sku = "SHARMA Y2",
+            StockCode = "SHARMA Y2",
+            Name = "YOGHURT SHARMAS 2KG",
+            Category = "Dairy",
+            UnitPrice = 9.99m,
+            IsActive = true
+        };
+        var barcodeProduct = new Product
+        {
+            StoreId = store.Id,
+            Barcode = "9325420000036",
+            Sku = "9325420000036",
+            Name = "YOGHURT SHARMAS 2KG",
+            Category = "Dairy",
+            UnitPrice = 9.99m,
+            IsActive = true
+        };
+
+        db.Users.Add(owner);
+        db.Stores.Add(store);
+        db.Products.AddRange(skuProduct, barcodeProduct);
+        await db.SaveChangesAsync();
+
+        var updated = await CatalogDuplicateMerger.BackfillStockCodesFromNameSiblingsAsync(db, store.Id);
+
+        Assert.Equal(1, updated);
+
+        var rows = await db.Products.Where(p => p.StoreId == store.Id && p.IsActive).ToListAsync();
+        var barcodeRow = rows.Single(p => p.Barcode == "9325420000036");
+        var skuRow = rows.Single(p => p.Sku == "SHARMA Y2");
+
+        Assert.Equal("SHARMA Y2", barcodeRow.StockCode);
+        Assert.Null(skuRow.StockCode);
+    }
 }

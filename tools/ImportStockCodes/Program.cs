@@ -27,7 +27,7 @@ if (string.IsNullOrWhiteSpace(connectionString) || connectionString.Contains("RE
 
 var filePath = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal) && File.Exists(a))
     ?? defaultFile;
-if (!File.Exists(filePath))
+if (!args.Contains("--samples-missing", StringComparer.OrdinalIgnoreCase) && !File.Exists(filePath))
 {
     Console.Error.WriteLine($"File not found: {filePath}");
     return 1;
@@ -64,6 +64,39 @@ if (args.Contains("--merge-first", StringComparer.OrdinalIgnoreCase))
     Console.WriteLine("Merging duplicate products by name…");
     var merge = await CatalogDuplicateMerger.MergeByNormalizedNameAsync(db, storeId);
     Console.WriteLine($"  Merged {merge.MergedGroups} groups, deactivated {merge.DeactivatedProducts} products.");
+}
+
+if (args.Contains("--backfill-siblings", StringComparer.OrdinalIgnoreCase))
+{
+    Console.WriteLine("Backfilling stock codes onto barcode catalog rows from name siblings…");
+    var updated = await CatalogDuplicateMerger.BackfillStockCodesFromNameSiblingsAsync(db, storeId);
+    Console.WriteLine($"  Updated {updated} products.");
+    return 0;
+}
+
+if (args.Contains("--samples-missing", StringComparer.OrdinalIgnoreCase))
+{
+    var totalMissing = await db.Products.AsNoTracking()
+        .CountAsync(p => p.StoreId == storeId && p.IsActive && p.Barcode != null && p.Barcode != "" && (p.StockCode == null || p.StockCode == ""));
+    var missing = await db.Products.AsNoTracking()
+        .Where(p => p.StoreId == storeId && p.IsActive && p.Barcode != null && p.Barcode != "" && (p.StockCode == null || p.StockCode == ""))
+        .OrderBy(p => p.Name)
+        .Take(20)
+        .Select(p => new { p.Name, p.Barcode, p.Sku, p.StockCode })
+        .ToListAsync();
+    var sharma = await db.Products.AsNoTracking()
+        .Where(p => p.StoreId == storeId && p.IsActive && p.Name.Contains("YOGHURT SHARMAS 2KG"))
+        .Select(p => new { p.Name, p.Barcode, p.Sku, p.StockCode, p.IsActive })
+        .ToListAsync();
+    Console.WriteLine($"Store: {storeName}");
+    Console.WriteLine($"Active with barcode but no stock code: {totalMissing}");
+    Console.WriteLine("\nYOGHURT SHARMAS 2KG rows:");
+    foreach (var r in sharma)
+        Console.WriteLine($"  barcode={r.Barcode} sku={r.Sku} stockCode={r.StockCode ?? "(null)"}");
+    Console.WriteLine("\nSample missing:");
+    foreach (var r in missing)
+        Console.WriteLine($"  {r.Name} | {r.Barcode} | sku={r.Sku}");
+    return 0;
 }
 
 var scope = new StoreScopeService(db, new FakeCurrentUser(ownerId, UserRole.Owner));
