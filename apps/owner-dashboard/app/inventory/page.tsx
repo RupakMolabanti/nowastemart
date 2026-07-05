@@ -97,7 +97,7 @@ export default function InventoryPage() {
   return (
     <section>
       <h1 className="page-title">Inventory Controls</h1>
-      <p className="page-sub">Scan barcodes to receive stock, set expiry, and update product details in one step.</p>
+      <p className="page-sub">Scan barcodes into a restock sheet, set expiry, and export for POS in one workflow.</p>
 
       <div className="grid">
         <div className="card wide">

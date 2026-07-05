@@ -17,6 +17,102 @@ export type RestockSheetLine = {
   supplierName: string;
 };
 
+/** Editable in-sheet row while entering stock (string fields for inline inputs). */
+export type RestockSheetDraftRow = {
+  id: string;
+  mode: "receive" | "new" | "manual";
+  barcode: string;
+  stockCode: string;
+  name: string;
+  sku: string;
+  category: string;
+  unitPrice: string;
+  unitCostPrice: string;
+  taxType: RestockTaxType;
+  quantityToAdd: string;
+  expiryDate: string;
+  catalogProductId: string | null;
+  currentStock: number;
+  similarBypassed?: boolean;
+};
+
+export function draftRowTotalCost(row: RestockSheetDraftRow): number | null {
+  const qty = Number(row.quantityToAdd);
+  const cost = Number(row.unitCostPrice);
+  if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(cost) || cost < 0) return null;
+  return qty * cost;
+}
+
+export function parseSheetDraftRow(
+  row: RestockSheetDraftRow,
+  rowNumber: number,
+  supplierName: string
+): { ok: true; line: RestockSheetLine } | { ok: false; error: string } {
+  const label = `Row ${rowNumber}`;
+  const name = row.name.trim();
+  if (!name) return { ok: false, error: `${label}: product name is required.` };
+
+  const unitPrice = Number(row.unitPrice);
+  if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+    return { ok: false, error: `${label} (${name}): enter a valid shelf price.` };
+  }
+
+  const unitCostPrice = Number(row.unitCostPrice);
+  if (!Number.isFinite(unitCostPrice) || unitCostPrice < 0) {
+    return { ok: false, error: `${label} (${name}): enter a valid cost price.` };
+  }
+
+  const quantityToAdd = Number(row.quantityToAdd);
+  if (!Number.isFinite(quantityToAdd) || quantityToAdd <= 0) {
+    return { ok: false, error: `${label} (${name}): enter quantity.` };
+  }
+
+  if (!row.expiryDate) {
+    return { ok: false, error: `${label} (${name}): expiry date is required.` };
+  }
+
+  const barcode = row.barcode.trim();
+  if (!barcode) return { ok: false, error: `${label}: barcode or code is required.` };
+
+  const digits = barcode.replace(/\D/g, "");
+  const sku = row.sku.trim() || (digits.length >= 8 ? digits : "");
+
+  return {
+    ok: true,
+    line: {
+      id: row.id,
+      mode: row.mode,
+      barcode,
+      stockCode: row.stockCode.trim(),
+      name,
+      sku,
+      category: row.category.trim(),
+      unitPrice,
+      unitCostPrice,
+      taxType: row.taxType,
+      quantityToAdd,
+      expiryDate: row.expiryDate,
+      catalogProductId: row.catalogProductId,
+      supplierName,
+    },
+  };
+}
+
+export function parseAllDraftRows(
+  rows: RestockSheetDraftRow[],
+  supplierName: string
+): { ok: true; lines: RestockSheetLine[] } | { ok: false; error: string } {
+  if (rows.length === 0) return { ok: false, error: "Scan or search products to add lines to the sheet." };
+
+  const lines: RestockSheetLine[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const parsed = parseSheetDraftRow(rows[i], i + 1, supplierName);
+    if (!parsed.ok) return parsed;
+    lines.push(parsed.line);
+  }
+  return { ok: true, lines };
+}
+
 function taxLabel(taxType: RestockTaxType) {
   switch (taxType) {
     case "Gst":

@@ -5,8 +5,9 @@ import { apiFetch, formatApiError } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import {
   downloadPosRestockCsv,
-  sheetGrandTotalCost,
-  sheetLineTotalCost,
+  draftRowTotalCost,
+  parseAllDraftRows,
+  type RestockSheetDraftRow,
   type RestockSheetLine,
   type RestockTaxType,
 } from "../../lib/inventory/restockExport";
@@ -51,6 +52,10 @@ type SimilarPrompt = {
   barcode: string;
   similar: ProductFields[];
   selectedId: string;
+  pendingNew?: {
+    name: string;
+    category: string;
+  };
 };
 
 type EanScanPanelProps = {
@@ -71,136 +76,135 @@ function catalogScanCode(p: ProductFields) {
   return p.barcode ?? p.Barcode ?? p.stockCode ?? p.StockCode ?? "";
 }
 
-function scanCodeLabel(code: string) {
-  return /^\d{8,}$/.test(code.replace(/\D/g, "")) && code.replace(/\D/g, "").length >= 8
-    ? "EAN"
-    : "Code";
-}
-
 export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const qtyFocusRef = useRef<string | null>(null);
+  const qtyInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
   const [ean, setEan] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [hint, setHint] = useState("");
 
-  const [mode, setMode] = useState<"idle" | "receive" | "new" | "manual">("idle");
-  const [formReady, setFormReady] = useState(false);
-  const [barcode, setBarcode] = useState("");
-  const [name, setName] = useState("");
-  const [stockCode, setStockCode] = useState("");
-  const [category, setCategory] = useState("");
-  const [price, setPrice] = useState("");
-  const [costPrice, setCostPrice] = useState("");
-  const [taxType, setTaxType] = useState<RestockTaxType>("NotApplicable");
-  const [currentStock, setCurrentStock] = useState(0);
-  const [qtyToAdd, setQtyToAdd] = useState("");
-  const [expiryDate, setExpiryDate] = useState("");
   const [globalSupplierName, setGlobalSupplierName] = useState("");
   const [globalInvoiceNumber, setGlobalInvoiceNumber] = useState("");
   const [nameSearch, setNameSearch] = useState("");
   const [nameSearchResults, setNameSearchResults] = useState<ProductFields[]>([]);
   const [nameSearchLoading, setNameSearchLoading] = useState(false);
-  const [catalogProductId, setCatalogProductId] = useState<string | null>(null);
   const [similarPrompt, setSimilarPrompt] = useState<SimilarPrompt | null>(null);
-  const [similarBypassed, setSimilarBypassed] = useState(false);
-  const [sheetLines, setSheetLines] = useState<RestockSheetLine[]>([]);
+  const [sheetLines, setSheetLines] = useState<RestockSheetDraftRow[]>([]);
   const [exportLines, setExportLines] = useState<RestockSheetLine[]>([]);
   const [confirming, setConfirming] = useState(false);
 
-  const focusInput = useCallback(() => {
+  const focusScanInput = useCallback(() => {
     window.setTimeout(() => inputRef.current?.focus(), 0);
   }, []);
 
   useEffect(() => {
-    focusInput();
-  }, [storeId, focusInput]);
+    focusScanInput();
+  }, [storeId, focusScanInput]);
 
-  function resetForm() {
-    setMode("idle");
-    setFormReady(false);
-    setBarcode("");
-    setName("");
-    setStockCode("");
-    setCategory("");
-    setPrice("");
-    setCostPrice("");
-    setTaxType("NotApplicable");
-    setCurrentStock(0);
-    setQtyToAdd("");
-    setExpiryDate("");
-    setError("");
-    setHint("");
-    setCatalogProductId(null);
-    setSimilarPrompt(null);
-    setSimilarBypassed(false);
+  useEffect(() => {
+    const rowId = qtyFocusRef.current;
+    if (!rowId) return;
+    qtyFocusRef.current = null;
+    window.setTimeout(() => {
+      qtyInputRefs.current[rowId]?.focus();
+      qtyInputRefs.current[rowId]?.select();
+    }, 0);
+  }, [sheetLines]);
+
+  function createDraftRow(
+    mode: RestockSheetDraftRow["mode"],
+    barcode: string,
+    fields: Partial<RestockSheetDraftRow> & Pick<RestockSheetDraftRow, "name">
+  ): RestockSheetDraftRow {
+    const trimmedBarcode = barcode.trim();
+    return {
+      id: crypto.randomUUID(),
+      mode,
+      barcode: trimmedBarcode,
+      stockCode: fields.stockCode ?? "",
+      name: fields.name,
+      sku: fields.sku ?? defaultSkuFromBarcode(trimmedBarcode),
+      category: fields.category ?? "",
+      unitPrice: fields.unitPrice ?? "",
+      unitCostPrice: fields.unitCostPrice ?? "",
+      taxType: fields.taxType ?? "NotApplicable",
+      quantityToAdd: fields.quantityToAdd ?? "",
+      expiryDate: fields.expiryDate ?? "",
+      catalogProductId: fields.catalogProductId ?? null,
+      currentStock: fields.currentStock ?? 0,
+      similarBypassed: fields.similarBypassed,
+    };
   }
 
-  function openSimilarPrompt(scannedLabel: string, scannedBarcode: string, similar: ProductFields[]) {
-    const firstId = productIdOf(similar[0]);
+  function appendRow(row: RestockSheetDraftRow) {
+    setSheetLines((prev) => [...prev, row]);
+    qtyFocusRef.current = row.id;
+    setError("");
+    setSuccess("");
+  }
+
+  function appendCatalogRow(product: ProductFields, scannedBarcode: string) {
+    const row = createDraftRow("receive", scannedBarcode, {
+      name: product.name ?? product.Name ?? "",
+      stockCode: product.stockCode ?? product.StockCode ?? "",
+      category: product.category ?? product.Category ?? "",
+      unitPrice: String(product.unitPrice ?? product.UnitPrice ?? ""),
+      catalogProductId: productIdOf(product) || null,
+      currentStock: product.stockOnHand ?? product.StockOnHand ?? 0,
+    });
+    appendRow(row);
+    setHint(`Added "${row.name}" — enter qty, cost, and expiry in the sheet, then scan the next item.`);
+  }
+
+  function appendNewRow(
+    scannedBarcode: string,
+    productName: string,
+    productCategory: string,
+    similarBypassed?: boolean
+  ) {
+    const row = createDraftRow("new", scannedBarcode, {
+      name: productName,
+      category: productCategory,
+      similarBypassed,
+    });
+    appendRow(row);
+    setHint(`Added "${row.name}" as new product — fill in prices and qty in the sheet.`);
+  }
+
+  function appendManualRow(scannedBarcode: string, similarBypassed?: boolean) {
+    const row = createDraftRow("manual", scannedBarcode, {
+      name: "",
+      similarBypassed,
+    });
+    appendRow(row);
+    setHint("New row added — enter name, prices, qty, and expiry in the sheet.");
+  }
+
+  function updateRow(id: string, patch: Partial<RestockSheetDraftRow>) {
+    setSheetLines((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  }
+
+  function removeSheetLine(id: string) {
+    setSheetLines((prev) => prev.filter((line) => line.id !== id));
+  }
+
+  function openSimilarPrompt(
+    scannedLabel: string,
+    scannedBarcode: string,
+    similar: ProductFields[],
+    pendingNew?: { name: string; category: string }
+  ) {
     setSimilarPrompt({
       scannedLabel,
       barcode: scannedBarcode,
       similar,
-      selectedId: firstId,
+      selectedId: productIdOf(similar[0]),
+      pendingNew,
     });
-    setFormReady(false);
-  }
-
-  function fillFromCatalog(product: ProductFields, scannedBarcode: string) {
-    setMode("receive");
-    setFormReady(true);
-    setBarcode(scannedBarcode);
-    setCatalogProductId(productIdOf(product) || null);
-    setName(product.name ?? product.Name ?? "");
-    setStockCode(product.stockCode ?? product.StockCode ?? "");
-    setPrice(String(product.unitPrice ?? product.UnitPrice ?? ""));
-    setCurrentStock(product.stockOnHand ?? product.StockOnHand ?? 0);
-    setQtyToAdd("");
-    setExpiryDate("");
-    setCategory(product.category ?? product.Category ?? "");
-    setSimilarPrompt(null);
-    setSimilarBypassed(false);
-  }
-
-  function fillFromNewProduct(
-    scannedBarcode: string,
-    productName: string,
-    productCategory: string,
-    deferForm?: boolean
-  ) {
-    setMode("new");
-    setFormReady(!deferForm);
-    setBarcode(scannedBarcode);
-    setCatalogProductId(null);
-    setName(productName);
-    setStockCode("");
-    setCategory(productCategory);
-    setPrice("");
-    setCostPrice("");
-    setTaxType("NotApplicable");
-    setCurrentStock(0);
-    setQtyToAdd("");
-    setExpiryDate("");
-  }
-
-  function fillFromManual(scannedBarcode: string) {
-    setMode("manual");
-    setFormReady(true);
-    setBarcode(scannedBarcode);
-    setCatalogProductId(null);
-    setName("");
-    setStockCode("");
-    setCategory("");
-    setPrice("");
-    setCostPrice("");
-    setTaxType("NotApplicable");
-    setCurrentStock(0);
-    setQtyToAdd("");
-    setExpiryDate("");
-    setSimilarPrompt(null);
-    setSimilarBypassed(false);
   }
 
   async function fetchSimilarByName(productName: string) {
@@ -215,22 +219,21 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     if (!similarPrompt) return;
     const selected = similarPrompt.similar.find((p) => productIdOf(p) === similarPrompt.selectedId);
     if (!selected) return;
-    fillFromCatalog(selected, similarPrompt.barcode);
-    setHint(`Same product — linked to "${selected.name ?? selected.Name}". Edit details below, then receive stock.`);
+    appendCatalogRow(selected, similarPrompt.barcode);
+    setSimilarPrompt(null);
+    focusScanInput();
   }
 
   function createSeparately() {
     if (!similarPrompt) return;
-    const { barcode: scannedBarcode, scannedLabel } = similarPrompt;
-    setSimilarBypassed(true);
+    const { barcode: scannedBarcode, pendingNew } = similarPrompt;
     setSimilarPrompt(null);
-    if (mode === "manual") {
-      setFormReady(true);
-      setHint("Creating as a separate product.");
-      return;
+    if (pendingNew) {
+      appendNewRow(scannedBarcode, pendingNew.name, pendingNew.category, true);
+    } else {
+      appendManualRow(scannedBarcode, true);
     }
-    fillFromNewProduct(scannedBarcode, scannedLabel, category);
-    setHint("Creating as a separate product — edit details below.");
+    focusScanInput();
   }
 
   async function searchProductsByName() {
@@ -261,9 +264,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     const code = catalogScanCode(product);
     setNameSearchResults([]);
     setNameSearch("");
-    resetForm();
-    fillFromCatalog(product, code);
-    setHint("Loaded from catalog — enter quantity and expiry, then add to restock sheet.");
+    appendCatalogRow(product, code);
+    focusScanInput();
   }
 
   async function lookup(code: string) {
@@ -273,7 +275,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setLoading(true);
     setError("");
     setSuccess("");
-    resetForm();
+    setHint("");
 
     try {
       const res = await apiFetch(
@@ -283,7 +285,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
       if (!res.ok) {
         setError(body.title ?? `Lookup failed for EAN ${trimmed}.`);
-        focusInput();
+        focusScanInput();
         return;
       }
 
@@ -296,11 +298,12 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           setError("Product matched but details were missing.");
           return;
         }
-        fillFromCatalog(product, scannedBarcode);
+        appendCatalogRow(product, scannedBarcode);
         if (source === "catalog_by_name") {
-          setHint(body.message ?? body.Message ?? "Matched by name — code filled from your catalog.");
-        } else if (body.message ?? body.Message) {
-          setHint(body.message ?? body.Message ?? "");
+          setHint(
+            (body.message ?? body.Message ?? "Matched by name — stock code filled from catalog.") +
+              " Enter qty, cost, and expiry in the sheet."
+          );
         }
       } else if (source === "external") {
         const external = body.external ?? body.External;
@@ -310,94 +313,45 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         }
         const similar = body.similarCatalogProducts ?? body.SimilarCatalogProducts ?? [];
         const externalName = external.name ?? external.Name ?? "Scanned product";
-        fillFromNewProduct(scannedBarcode, externalName, external.category ?? external.Category ?? "", similar.length > 0);
+        const externalCategory = external.category ?? external.Category ?? "";
         if (similar.length > 0) {
-          openSimilarPrompt(externalName, scannedBarcode, similar);
+          openSimilarPrompt(externalName, scannedBarcode, similar, {
+            name: externalName,
+            category: externalCategory,
+          });
         } else {
+          appendNewRow(scannedBarcode, externalName, externalCategory);
           setHint(body.message ?? body.Message ?? "");
         }
       } else if (source === "new_product") {
-        fillFromManual(scannedBarcode);
-        setHint(body.message ?? body.Message ?? "Enter product details — this EAN will be saved for next time.");
+        const similar = await fetchSimilarByName(trimmed);
+        if (similar.length > 0) {
+          openSimilarPrompt(trimmed, scannedBarcode, similar);
+        } else {
+          appendManualRow(scannedBarcode);
+          setHint(body.message ?? body.Message ?? "Enter product details in the new row.");
+        }
       } else {
         setError(body.message ?? body.Message ?? `No product found for "${trimmed}".`);
-        focusInput();
+        focusScanInput();
         return;
       }
 
       setEan("");
-      focusInput();
+      focusScanInput();
     } finally {
       setLoading(false);
     }
   }
 
-  async function addToSheet() {
-    if (!storeId || !barcode || mode === "idle") return;
-
-    const unitPrice = Number(price);
-    const unitCostPrice = Number(costPrice);
-    const addQty = Number(qtyToAdd);
-
-    if (!name.trim()) {
-      setError("Product name is required.");
-      return;
-    }
-    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
-      setError("Enter a valid shelf price.");
-      return;
-    }
-    if (!Number.isFinite(unitCostPrice) || unitCostPrice < 0) {
-      setError("Enter a valid cost price.");
-      return;
-    }
-    if (!Number.isFinite(addQty) || addQty <= 0) {
-      setError("Enter how many units you are adding.");
-      return;
-    }
-    if (!expiryDate) {
-      setError("Expiry date is required.");
-      return;
-    }
-
-    if ((mode === "new" || mode === "manual") && !catalogProductId && !similarBypassed && !similarPrompt) {
-      const similar = await fetchSimilarByName(name.trim());
-      if (similar.length > 0) {
-        openSimilarPrompt(name.trim(), barcode, similar);
-        return;
-      }
-    }
-
-    const line: RestockSheetLine = {
-      id: crypto.randomUUID(),
-      mode,
-      barcode: barcode.trim(),
-      stockCode: stockCode.trim(),
-      name: name.trim(),
-      sku: defaultSkuFromBarcode(barcode),
-      category: category.trim(),
-      unitPrice,
-      unitCostPrice,
-      taxType,
-      quantityToAdd: addQty,
-      expiryDate,
-      catalogProductId,
-      supplierName: globalSupplierName.trim(),
-    };
-
-    setSheetLines((prev) => [...prev, line]);
-    setSuccess(`Added "${line.name}" to restock sheet (${sheetLines.length + 1} line${sheetLines.length === 0 ? "" : "s"}).`);
-    setError("");
-    resetForm();
-    focusInput();
-  }
-
-  function removeSheetLine(id: string) {
-    setSheetLines((prev) => prev.filter((line) => line.id !== id));
-  }
-
   async function confirmRestockSheet() {
-    if (!storeId || sheetLines.length === 0) return;
+    if (!storeId) return;
+
+    const parsed = parseAllDraftRows(sheetLines, globalSupplierName.trim());
+    if (!parsed.ok) {
+      setError(parsed.error);
+      return;
+    }
 
     setConfirming(true);
     setError("");
@@ -411,7 +365,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           storeId,
           supplierName: globalSupplierName.trim() || null,
           invoiceNumber: globalInvoiceNumber.trim() || null,
-          lines: sheetLines.map((line) => ({
+          lines: parsed.lines.map((line) => ({
             barcode: line.barcode,
             name: line.name,
             sku: line.sku || null,
@@ -430,27 +384,25 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
-        setError(formatApiError(body, "Could not confirm restock sheet."));
+        setError(formatApiError(body, "Could not save restock sheet."));
         return;
       }
 
-      const saved = Number(body.savedLines ?? body.SavedLines ?? sheetLines.length);
+      const saved = Number(body.savedLines ?? body.SavedLines ?? parsed.lines.length);
       const pausedUntilRaw = body.wooCommerceSyncPausedUntilUtc ?? body.WooCommerceSyncPausedUntilUtc;
       const pausedUntil =
         typeof pausedUntilRaw === "string" || typeof pausedUntilRaw === "number"
           ? new Date(pausedUntilRaw)
           : null;
-      setExportLines([...sheetLines]);
+      setExportLines(parsed.lines);
       setSheetLines([]);
       const pauseNote =
         pausedUntil && !Number.isNaN(pausedUntil.getTime())
           ? ` WooCommerce sync paused until ${pausedUntil.toLocaleString()} while you update POS.`
           : "";
-      setSuccess(
-        `Confirmed ${saved} product(s) in your catalog.${pauseNote} Export for POS below.`
-      );
-      onReceived?.(`Restock sheet confirmed (${saved} lines).`);
-      focusInput();
+      setSuccess(`Saved ${saved} product(s) to your catalog.${pauseNote} Export for POS below.`);
+      onReceived?.(`Restock sheet saved (${saved} lines).`);
+      focusScanInput();
     } finally {
       setConfirming(false);
     }
@@ -463,29 +415,21 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }
   }
 
-  const addQtyNum = Number(qtyToAdd);
-  const costNum = Number(costPrice);
-  const totalCostPrice =
-    Number.isFinite(addQtyNum) && addQtyNum > 0 && Number.isFinite(costNum) && costNum >= 0
-      ? addQtyNum * costNum
-      : null;
-  const projectedStock =
-    mode === "receive" && Number.isFinite(addQtyNum) && addQtyNum > 0
-      ? currentStock + addQtyNum
-      : null;
+  const draftGrandTotal = sheetLines.reduce((sum, row) => sum + (draftRowTotalCost(row) ?? 0), 0);
+  const hasDraftTotal = sheetLines.some((row) => draftRowTotalCost(row) !== null);
 
   return (
     <>
       <div className="card wide">
-        <h3 style={{ marginTop: 0 }}>Scan to receive stock</h3>
+        <h3 style={{ marginTop: 0 }}>Restock sheet</h3>
         <p className="muted">
-          Scan products one at a time and add each line to the restock sheet below. Review the sheet, then
-          confirm to save. Export the CSV for your POS — nothing is pushed to WooCommerce from this screen.
+          Scan or search products — each lookup adds a row to the sheet below. Enter qty, cost, and expiry inline,
+          then scan the next item. Save when done and export CSV for your POS.
         </p>
 
         <div style={{ display: "grid", gap: 12, maxWidth: 560, marginBottom: 20 }}>
           <p className="muted" style={{ margin: 0 }}>
-            Set supplier once for this delivery — applies to every product you add until you change it.
+            Supplier and invoice apply to the whole delivery.
           </p>
           <input
             className="input"
@@ -525,7 +469,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
         <div style={{ display: "grid", gap: 12, maxWidth: 560, marginTop: 20 }}>
           <p className="muted" style={{ margin: 0 }}>
-            Or search by product name — pick a match to load it for receiving.
+            Or search by product name — pick a match to add a row.
           </p>
           <form
             onSubmit={(e) => {
@@ -575,112 +519,21 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         {error ? <p className="error" style={{ marginTop: 12 }}>{error}</p> : null}
         {success ? <p className="success" style={{ marginTop: 12 }}>{success}</p> : null}
 
-        {formReady && mode !== "idle" ? (
-          <div style={{ display: "grid", gap: 12, maxWidth: 560, marginTop: 20 }}>
-            <p className="muted" style={{ margin: 0 }}>
-              {mode === "receive"
-                ? `${scanCodeLabel(barcode)} ${barcode} — existing catalog item (${currentStock} on hand now)`
-                : mode === "new"
-                  ? `EAN ${barcode} — new product (edit before saving)`
-                  : `EAN ${barcode} — new to your store (enter details below)`}
-            </p>
-
-            <input className="input" placeholder="Scanned code" value={barcode} readOnly />
-            <input className="input" placeholder="Product name" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input" placeholder="Stock code (POS)" value={stockCode} onChange={(e) => setStockCode(e.target.value)} />
-            <input
-              className="input"
-              placeholder="Shelf price (AUD)"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              inputMode="decimal"
-            />
-            <input
-              className="input"
-              placeholder="Cost price per unit (AUD)"
-              value={costPrice}
-              onChange={(e) => setCostPrice(e.target.value)}
-              inputMode="decimal"
-            />
-            <select className="input" value={taxType} onChange={(e) => setTaxType(e.target.value as typeof taxType)}>
-              <option value="Gst">GST</option>
-              <option value="GstFree">GST-free</option>
-              <option value="NotApplicable">Not applicable</option>
-            </select>
-
-            {mode !== "receive" ? (
-              <input
-                className="input"
-                placeholder="Category (optional)"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-              />
-            ) : null}
-
-            <input
-              className="input"
-              placeholder="Quantity to add"
-              value={qtyToAdd}
-              onChange={(e) => setQtyToAdd(e.target.value)}
-              inputMode="numeric"
-            />
-
-            {totalCostPrice !== null ? (
-              <p className="muted" style={{ margin: 0 }}>
-                Total cost: <strong>{formatAud(totalCostPrice)}</strong>
-                {Number.isFinite(costNum) ? ` (${formatAud(costNum)} × ${addQtyNum})` : ""}
-              </p>
-            ) : null}
-
-            {projectedStock !== null ? (
-              <p className="muted" style={{ margin: 0 }}>
-                After receive: <strong>{projectedStock}</strong> on hand
-                {price ? ` · ${formatAud(Number(price) || 0)} each` : ""}
-              </p>
-            ) : null}
-
-            <input
-              className="input"
-              type="date"
-              value={expiryDate}
-              onChange={(e) => setExpiryDate(e.target.value)}
-            />
-
-            <button className="btn" type="button" onClick={() => void addToSheet()}>
-              Add to restock sheet
-            </button>
-          </div>
-        ) : null}
-      </div>
-
-      {sheetLines.length > 0 ? (
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Restock sheet ({sheetLines.length})</h3>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Review lines before confirming. Total cost: <strong>{formatAud(sheetGrandTotalCost(sheetLines))}</strong>
-            {globalSupplierName.trim() ? (
-              <>
-                {" "}
-                · Supplier: <strong>{globalSupplierName.trim()}</strong>
-              </>
-            ) : null}
-            {globalInvoiceNumber.trim() ? (
-              <>
-                {" "}
-                · Invoice: <strong>{globalInvoiceNumber.trim()}</strong>
-              </>
-            ) : null}
-          </p>
-          <div className="table-wrap">
-            <table className="data-table">
+        <div className="restock-sheet-wrap">
+          {sheetLines.length === 0 ? (
+            <p className="restock-sheet-empty">No lines yet — scan a barcode or search by name to start.</p>
+          ) : (
+            <table className="restock-sheet-table">
               <thead>
                 <tr>
+                  <th>#</th>
                   <th>Stock code</th>
                   <th>Barcode</th>
                   <th>Name</th>
+                  <th>On hand</th>
                   <th>Qty</th>
                   <th>Cost ea.</th>
-                  <th>Total cost</th>
+                  <th>Total</th>
                   <th>Sell</th>
                   <th>Tax</th>
                   <th>Expiry</th>
@@ -688,37 +541,153 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                 </tr>
               </thead>
               <tbody>
-                {sheetLines.map((line) => (
-                  <tr key={line.id}>
-                    <td>{line.stockCode || "—"}</td>
-                    <td>{line.barcode}</td>
-                    <td>{line.name}</td>
-                    <td>{line.quantityToAdd}</td>
-                    <td>{formatAud(line.unitCostPrice)}</td>
-                    <td>{formatAud(sheetLineTotalCost(line))}</td>
-                    <td>{formatAud(line.unitPrice)}</td>
-                    <td>{line.taxType === "Gst" ? "GST" : line.taxType === "GstFree" ? "GST-free" : "N/A"}</td>
-                    <td>{line.expiryDate}</td>
-                    <td>
-                      <button className="btn-secondary" type="button" onClick={() => removeSheetLine(line.id)}>
-                        Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {sheetLines.map((row, index) => {
+                  const lineTotal = draftRowTotalCost(row);
+                  const qtyNum = Number(row.quantityToAdd);
+                  const projected =
+                    row.mode === "receive" && Number.isFinite(qtyNum) && qtyNum > 0
+                      ? row.currentStock + qtyNum
+                      : null;
+                  return (
+                    <tr key={row.id}>
+                      <td className="cell-readonly">{index + 1}</td>
+                      <td>
+                        <input
+                          className="cell-input"
+                          value={row.stockCode}
+                          onChange={(e) => updateRow(row.id, { stockCode: e.target.value })}
+                          placeholder="POS code"
+                          aria-label={`Row ${index + 1} stock code`}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="cell-input"
+                          value={row.barcode}
+                          onChange={(e) => updateRow(row.id, { barcode: e.target.value })}
+                          placeholder="Barcode"
+                          aria-label={`Row ${index + 1} barcode`}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="cell-input"
+                          value={row.name}
+                          onChange={(e) => updateRow(row.id, { name: e.target.value })}
+                          placeholder="Product name"
+                          aria-label={`Row ${index + 1} name`}
+                        />
+                      </td>
+                      <td className="cell-readonly">
+                        {row.mode === "receive" ? (
+                          <>
+                            {row.currentStock}
+                            {projected !== null ? ` → ${projected}` : ""}
+                          </>
+                        ) : (
+                          "New"
+                        )}
+                      </td>
+                      <td>
+                        <input
+                          ref={(el) => {
+                            qtyInputRefs.current[row.id] = el;
+                          }}
+                          className="cell-input cell-num"
+                          value={row.quantityToAdd}
+                          onChange={(e) => updateRow(row.id, { quantityToAdd: e.target.value })}
+                          inputMode="numeric"
+                          placeholder="0"
+                          aria-label={`Row ${index + 1} quantity`}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="cell-input cell-num"
+                          value={row.unitCostPrice}
+                          onChange={(e) => updateRow(row.id, { unitCostPrice: e.target.value })}
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          aria-label={`Row ${index + 1} cost`}
+                        />
+                      </td>
+                      <td className="cell-readonly">{lineTotal !== null ? formatAud(lineTotal) : "—"}</td>
+                      <td>
+                        <input
+                          className="cell-input cell-num"
+                          value={row.unitPrice}
+                          onChange={(e) => updateRow(row.id, { unitPrice: e.target.value })}
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          aria-label={`Row ${index + 1} sell price`}
+                        />
+                      </td>
+                      <td>
+                        <select
+                          className="cell-input"
+                          value={row.taxType}
+                          onChange={(e) => updateRow(row.id, { taxType: e.target.value as RestockTaxType })}
+                          aria-label={`Row ${index + 1} tax`}
+                        >
+                          <option value="Gst">GST</option>
+                          <option value="GstFree">GST-free</option>
+                          <option value="NotApplicable">N/A</option>
+                        </select>
+                      </td>
+                      <td>
+                        <input
+                          className="cell-input cell-date"
+                          type="date"
+                          value={row.expiryDate}
+                          onChange={(e) => updateRow(row.id, { expiryDate: e.target.value })}
+                          aria-label={`Row ${index + 1} expiry`}
+                        />
+                      </td>
+                      <td className="cell-readonly">
+                        <button className="btn-secondary" type="button" onClick={() => removeSheetLine(row.id)}>
+                          ✕
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 16 }}>
+          )}
+        </div>
+
+        {sheetLines.length > 0 ? (
+          <div className="restock-sheet-footer">
+            <span className="muted">
+              {sheetLines.length} line{sheetLines.length === 1 ? "" : "s"}
+              {hasDraftTotal ? (
+                <>
+                  {" "}
+                  · Total cost: <strong>{formatAud(draftGrandTotal)}</strong>
+                </>
+              ) : null}
+              {globalSupplierName.trim() ? (
+                <>
+                  {" "}
+                  · Supplier: <strong>{globalSupplierName.trim()}</strong>
+                </>
+              ) : null}
+              {globalInvoiceNumber.trim() ? (
+                <>
+                  {" "}
+                  · Invoice: <strong>{globalInvoiceNumber.trim()}</strong>
+                </>
+              ) : null}
+            </span>
             <button className="btn" type="button" disabled={confirming} onClick={() => void confirmRestockSheet()}>
-              {confirming ? "Saving…" : "Confirm restock"}
+              {confirming ? "Saving…" : "Save restock"}
             </button>
             <button className="btn-secondary" type="button" onClick={() => setSheetLines([])}>
               Clear sheet
             </button>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
 
       {exportLines.length > 0 ? (
         <div className="card wide">
