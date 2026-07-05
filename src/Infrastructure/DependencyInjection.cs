@@ -31,6 +31,7 @@ using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Domain.Enums;
 using Supermarket.Infrastructure.Orders;
+using Supermarket.Infrastructure.Payments;
 using Supermarket.Infrastructure.PickupVisits;
 using Supermarket.Infrastructure.Integrations;
 using Supermarket.Infrastructure.Inventory;
@@ -95,6 +96,13 @@ public static class DependencyInjection
         {
             var p = configuration.GetSection(PosSyncOptions.SectionName);
             o.InboxDirectory = p["InboxDirectory"] ?? "C:/SupermarketMarketplace/pos-inbox";
+        });
+        services.Configure<StripeOptions>(o =>
+        {
+            var s = configuration.GetSection(StripeOptions.SectionName);
+            o.SecretKey = s["SecretKey"] ?? string.Empty;
+            o.PublishableKey = s["PublishableKey"] ?? string.Empty;
+            o.Enabled = bool.TryParse(s["Enabled"], out var enabled) && enabled;
         });
         services.AddScoped<LocalPosInboxReader>();
         services.AddScoped<AzureBlobPosInboxReader>();
