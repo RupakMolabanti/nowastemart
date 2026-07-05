@@ -546,12 +546,13 @@ a {
 
 .main {
   min-width: 0;
-  padding: 20px 40px 56px;
+  padding: 16px 20px 40px;
 }
 
 .main-inner {
-  max-width: 1320px;
-  margin: 0 auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
 }
 
 .page-enter {
@@ -759,6 +760,31 @@ a.kpi-link:focus-visible .kpi-link-hint {
 .wide { grid-column: span 8; }
 .full { grid-column: span 12; }
 .half { grid-column: span 6; }
+
+.grid-inventory > .card.full {
+  grid-column: span 12;
+}
+
+.restock-store-bar {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.restock-store-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.restock-store-label .input {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
 
 .success {
   color: var(--success);
@@ -983,17 +1009,69 @@ select.input:focus {
 }
 
 /* ─── Restock spreadsheet ─── */
+.restock-settings-bar {
+  margin: 16px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.restock-setting-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.restock-setting-toggle input {
+  margin-top: 3px;
+  accent-color: var(--gold-bright);
+}
+
+.restock-setting-hint {
+  display: inline;
+  font-weight: 400;
+}
+
+.restock-toolbar {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.restock-toolbar-global {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.restock-toolbar-scan,
+.restock-toolbar-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.restock-toolbar-scan .input,
+.restock-toolbar-search .input {
+  flex: 1 1 280px;
+  min-width: 0;
+}
 .restock-sheet-wrap {
   margin-top: 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  overflow: auto;
+  overflow-x: auto;
 }
 .restock-sheet-table {
   width: 100%;
-  min-width: 960px;
+  min-width: 0;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
 }
 .restock-sheet-table th,
 .restock-sheet-table td {
@@ -1023,9 +1101,38 @@ select.input:focus {
   border: none;
   border-radius: 0;
   background: transparent;
-  padding: 8px 10px;
-  font-size: 13px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--text);
   box-shadow: none;
+  -webkit-text-fill-color: var(--text);
+}
+
+.restock-sheet-table .cell-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.restock-sheet-table select.cell-input {
+  color: var(--text);
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.restock-sheet-table select.cell-input option {
+  color: var(--text);
+  background: #141418;
+}
+
+.restock-sheet-table input.cell-input[type="date"] {
+  color-scheme: dark;
+  color: var(--text);
+}
+
+.restock-sheet-table input.cell-input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.85);
+  cursor: pointer;
 }
 .restock-sheet-table .cell-input:focus {
   outline: none;
@@ -1034,11 +1141,24 @@ select.input:focus {
 }
 .restock-sheet-table .cell-input.cell-num {
   text-align: right;
-  max-width: 88px;
+  max-width: none;
 }
 .restock-sheet-table .cell-input.cell-date {
-  min-width: 130px;
+  min-width: 0;
+  padding: 6px 4px;
 }
+.restock-sheet-table .col-idx { width: 2.5%; }
+.restock-sheet-table .col-code { width: 8%; }
+.restock-sheet-table .col-barcode { width: 10%; }
+.restock-sheet-table .col-name { width: 22%; }
+.restock-sheet-table .col-onhand { width: 7%; }
+.restock-sheet-table .col-qty { width: 5%; }
+.restock-sheet-table .col-cost { width: 6%; }
+.restock-sheet-table .col-total { width: 6%; }
+.restock-sheet-table .col-sell { width: 6%; }
+.restock-sheet-table .col-tax { width: 7%; }
+.restock-sheet-table .col-expiry { width: 11%; }
+.restock-sheet-table .col-actions { width: 3.5%; }
 .restock-sheet-table tbody tr:nth-child(even) {
   background: rgba(255, 255, 255, 0.015);
 }
@@ -1059,6 +1179,15 @@ select.input:focus {
   text-align: center;
   color: var(--muted);
   font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .restock-toolbar-global {
+    grid-template-columns: 1fr;
+  }
+  .restock-sheet-table {
+    min-width: 880px;
+  }
 }
 
 /* ─── Alerts & products ─── */

@@ -97,22 +97,26 @@ export default function InventoryPage() {
   return (
     <section>
       <h1 className="page-title">Inventory Controls</h1>
-      <p className="page-sub">Scan barcodes into a restock sheet, set expiry, and export for POS in one workflow.</p>
+      <p className="page-sub">
+        Build a restock sheet and export CSV for Idealpos. Catalog stock updates via POS sync unless save-to-catalog is enabled.
+      </p>
 
-      <div className="grid">
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Store</h3>
-          <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)} style={{ maxWidth: 560 }}>
-            <option value="">Select store</option>
-            {stores.map((s) => {
-              const id = s.storeId ?? s.StoreId ?? "";
-              return (
-                <option key={id} value={id}>
-                  {s.name ?? s.Name ?? id}
-                </option>
-              );
-            })}
-          </select>
+      <div className="grid grid-inventory">
+        <div className="card full restock-store-bar">
+          <label className="restock-store-label">
+            Store
+            <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+              <option value="">Select store</option>
+              {stores.map((s) => {
+                const id = s.storeId ?? s.StoreId ?? "";
+                return (
+                  <option key={id} value={id}>
+                    {s.name ?? s.Name ?? id}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
         </div>
 
         <EanScanPanel

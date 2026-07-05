@@ -126,6 +126,41 @@ public sealed class StoresController : ControllerBase
         return Ok(ToFulfillmentDto(store));
     }
 
+    [HttpGet("{storeId:guid}/inventory")]
+    public async Task<ActionResult<StoreInventorySettingsDto>> GetInventorySettings(
+        Guid storeId,
+        CancellationToken cancellationToken)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var store = await _db.Stores.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken);
+
+        return store is null ? NotFound() : Ok(ToInventoryDto(store));
+    }
+
+    [HttpPatch("{storeId:guid}/inventory")]
+    public async Task<ActionResult<StoreInventorySettingsDto>> UpdateInventorySettings(
+        Guid storeId,
+        [FromBody] UpdateStoreInventorySettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var store = await _db.Stores
+            .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken);
+
+        if (store is null)
+            return NotFound();
+
+        store.RestockSaveToDatabaseEnabled = request.RestockSaveToDatabaseEnabled;
+        await _db.SaveChangesAsync(cancellationToken);
+        return Ok(ToInventoryDto(store));
+    }
+
+    private static StoreInventorySettingsDto ToInventoryDto(Store store) =>
+        new(store.Id, store.RestockSaveToDatabaseEnabled);
+
     private static StoreFulfillmentSettingsDto ToFulfillmentDto(Store store) =>
         new(
             store.Id,

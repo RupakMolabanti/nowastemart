@@ -10,5 +10,6 @@ node_modules/
 dist/
 pos-inbox/*.csv
 scripts/*.dump
+*.tsbuildinfo
 .DS_Store
 Thumbs.db

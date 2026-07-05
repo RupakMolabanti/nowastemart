@@ -8,7 +8,6 @@ import {
   draftRowTotalCost,
   parseAllDraftRows,
   type RestockSheetDraftRow,
-  type RestockSheetLine,
   type RestockTaxType,
 } from "../../lib/inventory/restockExport";
 import { dedupeProductsByName, displayRestockCode } from "../../lib/inventory/productSearchDisplay";
@@ -94,8 +93,10 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [nameSearchLoading, setNameSearchLoading] = useState(false);
   const [similarPrompt, setSimilarPrompt] = useState<SimilarPrompt | null>(null);
   const [sheetLines, setSheetLines] = useState<RestockSheetDraftRow[]>([]);
-  const [exportLines, setExportLines] = useState<RestockSheetLine[]>([]);
   const [confirming, setConfirming] = useState(false);
+  const [restockSaveEnabled, setRestockSaveEnabled] = useState(false);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const focusScanInput = useCallback(() => {
     window.setTimeout(() => inputRef.current?.focus(), 0);
@@ -104,6 +105,51 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   useEffect(() => {
     focusScanInput();
   }, [storeId, focusScanInput]);
+
+  useEffect(() => {
+    if (!storeId) {
+      setRestockSaveEnabled(false);
+      return;
+    }
+
+    setSettingsLoading(true);
+    void apiFetch(`/api/stores/${storeId}/inventory`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = (await res.json()) as Record<string, unknown>;
+        const enabled = body.restockSaveToDatabaseEnabled ?? body.RestockSaveToDatabaseEnabled;
+        setRestockSaveEnabled(Boolean(enabled));
+      })
+      .finally(() => setSettingsLoading(false));
+  }, [storeId]);
+
+  async function updateRestockSaveSetting(enabled: boolean) {
+    if (!storeId) return;
+
+    setSavingSettings(true);
+    setError("");
+    try {
+      const res = await apiFetch(`/api/stores/${storeId}/inventory`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ restockSaveToDatabaseEnabled: enabled }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setError(formatApiError(body, "Could not update restock settings."));
+        return;
+      }
+      const saved = body.restockSaveToDatabaseEnabled ?? body.RestockSaveToDatabaseEnabled;
+      setRestockSaveEnabled(Boolean(saved));
+      setSuccess(
+        saved
+          ? "Restock save enabled — you can save directly to the catalog as well as export."
+          : "Export-only mode — restock updates go to Idealpos first, then sync back."
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  }
 
   useEffect(() => {
     const rowId = qtyFocusRef.current;
@@ -344,7 +390,25 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }
   }
 
-  async function confirmRestockSheet() {
+  function exportRestockSheet(includeExpiry: boolean) {
+    if (!storeId) return;
+
+    const parsed = parseAllDraftRows(sheetLines, globalSupplierName.trim());
+    if (!parsed.ok) {
+      setError(parsed.error);
+      return;
+    }
+
+    downloadPosRestockCsv(parsed.lines, includeExpiry, storeId);
+    setSheetLines([]);
+    setError("");
+    setSuccess(
+      `Exported ${parsed.lines.length} line(s) for Idealpos. Upload the CSV to your POS, then sync WooCommerce from Integrations.`
+    );
+    focusScanInput();
+  }
+
+  async function saveRestockToCatalog() {
     if (!storeId) return;
 
     const parsed = parseAllDraftRows(sheetLines, globalSupplierName.trim());
@@ -394,13 +458,12 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         typeof pausedUntilRaw === "string" || typeof pausedUntilRaw === "number"
           ? new Date(pausedUntilRaw)
           : null;
-      setExportLines(parsed.lines);
       setSheetLines([]);
       const pauseNote =
         pausedUntil && !Number.isNaN(pausedUntil.getTime())
           ? ` WooCommerce sync paused until ${pausedUntil.toLocaleString()} while you update POS.`
           : "";
-      setSuccess(`Saved ${saved} product(s) to your catalog.${pauseNote} Export for POS below.`);
+      setSuccess(`Saved ${saved} product(s) to your catalog.${pauseNote}`);
       onReceived?.(`Restock sheet saved (${saved} lines).`);
       focusScanInput();
     } finally {
@@ -420,100 +483,115 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   return (
     <>
-      <div className="card wide">
+      <div className="card full">
         <h3 style={{ marginTop: 0 }}>Restock sheet</h3>
         <p className="muted">
-          Scan or search products — each lookup adds a row to the sheet below. Enter qty, cost, and expiry inline,
-          then scan the next item. Save when done and export CSV for your POS.
+          Build your delivery sheet here, then export CSV for Idealpos. Stock in the catalog updates after POS sync
+          unless you turn on save-to-catalog below.
         </p>
 
-        <div style={{ display: "grid", gap: 12, maxWidth: 560, marginBottom: 20 }}>
-          <p className="muted" style={{ margin: 0 }}>
-            Supplier and invoice apply to the whole delivery.
-          </p>
-          <input
-            className="input"
-            placeholder="Supplier / distributor name (optional)"
-            value={globalSupplierName}
-            onChange={(e) => setGlobalSupplierName(e.target.value)}
-          />
-          <input
-            className="input"
-            placeholder="Invoice number (optional)"
-            value={globalInvoiceNumber}
-            onChange={(e) => setGlobalInvoiceNumber(e.target.value)}
-          />
+        <div className="restock-settings-bar">
+          <label className="restock-setting-toggle">
+            <input
+              type="checkbox"
+              checked={restockSaveEnabled}
+              disabled={!storeId || settingsLoading || savingSettings}
+              onChange={(e) => void updateRestockSaveSetting(e.target.checked)}
+            />
+            <span>
+              <strong>Also save restock to catalog</strong>
+              <span className="muted restock-setting-hint">
+                {" "}
+                — off by default. When off, export only; stock flows Idealpos → sync. When on, you can save here too.
+              </span>
+            </span>
+          </label>
         </div>
 
-        <div style={{ display: "grid", gap: 12, maxWidth: 560 }}>
-          <input
-            ref={inputRef}
-            className="input"
-            placeholder="Scan or type EAN, SKU, or stock code…"
-            value={ean}
-            onChange={(e) => setEan(e.target.value)}
-            onKeyDown={handleKeyDown}
-            inputMode="text"
-            autoComplete="off"
-            disabled={!storeId || loading}
-          />
-          <button
-            className="btn"
-            type="button"
-            disabled={!storeId || !ean.trim() || loading}
-            onClick={() => void lookup(ean)}
-          >
-            {loading ? "Looking up…" : "Look up"}
-          </button>
-        </div>
-
-        <div style={{ display: "grid", gap: 12, maxWidth: 560, marginTop: 20 }}>
-          <p className="muted" style={{ margin: 0 }}>
-            Or search by product name — pick a match to add a row.
-          </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void searchProductsByName();
-            }}
-            style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
-          >
+        <div className="restock-toolbar">
+          <div className="restock-toolbar-global">
             <input
               className="input"
-              placeholder='Search name (e.g. "parle")…'
-              value={nameSearch}
-              onChange={(e) => setNameSearch(e.target.value)}
-              style={{ flex: "1 1 200px" }}
+              placeholder="Supplier / distributor name (optional)"
+              value={globalSupplierName}
+              onChange={(e) => setGlobalSupplierName(e.target.value)}
+            />
+            <input
+              className="input"
+              placeholder="Invoice number (optional)"
+              value={globalInvoiceNumber}
+              onChange={(e) => setGlobalInvoiceNumber(e.target.value)}
+            />
+          </div>
+
+          <div className="restock-toolbar-scan">
+            <input
+              ref={inputRef}
+              className="input"
+              placeholder="Scan or type EAN, SKU, or stock code…"
+              value={ean}
+              onChange={(e) => setEan(e.target.value)}
+              onKeyDown={handleKeyDown}
+              inputMode="text"
+              autoComplete="off"
               disabled={!storeId || loading}
             />
-            <button className="btn-secondary" type="submit" disabled={!storeId || nameSearchLoading || !nameSearch.trim()}>
-              {nameSearchLoading ? "Searching…" : "Search"}
+            <button
+              className="btn"
+              type="button"
+              disabled={!storeId || !ean.trim() || loading}
+              onClick={() => void lookup(ean)}
+            >
+              {loading ? "Looking up…" : "Look up"}
             </button>
-          </form>
-          {nameSearchResults.length > 0 ? (
-            <div style={{ display: "grid", gap: 8 }}>
-              {nameSearchResults.map((p) => {
-                const id = productIdOf(p);
-                const label = p.name ?? p.Name ?? id;
-                const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className="similar-option"
-                    onClick={() => selectProductFromNameSearch(p)}
-                  >
-                    <strong>{label}</strong>
-                    <span className="muted">
-                      {" "}
-                      · {displayRestockCode(p)} · {stock} on hand
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
+          </div>
+
+          <div className="restock-toolbar-search">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void searchProductsByName();
+              }}
+              style={{ display: "flex", gap: 10, flex: "1 1 280px", minWidth: 0 }}
+            >
+              <input
+                className="input"
+                placeholder='Or search by name (e.g. "parle")…'
+                value={nameSearch}
+                onChange={(e) => setNameSearch(e.target.value)}
+                style={{ flex: 1, minWidth: 0 }}
+                disabled={!storeId || loading}
+              />
+              <button className="btn-secondary" type="submit" disabled={!storeId || nameSearchLoading || !nameSearch.trim()}>
+                {nameSearchLoading ? "Searching…" : "Search"}
+              </button>
+            </form>
+          </div>
         </div>
+
+        {nameSearchResults.length > 0 ? (
+          <div style={{ display: "grid", gap: 8, marginBottom: 12 }}>
+            {nameSearchResults.map((p) => {
+              const id = productIdOf(p);
+              const label = p.name ?? p.Name ?? id;
+              const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="similar-option"
+                  onClick={() => selectProductFromNameSearch(p)}
+                >
+                  <strong>{label}</strong>
+                  <span className="muted">
+                    {" "}
+                    · {displayRestockCode(p)} · {stock} on hand
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
 
         {hint && !error ? <p className="muted" style={{ marginTop: 12 }}>{hint}</p> : null}
         {error ? <p className="error" style={{ marginTop: 12 }}>{error}</p> : null}
@@ -526,18 +604,18 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             <table className="restock-sheet-table">
               <thead>
                 <tr>
-                  <th>#</th>
-                  <th>Stock code</th>
-                  <th>Barcode</th>
-                  <th>Name</th>
-                  <th>On hand</th>
-                  <th>Qty</th>
-                  <th>Cost ea.</th>
-                  <th>Total</th>
-                  <th>Sell</th>
-                  <th>Tax</th>
-                  <th>Expiry</th>
-                  <th />
+                  <th className="col-idx">#</th>
+                  <th className="col-code">Stock code</th>
+                  <th className="col-barcode">Barcode</th>
+                  <th className="col-name">Name</th>
+                  <th className="col-onhand">On hand</th>
+                  <th className="col-qty">Qty</th>
+                  <th className="col-cost">Cost ea.</th>
+                  <th className="col-total">Total</th>
+                  <th className="col-sell">Sell</th>
+                  <th className="col-tax">Tax</th>
+                  <th className="col-expiry">Expiry</th>
+                  <th className="col-actions" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
@@ -679,43 +757,23 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                 </>
               ) : null}
             </span>
-            <button className="btn" type="button" disabled={confirming} onClick={() => void confirmRestockSheet()}>
-              {confirming ? "Saving…" : "Save restock"}
+            <button className="btn" type="button" onClick={() => exportRestockSheet(true)}>
+              Export with expiry dates
             </button>
+            <button className="btn-secondary" type="button" onClick={() => exportRestockSheet(false)}>
+              Export without expiry dates
+            </button>
+            {restockSaveEnabled ? (
+              <button className="btn-secondary" type="button" disabled={confirming} onClick={() => void saveRestockToCatalog()}>
+                {confirming ? "Saving…" : "Save to catalog"}
+              </button>
+            ) : null}
             <button className="btn-secondary" type="button" onClick={() => setSheetLines([])}>
               Clear sheet
             </button>
           </div>
         ) : null}
       </div>
-
-      {exportLines.length > 0 ? (
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Export for POS</h3>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Upload one of these files to Idealpos. Then sync WooCommerce from Integrations after POS stock is updated.
-          </p>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => downloadPosRestockCsv(exportLines, true, storeId)}
-            >
-              Export with expiry dates
-            </button>
-            <button
-              className="btn-secondary"
-              type="button"
-              onClick={() => downloadPosRestockCsv(exportLines, false, storeId)}
-            >
-              Export without expiry dates
-            </button>
-            <button className="btn-secondary" type="button" onClick={() => setExportLines([])}>
-              Dismiss
-            </button>
-          </div>
-        </div>
-      ) : null}
 
       {similarPrompt ? (
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="similar-product-title">
