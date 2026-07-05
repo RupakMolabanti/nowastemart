@@ -63,6 +63,7 @@ public sealed class OwnerProfileService : IOwnerProfileService
         user.FullName = fullName;
         user.Email = email;
         user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+        user.RestockSaveToDatabaseEnabled = request.RestockSaveToDatabaseEnabled;
 
         var store = await _db.Stores
             .Where(s => s.OwnerId == user.Id && s.IsActive)
@@ -100,5 +101,6 @@ public sealed class OwnerProfileService : IOwnerProfileService
             store?.AddressLine1,
             store?.City,
             store?.PostalCode,
-            store?.PhoneNumber);
+            store?.PhoneNumber,
+            user.RestockSaveToDatabaseEnabled);
 }

@@ -29,6 +29,8 @@ type Profile = {
   PostalCode?: string;
   storePhoneNumber?: string;
   StorePhoneNumber?: string;
+  restockSaveToDatabaseEnabled?: boolean;
+  RestockSaveToDatabaseEnabled?: boolean;
 };
 
 function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -50,6 +52,7 @@ export default function ProfilePage() {
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [storePhoneNumber, setStorePhoneNumber] = useState("");
+  const [restockSaveToDatabaseEnabled, setRestockSaveToDatabaseEnabled] = useState(false);
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -83,6 +86,15 @@ export default function ProfilePage() {
       setStorePhoneNumber(
         pick<string>(profile as Record<string, unknown>, "storePhoneNumber", "StorePhoneNumber") ?? ""
       );
+      setRestockSaveToDatabaseEnabled(
+        Boolean(
+          pick<boolean>(
+            profile as Record<string, unknown>,
+            "restockSaveToDatabaseEnabled",
+            "RestockSaveToDatabaseEnabled"
+          )
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -105,6 +117,7 @@ export default function ProfilePage() {
           city: city || null,
           postalCode: postalCode || null,
           storePhoneNumber: storePhoneNumber || null,
+          restockSaveToDatabaseEnabled,
         }),
       });
 
@@ -200,6 +213,23 @@ export default function ProfilePage() {
                 onChange={(e) => setStorePhoneNumber(e.target.value)}
               />
             </div>
+
+            <h3 style={{ marginTop: 28 }}>Inventory</h3>
+            <label className="profile-setting-toggle">
+              <input
+                type="checkbox"
+                checked={restockSaveToDatabaseEnabled}
+                onChange={(e) => setRestockSaveToDatabaseEnabled(e.target.checked)}
+              />
+              <span>
+                <strong>Also save restock to catalog</strong>
+                <span className="muted profile-setting-hint">
+                  {" "}
+                  — off by default. When off, restock is export-only for Idealpos and stock updates come back via POS
+                  sync. When on, you can save restock directly in this app too.
+                </span>
+              </span>
+            </label>
           </>
         ) : (
           <p className="muted" style={{ marginTop: 24 }}>

@@ -10,4 +10,5 @@ public sealed class UpdateOwnerProfileRequest
     public string? City { get; set; }
     public string? PostalCode { get; set; }
     public string? StorePhoneNumber { get; set; }
+    public bool RestockSaveToDatabaseEnabled { get; set; }
 }

@@ -31,8 +31,6 @@ public sealed class Store : AuditableEntity
     public int MinExpiryBufferHoursForDelivery { get; set; } = 24;
 
     /// <summary>When false, restock sheet is export-only for Idealpos; stock updates via POS sync.</summary>
-    public bool RestockSaveToDatabaseEnabled { get; set; }
-
     public User Owner { get; set; } = null!;
     public WooCommerceStoreConnection? WooCommerceConnection { get; set; }
     public ICollection<Product> Products { get; set; } = [];

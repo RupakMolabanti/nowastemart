@@ -12,6 +12,9 @@ public sealed class User : AuditableEntity
     public UserRole Role { get; set; }
     public bool IsActive { get; set; } = true;
 
+    /// <summary>When true, restock can be saved directly to the catalog DB; otherwise export-only for Idealpos.</summary>
+    public bool RestockSaveToDatabaseEnabled { get; set; }
+
     public ICollection<Store> Stores { get; set; } = [];
     public ICollection<Notification> Notifications { get; set; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];

@@ -10,4 +10,5 @@ public sealed record OwnerProfileDto(
     string? AddressLine1,
     string? City,
     string? PostalCode,
-    string? StorePhoneNumber);
+    string? StorePhoneNumber,
+    bool RestockSaveToDatabaseEnabled);

@@ -98,7 +98,7 @@ export default function InventoryPage() {
     <section>
       <h1 className="page-title">Inventory Controls</h1>
       <p className="page-sub">
-        Build a restock sheet and export CSV for Idealpos. Catalog stock updates via POS sync unless save-to-catalog is enabled.
+        Build a restock sheet and export CSV for Idealpos. Catalog stock updates via POS sync unless save-to-catalog is enabled in your profile.
       </p>
 
       <div className="grid grid-inventory">

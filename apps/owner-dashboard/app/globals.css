@@ -657,6 +657,11 @@ a {
   overflow: hidden;
 }
 
+.card > * {
+  position: relative;
+  z-index: 1;
+}
+
 .card::before {
   content: "";
   position: absolute;
@@ -1008,16 +1013,7 @@ select.input:focus {
   background: rgba(255, 255, 255, 0.02);
 }
 
-/* ─── Restock spreadsheet ─── */
-.restock-settings-bar {
-  margin: 16px 0 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.restock-setting-toggle {
+.profile-setting-toggle {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -1027,16 +1023,17 @@ select.input:focus {
   cursor: pointer;
 }
 
-.restock-setting-toggle input {
+.profile-setting-toggle input {
   margin-top: 3px;
   accent-color: var(--gold-bright);
 }
 
-.restock-setting-hint {
+.profile-setting-hint {
   display: inline;
   font-weight: 400;
 }
 
+/* ─── Restock spreadsheet ─── */
 .restock-toolbar {
   display: grid;
   gap: 16px;

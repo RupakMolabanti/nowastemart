@@ -95,11 +95,18 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [sheetLines, setSheetLines] = useState<RestockSheetDraftRow[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [restockSaveEnabled, setRestockSaveEnabled] = useState(false);
-  const [settingsLoading, setSettingsLoading] = useState(false);
-  const [savingSettings, setSavingSettings] = useState(false);
 
   const focusScanInput = useCallback(() => {
-    window.setTimeout(() => inputRef.current?.focus(), 0);
+    window.setTimeout(() => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active.closest(".restock-panel")) {
+        const tag = active.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON") {
+          return;
+        }
+      }
+      inputRef.current?.focus();
+    }, 0);
   }, []);
 
   useEffect(() => {
@@ -107,49 +114,15 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   }, [storeId, focusScanInput]);
 
   useEffect(() => {
-    if (!storeId) {
-      setRestockSaveEnabled(false);
-      return;
-    }
-
-    setSettingsLoading(true);
-    void apiFetch(`/api/stores/${storeId}/inventory`)
+    void apiFetch("/api/profile")
       .then(async (res) => {
         if (!res.ok) return;
         const body = (await res.json()) as Record<string, unknown>;
         const enabled = body.restockSaveToDatabaseEnabled ?? body.RestockSaveToDatabaseEnabled;
         setRestockSaveEnabled(Boolean(enabled));
       })
-      .finally(() => setSettingsLoading(false));
-  }, [storeId]);
-
-  async function updateRestockSaveSetting(enabled: boolean) {
-    if (!storeId) return;
-
-    setSavingSettings(true);
-    setError("");
-    try {
-      const res = await apiFetch(`/api/stores/${storeId}/inventory`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restockSaveToDatabaseEnabled: enabled }),
-      });
-      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-      if (!res.ok) {
-        setError(formatApiError(body, "Could not update restock settings."));
-        return;
-      }
-      const saved = body.restockSaveToDatabaseEnabled ?? body.RestockSaveToDatabaseEnabled;
-      setRestockSaveEnabled(Boolean(saved));
-      setSuccess(
-        saved
-          ? "Restock save enabled — you can save directly to the catalog as well as export."
-          : "Export-only mode — restock updates go to Idealpos first, then sync back."
-      );
-    } finally {
-      setSavingSettings(false);
-    }
-  }
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const rowId = qtyFocusRef.current;
@@ -483,30 +456,12 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   return (
     <>
-      <div className="card full">
+      <div className="card full restock-panel">
         <h3 style={{ marginTop: 0 }}>Restock sheet</h3>
         <p className="muted">
           Build your delivery sheet here, then export CSV for Idealpos. Stock in the catalog updates after POS sync
-          unless you turn on save-to-catalog below.
+          unless you enable save-to-catalog in your profile.
         </p>
-
-        <div className="restock-settings-bar">
-          <label className="restock-setting-toggle">
-            <input
-              type="checkbox"
-              checked={restockSaveEnabled}
-              disabled={!storeId || settingsLoading || savingSettings}
-              onChange={(e) => void updateRestockSaveSetting(e.target.checked)}
-            />
-            <span>
-              <strong>Also save restock to catalog</strong>
-              <span className="muted restock-setting-hint">
-                {" "}
-                — off by default. When off, export only; stock flows Idealpos → sync. When on, you can save here too.
-              </span>
-            </span>
-          </label>
-        </div>
 
         <div className="restock-toolbar">
           <div className="restock-toolbar-global">
