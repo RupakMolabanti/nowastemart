@@ -178,6 +178,7 @@ public static class DependencyInjection
         services.AddScoped<IWooCommerceIntegrationService, WooCommerceIntegrationService>();
         services.AddScoped<IPosterBackgroundService, PosterBackgroundService>();
         services.AddScoped<IPosterProductCutoutService, PosterProductCutoutService>();
+        services.AddScoped<IPosterGenerationService, PosterGenerationService>();
 
         services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
         services.AddScoped<IValidator<RequestRegistrationInviteRequest>, RequestRegistrationInviteRequestValidator>();

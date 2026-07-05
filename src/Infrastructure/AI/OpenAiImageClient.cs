@@ -49,6 +49,41 @@ public sealed class OpenAiImageClient
         return await PostJsonForImageAsync("/images/generations", payload, cancellationToken);
     }
 
+    public Task<byte[]?> GeneratePosterPngAsync(string prompt, CancellationToken cancellationToken = default)
+        => GenerateBackgroundPngAsync(prompt, cancellationToken);
+
+    public async Task<byte[]?> GeneratePosterFromProductAsync(
+        byte[] imageBytes,
+        string? contentType,
+        string prompt,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_ai.OpenAiApiKey))
+            return null;
+
+        var model = _poster.ImageModel;
+        var quality = OpenAiImageModelHelper.NormalizeEditQuality(model, _poster.ImageQuality);
+        var size = OpenAiImageModelHelper.NormalizeGenerationSize(model, _poster.ImageSize);
+
+        using var content = new MultipartFormDataContent();
+        content.Add(new StringContent(model), "model");
+        content.Add(new StringContent(prompt), "prompt");
+        content.Add(new StringContent(size), "size");
+        content.Add(new StringContent(quality), "quality");
+
+        if (OpenAiImageModelHelper.IsGptImageModel(model))
+        {
+            content.Add(new StringContent("high"), "input_fidelity");
+        }
+
+        var imageContent = new ByteArrayContent(imageBytes);
+        imageContent.Headers.ContentType = MediaTypeHeaderValue.Parse(
+            string.IsNullOrWhiteSpace(contentType) ? "image/png" : contentType);
+        content.Add(imageContent, "image", "product.png");
+
+        return await PostMultipartForImageAsync("/images/edits", content, cancellationToken);
+    }
+
     public async Task<byte[]?> ExtractProductCutoutPngAsync(
         byte[] imageBytes,
         string contentType,

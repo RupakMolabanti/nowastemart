@@ -12,13 +12,16 @@ public sealed class PostersController : ControllerBase
 {
     private readonly IPosterBackgroundService _backgrounds;
     private readonly IPosterProductCutoutService _cutouts;
+    private readonly IPosterGenerationService _posters;
 
     public PostersController(
         IPosterBackgroundService backgrounds,
-        IPosterProductCutoutService cutouts)
+        IPosterProductCutoutService cutouts,
+        IPosterGenerationService posters)
     {
         _backgrounds = backgrounds;
         _cutouts = cutouts;
+        _posters = posters;
     }
 
     [HttpPost("background")]
@@ -27,6 +30,50 @@ public sealed class PostersController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _backgrounds.GetBackgroundAsync(request, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost("generate")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
+    public async Task<ActionResult<PosterGenerationResponse>> GeneratePoster(
+        [FromForm] string productName,
+        [FromForm] decimal originalPrice,
+        [FromForm] decimal? salePrice,
+        [FromForm] string offerType,
+        [FromForm] string storeName,
+        [FromForm] string? storeAddress,
+        [FromForm] string? validUntil,
+        [FromForm] string? issueDescription,
+        [FromForm] bool showDiscountPercent,
+        [FromForm] int? discountPercent,
+        [FromForm] bool regenerate,
+        IFormFile? image,
+        CancellationToken cancellationToken)
+    {
+        Stream? imageStream = null;
+        string? contentType = null;
+        if (image is { Length: > 0 })
+        {
+            imageStream = image.OpenReadStream();
+            contentType = string.IsNullOrWhiteSpace(image.ContentType) ? "image/png" : image.ContentType;
+        }
+
+        var request = new PosterGenerationRequest
+        {
+            ProductName = productName,
+            OriginalPrice = originalPrice,
+            SalePrice = salePrice,
+            OfferType = offerType,
+            StoreName = storeName,
+            StoreAddress = storeAddress,
+            ValidUntil = validUntil,
+            IssueDescription = issueDescription,
+            ShowDiscountPercent = showDiscountPercent,
+            DiscountPercent = discountPercent,
+            Regenerate = regenerate,
+        };
+
+        var result = await _posters.GenerateAsync(request, imageStream, contentType, cancellationToken);
         return Ok(result);
     }
 

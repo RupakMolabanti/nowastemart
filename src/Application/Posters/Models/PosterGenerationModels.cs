@@ -1,0 +1,23 @@
+namespace Supermarket.Application.Posters.Models;
+
+public sealed class PosterGenerationRequest
+{
+    public string ProductName { get; set; } = "";
+    public decimal OriginalPrice { get; set; }
+    public decimal? SalePrice { get; set; }
+    public string OfferType { get; set; } = "special_offer";
+    public string StoreName { get; set; } = "";
+    public string? StoreAddress { get; set; }
+    public string? ValidUntil { get; set; }
+    public string? IssueDescription { get; set; }
+    public bool ShowDiscountPercent { get; set; }
+    public int? DiscountPercent { get; set; }
+    public bool Regenerate { get; set; }
+}
+
+public sealed class PosterGenerationResponse
+{
+    public string? ImageBase64 { get; set; }
+    public bool AiEnabled { get; set; }
+    public string? Message { get; set; }
+}

@@ -39,3 +39,29 @@ public sealed class PosterProductCutoutPromptBuilderTests
         Assert.Contains("transparent", prompt, StringComparison.OrdinalIgnoreCase);
     }
 }
+
+public sealed class PosterGenerationPromptBuilderTests
+{
+    [Fact]
+    public void Build_includes_exact_prices_and_product_name()
+    {
+        var prompt = PosterGenerationPromptBuilder.Build(new Supermarket.Application.Posters.Models.PosterGenerationRequest
+        {
+            ProductName = "Parle-G Biscuits",
+            OriginalPrice = 4.50m,
+            SalePrice = 3.99m,
+            OfferType = "special_offer",
+            StoreName = "Ashok Bombay",
+            StoreAddress = "123 Main St",
+            ValidUntil = "26/06/2026",
+            ShowDiscountPercent = true,
+            DiscountPercent = 11,
+        });
+
+        Assert.Contains("Parle-G Biscuits", prompt);
+        Assert.Contains("Ashok Bombay", prompt);
+        Assert.Contains("Special Offer", prompt);
+        Assert.Contains("-11%", prompt);
+        Assert.Contains("You choose the layout", prompt);
+    }
+}
