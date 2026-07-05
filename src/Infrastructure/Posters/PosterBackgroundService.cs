@@ -79,7 +79,7 @@ public sealed class PosterBackgroundService : IPosterBackgroundService
         }
 
         var prompt = PosterBackgroundPromptBuilder.Build(offerType, primary, secondary, request.StoreName);
-        var png = await _imageClient.GeneratePngAsync(prompt, cancellationToken);
+        var png = await _imageClient.GenerateBackgroundPngAsync(prompt, cancellationToken);
         if (png is null || png.Length == 0)
         {
             return new PosterBackgroundResponse

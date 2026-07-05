@@ -177,6 +177,7 @@ public static class DependencyInjection
         services.AddScoped<IOwnerProfileService, OwnerProfileService>();
         services.AddScoped<IWooCommerceIntegrationService, WooCommerceIntegrationService>();
         services.AddScoped<IPosterBackgroundService, PosterBackgroundService>();
+        services.AddScoped<IPosterProductCutoutService, PosterProductCutoutService>();
 
         services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
         services.AddScoped<IValidator<RequestRegistrationInviteRequest>, RequestRegistrationInviteRequestValidator>();
@@ -212,9 +213,12 @@ public static class DependencyInjection
         return new PosterAiOptions
         {
             Enabled = !bool.TryParse(section["Enabled"], out var enabled) || enabled,
-            ImageModel = section["ImageModel"] ?? "dall-e-3",
-            ImageSize = section["ImageSize"] ?? "1024x1792",
-            ImageQuality = section["ImageQuality"] ?? "standard",
+            ImageModel = section["ImageModel"] ?? "gpt-image-2",
+            ImageSize = section["ImageSize"] ?? "1024x1536",
+            ImageQuality = section["ImageQuality"] ?? "high",
+            CutoutEnabled = !bool.TryParse(section["CutoutEnabled"], out var cutoutEnabled) || cutoutEnabled,
+            CutoutModel = section["CutoutModel"] ?? "gpt-image-1.5",
+            CutoutQuality = section["CutoutQuality"] ?? "high",
             CacheHours = int.TryParse(section["CacheHours"], out var hours) ? hours : 168,
             PromptVersion = section["PromptVersion"] ?? "v1"
         };

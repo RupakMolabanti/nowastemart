@@ -1,4 +1,5 @@
 import { loadImageFromBlob } from "./loadImage";
+import { fetchOpenAiProductCutout } from "./fetchOpenAiProductCutout";
 import type { BgRemovalMode } from "./types";
 
 export type CutoutStats = {
@@ -243,7 +244,11 @@ function isMostlyOpaqueCatalogImage(img: HTMLImageElement): boolean {
   return opaque / total > 0.78;
 }
 
-export async function prepareProductImageBlob(source: Blob, mode: BgRemovalMode): Promise<Blob> {
+export async function prepareProductImageBlob(
+  source: Blob,
+  mode: BgRemovalMode,
+  productName?: string
+): Promise<Blob> {
   const originalImage = await loadImageFromBlob(source);
   const catalogPackShot = isMostlyOpaqueCatalogImage(originalImage);
 
@@ -251,9 +256,7 @@ export async function prepareProductImageBlob(source: Blob, mode: BgRemovalMode)
     return source;
   }
 
-  try {
-    const { removeProductBackgroundFromBlob } = await import("./removeBackground");
-    const cutout = await removeProductBackgroundFromBlob(source);
+  async function finalizeCutout(cutout: Blob): Promise<Blob> {
     const refined = await refineCutout(cutout);
 
     if (mode === "full") {
@@ -267,6 +270,24 @@ export async function prepareProductImageBlob(source: Blob, mode: BgRemovalMode)
         return refined.blob;
       }
     }
+
+    return source;
+  }
+
+  try {
+    const openAiCutout = await fetchOpenAiProductCutout(source, productName);
+    if (openAiCutout) {
+      const result = await finalizeCutout(openAiCutout);
+      if (result !== source || mode === "full") return result;
+    }
+  } catch {
+    // Fall through to browser removal.
+  }
+
+  try {
+    const { removeProductBackgroundFromBlob } = await import("./removeBackground");
+    const cutout = await removeProductBackgroundFromBlob(source);
+    return finalizeCutout(cutout);
   } catch {
     // Fall through to original pack shot.
   }
@@ -274,10 +295,14 @@ export async function prepareProductImageBlob(source: Blob, mode: BgRemovalMode)
   return source;
 }
 
-export async function prepareProductImageFromUrl(imageUrl: string, mode: BgRemovalMode): Promise<Blob> {
+export async function prepareProductImageFromUrl(
+  imageUrl: string,
+  mode: BgRemovalMode,
+  productName?: string
+): Promise<Blob> {
   const proxyUrl = `${window.location.origin}/api/image-proxy?url=${encodeURIComponent(imageUrl)}`;
   const response = await fetch(proxyUrl);
   if (!response.ok) throw new Error("Could not fetch product image.");
   const source = await response.blob();
-  return prepareProductImageBlob(source, mode);
+  return prepareProductImageBlob(source, mode, productName);
 }

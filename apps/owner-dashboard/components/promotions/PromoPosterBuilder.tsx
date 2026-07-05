@@ -46,8 +46,8 @@ const BG_MODE_LABELS: Record<BgRemovalMode, string> = {
 };
 
 const BG_MODE_STATUS: Record<BgRemovalMode, string> = {
-  full: "Removing background completely and building poster…",
-  smart: "Running smart background cleanup and building poster…",
+  full: "Removing background with OpenAI, then building poster…",
+  smart: "Running OpenAI cutout with smart fallback, then building poster…",
   none: "Building poster with original product photo…",
 };
 
@@ -225,8 +225,8 @@ export function PromoPosterBuilder({
 
       if (hasImage) {
         processedImageBlob = uploadedImageBlob
-          ? await prepareProductImageBlob(uploadedImageBlob, mode)
-          : await prepareProductImageFromUrl(imageSourceUrl!, mode);
+          ? await prepareProductImageBlob(uploadedImageBlob, mode, productName.trim())
+          : await prepareProductImageFromUrl(imageSourceUrl!, mode, productName.trim());
       }
 
       let backgroundImageUrl: string | null = null;
@@ -621,12 +621,13 @@ export function PromoPosterBuilder({
         </label>
 
         <p className="muted promo-hint" style={{ marginTop: -8 }}>
-          Product photo, prices, and store details stay exact. AI only paints the backdrop. Requires OpenAI API key on the server.
+          Product photo, prices, and store details stay exact. OpenAI paints the optional backdrop (gpt-image-2).
+          Product cutouts use OpenAI first (gpt-image-1.5), with browser fallback if needed.
         </p>
 
         <p className="muted promo-hint" style={{ marginTop: 16 }}>
-          Product photos start with <strong>full background removal</strong>. If the cutout looks wrong after
-          generating, use the image options in the preview panel to try smart cleanup or the original photo.
+          Product photos use OpenAI background removal first. If the cutout looks wrong after generating, try smart
+          cleanup or the original photo below.
         </p>
 
         <button type="button" className="btn promo-generate-btn" onClick={() => generatePoster()} disabled={generating}>
@@ -676,8 +677,8 @@ export function PromoPosterBuilder({
               <div className="promo-retry-section">
                 <h4>Not happy with the product image?</h4>
                 <p className="muted">
-                  We start with full background removal. If the cutout looks faulty, try smart cleanup — it
-                  uses the full catalog pack shot when AI removal is not clean enough. If that still looks
+                  We start with OpenAI product cutout. If the cutout looks faulty, try smart cleanup — it
+                  falls back to browser removal or the full catalog pack shot when needed. If that still looks
                   wrong, use the original photo.
                 </p>
                 <div className="promo-retry-actions">
