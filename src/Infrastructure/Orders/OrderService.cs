@@ -272,6 +272,21 @@ public sealed class OrderService : IOrderService
         return orders.Select(o => ToCustomerDto(o, o.Store.Name)).ToList();
     }
 
+    public async Task<CustomerOrderDto> GetMyOrderAsync(
+        Guid orderId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var order = await _db.Orders.AsNoTracking()
+            .Include(o => o.Items).ThenInclude(i => i.Product)
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == _currentUser.UserId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        return ToCustomerDto(order, order.Store.Name);
+    }
+
     public async Task<IReadOnlyList<OwnerOrderDto>> ListForStoreAsync(
         Guid storeId,
         FulfillmentType? fulfillmentType = null,

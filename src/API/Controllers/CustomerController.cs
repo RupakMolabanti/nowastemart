@@ -1,9 +1,13 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
+using Supermarket.Application.Payments.Interfaces;
+using Supermarket.Application.Payments.Models;
+using Supermarket.Domain.Enums;
 
 namespace Supermarket.Api.Controllers;
 
@@ -19,15 +23,21 @@ public sealed class CustomerController : ControllerBase
     private readonly ICustomerCatalogService _service;
     private readonly ICustomerCommerceService _commerce;
     private readonly IOrderService _orders;
+    private readonly IPaymentService _payments;
+    private readonly ICurrentUser _currentUser;
 
     public CustomerController(
         ICustomerCatalogService service,
         ICustomerCommerceService commerce,
-        IOrderService orders)
+        IOrderService orders,
+        IPaymentService payments,
+        ICurrentUser currentUser)
     {
         _service = service;
         _commerce = commerce;
         _orders = orders;
+        _payments = payments;
+        _currentUser = currentUser;
     }
 
     [HttpGet("home")]
@@ -131,4 +141,29 @@ public sealed class CustomerController : ControllerBase
     [HttpGet("orders")]
     public async Task<ActionResult<IReadOnlyList<CustomerOrderDto>>> MyOrders(CancellationToken cancellationToken)
         => Ok(await _orders.GetMyOrdersAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("orders/{orderId:guid}")]
+    public async Task<ActionResult<CustomerOrderDto>> GetOrder(Guid orderId, CancellationToken cancellationToken)
+        => Ok(await _orders.GetMyOrderAsync(orderId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("orders/{orderId:guid}/checkout")]
+    public async Task<ActionResult<OrderCheckoutDto>> CreateOrderCheckout(
+        Guid orderId,
+        [FromBody] CreateOrderCheckoutRequest? request,
+        CancellationToken cancellationToken)
+    {
+        if (_currentUser.Role != UserRole.Customer)
+            return Forbid();
+
+        var checkout = await _payments.CreateOrderCheckoutAsync(
+            orderId,
+            _currentUser.UserId,
+            request?.SuccessUrl,
+            request?.CancelUrl,
+            cancellationToken);
+
+        return Ok(checkout);
+    }
 }

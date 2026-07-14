@@ -1,6 +1,6 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
-using Supermarket.Infrastructure.Payments;
+using Supermarket.Application.Payments.Interfaces;
 
 namespace Supermarket.Api.Controllers;
 
@@ -8,16 +8,34 @@ namespace Supermarket.Api.Controllers;
 [Route("api/[controller]")]
 public sealed class PaymentsController : ControllerBase
 {
-    private readonly StripeOptions _stripe;
+    private readonly IPaymentService _payments;
 
-    public PaymentsController(IOptions<StripeOptions> stripe) => _stripe = stripe.Value;
+    public PaymentsController(IPaymentService payments) => _payments = payments;
 
     [HttpGet("config")]
+    [AllowAnonymous]
     public IActionResult GetConfig()
     {
-        if (!_stripe.Enabled || string.IsNullOrWhiteSpace(_stripe.PublishableKey))
-            return Ok(new { enabled = false, publishableKey = (string?)null });
+        var config = _payments.GetConfig();
+        return Ok(new { enabled = config.Enabled, publishableKey = config.PublishableKey });
+    }
 
-        return Ok(new { enabled = true, publishableKey = _stripe.PublishableKey });
+    [HttpPost("webhook")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Webhook(CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(HttpContext.Request.Body);
+        var json = await reader.ReadToEndAsync(cancellationToken);
+        var signature = Request.Headers["Stripe-Signature"].FirstOrDefault();
+
+        try
+        {
+            await _payments.HandleWebhookAsync(json, signature, cancellationToken);
+            return Ok();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 }

@@ -16,6 +16,10 @@ public interface IOrderService
     Task<IReadOnlyList<CustomerOrderDto>> GetMyOrdersAsync(
         CancellationToken cancellationToken = default);
 
+    Task<CustomerOrderDto> GetMyOrderAsync(
+        Guid orderId,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<OwnerOrderDto>> ListForStoreAsync(
         Guid storeId,
         FulfillmentType? fulfillmentType = null,

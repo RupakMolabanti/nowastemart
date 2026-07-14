@@ -8,7 +8,7 @@ public static class PosterGenerationPromptBuilder
     public static string Build(PosterGenerationRequest request)
     {
         var offerType = NormalizeOfferType(request.OfferType);
-        var headline = OfferHeadline(offerType);
+        var headline = ResolveHeadline(offerType, request.CustomMessage);
         var productName = request.ProductName.Trim();
         var storeName = request.StoreName.Trim();
         var storeAddress = string.IsNullOrWhiteSpace(request.StoreAddress) ? null : request.StoreAddress.Trim();
@@ -17,9 +17,7 @@ public static class PosterGenerationPromptBuilder
 
         var original = FormatAud(request.OriginalPrice);
         var sale = request.SalePrice is > 0 and var sp ? FormatAud(sp) : null;
-        var priceBlock = sale is not null
-            ? $"Was {original}, now {sale}."
-            : $"Price {original}.";
+        var priceBlock = BuildPriceBlock(offerType, original, sale);
 
         var discountLine = request.ShowDiscountPercent && request.DiscountPercent is > 0
             ? $"Show a discount badge reading exactly \"-{request.DiscountPercent}%\"."
@@ -62,14 +60,26 @@ public static class PosterGenerationPromptBuilder
             "Integrate the real product into your poster design; do not redraw or replace it.";
     }
 
-    private static string NormalizeOfferType(string offerType)
+    internal static string NormalizeOfferType(string offerType)
     {
         var normalized = (offerType ?? "special_offer").Trim().ToLowerInvariant();
         return normalized switch
         {
-            "weekly_offer" or "back_in_stock" or "damaged_product" or "special_offer" => normalized,
+            "weekly_offer" or "back_in_stock" or "damaged_product" or "special_offer"
+                or "bogo_free" or "bogo_half" or "custom_message" => normalized,
             _ => "special_offer"
         };
+    }
+
+    internal static string ResolveHeadline(string offerType, string? customMessage)
+    {
+        var custom = string.IsNullOrWhiteSpace(customMessage) ? null : customMessage.Trim();
+        if (offerType == "custom_message")
+            return custom ?? "Special Offer";
+        if (custom is not null)
+            return custom;
+
+        return OfferHeadline(offerType);
     }
 
     private static string OfferHeadline(string offerType) => offerType switch
@@ -77,7 +87,23 @@ public static class PosterGenerationPromptBuilder
         "weekly_offer" => "Weekly Offer",
         "back_in_stock" => "Back in Stock",
         "damaged_product" => "Imperfect Sale",
+        "bogo_free" => "Buy 1 Get 1 Free",
+        "bogo_half" => "Buy 1 Get 1 Half Price",
+        "custom_message" => "Special Offer",
         _ => "Special Offer"
+    };
+
+    private static string BuildPriceBlock(string offerType, string original, string? sale) => offerType switch
+    {
+        "bogo_free" => sale is not null
+            ? $"Unit price {original} (or sale {sale}). Emphasize that the second item is free."
+            : $"Unit price {original}. Emphasize that the second item is free.",
+        "bogo_half" => sale is not null
+            ? $"Unit price {original} (or sale {sale}). Emphasize that the second item is half price."
+            : $"Unit price {original}. Emphasize that the second item is half price.",
+        _ => sale is not null
+            ? $"Was {original}, now {sale}."
+            : $"Price {original}."
     };
 
     private static string OfferMood(string offerType) => offerType switch
@@ -88,6 +114,12 @@ public static class PosterGenerationPromptBuilder
             " Mood: fresh restock, welcoming natural grocery feel. ",
         "damaged_product" =>
             " Mood: honest value, warm trustworthy tones — do not make the product look damaged or messy. ",
+        "bogo_free" =>
+            " Mood: exciting BOGO value deal, bold twin-item energy, clear Buy 1 Get 1 Free callout. ",
+        "bogo_half" =>
+            " Mood: smart double-deal promo, half-price second item emphasis, high-value retail feel. ",
+        "custom_message" =>
+            " Mood: flexible retail promo matching the custom headline tone. ",
         _ =>
             " Mood: bold special-offer promo, dramatic spotlight retail energy. "
     };

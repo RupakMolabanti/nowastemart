@@ -10,6 +10,11 @@ import {
   type RestockSheetDraftRow,
   type RestockTaxType,
 } from "../../lib/inventory/restockExport";
+import {
+  clearRestockDraft,
+  loadRestockDraft,
+  saveRestockDraft,
+} from "../../lib/inventory/restockDraftStorage";
 import { dedupeProductsByName, displayRestockCode } from "../../lib/inventory/productSearchDisplay";
 
 type ScanResponse = {
@@ -79,6 +84,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const qtyFocusRef = useRef<string | null>(null);
   const qtyInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const skipDraftDirtyRef = useRef(false);
 
   const [ean, setEan] = useState("");
   const [loading, setLoading] = useState(false);
@@ -93,6 +99,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [nameSearchLoading, setNameSearchLoading] = useState(false);
   const [similarPrompt, setSimilarPrompt] = useState<SimilarPrompt | null>(null);
   const [sheetLines, setSheetLines] = useState<RestockSheetDraftRow[]>([]);
+  const [draftSaved, setDraftSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [restockSaveEnabled, setRestockSaveEnabled] = useState(false);
 
@@ -114,6 +121,33 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   }, [storeId, focusScanInput]);
 
   useEffect(() => {
+    let cancelled = false;
+    const draft = loadRestockDraft(storeId);
+    skipDraftDirtyRef.current = true;
+    setSheetLines(draft?.sheetLines ?? []);
+    setGlobalSupplierName(draft?.globalSupplierName ?? "");
+    setGlobalInvoiceNumber(draft?.globalInvoiceNumber ?? "");
+    setDraftSaved(Boolean(draft?.sheetLines.length));
+    if (draft?.sheetLines.length) {
+      setHint(`Restored ${draft.sheetLines.length} saved line(s). Export or save to catalog when ready.`);
+    } else {
+      setHint("");
+    }
+    const readyTimer = window.setTimeout(() => {
+      if (!cancelled) skipDraftDirtyRef.current = false;
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(readyTimer);
+    };
+  }, [storeId]);
+
+  useEffect(() => {
+    if (skipDraftDirtyRef.current) return;
+    setDraftSaved(false);
+  }, [sheetLines, globalSupplierName, globalInvoiceNumber]);
+
+  useEffect(() => {
     void apiFetch("/api/profile")
       .then(async (res) => {
         if (!res.ok) return;
@@ -133,6 +167,35 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       qtyInputRefs.current[rowId]?.select();
     }, 0);
   }, [sheetLines]);
+
+  function clearSheet() {
+    setSheetLines([]);
+    clearRestockDraft(storeId);
+    setDraftSaved(false);
+    setHint("");
+  }
+
+  function saveDraft() {
+    if (!storeId) return;
+    if (sheetLines.length === 0) {
+      setError("Add at least one product before saving a draft.");
+      return;
+    }
+    const saved = saveRestockDraft(storeId, {
+      sheetLines,
+      globalSupplierName,
+      globalInvoiceNumber,
+    });
+    if (!saved) {
+      setError("Could not save draft on this device. Try again, or export now.");
+      return;
+    }
+    setDraftSaved(true);
+    setError("");
+    setSuccess(
+      `Draft saved (${sheetLines.length} line${sheetLines.length === 1 ? "" : "s"}). It stays here until you export or save to catalog.`
+    );
+  }
 
   function createDraftRow(
     mode: RestockSheetDraftRow["mode"],
@@ -373,7 +436,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }
 
     downloadPosRestockCsv(parsed.lines, includeExpiry, storeId);
-    setSheetLines([]);
+    clearSheet();
     setError("");
     setSuccess(
       `Exported ${parsed.lines.length} line(s) for Idealpos. Upload the CSV to your POS, then sync WooCommerce from Integrations.`
@@ -432,6 +495,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           ? new Date(pausedUntilRaw)
           : null;
       setSheetLines([]);
+      clearRestockDraft(storeId);
+      setDraftSaved(false);
+      setHint("");
       const pauseNote =
         pausedUntil && !Number.isNaN(pausedUntil.getTime())
           ? ` WooCommerce sync paused until ${pausedUntil.toLocaleString()} while you update POS.`
@@ -693,6 +759,12 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           <div className="restock-sheet-footer">
             <span className="muted">
               {sheetLines.length} line{sheetLines.length === 1 ? "" : "s"}
+              {draftSaved ? (
+                <>
+                  {" "}
+                  · <strong>Draft saved</strong> (kept until export or save to catalog)
+                </>
+              ) : null}
               {hasDraftTotal ? (
                 <>
                   {" "}
@@ -712,6 +784,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                 </>
               ) : null}
             </span>
+            <button className="btn-secondary" type="button" onClick={saveDraft}>
+              {draftSaved ? "Update saved draft" : "Save draft"}
+            </button>
             <button className="btn" type="button" onClick={() => exportRestockSheet(true)}>
               Export with expiry dates
             </button>
@@ -723,7 +798,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                 {confirming ? "Saving…" : "Save to catalog"}
               </button>
             ) : null}
-            <button className="btn-secondary" type="button" onClick={() => setSheetLines([])}>
+            <button className="btn-secondary" type="button" onClick={clearSheet}>
               Clear sheet
             </button>
           </div>

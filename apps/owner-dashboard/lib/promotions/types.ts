@@ -1,4 +1,11 @@
-export type OfferType = "special_offer" | "weekly_offer" | "back_in_stock" | "damaged_product";
+export type OfferType =
+  | "special_offer"
+  | "weekly_offer"
+  | "back_in_stock"
+  | "bogo_free"
+  | "bogo_half"
+  | "custom_message"
+  | "damaged_product";
 
 export type ProductRow = {
   productId?: string;

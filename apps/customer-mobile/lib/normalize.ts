@@ -226,3 +226,5 @@ export const PAYMENT_LABELS: Record<number, string> = {
   2: "Pay online",
 };
 
+export { PAYMENT_STATUS_LABELS } from "./stripeCheckout";
+

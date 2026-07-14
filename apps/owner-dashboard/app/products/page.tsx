@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { apiFetch, getAccessToken } from "../../lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch, formatApiError, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
@@ -49,6 +49,10 @@ const PLACEHOLDER =
     '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect fill="#1f2937" width="320" height="240"/><text x="50%" y="50%" fill="#94a3b8" font-family="Arial" font-size="14" text-anchor="middle" dominant-baseline="middle">No image</text></svg>'
   );
 
+function productIdOf(p: ProductRow) {
+  return p.productId ?? p.ProductId ?? "";
+}
+
 export default function ProductsPage() {
   const [token, setToken] = useState<string | null>(null);
   const [stores, setStores] = useState<StoreRow[]>([]);
@@ -61,6 +65,10 @@ export default function ProductsPage() {
   const [pageSize] = useState(24);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingUploadProductId = useRef<string | null>(null);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -117,6 +125,54 @@ export default function ProductsPage() {
     setQuery(search.trim());
   }
 
+  function startImageUpload(productId: string) {
+    if (!storeId || uploadingId) return;
+    pendingUploadProductId.current = productId;
+    fileInputRef.current?.click();
+  }
+
+  async function onImageFileSelected(file: File | null) {
+    const productId = pendingUploadProductId.current;
+    pendingUploadProductId.current = null;
+    if (!file || !productId || !storeId) return;
+
+    setUploadingId(productId);
+    setError(null);
+    setStatus("Uploading photo…");
+
+    try {
+      const form = new FormData();
+      form.append("file", file, file.name);
+
+      const res = await apiFetch(`/api/products/${productId}/image?storeId=${encodeURIComponent(storeId)}`, {
+        method: "POST",
+        body: form,
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setError(formatApiError(body, "Could not upload photo."));
+        setStatus(null);
+        return;
+      }
+
+      const imageUrl = String(body.imageUrl ?? body.ImageUrl ?? "");
+      setProducts((prev) =>
+        prev.map((p) =>
+          productIdOf(p) === productId
+            ? { ...p, imageUrl, ImageUrl: imageUrl }
+            : p
+        )
+      );
+      setStatus("Photo saved to this product.");
+    } catch {
+      setError("Could not upload photo. Check your connection and try again.");
+      setStatus(null);
+    } finally {
+      setUploadingId(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   if (!token) {
@@ -133,8 +189,16 @@ export default function ProductsPage() {
     <section>
       <h1 className="page-title">All Products</h1>
       <p className="page-sub">
-        Browse your WooCommerce catalog after sync — images, stock, expiry, and discounts.
+        Browse your catalog — upload product photos, check stock, expiry, and discounts.
       </p>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+        hidden
+        onChange={(e) => void onImageFileSelected(e.target.files?.[0] ?? null)}
+      />
 
       <div className="card" style={{ marginBottom: 16, display: "grid", gap: 12, maxWidth: 900 }}>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
@@ -162,10 +226,13 @@ export default function ProductsPage() {
         <p className="muted" style={{ margin: 0 }}>
           {loading ? "Loading…" : `${totalCount.toLocaleString()} product(s)`}
           {query ? ` matching “${query}”` : ""}
+          {" · "}
+          Click <strong>Upload photo</strong> on a product to add or replace its image.
         </p>
       </div>
 
       {error ? <div className="error card">{error}</div> : null}
+      {status ? <div className="success card" style={{ marginBottom: 12 }}>{status}</div> : null}
 
       {!loading && products.length === 0 && !error ? (
         <div className="card">
@@ -177,7 +244,7 @@ export default function ProductsPage() {
       ) : (
         <div className="product-grid">
           {products.map((p) => {
-            const id = p.productId ?? p.ProductId ?? "";
+            const id = productIdOf(p);
             const code = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "—";
             const name = p.name ?? p.Name ?? code;
             const category = p.category ?? p.Category ?? "";
@@ -187,6 +254,7 @@ export default function ProductsPage() {
             const expiry = p.nearestExpiry ?? p.NearestExpiry;
             const needsExpiry = p.needsOwnerExpiry ?? p.NeedsOwnerExpiry ?? false;
             const imageUrl = p.imageUrl ?? p.ImageUrl;
+            const uploading = uploadingId === id;
 
             return (
               <article key={id} className="product-card">
@@ -202,6 +270,14 @@ export default function ProductsPage() {
                   />
                   {discount > 0 ? <span className="product-badge">-{discount}%</span> : null}
                   {needsExpiry ? <span className="product-badge warn">Set expiry</span> : null}
+                  <button
+                    type="button"
+                    className="product-upload-btn"
+                    disabled={uploading || !storeId}
+                    onClick={() => startImageUpload(id)}
+                  >
+                    {uploading ? "Uploading…" : imageUrl ? "Change photo" : "Upload photo"}
+                  </button>
                 </div>
                 <div className="product-body">
                   <div className="product-sku">EAN {code}</div>

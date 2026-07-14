@@ -692,7 +692,8 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
             if (barcode.Length >= 8)
                 product.Barcode = barcode;
             ProductCodeResolver.EnsureSku(product, sku);
-            if (!string.IsNullOrWhiteSpace(imageUrl))
+            // Keep owner-uploaded Azure product images; don't overwrite with WooCommerce URLs.
+            if (!string.IsNullOrWhiteSpace(imageUrl) && !IsOwnerUploadedProductImage(product.ImageUrl))
                 product.ImageUrl = imageUrl;
             product.IsActive = true;
         }
@@ -887,6 +888,10 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
 
     private static string FormatPauseMessage(DateTime pausedUntilUtc) =>
         $"WooCommerce sync is paused until {pausedUntilUtc:u} UTC while you update POS after restocking.";
+
+    private static bool IsOwnerUploadedProductImage(string? imageUrl) =>
+        !string.IsNullOrWhiteSpace(imageUrl) &&
+        imageUrl.Contains("/product-images/", StringComparison.OrdinalIgnoreCase);
 
     private static WooCommerceConnectionDto Map(WooCommerceStoreConnection connection) =>
         new(

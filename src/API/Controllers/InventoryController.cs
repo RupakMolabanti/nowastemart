@@ -5,6 +5,7 @@ using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
+using Supermarket.Infrastructure.Inventory;
 
 namespace Supermarket.Api.Controllers;
 
@@ -108,11 +109,17 @@ public sealed class InventoryController : ControllerBase
             : $"expiry-alerts-owner-{_currentUser.UserId}";
 
         RecurringJob.AddOrUpdate<IInventoryService>(
-            jobId,
+            jobId + "-morning",
             s => s.ProcessOwnerInventoryAlertsAsync(storeIds, default),
-            Cron.Hourly);
+            "0 6 * * *",
+            new RecurringJobOptions { TimeZone = AustraliaEasternTime.Zone });
+        RecurringJob.AddOrUpdate<IInventoryService>(
+            jobId + "-evening",
+            s => s.ProcessOwnerInventoryAlertsAsync(storeIds, default),
+            "0 21 * * *",
+            new RecurringJobOptions { TimeZone = AustraliaEasternTime.Zone });
 
-        return Ok(new { message = "Expiry and low-stock alerts scheduled." });
+        return Ok(new { message = "Analytics digests scheduled for 6:00 AM and 9:00 PM Australian Eastern time." });
     }
 
     [HttpPost("run-owner-inventory-alerts")]

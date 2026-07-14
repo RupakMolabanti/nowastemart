@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
-import { CLEARANCE_OFFER_TYPE, PROMO_OFFER_TYPES } from "../../lib/promotions/offerTypes";
+import { CLEARANCE_OFFER_TYPE, getOfferMeta, PROMO_OFFER_TYPES } from "../../lib/promotions/offerTypes";
 import {
   formatStoreAddress,
   formatValidUntil,
@@ -60,6 +60,7 @@ export function PromoPosterBuilder({
   );
   const [showDiscountPercent, setShowDiscountPercent] = useState(true);
   const [issueDescription, setIssueDescription] = useState("");
+  const [customMessage, setCustomMessage] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [uploadedImageBlob, setUploadedImageBlob] = useState<Blob | null>(null);
 
@@ -161,6 +162,11 @@ export function PromoPosterBuilder({
       return;
     }
 
+    if (!isClearance && offerType === "custom_message" && !customMessage.trim()) {
+      setStatus("Enter your custom promotional message.");
+      return;
+    }
+
     const previewSale = parseOptionalPrice(salePrice);
     const discount =
       previewSale !== null && previewSale < original
@@ -183,6 +189,7 @@ export function PromoPosterBuilder({
           storeAddress: formatStoreAddress(currentStore),
           validUntil: validUntil.trim() || null,
           issueDescription: isClearance ? issueDescription.trim() || null : null,
+          customMessage: !isClearance ? customMessage.trim() || null : null,
           showDiscountPercent,
           discountPercent: discount,
           regenerate,
@@ -222,12 +229,17 @@ export function PromoPosterBuilder({
   async function onWhatsApp() {
     if (!posterBlob || !currentStore) return;
     const original = Number(originalPrice);
+    const offerMeta = getOfferMeta(offerType);
+    const offerHeadline =
+      customMessage.trim() ||
+      (offerType === "custom_message" ? null : offerMeta.badgeText);
     const caption = buildWhatsAppCaption(
       productName,
       original,
       parseOptionalPrice(salePrice),
       currentStore.name ?? currentStore.Name ?? "Our store",
-      isClearance ? issueDescription : null
+      isClearance ? issueDescription : null,
+      isClearance ? null : offerHeadline
     );
     const result = await sharePosterOnWhatsApp(posterBlob, caption);
     if (result === "download_fallback") {
@@ -433,19 +445,40 @@ export function PromoPosterBuilder({
             <span className="muted">{CLEARANCE_OFFER_TYPE.subtitle}</span>
           </div>
         ) : (
-          <div className="promo-offer-grid">
-            {offerTypes.map((o) => (
-              <button
-                key={o.id}
-                type="button"
-                className={`promo-offer-card${offerType === o.id ? " selected" : ""}`}
-                onClick={() => setOfferType(o.id)}
-              >
-                <strong>{o.label}</strong>
-                <span className="muted">{o.subtitle}</span>
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="promo-offer-grid">
+              {offerTypes.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  className={`promo-offer-card${offerType === o.id ? " selected" : ""}`}
+                  onClick={() => setOfferType(o.id)}
+                >
+                  <strong>{o.label}</strong>
+                  <span className="muted">{o.subtitle}</span>
+                </button>
+              ))}
+            </div>
+            <label className="promo-label" style={{ marginTop: "1rem", display: "block" }}>
+              {offerType === "custom_message" ? "Custom promotional message" : "Custom message (optional)"}
+              <textarea
+                className="input"
+                rows={3}
+                value={customMessage}
+                onChange={(e) => setCustomMessage(e.target.value)}
+                placeholder={
+                  offerType === "custom_message"
+                    ? "e.g. Family pack weekend special — fill your trolley!"
+                    : "Leave blank to use the default headline for this offer type"
+                }
+              />
+              <span className="muted promo-hint">
+                {offerType === "custom_message"
+                  ? "Required. This text becomes the poster headline."
+                  : "Optional. Overrides the default headline (e.g. Buy 1 Get 1 Free) with your own wording."}
+              </span>
+            </label>
+          </>
         )}
 
         <p className="muted promo-hint" style={{ marginTop: 16 }}>

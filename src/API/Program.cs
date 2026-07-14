@@ -15,6 +15,7 @@ using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
 using Supermarket.Infrastructure;
 using Supermarket.Infrastructure.Auth;
+using Supermarket.Infrastructure.Inventory;
 using Supermarket.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -158,10 +159,18 @@ RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventory
     "slow-moving-alerts-global",
     s => s.CreateSlowMovingStockAlertsAsync(14, null, default),
     Cron.Daily);
+RecurringJob.RemoveIfExists("owner-inventory-alerts");
+var australiaEastern = AustraliaEasternTime.Zone;
 RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
-    "owner-inventory-alerts",
+    "owner-analytics-digest-morning",
     s => s.ProcessOwnerInventoryAlertsAsync(null, default),
-    Cron.Hourly);
+    "0 6 * * *",
+    new RecurringJobOptions { TimeZone = australiaEastern });
+RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
+    "owner-analytics-digest-evening",
+    s => s.ProcessOwnerInventoryAlertsAsync(null, default),
+    "0 21 * * *",
+    new RecurringJobOptions { TimeZone = australiaEastern });
 RecurringJob.AddOrUpdate<WooCommerceSyncJobs>(
     "woocommerce-catalog-sync",
     j => j.SyncCatalogForAllStoresAsync(default),

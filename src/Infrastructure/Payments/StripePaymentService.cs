@@ -1,0 +1,232 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Stripe;
+using Stripe.Checkout;
+using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Payments.Interfaces;
+using Supermarket.Application.Payments.Models;
+using Supermarket.Domain.Enums;
+
+namespace Supermarket.Infrastructure.Payments;
+
+public sealed class StripePaymentService : IPaymentService
+{
+    private readonly IApplicationDbContext _db;
+    private readonly StripeOptions _options;
+    private readonly ILogger<StripePaymentService> _logger;
+
+    public StripePaymentService(
+        IApplicationDbContext db,
+        IOptions<StripeOptions> options,
+        ILogger<StripePaymentService> logger)
+    {
+        _db = db;
+        _options = options.Value;
+        _logger = logger;
+    }
+
+    public PaymentConfigDto GetConfig()
+    {
+        if (!_options.Enabled || string.IsNullOrWhiteSpace(_options.PublishableKey))
+            return new PaymentConfigDto(false, null);
+
+        return new PaymentConfigDto(true, _options.PublishableKey);
+    }
+
+    public async Task<OrderCheckoutDto> CreateOrderCheckoutAsync(
+        Guid orderId,
+        Guid customerId,
+        string? successUrl,
+        string? cancelUrl,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+
+        var order = await _db.Orders
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == customerId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        if (order.PaymentMethod != Domain.Enums.PaymentMethod.OnlineCard)
+            throw new InvalidOperationException("This order does not require online payment.");
+
+        if (order.PaymentStatus == PaymentStatus.Paid)
+            throw new InvalidOperationException("This order is already paid.");
+
+        if (order.TotalAmount < 0.50m)
+            throw new InvalidOperationException("Order total is below the minimum online payment amount.");
+
+        var resolvedSuccess = ResolveReturnUrl(successUrl, orderId, "success");
+        var resolvedCancel = ResolveReturnUrl(cancelUrl, orderId, "cancel");
+
+        StripeConfiguration.ApiKey = _options.SecretKey;
+
+        var amountCents = (long)Math.Round(order.TotalAmount * 100m, MidpointRounding.AwayFromZero);
+        var sessionService = new SessionService();
+        var session = await sessionService.CreateAsync(new SessionCreateOptions
+        {
+            Mode = "payment",
+            SuccessUrl = resolvedSuccess,
+            CancelUrl = resolvedCancel,
+            ClientReferenceId = order.Id.ToString(),
+            CustomerEmail = await _db.Users.AsNoTracking()
+                .Where(u => u.Id == customerId)
+                .Select(u => u.Email)
+                .FirstOrDefaultAsync(cancellationToken),
+            Metadata = new Dictionary<string, string>
+            {
+                ["order_id"] = order.Id.ToString(),
+                ["store_id"] = order.StoreId.ToString(),
+            },
+            LineItems =
+            [
+                new SessionLineItemOptions
+                {
+                    Quantity = 1,
+                    PriceData = new SessionLineItemPriceDataOptions
+                    {
+                        Currency = "aud",
+                        UnitAmount = amountCents,
+                        ProductData = new SessionLineItemPriceDataProductDataOptions
+                        {
+                            Name = $"NoWasteMart order · {order.Store.Name}",
+                            Description = $"Order {order.Id.ToString("N")[..8].ToUpperInvariant()}",
+                        },
+                    },
+                },
+            ],
+        }, cancellationToken: cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(session.Url))
+            throw new InvalidOperationException("Stripe checkout session could not be created.");
+
+        order.StripeCheckoutSessionId = session.Id;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new OrderCheckoutDto(order.Id, session.Url, session.Id);
+    }
+
+    public async Task HandleWebhookAsync(
+        string json,
+        string? stripeSignature,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(_options.WebhookSecret))
+        {
+            _logger.LogWarning("Stripe webhook received but WebhookSecret is not configured.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(stripeSignature))
+            throw new InvalidOperationException("Missing Stripe-Signature header.");
+
+        var stripeEvent = EventUtility.ConstructEvent(json, stripeSignature, _options.WebhookSecret);
+
+        switch (stripeEvent.Type)
+        {
+            case EventTypes.CheckoutSessionCompleted:
+                if (stripeEvent.Data.Object is Session session)
+                    await MarkOrderPaidFromCheckoutAsync(session, cancellationToken);
+                break;
+            case EventTypes.PaymentIntentPaymentFailed:
+                if (stripeEvent.Data.Object is PaymentIntent intent)
+                    await MarkOrderPaymentFailedAsync(intent, cancellationToken);
+                break;
+        }
+    }
+
+    private async Task MarkOrderPaidFromCheckoutAsync(Session session, CancellationToken cancellationToken)
+    {
+        var order = await FindOrderForSessionAsync(session, cancellationToken);
+        if (order is null)
+        {
+            _logger.LogWarning("Checkout session {SessionId} could not be matched to an order.", session.Id);
+            return;
+        }
+
+        if (order.PaymentStatus == PaymentStatus.Paid)
+            return;
+
+        order.PaymentStatus = PaymentStatus.Paid;
+        order.StripeCheckoutSessionId = session.Id;
+        order.StripePaymentIntentId = session.PaymentIntentId;
+        order.StatusHistory.Add(new Domain.Entities.OrderStatusHistory
+        {
+            Status = order.Status,
+            Notes = "Online payment received via Stripe",
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task MarkOrderPaymentFailedAsync(PaymentIntent intent, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(intent.Id))
+            return;
+
+        var order = await _db.Orders
+            .FirstOrDefaultAsync(o => o.StripePaymentIntentId == intent.Id, cancellationToken);
+
+        if (order is null && intent.Metadata.TryGetValue("order_id", out var orderIdRaw) &&
+            Guid.TryParse(orderIdRaw, out var orderId))
+        {
+            order = await _db.Orders.FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+        }
+
+        if (order is null || order.PaymentStatus == PaymentStatus.Paid)
+            return;
+
+        order.PaymentStatus = PaymentStatus.Failed;
+        order.StripePaymentIntentId = intent.Id;
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<Domain.Entities.Order?> FindOrderForSessionAsync(
+        Session session,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(session.Id))
+        {
+            var bySession = await _db.Orders
+                .FirstOrDefaultAsync(o => o.StripeCheckoutSessionId == session.Id, cancellationToken);
+            if (bySession is not null)
+                return bySession;
+        }
+
+        if (session.Metadata.TryGetValue("order_id", out var orderIdRaw) &&
+            Guid.TryParse(orderIdRaw, out var orderId))
+        {
+            return await _db.Orders.FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+        }
+
+        if (!string.IsNullOrWhiteSpace(session.ClientReferenceId) &&
+            Guid.TryParse(session.ClientReferenceId, out var referenceOrderId))
+        {
+            return await _db.Orders.FirstOrDefaultAsync(o => o.Id == referenceOrderId, cancellationToken);
+        }
+
+        return null;
+    }
+
+    private string ResolveReturnUrl(string? requested, Guid orderId, string outcome)
+    {
+        if (!string.IsNullOrWhiteSpace(requested))
+            return requested.Trim();
+
+        var scheme = string.IsNullOrWhiteSpace(_options.MobileReturnUrlScheme)
+            ? "nowastemart"
+            : _options.MobileReturnUrlScheme.Trim();
+
+        return $"{scheme}://payment/{outcome}?orderId={orderId}";
+    }
+
+    private void EnsureConfigured()
+    {
+        if (!_options.Enabled)
+            throw new InvalidOperationException("Online payments are not enabled.");
+
+        if (string.IsNullOrWhiteSpace(_options.SecretKey))
+            throw new InvalidOperationException("Stripe secret key is not configured.");
+    }
+}

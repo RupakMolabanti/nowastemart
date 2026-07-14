@@ -41,6 +41,9 @@ public sealed class Order : AuditableEntity
     public string? ThirdPartyQuoteId { get; set; }
     public string? ThirdPartyTrackingId { get; set; }
 
+    public string? StripeCheckoutSessionId { get; set; }
+    public string? StripePaymentIntentId { get; set; }
+
     public ICollection<OrderItem> Items { get; set; } = [];
     public ICollection<OrderStatusHistory> StatusHistory { get; set; } = [];
 }

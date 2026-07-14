@@ -12,6 +12,7 @@
       "adaptiveIcon": {
         "backgroundColor": "#1E3A8A"
       },
+      "package": "com.nowastemart.customer",
       "permissions": [
         "CAMERA",
         "ACCESS_COARSE_LOCATION",
@@ -22,8 +23,10 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Scan product barcodes to find near-expiry deals.",
         "NSLocationWhenInUseUsageDescription": "Find participating supermarkets near you."
-      }
+      },
+      "bundleIdentifier": "com.nowastemart.customer"
     },
+    "scheme": "nowastemart",
     "plugins": [
       [
         "expo-camera",

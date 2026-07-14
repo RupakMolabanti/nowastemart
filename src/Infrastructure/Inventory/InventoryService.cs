@@ -155,21 +155,22 @@ public sealed class InventoryService : IInventoryService
     {
         var expiry = await BuildExpiryNotificationsAsync(storeIds, cancellationToken);
         var lowStock = await BuildLowStockNotificationsAsync(storeIds, cancellationToken);
-        await PublishOwnerNotificationsAsync([.. expiry, .. lowStock], cancellationToken);
-        var shelfVacancy = await CreateShelfVacancyAlertsAsync(storeIds, cancellationToken);
-        return new OwnerInventoryAlertResult(expiry.Count, lowStock.Count, shelfVacancy);
+        var shelfVacancy = await BuildShelfVacancyNotificationsAsync(storeIds, cancellationToken);
+        await SaveOwnerNotificationsAsync([.. expiry, .. lowStock, .. shelfVacancy], cancellationToken);
+        await SendOwnerAnalyticsDigestAsync(storeIds, cancellationToken);
+        return new OwnerInventoryAlertResult(expiry.Count, lowStock.Count, shelfVacancy.Count);
     }
 
     public async Task<int> CreateExpiryAlertsAsync(List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
     {
         var notifications = await BuildExpiryNotificationsAsync(storeIds, cancellationToken);
-        return await PublishOwnerNotificationsAsync(notifications, cancellationToken);
+        return await SaveOwnerNotificationsAsync(notifications, cancellationToken);
     }
 
     public async Task<int> CreateLowStockAlertsAsync(List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
     {
         var notifications = await BuildLowStockNotificationsAsync(storeIds, cancellationToken);
-        return await PublishOwnerNotificationsAsync(notifications, cancellationToken);
+        return await SaveOwnerNotificationsAsync(notifications, cancellationToken);
     }
 
     private async Task<List<Notification>> BuildExpiryNotificationsAsync(List<Guid>? storeIds, CancellationToken cancellationToken)
@@ -282,7 +283,7 @@ public sealed class InventoryService : IInventoryService
         return notifications;
     }
 
-    private async Task<int> PublishOwnerNotificationsAsync(
+    private async Task<int> SaveOwnerNotificationsAsync(
         List<Notification> notifications,
         CancellationToken cancellationToken)
     {
@@ -295,23 +296,41 @@ public sealed class InventoryService : IInventoryService
 
         _db.Notifications.AddRange(notifications);
         await _db.SaveChangesAsync(cancellationToken);
+        return notifications.Count;
+    }
 
-        var ownerIds = notifications.Select(n => n.UserId).Distinct().ToList();
+    private async Task SendOwnerAnalyticsDigestAsync(
+        List<Guid>? storeIds,
+        CancellationToken cancellationToken)
+    {
+        var lines = await BuildAnalyticsDigestLinesAsync(storeIds, cancellationToken);
+        if (lines.Count == 0)
+            return;
+
+        var ownerIds = lines.Select(l => l.OwnerId).Distinct().ToList();
         var ownerEmails = await _db.Users.AsNoTracking()
             .Where(u => ownerIds.Contains(u.Id) && u.IsActive)
             .Select(u => new { u.Id, u.Email })
             .ToDictionaryAsync(u => u.Id, u => u.Email, cancellationToken);
 
-        foreach (var group in notifications.GroupBy(n => n.UserId))
+        var period = OwnerAnalyticsDigest.PeriodLabel(AustraliaEasternTime.NowLocal());
+
+        foreach (var ownerGroup in lines.GroupBy(l => l.OwnerId))
         {
-            if (!ownerEmails.TryGetValue(group.Key, out var email) || string.IsNullOrWhiteSpace(email))
+            if (!ownerEmails.TryGetValue(ownerGroup.Key, out var email) || string.IsNullOrWhiteSpace(email))
                 continue;
 
-            var body = string.Join("\n\n", group.Select(n => $"{n.Title}\n{StripAlertTag(n.Message)}"));
+            var digestLines = ownerGroup
+                .Select(l => new OwnerAnalyticsDigest.Line(
+                    l.ProductId,
+                    l.ProductName,
+                    l.SupplierName,
+                    l.Kind,
+                    l.Detail))
+                .ToList();
 
-            var subject = group.Count() == 1
-                ? $"Store alert: {group.First().Title}"
-                : $"Store alert: {group.Count()} items need attention";
+            var subject = OwnerAnalyticsDigest.BuildSubject(period, digestLines.Count);
+            var body = OwnerAnalyticsDigest.BuildBody(period, digestLines);
 
             try
             {
@@ -319,19 +338,163 @@ public sealed class InventoryService : IInventoryService
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Owner alert email failed for {Email}", email);
+                _logger.LogWarning(ex, "Owner analytics digest email failed for {Email}", email);
             }
         }
-
-        return notifications.Count;
     }
 
-    private static string StripAlertTag(string message)
+    private sealed record DigestSourceLine(
+        Guid OwnerId,
+        Guid ProductId,
+        string ProductName,
+        string SupplierName,
+        string Kind,
+        string Detail);
+
+    private async Task<List<DigestSourceLine>> BuildAnalyticsDigestLinesAsync(
+        List<Guid>? storeIds,
+        CancellationToken cancellationToken)
     {
-        var tagEnd = message.IndexOf(']');
-        if (tagEnd > 0 && message.StartsWith('['))
-            return message[(tagEnd + 1)..].TrimStart();
-        return message;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var warningThrough = today.AddDays(OwnerInventoryAlertRules.ExpiryWarningDays);
+        var todayStart = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
+        var inventoryQuery = _db.Inventory
+            .AsNoTracking()
+            .Include(i => i.Product)
+            .ThenInclude(p => p.Store)
+            .Where(i => i.Quantity > i.ReservedQuantity);
+
+        if (storeIds is not null)
+            inventoryQuery = inventoryQuery.Where(i => storeIds.Contains(i.Product.StoreId));
+
+        var inventory = await inventoryQuery.ToListAsync(cancellationToken);
+
+        var targetStoreIds = storeIds
+            ?? inventory.Select(i => i.Product.StoreId).Distinct().ToList();
+
+        if (targetStoreIds.Count == 0)
+        {
+            targetStoreIds = await _db.Stores.AsNoTracking()
+                .Where(s => s.IsActive)
+                .Select(s => s.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        var hotSales = targetStoreIds.Count == 0
+            ? []
+            : await _db.SaleEvents.AsNoTracking()
+                .Where(s => targetStoreIds.Contains(s.StoreId)
+                    && s.ProductId != null
+                    && s.SoldAtUtc >= todayStart)
+                .GroupBy(s => s.ProductId!.Value)
+                .Select(g => new { ProductId = g.Key, Qty = g.Sum(x => x.Quantity) })
+                .Where(x => x.Qty > HighVelocitySaleAnalyzer.DailyUnitsThreshold)
+                .ToListAsync(cancellationToken);
+
+        var productIds = inventory.Select(i => i.ProductId)
+            .Concat(hotSales.Select(x => x.ProductId))
+            .Distinct()
+            .ToList();
+
+        var productLookup = inventory
+            .GroupBy(i => i.ProductId)
+            .ToDictionary(
+                g => g.Key,
+                g => (OwnerId: g.First().Product.Store.OwnerId, Name: g.First().Product.Name));
+
+        var missingHotIds = hotSales.Select(x => x.ProductId).Where(id => !productLookup.ContainsKey(id)).ToList();
+        if (missingHotIds.Count > 0)
+        {
+            var missingProducts = await _db.Products.AsNoTracking()
+                .Include(p => p.Store)
+                .Where(p => missingHotIds.Contains(p.Id))
+                .Select(p => new { p.Id, p.Name, OwnerId = p.Store.OwnerId })
+                .ToListAsync(cancellationToken);
+
+            foreach (var product in missingProducts)
+                productLookup[product.Id] = (product.OwnerId, product.Name);
+        }
+
+        var supplierByProduct = await LoadLatestSupplierByProductAsync(productIds, cancellationToken);
+        var lines = new List<DigestSourceLine>();
+
+        foreach (var item in inventory.Where(i =>
+                     !i.NeedsOwnerExpiry &&
+                     i.ExpiryDate <= warningThrough))
+        {
+            lines.Add(new DigestSourceLine(
+                item.Product.Store.OwnerId,
+                item.ProductId,
+                item.Product.Name,
+                supplierByProduct.GetValueOrDefault(item.ProductId, OwnerAnalyticsDigest.NoSupplierLabel),
+                "Expiry",
+                $"expires {item.ExpiryDate:yyyy-MM-dd}"));
+        }
+
+        foreach (var item in inventory
+                     .GroupBy(i => i.ProductId)
+                     .Select(g => new
+                     {
+                         ProductId = g.Key,
+                         Product = g.First().Product,
+                         Available = g.Sum(x => x.Quantity - x.ReservedQuantity)
+                     })
+                     .Where(x =>
+                         x.Available > 0 &&
+                         x.Available <= OwnerInventoryAlertRules.LowStockThreshold))
+        {
+            lines.Add(new DigestSourceLine(
+                item.Product.Store.OwnerId,
+                item.ProductId,
+                item.Product.Name,
+                supplierByProduct.GetValueOrDefault(item.ProductId, OwnerAnalyticsDigest.NoSupplierLabel),
+                "Low stock",
+                $"{item.Available} unit(s) left"));
+        }
+
+        foreach (var sale in hotSales)
+        {
+            if (!productLookup.TryGetValue(sale.ProductId, out var product))
+                continue;
+
+            lines.Add(new DigestSourceLine(
+                product.OwnerId,
+                sale.ProductId,
+                product.Name,
+                supplierByProduct.GetValueOrDefault(sale.ProductId, OwnerAnalyticsDigest.NoSupplierLabel),
+                "Shelf vacancy",
+                $"{sale.Qty} sold today — shelf likely vacant"));
+        }
+
+        return lines;
+    }
+
+    private async Task<Dictionary<Guid, string>> LoadLatestSupplierByProductAsync(
+        List<Guid> productIds,
+        CancellationToken cancellationToken)
+    {
+        if (productIds.Count == 0)
+            return new Dictionary<Guid, string>();
+
+        var receipts = await _db.StockReceipts.AsNoTracking()
+            .Where(r => productIds.Contains(r.ProductId))
+            .OrderByDescending(r => r.ReceivedAtUtc)
+            .Select(r => new { r.ProductId, r.SupplierName })
+            .ToListAsync(cancellationToken);
+
+        var map = new Dictionary<Guid, string>();
+        foreach (var receipt in receipts)
+        {
+            if (map.ContainsKey(receipt.ProductId))
+                continue;
+            var name = string.IsNullOrWhiteSpace(receipt.SupplierName)
+                ? OwnerAnalyticsDigest.NoSupplierLabel
+                : receipt.SupplierName.Trim();
+            map[receipt.ProductId] = name;
+        }
+
+        return map;
     }
 
     public async Task OverrideDiscountAsync(DiscountOverrideRequest request, CancellationToken cancellationToken = default)
@@ -533,13 +696,21 @@ public sealed class InventoryService : IInventoryService
 
     public async Task<int> CreateShelfVacancyAlertsAsync(List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
     {
+        var notifications = await BuildShelfVacancyNotificationsAsync(storeIds, cancellationToken);
+        return await SaveOwnerNotificationsAsync(notifications, cancellationToken);
+    }
+
+    private async Task<List<Notification>> BuildShelfVacancyNotificationsAsync(
+        List<Guid>? storeIds,
+        CancellationToken cancellationToken)
+    {
         var targetStoreIds = storeIds ?? await _db.Stores.AsNoTracking()
             .Where(s => s.IsActive)
             .Select(s => s.Id)
             .ToListAsync(cancellationToken);
 
         if (targetStoreIds.Count == 0)
-            return 0;
+            return [];
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var todayStart = today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
@@ -554,7 +725,7 @@ public sealed class InventoryService : IInventoryService
             .ToListAsync(cancellationToken);
 
         if (hotSales.Count == 0)
-            return 0;
+            return [];
 
         var productIds = hotSales.Select(x => x.ProductId).ToList();
         var products = await _db.Products.AsNoTracking()
@@ -591,7 +762,7 @@ public sealed class InventoryService : IInventoryService
             });
         }
 
-        return await PublishOwnerNotificationsAsync(notifications, cancellationToken);
+        return notifications;
     }
 
     private async Task<List<SlowMovingItemDto>> BuildSlowMovingItemsAsync(

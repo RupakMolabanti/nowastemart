@@ -11,7 +11,7 @@ namespace Supermarket.Tests;
 public sealed class OwnerInventoryAlertTests
 {
     [Fact]
-    public async Task Creates_Expiry_And_LowStock_Alerts_With_Email()
+    public async Task Process_Sends_One_Digest_Email_Grouped_By_Supplier()
     {
         await using var db = TestDbFactory.Create();
 
@@ -26,26 +26,49 @@ public sealed class OwnerInventoryAlertTests
         var store = new Store { OwnerId = owner.Id, Name = "Main", IsActive = true };
         var expiringProduct = new Product { StoreId = store.Id, Name = "Yogurt", Category = "Dairy", UnitPrice = 4m, IsActive = true };
         var lowProduct = new Product { StoreId = store.Id, Name = "Rice", Category = "Grocery", UnitPrice = 12m, IsActive = true };
+        var expiringLot = new InventoryItem
+        {
+            ProductId = expiringProduct.Id,
+            Quantity = 8,
+            ReservedQuantity = 0,
+            ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(10)),
+            NeedsOwnerExpiry = false
+        };
+        var lowLot = new InventoryItem
+        {
+            ProductId = lowProduct.Id,
+            Quantity = 3,
+            ReservedQuantity = 0,
+            ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(60)),
+            NeedsOwnerExpiry = false
+        };
 
         db.Users.Add(owner);
         db.Stores.Add(store);
         db.Products.AddRange(expiringProduct, lowProduct);
-        db.Inventory.AddRange(
-            new InventoryItem
+        db.Inventory.AddRange(expiringLot, lowLot);
+        db.StockReceipts.AddRange(
+            new StockReceipt
             {
+                StoreId = store.Id,
                 ProductId = expiringProduct.Id,
+                InventoryItemId = expiringLot.Id,
+                SupplierName = "Dairy Co",
                 Quantity = 8,
-                ReservedQuantity = 0,
-                ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(10)),
-                NeedsOwnerExpiry = false
+                UnitCostPrice = 2m,
+                ExpiryDate = expiringLot.ExpiryDate,
+                ReceivedAtUtc = DateTime.UtcNow.AddDays(-2)
             },
-            new InventoryItem
+            new StockReceipt
             {
+                StoreId = store.Id,
                 ProductId = lowProduct.Id,
+                InventoryItemId = lowLot.Id,
+                SupplierName = "Grain Supply",
                 Quantity = 3,
-                ReservedQuantity = 0,
-                ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(60)),
-                NeedsOwnerExpiry = false
+                UnitCostPrice = 8m,
+                ExpiryDate = lowLot.ExpiryDate,
+                ReceivedAtUtc = DateTime.UtcNow.AddDays(-1)
             });
         await db.SaveChangesAsync();
 
@@ -70,6 +93,9 @@ public sealed class OwnerInventoryAlertTests
         Assert.Equal(1, result.LowStockAlertsCreated);
         Assert.Single(email.Sent);
         Assert.Equal("owner-alerts@test.com", email.Sent[0].To);
+        Assert.Contains("analytics", email.Sent[0].Subject, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Dairy Co", email.Sent[0].Body);
+        Assert.Contains("Grain Supply", email.Sent[0].Body);
         Assert.Contains("Yogurt", email.Sent[0].Body);
         Assert.Contains("Rice", email.Sent[0].Body);
 
@@ -129,6 +155,25 @@ public sealed class OwnerInventoryAlertTests
 
         Assert.Equal(1, first);
         Assert.Equal(0, second);
-        Assert.Single(email.Sent);
+        Assert.Empty(email.Sent);
+    }
+
+    [Fact]
+    public void Digest_Body_Groups_Lines_By_Supplier()
+    {
+        var body = OwnerAnalyticsDigest.BuildBody(
+            "Morning",
+            [
+                new OwnerAnalyticsDigest.Line(Guid.NewGuid(), "Yogurt", "Dairy Co", "Expiry", "expires 2026-07-20"),
+                new OwnerAnalyticsDigest.Line(Guid.NewGuid(), "Milk", "Dairy Co", "Low stock", "2 unit(s) left"),
+                new OwnerAnalyticsDigest.Line(Guid.NewGuid(), "Rice", "Grain Supply", "Low stock", "3 unit(s) left"),
+            ]);
+
+        var dairyIndex = body.IndexOf("Dairy Co", StringComparison.Ordinal);
+        var grainIndex = body.IndexOf("Grain Supply", StringComparison.Ordinal);
+        Assert.True(dairyIndex >= 0);
+        Assert.True(grainIndex >= 0);
+        Assert.Contains("Yogurt", body);
+        Assert.Contains("Rice", body);
     }
 }

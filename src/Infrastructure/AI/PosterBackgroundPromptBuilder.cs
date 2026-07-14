@@ -20,6 +20,12 @@ public static class PosterBackgroundPromptBuilder
                 "Fresh restock poster backdrop, clean natural grocery mood, soft green and warm highlights, welcoming retail scene.",
             "damaged_product" =>
                 "Honest value supermarket backdrop, warm tones, subtle texture, trustworthy retail mood without looking damaged or messy.",
+            "bogo_free" =>
+                "Exciting buy-one-get-one-free supermarket backdrop, bold twin-value energy, celebratory retail promo atmosphere.",
+            "bogo_half" =>
+                "Buy-one-get-half-price supermarket backdrop, smart value double-deal mood, high-contrast promo lighting.",
+            "custom_message" =>
+                "Flexible supermarket promo backdrop, clean premium retail atmosphere matching a custom campaign headline.",
             _ =>
                 "Bold special offer supermarket backdrop, dramatic spotlight lighting, premium retail promo atmosphere, dynamic but uncluttered.",
         };

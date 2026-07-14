@@ -133,7 +133,8 @@ public sealed class PosterBackgroundService : IPosterBackgroundService
         var normalized = (offerType ?? "special_offer").Trim().ToLowerInvariant();
         return normalized switch
         {
-            "weekly_offer" or "back_in_stock" or "damaged_product" or "special_offer" => normalized,
+            "weekly_offer" or "back_in_stock" or "damaged_product" or "special_offer"
+                or "bogo_free" or "bogo_half" or "custom_message" => normalized,
             _ => "special_offer"
         };
     }

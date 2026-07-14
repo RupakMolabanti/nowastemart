@@ -71,4 +71,11 @@ public interface IOwnerProductCatalogService
     Task<CatalogDuplicateMergeResult> MergeDuplicateProductsAsync(
         Guid storeId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Sets or replaces the product image URL after an upload.</summary>
+    Task<OwnerProductDto> SetProductImageAsync(
+        Guid storeId,
+        Guid productId,
+        string imageUrl,
+        CancellationToken cancellationToken = default);
 }

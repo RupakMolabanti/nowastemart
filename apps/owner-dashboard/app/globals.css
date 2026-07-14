@@ -1252,6 +1252,31 @@ select.input:focus {
   transform: scale(1.04);
 }
 
+.product-upload-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(12, 12, 14, 0.78);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.product-upload-btn:hover:not(:disabled) {
+  background: rgba(20, 20, 24, 0.92);
+}
+
+.product-upload-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
 .product-badge {
   position: absolute;
   top: 10px;

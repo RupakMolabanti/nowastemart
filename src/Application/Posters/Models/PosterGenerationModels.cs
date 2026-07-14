@@ -10,6 +10,8 @@ public sealed class PosterGenerationRequest
     public string? StoreAddress { get; set; }
     public string? ValidUntil { get; set; }
     public string? IssueDescription { get; set; }
+    /// <summary>Owner-written offer headline. Used when OfferType is custom_message, or to override the default headline.</summary>
+    public string? CustomMessage { get; set; }
     public bool ShowDiscountPercent { get; set; }
     public int? DiscountPercent { get; set; }
     public bool Regenerate { get; set; }

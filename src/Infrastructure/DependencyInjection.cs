@@ -29,6 +29,7 @@ using Supermarket.Infrastructure.Comms;
 using Supermarket.Infrastructure.Customer;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
+using Supermarket.Application.Payments.Interfaces;
 using Supermarket.Domain.Enums;
 using Supermarket.Infrastructure.Orders;
 using Supermarket.Infrastructure.Payments;
@@ -102,8 +103,11 @@ public static class DependencyInjection
             var s = configuration.GetSection(StripeOptions.SectionName);
             o.SecretKey = s["SecretKey"] ?? string.Empty;
             o.PublishableKey = s["PublishableKey"] ?? string.Empty;
+            o.WebhookSecret = s["WebhookSecret"] ?? string.Empty;
+            o.MobileReturnUrlScheme = s["MobileReturnUrlScheme"] ?? "nowastemart";
             o.Enabled = bool.TryParse(s["Enabled"], out var enabled) && enabled;
         });
+        services.AddScoped<IPaymentService, StripePaymentService>();
         services.AddScoped<LocalPosInboxReader>();
         services.AddScoped<AzureBlobPosInboxReader>();
         services.AddScoped<IPosInboxReader>(sp =>

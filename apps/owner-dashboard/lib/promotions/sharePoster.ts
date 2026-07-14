@@ -16,7 +16,8 @@ export function buildWhatsAppCaption(
   originalPrice: number,
   salePrice: number | null,
   storeName: string,
-  issueDescription?: string | null
+  issueDescription?: string | null,
+  offerHeadline?: string | null
 ) {
   const hasSale = salePrice !== null && salePrice > 0 && salePrice < originalPrice;
   const discount = hasSale ? discountPercentFromPrices(originalPrice, salePrice) : 0;
@@ -25,8 +26,9 @@ export function buildWhatsAppCaption(
       ? `Now ${formatAud(salePrice)} (was ${formatAud(originalPrice)}) — ${discount}% off`
       : `Now ${formatAud(salePrice)} (was ${formatAud(originalPrice)})`
     : formatAud(originalPrice);
+  const headline = offerHeadline?.trim() ? `${offerHeadline.trim()} — ` : "";
   const issueLine = issueDescription?.trim() ? `\nIssue: ${issueDescription.trim()}` : "";
-  return `${productName} — ${priceLine} at ${storeName}.${issueLine}\nVisit us today!`;
+  return `${headline}${productName} — ${priceLine} at ${storeName}.${issueLine}\nVisit us today!`;
 }
 
 export async function sharePosterOnWhatsApp(

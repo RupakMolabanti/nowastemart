@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.Auth.Interfaces;
+using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
 using Supermarket.Domain.Enums;
@@ -24,18 +25,30 @@ public sealed record CreateFromBarcodeBody(
 [Authorize(Roles = "Owner,Admin")]
 public sealed class ProductsController : ControllerBase
 {
+    private static readonly HashSet<string> AllowedImageContentTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/webp",
+        "image/gif"
+    };
+
     private readonly IOwnerProductCatalogService _products;
     private readonly IBarcodeScanService _barcodeScan;
     private readonly IStoreScopeService _storeScope;
+    private readonly IImageStorageService _imageStorage;
 
     public ProductsController(
         IOwnerProductCatalogService products,
         IBarcodeScanService barcodeScan,
-        IStoreScopeService storeScope)
+        IStoreScopeService storeScope,
+        IImageStorageService imageStorage)
     {
         _products = products;
         _barcodeScan = barcodeScan;
         _storeScope = storeScope;
+        _imageStorage = imageStorage;
     }
 
     [HttpGet]
@@ -113,6 +126,48 @@ public sealed class ProductsController : ControllerBase
             cancellationToken);
 
         return Ok(product);
+    }
+
+    /// <summary>
+    /// Upload a product photo for a store catalog item. Replaces any existing image URL.
+    /// </summary>
+    [HttpPost("{productId:guid}/image")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    public async Task<IActionResult> UploadProductImage(
+        Guid productId,
+        [FromQuery] Guid storeId,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        if (file is null || file.Length == 0)
+            return BadRequest(new { title = "Image file is required." });
+
+        if (file.Length > 8 * 1024 * 1024)
+            return BadRequest(new { title = "Image must be 8 MB or smaller." });
+
+        var contentType = string.IsNullOrWhiteSpace(file.ContentType) ? "" : file.ContentType;
+        var extension = Path.GetExtension(file.FileName ?? "").ToLowerInvariant();
+        var looksLikeImage =
+            AllowedImageContentTypes.Contains(contentType) ||
+            extension is ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif";
+
+        if (!looksLikeImage)
+            return BadRequest(new { title = "Upload a JPG, PNG, WEBP, or GIF image." });
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var fileName = string.IsNullOrWhiteSpace(file.FileName) ? "product.jpg" : file.FileName;
+            var imageUrl = await _imageStorage.UploadProductImageAsync(stream, fileName, cancellationToken);
+            var product = await _products.SetProductImageAsync(storeId, productId, imageUrl, cancellationToken);
+            return Ok(product);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
     }
 
     /// <summary>

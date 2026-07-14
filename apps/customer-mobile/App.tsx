@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Linking from "expo-linking";
 import * as Location from "expo-location";
+import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useMemo, useState } from "react";
 import { SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
@@ -38,6 +40,7 @@ import {
   normalizeWishlistItem,
   FULFILLMENT_LABELS,
   PAYMENT_LABELS,
+  PAYMENT_STATUS_LABELS,
   type FulfillmentOption,
   type NormalizedOrder,
   num,
@@ -48,6 +51,7 @@ import {
   type NormalizedWishlistItem,
 } from "./lib/normalize";
 import { colors, shared, typography } from "./theme";
+import { createOrderCheckout, refreshOrder } from "./lib/stripeCheckout";
 
 const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
 const PAGE_SIZE = 20;
@@ -254,6 +258,32 @@ export default function App() {
   useEffect(() => {
     if (!accessToken) return;
     void refreshSavedState();
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+
+    async function handlePaymentReturn(url: string) {
+      if (!url.includes("payment/")) return;
+      try {
+        const parsed = Linking.parse(url);
+        const orderId = typeof parsed.queryParams?.orderId === "string" ? parsed.queryParams.orderId : null;
+        if (!orderId) return;
+        await syncOrderPaymentStatus(orderId);
+      } catch {
+        // Ignore malformed deep links.
+      }
+    }
+
+    void Linking.getInitialURL().then((url) => {
+      if (url) void handlePaymentReturn(url);
+    });
+
+    const sub = Linking.addEventListener("url", ({ url }) => {
+      void handlePaymentReturn(url);
+    });
+
+    return () => sub.remove();
   }, [accessToken]);
 
   useEffect(() => {
@@ -827,13 +857,45 @@ export default function App() {
       setCartStoreId("");
       void AsyncStorage.removeItem("cartStoreId");
       if (order.paymentRequired) {
-        setNotice("Order placed — online payment will be available soon. The store has been notified.");
+        setNotice("Order placed — pay online now to confirm your delivery.");
       } else if (fulfillmentType === 0) {
         setNotice("Store notified — pay when you collect.");
       } else {
         setNotice("Order placed — the store will prepare your delivery.");
       }
       setScreen("scheduleConfirm");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function syncOrderPaymentStatus(orderId: string) {
+    const refreshed = await refreshOrder(authedFetch, orderId);
+    const normalized = normalizeOrder(refreshed);
+    setLastOrder((current) => (current?.orderId === orderId ? normalized : current));
+    setMyOrders((prev) => prev.map((order) => (order.orderId === orderId ? normalized : order)));
+    if (normalized.paymentStatus === 2) {
+      setNotice("Payment received. The store will prepare your order.");
+      setError(null);
+    } else if (normalized.paymentStatus === 3) {
+      setError("Payment failed. You can try again.");
+    }
+    return normalized;
+  }
+
+  async function payForOrder(orderId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const successUrl = Linking.createURL("payment/success", { queryParams: { orderId } });
+      const cancelUrl = Linking.createURL("payment/cancel", { queryParams: { orderId } });
+      const checkout = await createOrderCheckout(authedFetch, orderId, successUrl, cancelUrl);
+      const result = await WebBrowser.openAuthSessionAsync(checkout.checkoutUrl, successUrl);
+      if (result.type === "success" || result.type === "dismiss" || result.type === "cancel") {
+        await syncOrderPaymentStatus(orderId);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start payment.");
     } finally {
       setLoading(false);
     }
@@ -1279,11 +1341,19 @@ export default function App() {
                 <SectionTitle>{lastOrder.fulfillmentType !== 0 ? "Order placed" : "Visit confirmed"}</SectionTitle>
                 <Text style={typography.body}>
                   {lastOrder.paymentRequired
-                    ? "Your order is recorded. Online payment integration is coming soon."
+                    ? lastOrder.paymentStatus === 2
+                      ? "Payment received. The store will prepare your order."
+                      : "Pay online now to confirm your order."
                     : lastOrder.fulfillmentType !== 0
                       ? "The store has been notified and will prepare your delivery."
                       : "The store has been notified. Pay and collect your items when you arrive."}
                 </Text>
+                {lastOrder.paymentRequired ? (
+                  <Text style={typography.body}>
+                    Payment status: {PAYMENT_STATUS_LABELS[lastOrder.paymentStatus] ?? "Pending"} · Total{" "}
+                    {formatAud(lastOrder.totalAmount)}
+                  </Text>
+                ) : null}
                 <VisitCard
                   storeName={lastOrder.storeName}
                   when={formatVisitWhen(lastOrder.plannedPickupAtUtc ?? lastOrder.deliveryEtaUtc ?? lastOrder.placedAtUtc)}
@@ -1291,6 +1361,13 @@ export default function App() {
                   items={lastOrder.items}
                 />
                 <ButtonRow>
+                  {lastOrder.paymentRequired && lastOrder.paymentStatus !== 2 ? (
+                    <PrimaryButton
+                      label={loading ? "Opening payment…" : "Pay now"}
+                      onPress={() => void payForOrder(lastOrder.orderId)}
+                      disabled={loading}
+                    />
+                  ) : null}
                   <PrimaryButton label="My orders" onPress={() => void loadMyOrders()} />
                   <SecondaryButton label="Browse deals" onPress={() => setScreen("home")} />
                 </ButtonRow>
@@ -1305,13 +1382,26 @@ export default function App() {
                   <EmptyState message="No orders yet." />
                 ) : (
                   myOrders.map((order) => (
-                    <VisitCard
-                      key={order.orderId}
-                      storeName={`${order.storeName} · ${FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"}`}
-                      when={formatVisitWhen(order.plannedPickupAtUtc ?? order.deliveryEtaUtc ?? order.placedAtUtc)}
-                      status={order.status}
-                      items={order.items}
-                    />
+                    <View key={order.orderId} style={{ gap: 10, marginBottom: 12 }}>
+                      <VisitCard
+                        storeName={`${order.storeName} · ${FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"}`}
+                        when={formatVisitWhen(order.plannedPickupAtUtc ?? order.deliveryEtaUtc ?? order.placedAtUtc)}
+                        status={order.status}
+                        items={order.items}
+                      />
+                      {order.paymentRequired ? (
+                        <Text style={typography.body}>
+                          {PAYMENT_STATUS_LABELS[order.paymentStatus] ?? "Payment pending"} · {formatAud(order.totalAmount)}
+                        </Text>
+                      ) : null}
+                      {order.paymentRequired && order.paymentStatus !== 2 ? (
+                        <PrimaryButton
+                          label="Pay now"
+                          onPress={() => void payForOrder(order.orderId)}
+                          disabled={loading}
+                        />
+                      ) : null}
+                    </View>
                   ))
                 )}
                 <ButtonRow>

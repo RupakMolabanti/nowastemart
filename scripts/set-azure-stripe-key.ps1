@@ -15,6 +15,8 @@ $config = Get-Content $LocalSettingsPath -Raw | ConvertFrom-Json
 $secret = $config.Stripe.SecretKey
 $publishable = $config.Stripe.PublishableKey
 $enabled = $config.Stripe.Enabled
+$webhook = $config.Stripe.WebhookSecret
+$scheme = $config.Stripe.MobileReturnUrlScheme
 
 if ([string]::IsNullOrWhiteSpace($secret)) {
     Write-Error "Stripe.SecretKey is empty in $LocalSettingsPath"
@@ -41,6 +43,8 @@ az webapp config appsettings set `
         "Stripe__Enabled=$enabled" `
         "Stripe__SecretKey=$secret" `
         "Stripe__PublishableKey=$publishable" `
+        "Stripe__WebhookSecret=$webhook" `
+        "Stripe__MobileReturnUrlScheme=$scheme" `
     --output none
 
 Write-Host "Restarting app..."

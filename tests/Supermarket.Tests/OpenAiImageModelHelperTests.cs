@@ -64,4 +64,50 @@ public sealed class PosterGenerationPromptBuilderTests
         Assert.Contains("-11%", prompt);
         Assert.Contains("You choose the layout", prompt);
     }
+
+    [Fact]
+    public void Build_uses_bogo_free_headline()
+    {
+        var prompt = PosterGenerationPromptBuilder.Build(new Supermarket.Application.Posters.Models.PosterGenerationRequest
+        {
+            ProductName = "Cola 1.25L",
+            OriginalPrice = 3.00m,
+            OfferType = "bogo_free",
+            StoreName = "Local Mart",
+        });
+
+        Assert.Contains("Buy 1 Get 1 Free", prompt);
+        Assert.Contains("second item is free", prompt);
+    }
+
+    [Fact]
+    public void Build_uses_custom_message_as_headline()
+    {
+        var prompt = PosterGenerationPromptBuilder.Build(new Supermarket.Application.Posters.Models.PosterGenerationRequest
+        {
+            ProductName = "Rice 5kg",
+            OriginalPrice = 12.00m,
+            OfferType = "custom_message",
+            CustomMessage = "Family pack weekend blowout!",
+            StoreName = "Local Mart",
+        });
+
+        Assert.Contains("Family pack weekend blowout!", prompt);
+    }
+
+    [Fact]
+    public void Build_custom_message_overrides_default_offer_headline()
+    {
+        var prompt = PosterGenerationPromptBuilder.Build(new Supermarket.Application.Posters.Models.PosterGenerationRequest
+        {
+            ProductName = "Bread",
+            OriginalPrice = 4.00m,
+            OfferType = "bogo_half",
+            CustomMessage = "Second loaf 50% off this weekend",
+            StoreName = "Local Mart",
+        });
+
+        Assert.Contains("Second loaf 50% off this weekend", prompt);
+        Assert.DoesNotContain("Offer headline exactly: \"Buy 1 Get 1 Half Price\"", prompt);
+    }
 }

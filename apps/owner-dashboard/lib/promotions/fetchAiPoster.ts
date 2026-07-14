@@ -10,6 +10,7 @@ export type AiPosterInput = {
   storeAddress: string;
   validUntil: string | null;
   issueDescription?: string | null;
+  customMessage?: string | null;
   showDiscountPercent: boolean;
   discountPercent: number;
   regenerate?: boolean;
@@ -47,6 +48,7 @@ export async function fetchAiPoster(
   form.append("storeAddress", input.storeAddress);
   if (input.validUntil) form.append("validUntil", input.validUntil);
   if (input.issueDescription) form.append("issueDescription", input.issueDescription);
+  if (input.customMessage) form.append("customMessage", input.customMessage);
   form.append("showDiscountPercent", String(input.showDiscountPercent));
   if (input.discountPercent > 0) form.append("discountPercent", String(input.discountPercent));
   form.append("regenerate", String(input.regenerate ?? false));

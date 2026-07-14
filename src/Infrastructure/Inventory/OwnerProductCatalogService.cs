@@ -925,6 +925,32 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<OwnerProductDto> SetProductImageAsync(
+        Guid storeId,
+        Guid productId,
+        string imageUrl,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(imageUrl))
+            throw new InvalidOperationException("Image URL is required.");
+
+        var trimmed = imageUrl.Trim();
+        if (trimmed.Length > 2048)
+            throw new InvalidOperationException("Image URL is too long.");
+
+        var product = await _db.Products
+            .FirstOrDefaultAsync(p => p.Id == productId && p.StoreId == storeId && p.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Product not found.");
+
+        product.ImageUrl = trimmed;
+        product.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return (await GetProductAsync(storeId, productId, cancellationToken))!;
+    }
+
     private static decimal ResolveDiscount(DateOnly expiryDate)
     {
         var daysLeft = expiryDate.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;

@@ -9,7 +9,7 @@ export type OfferTypeMeta = {
   badgeText: string;
 };
 
-/** Standard promo posters — expiry deals, weekly specials, restocks. */
+/** Standard promo posters — expiry deals, weekly specials, restocks, BOGO, custom. */
 export const PROMO_OFFER_TYPES: OfferTypeMeta[] = [
   {
     id: "special_offer",
@@ -34,6 +34,30 @@ export const PROMO_OFFER_TYPES: OfferTypeMeta[] = [
     primary: "#1e3d38",
     secondary: "#e8d5a3",
     badgeText: "Back in Stock",
+  },
+  {
+    id: "bogo_free",
+    label: "Buy 1 Get 1 Free",
+    subtitle: "BOGO — second item free",
+    primary: "#2b1d3a",
+    secondary: "#e8b86d",
+    badgeText: "Buy 1 Get 1 Free",
+  },
+  {
+    id: "bogo_half",
+    label: "Buy 1 Get 1 Half Price",
+    subtitle: "Second item 50% off",
+    primary: "#1a2f3d",
+    secondary: "#f0c14b",
+    badgeText: "Buy 1 Get 1 Half Price",
+  },
+  {
+    id: "custom_message",
+    label: "Custom Message",
+    subtitle: "Write your own offer headline",
+    primary: "#25201a",
+    secondary: "#d6b07a",
+    badgeText: "Custom Offer",
   },
 ];
 
