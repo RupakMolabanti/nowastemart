@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "../components/layout/PageHeader";
 import { KpiLink } from "../components/overview/KpiLink";
+import { OverviewPreviewCard } from "../components/overview/OverviewPreviewCard";
 import { WindowsStartupPanel } from "../components/WindowsStartupPanel";
 import { apiFetch, getAccessToken } from "../lib/api";
 
@@ -28,16 +29,54 @@ type Overview = {
   ScheduledPickupCount?: number;
 };
 
-type PickupVisitRow = {
-  visitId?: string;
-  VisitId?: string;
+type OwnerTask = {
+  id?: string;
+  Id?: string;
+  title?: string;
+  Title?: string;
+  dueDate?: string;
+  DueDate?: string;
+  isCompleted?: boolean;
+  IsCompleted?: boolean;
+};
+
+type NotificationRow = {
+  id?: string;
+  Id?: string;
+  title?: string;
+  Title?: string;
+  message?: string;
+  Message?: string;
+};
+
+type OrderSuggestionLine = {
+  productLabel?: string;
+  ProductLabel?: string;
+  suggestedOrderQty?: number;
+  SuggestedOrderQty?: number;
+  stockOnHand?: number | null;
+  StockOnHand?: number | null;
+  reason?: string;
+  Reason?: string;
+};
+
+type OrderRow = {
+  orderId?: string;
+  OrderId?: string;
+  status?: string;
+  Status?: string;
   customerFullName?: string;
   CustomerFullName?: string;
-  plannedPickupAtUtc?: string;
-  PlannedPickupAtUtc?: string;
-  items?: Array<{ productName?: string; ProductName?: string; quantity?: number; Quantity?: number }>;
-  Items?: PickupVisitRow["items"];
+  totalAmount?: number;
+  TotalAmount?: number;
+  placedAtUtc?: string;
+  PlacedAtUtc?: string;
+  fulfillmentType?: number;
+  FulfillmentType?: number;
 };
+
+const PREVIEW_LIMIT = 4;
+const FULFILLMENT = ["Pickup", "Store delivery", "Courier"];
 
 function setRangeDays(days: number) {
   const to = new Date();
@@ -49,11 +88,29 @@ function setRangeDays(days: number) {
   };
 }
 
+function stripAlertTag(message: string) {
+  const tagEnd = message.indexOf("]");
+  if (tagEnd > 0 && message.startsWith("[")) {
+    return message.slice(tagEnd + 1).trim();
+  }
+  return message;
+}
+
+function formatAud(amount: number) {
+  return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(amount);
+}
+
 export default function HomePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [reorderCount, setReorderCount] = useState<number | null>(null);
-  const [pickupVisits, setPickupVisits] = useState<PickupVisitRow[]>([]);
   const [token, setToken] = useState<string | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+
+  const [todos, setTodos] = useState<OwnerTask[]>([]);
+  const [expiryAlerts, setExpiryAlerts] = useState<NotificationRow[]>([]);
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [activeOrderTotal, setActiveOrderTotal] = useState(0);
+  const [suggestions, setSuggestions] = useState<OrderSuggestionLine[]>([]);
+  const [suggestionTotal, setSuggestionTotal] = useState(0);
 
   useEffect(() => {
     const t = getAccessToken();
@@ -67,30 +124,64 @@ export default function HomePage() {
       .catch(() => setOverview(null));
 
     void (async () => {
+      setLoadingPreview(true);
       try {
         const storesRes = await apiFetch("/api/stores");
         if (!storesRes.ok) return;
         const stores = (await storesRes.json()) as { storeId?: string; StoreId?: string }[];
-        const firstStoreId = stores[0]?.storeId ?? stores[0]?.StoreId;
-        if (!firstStoreId) return;
+        const storeId = stores[0]?.storeId ?? stores[0]?.StoreId;
+        if (!storeId) return;
 
         const { from, to } = setRangeDays(30);
-        const params = new URLSearchParams({
+        const suggestionParams = new URLSearchParams({
           from: new Date(`${from}T00:00:00Z`).toISOString(),
           to: new Date(`${to}T23:59:59Z`).toISOString(),
         });
-        const res = await apiFetch(`/api/analytics/stores/${firstStoreId}/order-suggestions?${params}`);
-        if (!res.ok) return;
-        const body = (await res.json()) as { orderNow?: unknown[]; OrderNow?: unknown[] };
-        const orderNow = body.orderNow ?? body.OrderNow ?? [];
-        setReorderCount(orderNow.length);
 
-        const pickupRes = await apiFetch(`/api/pickupvisits?storeId=${firstStoreId}`);
-        if (pickupRes.ok) {
-          setPickupVisits((await pickupRes.json()) as PickupVisitRow[]);
+        const [tasksRes, expiryRes, ordersRes, suggestionsRes] = await Promise.all([
+          apiFetch(`/api/owner-tasks?storeId=${storeId}&includeCompleted=false`),
+          apiFetch("/api/notifications?type=0&limit=8"),
+          apiFetch(`/api/orders?storeId=${storeId}`),
+          apiFetch(`/api/analytics/stores/${storeId}/order-suggestions?${suggestionParams}`),
+        ]);
+
+        if (tasksRes.ok) {
+          const body = (await tasksRes.json()) as OwnerTask[];
+          setTodos(
+            (Array.isArray(body) ? body : [])
+              .filter((t) => !(t.isCompleted ?? t.IsCompleted))
+              .slice(0, PREVIEW_LIMIT)
+          );
+        }
+
+        if (expiryRes.ok) {
+          const body = (await expiryRes.json()) as NotificationRow[];
+          setExpiryAlerts((Array.isArray(body) ? body : []).slice(0, PREVIEW_LIMIT));
+        }
+
+        if (ordersRes.ok) {
+          const body = (await ordersRes.json()) as OrderRow[];
+          const active = (Array.isArray(body) ? body : []).filter((o) => {
+            const status = (o.status ?? o.Status ?? "").toLowerCase();
+            return status !== "delivered" && status !== "cancelled";
+          });
+          setActiveOrderTotal(active.length);
+          setOrders(active.slice(0, PREVIEW_LIMIT));
+        }
+
+        if (suggestionsRes.ok) {
+          const body = (await suggestionsRes.json()) as {
+            orderNow?: OrderSuggestionLine[];
+            OrderNow?: OrderSuggestionLine[];
+          };
+          const orderNow = body.orderNow ?? body.OrderNow ?? [];
+          setSuggestionTotal(orderNow.length);
+          setSuggestions(orderNow.slice(0, PREVIEW_LIMIT));
         }
       } catch {
-        setReorderCount(null);
+        // Preview panels stay empty; count KPIs still load from overview.
+      } finally {
+        setLoadingPreview(false);
       }
     })();
   }, []);
@@ -103,193 +194,237 @@ export default function HomePage() {
   const unreadShelfVacancy = overview?.unreadShelfVacancyAlerts ?? overview?.UnreadShelfVacancyAlerts ?? 0;
   const openTodos = overview?.openTodoCount ?? overview?.OpenTodoCount ?? 0;
   const pendingExpiry = overview?.pendingExpiryCount ?? overview?.PendingExpiryCount ?? 0;
-  const scheduledPickups =
-    overview?.scheduledPickupCount ?? overview?.ScheduledPickupCount ?? pickupVisits.length;
+  const scheduledPickups = overview?.scheduledPickupCount ?? overview?.ScheduledPickupCount ?? 0;
 
   return (
     <section>
       <PageHeader
         badge="Live operations"
         title="Operations overview"
-        subtitle="Monitor expiring stock, low inventory, and sell-through from one premium control center. Click any metric for details."
+        subtitle="Start with what needs action today. Scroll for the rest of your store metrics."
       />
 
-      <div className="grid">
-        <KpiLink
-          href="/analytics?focus=catalog-expiring"
-          icon="⏳"
-          label="Expiring within 14 days"
-          value={token ? expiring : "—"}
-          detail={token ? `${unreadExpiry} unread expiry alert(s) · catalog & expiry buckets` : "Lots with stock expiring soon."}
-          accent
-          disabled={!token}
-        />
-
-        <KpiLink
-          href="/alerts?filter=low-stock#recent-alerts"
-          icon="📦"
-          label="Low stock alerts"
-          value={token ? unreadLowStock : "—"}
-          detail="Unread — 5 or fewer units on hand."
-          accent
-          disabled={!token}
-        />
-
-        <KpiLink
-          href="/alerts?filter=slow-moving#recent-alerts"
-          icon="📉"
-          label="Slow-mover alerts"
-          value={token ? unread : "—"}
-          detail="Based on POS sell-through over 14 days."
-          accent
-          disabled={!token}
-        />
-
-        <KpiLink
-          href="/alerts?filter=shelf#recent-alerts"
-          icon="🛒"
-          label="Shelf vacancy alerts"
-          value={token ? unreadShelfVacancy : "—"}
-          detail="Unread — more than 7 sold today."
-          accent
-          disabled={!token}
-        />
-
-        <KpiLink
-          href="/analytics?focus=order-suggestions"
-          icon="📋"
-          label="Stock suggestions"
-          value={token ? (reorderCount ?? "…") : "—"}
-          detail={token ? "Products to reorder based on last 30 days of sales." : "Reorder suggestions from sales trends."}
-          accent
-          disabled={!token}
-        />
-
-        <KpiLink
-          href="/alerts#pickup-visits"
-          icon="🛍"
-          label="Awaiting pickup"
-          value={token ? scheduledPickups : "—"}
-          detail="Customer app orders scheduled for in-store collection."
-          accent
-          disabled={!token}
-        />
-
-        <KpiLink
+      <div className="overview-spotlight">
+        <OverviewPreviewCard
+          title="To-do list"
+          countLabel={token ? `${openTodos} open task${openTodos === 1 ? "" : "s"}` : "Login required"}
           href="/todos"
-          icon="▥"
-          label="Open to-dos"
-          value={token ? openTodos : "—"}
-          detail="Tasks across your stores."
-          accent
-          disabled={!token}
-        />
-
-        <KpiLink
-          href="/inventory#pending-expiry"
-          icon="✎"
-          label="Pending expiry setup"
-          value={token ? pendingExpiry : "—"}
-          detail="Products synced without expiry — set in Inventory."
-          disabled={!token}
-        />
-
-        <KpiLink
-          href="/alerts?focus=slow-moving#slow-moving-report"
-          icon="🏷"
-          label="Slow-moving products"
-          value={token ? slow : "—"}
-          detail="Full slow-mover analysis across your stores."
-          disabled={!token}
-        />
-
-        <div className="card kpi card-kpi">
-          <span className="kpi-icon" aria-hidden>
-            ◉
-          </span>
-          <div className="muted">System status</div>
-          <div className="stat" style={{ fontSize: "1.65rem" }}>
-            {token ? "Live" : "—"}
-          </div>
-          {token ? (
-            <div className="status-pill" style={{ marginTop: 10, width: "fit-content" }}>
-              Alerts active
-            </div>
-          ) : (
-            <div className="muted">Login required</div>
-          )}
-        </div>
-
-        <div className="card wide" id="pickup-visits">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <h3 style={{ margin: 0 }}>Customer orders awaiting pickup ({pickupVisits.length})</h3>
-            <Link className="btn-secondary" href="/alerts#pickup-visits" style={{ padding: "8px 14px", fontSize: 13 }}>
-              View all
-            </Link>
-          </div>
-          <p className="muted" style={{ marginTop: 8 }}>
-            Items customers added in the app and scheduled to collect — not yet picked up.
-          </p>
-          {pickupVisits.length === 0 ? (
-            <p className="muted">No pending customer pickups right now.</p>
-          ) : (
-            <ul className="alert-list">
-              {pickupVisits.slice(0, 8).map((v) => {
-                const id = v.visitId ?? v.VisitId ?? "";
-                const name = v.customerFullName ?? v.CustomerFullName ?? "Customer";
-                const when = v.plannedPickupAtUtc ?? v.PlannedPickupAtUtc;
-                const items = v.items ?? v.Items ?? [];
+          emptyText="No open tasks right now."
+          loading={Boolean(token) && loadingPreview}
+        >
+          {todos.length
+            ? todos.map((task) => {
+                const id = task.id ?? task.Id ?? "";
+                const title = task.title ?? task.Title ?? "Task";
+                const due = task.dueDate ?? task.DueDate;
                 return (
-                  <li key={id} className="alert-item unread">
-                    <strong>{name}</strong>
-                    {when ? (
-                      <p className="muted" style={{ margin: "4px 0" }}>
-                        Pickup {new Date(when).toLocaleString()}
-                      </p>
-                    ) : null}
-                    <p className="muted" style={{ margin: "4px 0" }}>
-                      {items
-                        .map((i) => `${i.productName ?? i.ProductName ?? "Item"} × ${i.quantity ?? i.Quantity ?? 1}`)
-                        .join(" · ")}
-                    </p>
+                  <li key={id}>
+                    <strong>{title}</strong>
+                    {due ? <span className="muted">Due {due}</span> : <span className="muted">No due date</span>}
                   </li>
                 );
-              })}
-            </ul>
-          )}
-        </div>
+              })
+            : null}
+        </OverviewPreviewCard>
 
-        <div className="card wide">
-          <h3 style={{ marginTop: 0, fontFamily: "var(--font-display)", fontWeight: 500, fontSize: "1.35rem" }}>
-            Action shortcuts
-          </h3>
-          <p className="muted">Jump into high-impact actions your team runs daily.</p>
-          <div className="shortcut-grid">
-            <Link className="btn" href="/products">
-              Browse products
-            </Link>
-            <Link className="btn-secondary" href="/inventory">
-              Set expiry
-            </Link>
-            <Link className="btn-secondary" href="/todos">
-              To-do list
-            </Link>
-            <Link className="btn-secondary" href="/alerts">
-              Stock alerts
-            </Link>
-            <Link className="btn-secondary" href="/analytics?focus=order-suggestions">
-              Stock suggestions
-            </Link>
-            <Link className="btn-secondary" href="/campaigns">
-              Promotions
-            </Link>
-            <Link className="btn-secondary" href="/analytics">
-              View trends
-            </Link>
+        <OverviewPreviewCard
+          title="Expiry alerts"
+          countLabel={
+            token
+              ? `${expiring} lot${expiring === 1 ? "" : "s"} within 14 days · ${unreadExpiry} unread`
+              : "Login required"
+          }
+          href="/analytics?focus=catalog-expiring"
+          emptyText="No expiry alerts to show."
+          loading={Boolean(token) && loadingPreview}
+        >
+          {expiryAlerts.length
+            ? expiryAlerts.map((alert) => {
+                const id = alert.id ?? alert.Id ?? "";
+                const message = stripAlertTag(alert.message ?? alert.Message ?? "Expiry alert");
+                return (
+                  <li key={id}>
+                    <strong>{alert.title ?? alert.Title ?? "Expiry"}</strong>
+                    <span className="muted">{message}</span>
+                  </li>
+                );
+              })
+            : null}
+        </OverviewPreviewCard>
+
+        <OverviewPreviewCard
+          title="Customer orders"
+          countLabel={
+            token
+              ? `${activeOrderTotal} active · ${scheduledPickups} awaiting pickup`
+              : "Login required"
+          }
+          href="/orders"
+          emptyText="No active customer orders."
+          loading={Boolean(token) && loadingPreview}
+        >
+          {orders.length
+            ? orders.map((order) => {
+                const id = order.orderId ?? order.OrderId ?? "";
+                const name = order.customerFullName ?? order.CustomerFullName ?? "Customer";
+                const status = order.status ?? order.Status ?? "Placed";
+                const fulfillment = FULFILLMENT[order.fulfillmentType ?? order.FulfillmentType ?? 0] ?? "Order";
+                const total = order.totalAmount ?? order.TotalAmount;
+                return (
+                  <li key={id}>
+                    <strong>
+                      {name} · {status}
+                    </strong>
+                    <span className="muted">
+                      {fulfillment}
+                      {typeof total === "number" ? ` · ${formatAud(total)}` : ""}
+                    </span>
+                  </li>
+                );
+              })
+            : null}
+        </OverviewPreviewCard>
+
+        <OverviewPreviewCard
+          title="Stock suggestions"
+          countLabel={
+            token
+              ? `${suggestionTotal} product${suggestionTotal === 1 ? "" : "s"} to reorder`
+              : "Login required"
+          }
+          href="/analytics?focus=order-suggestions"
+          emptyText="No reorder suggestions for the last 30 days."
+          loading={Boolean(token) && loadingPreview}
+        >
+          {suggestions.length
+            ? suggestions.map((row, index) => {
+                const label = row.productLabel ?? row.ProductLabel ?? "Product";
+                const qty = row.suggestedOrderQty ?? row.SuggestedOrderQty ?? 0;
+                const stock = row.stockOnHand ?? row.StockOnHand;
+                return (
+                  <li key={`${label}-${index}`}>
+                    <strong>
+                      {label} · order {qty}
+                    </strong>
+                    <span className="muted">
+                      {stock != null ? `On hand ${stock}` : "Stock n/a"}
+                      {row.reason ?? row.Reason ? ` · ${row.reason ?? row.Reason}` : ""}
+                    </span>
+                  </li>
+                );
+              })
+            : null}
+        </OverviewPreviewCard>
+      </div>
+
+      <div className="overview-more-section">
+        <h2 className="overview-more-heading">More metrics</h2>
+        <p className="muted overview-more-sub">Everything else at a glance — tap through for details.</p>
+
+        <div className="grid">
+          <KpiLink
+            href="/alerts?filter=low-stock#recent-alerts"
+            icon="📦"
+            label="Low stock alerts"
+            value={token ? unreadLowStock : "—"}
+            detail="Unread — 5 or fewer units on hand."
+            disabled={!token}
+          />
+
+          <KpiLink
+            href="/alerts?filter=slow-moving#recent-alerts"
+            icon="📉"
+            label="Slow-mover alerts"
+            value={token ? unread : "—"}
+            detail="Unread — based on 14-day sell-through."
+            disabled={!token}
+          />
+
+          <KpiLink
+            href="/alerts?filter=shelf#recent-alerts"
+            icon="🛒"
+            label="Shelf vacancy alerts"
+            value={token ? unreadShelfVacancy : "—"}
+            detail="Unread — more than 7 sold today."
+            disabled={!token}
+          />
+
+          <KpiLink
+            href="/inventory#pending-expiry"
+            icon="✎"
+            label="Pending expiry setup"
+            value={token ? pendingExpiry : "—"}
+            detail="Products synced without expiry."
+            disabled={!token}
+          />
+
+          <KpiLink
+            href="/alerts?focus=slow-moving#slow-moving-report"
+            icon="🏷"
+            label="Slow-moving products"
+            value={token ? slow : "—"}
+            detail="Full slow-mover analysis."
+            disabled={!token}
+          />
+
+          <KpiLink
+            href="/alerts#pickup-visits"
+            icon="🛍"
+            label="Awaiting pickup"
+            value={token ? scheduledPickups : "—"}
+            detail="Scheduled in-store collections."
+            disabled={!token}
+          />
+
+          <div className="card kpi card-kpi">
+            <span className="kpi-icon" aria-hidden>
+              ◉
+            </span>
+            <div className="muted">System status</div>
+            <div className="stat" style={{ fontSize: "1.65rem" }}>
+              {token ? "Live" : "—"}
+            </div>
+            {token ? (
+              <div className="status-pill" style={{ marginTop: 10, width: "fit-content" }}>
+                Alerts active
+              </div>
+            ) : (
+              <div className="muted">Login required</div>
+            )}
           </div>
-        </div>
 
-        <WindowsStartupPanel />
+          <div className="card wide">
+            <h3 style={{ marginTop: 0, fontFamily: "var(--font-display)", fontWeight: 500, fontSize: "1.35rem" }}>
+              Action shortcuts
+            </h3>
+            <p className="muted">Jump into high-impact actions your team runs daily.</p>
+            <div className="shortcut-grid">
+              <Link className="btn" href="/products">
+                Browse products
+              </Link>
+              <Link className="btn-secondary" href="/inventory">
+                Set expiry
+              </Link>
+              <Link className="btn-secondary" href="/todos">
+                To-do list
+              </Link>
+              <Link className="btn-secondary" href="/alerts">
+                Stock alerts
+              </Link>
+              <Link className="btn-secondary" href="/analytics?focus=order-suggestions">
+                Stock suggestions
+              </Link>
+              <Link className="btn-secondary" href="/campaigns">
+                Promotions
+              </Link>
+              <Link className="btn-secondary" href="/analytics">
+                View trends
+              </Link>
+            </div>
+          </div>
+
+          <WindowsStartupPanel />
+        </div>
       </div>
     </section>
   );
