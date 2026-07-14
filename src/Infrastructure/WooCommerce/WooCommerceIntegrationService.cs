@@ -853,6 +853,108 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         return 0m;
     }
 
+    public async Task<WooCommerceProductImagePushResult> PushProductImageAsync(
+        Guid storeId,
+        Guid productId,
+        string imageUrl,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(imageUrl))
+            return new WooCommerceProductImagePushResult(false, false, "Image URL is required.");
+
+        var connection = await _db.WooCommerceStoreConnections.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.StoreId == storeId && c.IsActive, cancellationToken);
+
+        if (connection is null)
+            return new WooCommerceProductImagePushResult(
+                false,
+                false,
+                "Photo saved in NoWasteMart. WooCommerce is not connected for this store.");
+
+        var product = await _db.Products.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == productId && p.StoreId == storeId && p.IsActive, cancellationToken);
+
+        if (product is null)
+            return new WooCommerceProductImagePushResult(false, false, "Product not found.");
+
+        var lookupCodes = new List<string>();
+        if (!string.IsNullOrWhiteSpace(product.Sku))
+            lookupCodes.Add(product.Sku.Trim());
+        if (!string.IsNullOrWhiteSpace(product.Barcode))
+        {
+            var barcode = product.Barcode.Trim();
+            if (!lookupCodes.Contains(barcode, StringComparer.OrdinalIgnoreCase))
+                lookupCodes.Add(barcode);
+        }
+
+        if (lookupCodes.Count == 0)
+            return new WooCommerceProductImagePushResult(
+                true,
+                false,
+                "Photo saved in NoWasteMart, but this product has no SKU/barcode to match in WooCommerce.");
+
+        try
+        {
+            WooCommerceProduct? wcProduct = null;
+            string? matchedCode = null;
+            foreach (var code in lookupCodes)
+            {
+                var matches = await _client.FindProductsBySkuAsync(
+                    connection.SiteUrl,
+                    connection.ConsumerKey,
+                    connection.ConsumerSecret,
+                    code,
+                    cancellationToken);
+                if (matches.Count > 0)
+                {
+                    wcProduct = matches[0];
+                    matchedCode = code;
+                    break;
+                }
+            }
+
+            if (wcProduct is null)
+                return new WooCommerceProductImagePushResult(
+                    true,
+                    false,
+                    "Photo saved in NoWasteMart. No matching WooCommerce product found by SKU/barcode.");
+
+            await _client.UpdateProductFeaturedImageAsync(
+                connection.SiteUrl,
+                connection.ConsumerKey,
+                connection.ConsumerSecret,
+                wcProduct.Id,
+                imageUrl.Trim(),
+                cancellationToken);
+
+            _logger.LogInformation(
+                "Pushed product image to WooCommerce product {WooProductId} (matched {Code}) for store {StoreId}",
+                wcProduct.Id,
+                matchedCode,
+                storeId);
+
+            return new WooCommerceProductImagePushResult(
+                true,
+                true,
+                "Photo saved in NoWasteMart and updated on WooCommerce.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to push product image to WooCommerce for store {StoreId} product {ProductId}",
+                storeId,
+                productId);
+
+            return new WooCommerceProductImagePushResult(
+                true,
+                false,
+                $"Photo saved in NoWasteMart, but WooCommerce update failed: {ex.Message}");
+        }
+    }
+
     public async Task<DateTime?> PauseSyncForMinutesAsync(Guid storeId, int minutes, CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);

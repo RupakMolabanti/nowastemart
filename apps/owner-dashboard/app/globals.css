@@ -1045,6 +1045,16 @@ select.input:focus {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+.restock-supplier-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.restock-supplier-add .input {
+  flex: 1 1 280px;
+  min-width: 0;
+}
 .restock-toolbar-scan,
 .restock-toolbar-search {
   display: flex;

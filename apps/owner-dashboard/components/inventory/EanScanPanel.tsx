@@ -94,6 +94,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   const [globalSupplierName, setGlobalSupplierName] = useState("");
   const [globalInvoiceNumber, setGlobalInvoiceNumber] = useState("");
+  const [suppliers, setSuppliers] = useState<string[]>([]);
+  const [newSupplierName, setNewSupplierName] = useState("");
+  const [savingSupplier, setSavingSupplier] = useState(false);
   const [nameSearch, setNameSearch] = useState("");
   const [nameSearchResults, setNameSearchResults] = useState<ProductFields[]>([]);
   const [nameSearchLoading, setNameSearchLoading] = useState(false);
@@ -119,6 +122,31 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   useEffect(() => {
     focusScanInput();
   }, [storeId, focusScanInput]);
+
+  useEffect(() => {
+    if (!storeId) {
+      setSuppliers([]);
+      return;
+    }
+
+    let cancelled = false;
+    void apiFetch(`/api/stores/${storeId}/suppliers`)
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const body = (await res.json().catch(() => [])) as Array<{ name?: string; Name?: string }>;
+        if (cancelled || !Array.isArray(body)) return;
+        const names = body
+          .map((row) => (row.name ?? row.Name ?? "").trim())
+          .filter(Boolean)
+          .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+        setSuppliers(names);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -173,6 +201,43 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     clearRestockDraft(storeId);
     setDraftSaved(false);
     setHint("");
+  }
+
+  async function saveNewSupplier() {
+    if (!storeId) return;
+    const name = newSupplierName.trim();
+    if (!name) {
+      setError("Enter a supplier name to add.");
+      return;
+    }
+
+    setSavingSupplier(true);
+    setError("");
+    try {
+      const res = await apiFetch(`/api/stores/${storeId}/suppliers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setError(formatApiError(body, "Could not save supplier."));
+        return;
+      }
+
+      const savedName = String(body.name ?? body.Name ?? name).trim();
+      setSuppliers((prev) => {
+        if (prev.some((s) => s.toLowerCase() === savedName.toLowerCase())) return prev;
+        return [...prev, savedName].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+      });
+      setGlobalSupplierName(savedName);
+      setNewSupplierName("");
+      setSuccess(`Supplier “${savedName}” saved to the list.`);
+    } catch {
+      setError("Could not save supplier.");
+    } finally {
+      setSavingSupplier(false);
+    }
   }
 
   function saveDraft() {
@@ -531,18 +596,55 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
         <div className="restock-toolbar">
           <div className="restock-toolbar-global">
-            <input
-              className="input"
-              placeholder="Supplier / distributor name (optional)"
-              value={globalSupplierName}
-              onChange={(e) => setGlobalSupplierName(e.target.value)}
-            />
+            <label className="promo-label" style={{ margin: 0 }}>
+              Supplier
+              <select
+                className="input"
+                value={globalSupplierName}
+                onChange={(e) => setGlobalSupplierName(e.target.value)}
+                disabled={!storeId}
+              >
+                <option value="">Select supplier (optional)</option>
+                {globalSupplierName &&
+                !suppliers.some((s) => s.toLowerCase() === globalSupplierName.toLowerCase()) ? (
+                  <option value={globalSupplierName}>{globalSupplierName}</option>
+                ) : null}
+                {suppliers.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
             <input
               className="input"
               placeholder="Invoice number (optional)"
               value={globalInvoiceNumber}
               onChange={(e) => setGlobalInvoiceNumber(e.target.value)}
             />
+          </div>
+          <div className="restock-supplier-add">
+            <input
+              className="input"
+              placeholder="Add a new supplier…"
+              value={newSupplierName}
+              onChange={(e) => setNewSupplierName(e.target.value)}
+              disabled={!storeId || savingSupplier}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void saveNewSupplier();
+                }
+              }}
+            />
+            <button
+              className="btn-secondary"
+              type="button"
+              disabled={!storeId || savingSupplier || !newSupplierName.trim()}
+              onClick={() => void saveNewSupplier()}
+            >
+              {savingSupplier ? "Saving…" : "Save supplier"}
+            </button>
           </div>
 
           <div className="restock-toolbar-scan">

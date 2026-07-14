@@ -163,7 +163,8 @@ export default function ProductsPage() {
             : p
         )
       );
-      setStatus("Photo saved to this product.");
+      const wooMessage = String(body.wooCommerceMessage ?? body.WooCommerceMessage ?? "").trim();
+      setStatus(wooMessage || "Photo saved to this product.");
     } catch {
       setError("Could not upload photo. Check your connection and try again.");
       setStatus(null);
@@ -228,6 +229,8 @@ export default function ProductsPage() {
           {query ? ` matching “${query}”` : ""}
           {" · "}
           Click <strong>Upload photo</strong> on a product to add or replace its image.
+          {" "}
+          When WooCommerce is connected, the same photo is pushed to the matching product (by SKU/barcode).
         </p>
       </div>
 

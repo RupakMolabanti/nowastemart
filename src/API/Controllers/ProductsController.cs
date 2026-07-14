@@ -4,6 +4,7 @@ using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
+using Supermarket.Application.WooCommerce.Interfaces;
 using Supermarket.Domain.Enums;
 
 namespace Supermarket.Api.Controllers;
@@ -38,17 +39,20 @@ public sealed class ProductsController : ControllerBase
     private readonly IBarcodeScanService _barcodeScan;
     private readonly IStoreScopeService _storeScope;
     private readonly IImageStorageService _imageStorage;
+    private readonly IWooCommerceIntegrationService _wooCommerce;
 
     public ProductsController(
         IOwnerProductCatalogService products,
         IBarcodeScanService barcodeScan,
         IStoreScopeService storeScope,
-        IImageStorageService imageStorage)
+        IImageStorageService imageStorage,
+        IWooCommerceIntegrationService wooCommerce)
     {
         _products = products;
         _barcodeScan = barcodeScan;
         _storeScope = storeScope;
         _imageStorage = imageStorage;
+        _wooCommerce = wooCommerce;
     }
 
     [HttpGet]
@@ -162,7 +166,25 @@ public sealed class ProductsController : ControllerBase
             var fileName = string.IsNullOrWhiteSpace(file.FileName) ? "product.jpg" : file.FileName;
             var imageUrl = await _imageStorage.UploadProductImageAsync(stream, fileName, cancellationToken);
             var product = await _products.SetProductImageAsync(storeId, productId, imageUrl, cancellationToken);
-            return Ok(product);
+            var wooPush = await _wooCommerce.PushProductImageAsync(storeId, productId, imageUrl, cancellationToken);
+
+            return Ok(new
+            {
+                productId = product.ProductId,
+                sku = product.Sku,
+                stockCode = product.StockCode,
+                barcode = product.Barcode,
+                name = product.Name,
+                category = product.Category,
+                unitPrice = product.UnitPrice,
+                imageUrl = product.ImageUrl,
+                stockOnHand = product.StockOnHand,
+                maxDiscountPercent = product.MaxDiscountPercent,
+                nearestExpiry = product.NearestExpiry,
+                needsOwnerExpiry = product.NeedsOwnerExpiry,
+                wooCommerceUpdated = wooPush.Updated,
+                wooCommerceMessage = wooPush.Message
+            });
         }
         catch (InvalidOperationException ex)
         {

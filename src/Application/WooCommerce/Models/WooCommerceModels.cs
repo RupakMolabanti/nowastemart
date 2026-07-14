@@ -39,3 +39,8 @@ public sealed record WooCommerceCatalogSyncResult(
     IReadOnlyList<string> Errors);
 
 public sealed record WooCommerceTestResult(bool Success, string Message);
+
+public sealed record WooCommerceProductImagePushResult(
+    bool Attempted,
+    bool Updated,
+    string Message);

@@ -5,6 +5,8 @@ using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
 using Supermarket.Application.Stores.Models;
+using Supermarket.Application.Suppliers.Interfaces;
+using Supermarket.Application.Suppliers.Models;
 using Supermarket.Domain.Entities;
 
 namespace Supermarket.Api.Controllers;
@@ -17,15 +19,18 @@ public sealed class StoresController : ControllerBase
     private readonly IApplicationDbContext _db;
     private readonly IStoreScopeService _storeScope;
     private readonly IStoreProvisioningService _storeProvisioning;
+    private readonly IStoreSupplierService _suppliers;
 
     public StoresController(
         IApplicationDbContext db,
         IStoreScopeService storeScope,
-        IStoreProvisioningService storeProvisioning)
+        IStoreProvisioningService storeProvisioning,
+        IStoreSupplierService suppliers)
     {
         _db = db;
         _storeScope = storeScope;
         _storeProvisioning = storeProvisioning;
+        _suppliers = suppliers;
     }
 
     [HttpGet]
@@ -124,6 +129,28 @@ public sealed class StoresController : ControllerBase
 
         await _db.SaveChangesAsync(cancellationToken);
         return Ok(ToFulfillmentDto(store));
+    }
+
+    [HttpGet("{storeId:guid}/suppliers")]
+    public async Task<ActionResult<IReadOnlyList<StoreSupplierDto>>> ListSuppliers(
+        Guid storeId,
+        CancellationToken cancellationToken)
+        => Ok(await _suppliers.ListAsync(storeId, cancellationToken));
+
+    [HttpPost("{storeId:guid}/suppliers")]
+    public async Task<ActionResult<StoreSupplierDto>> CreateSupplier(
+        Guid storeId,
+        [FromBody] CreateStoreSupplierRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _suppliers.CreateAsync(storeId, request.Name, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
     }
 
     private static StoreFulfillmentSettingsDto ToFulfillmentDto(Store store) =>

@@ -32,4 +32,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Application\Supermarket.Application.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Inventory\SeedData\suppliers.ashok.json" />
+  </ItemGroup>
 </Project>

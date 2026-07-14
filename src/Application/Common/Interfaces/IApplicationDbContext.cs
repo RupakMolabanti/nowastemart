@@ -32,6 +32,7 @@ public interface IApplicationDbContext
     DbSet<OwnerTask> OwnerTasks { get; }
     DbSet<StockReceipt> StockReceipts { get; }
     DbSet<PosterBackgroundCache> PosterBackgroundCaches { get; }
+    DbSet<StoreSupplier> StoreSuppliers { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

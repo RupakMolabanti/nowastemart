@@ -35,6 +35,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<OwnerTask> OwnerTasks => Set<OwnerTask>();
     public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
     public DbSet<PosterBackgroundCache> PosterBackgroundCaches => Set<PosterBackgroundCache>();
+    public DbSet<StoreSupplier> StoreSuppliers => Set<StoreSupplier>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

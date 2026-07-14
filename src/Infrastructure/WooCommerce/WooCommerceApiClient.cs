@@ -390,7 +390,101 @@ public sealed class WooCommerceApiClient
 
     internal static string BuildSaleExternalRef(long orderId, long lineItemId) => $"wc:{orderId}:{lineItemId}";
 
+    /// <summary>Finds published products with an exact SKU match.</summary>
+    internal async Task<List<WooCommerceProduct>> FindProductsBySkuAsync(
+        string siteUrl,
+        string consumerKey,
+        string consumerSecret,
+        string sku,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sku))
+            return [];
 
+        var baseUrl = NormalizeSiteUrl(siteUrl);
+        var url =
+            $"{baseUrl}/wp-json/wc/v3/products?sku={Uri.EscapeDataString(sku.Trim())}&per_page=10&status=publish";
+        var body = await SendWithRetryAsync(siteUrl, consumerKey, consumerSecret, url, 1, "products-by-sku", cancellationToken);
+        return JsonSerializer.Deserialize<List<WooCommerceProduct>>(body, JsonOptions) ?? [];
+    }
+
+    /// <summary>
+    /// Sets the featured product image from a publicly reachable URL.
+    /// WooCommerce downloads the image into its media library when keys have write access.
+    /// </summary>
+    internal async Task UpdateProductFeaturedImageAsync(
+        string siteUrl,
+        string consumerKey,
+        string consumerSecret,
+        long productId,
+        string imageUrl,
+        CancellationToken cancellationToken = default)
+    {
+        if (productId <= 0)
+            throw new InvalidOperationException("WooCommerce product id is required.");
+        if (string.IsNullOrWhiteSpace(imageUrl))
+            throw new InvalidOperationException("Image URL is required.");
+
+        var baseUrl = NormalizeSiteUrl(siteUrl);
+        var url = $"{baseUrl}/wp-json/wc/v3/products/{productId}";
+        var payload = JsonSerializer.Serialize(new
+        {
+            images = new[] { new { src = imageUrl.Trim() } }
+        });
+
+        await SendJsonWithRetryAsync(
+            siteUrl,
+            consumerKey,
+            consumerSecret,
+            HttpMethod.Put,
+            url,
+            payload,
+            "product-image-update",
+            cancellationToken);
+    }
+
+    private async Task<string> SendJsonWithRetryAsync(
+        string siteUrl,
+        string consumerKey,
+        string consumerSecret,
+        HttpMethod method,
+        string url,
+        string jsonBody,
+        string resource,
+        CancellationToken cancellationToken)
+    {
+        const int maxAttempts = 6;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            using var request = new HttpRequestMessage(method, url);
+            request.Headers.Authorization = CreateBasicAuth(consumerKey, consumerSecret);
+            request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+
+            using var response = await _http.SendAsync(request, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (response.IsSuccessStatusCode)
+                return body;
+
+            if ((int)response.StatusCode == 429 && attempt < maxAttempts)
+            {
+                var delay = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(Math.Pow(2, attempt));
+                _logger.LogWarning(
+                    "WooCommerce rate limit (429) for {SiteUrl} {Resource}. Retrying in {DelaySeconds}s (attempt {Attempt}/{MaxAttempts}).",
+                    siteUrl,
+                    resource,
+                    delay.TotalSeconds,
+                    attempt,
+                    maxAttempts);
+                await Task.Delay(delay, cancellationToken);
+                continue;
+            }
+
+            throw new InvalidOperationException(FormatApiError(response.StatusCode, body));
+        }
+
+        throw new InvalidOperationException("WooCommerce API request failed after retries.");
+    }
 
     private static string Trim(string value, int max) =>
 

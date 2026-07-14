@@ -20,6 +20,7 @@ using Supermarket.Application.Posters.Interfaces;
 using Supermarket.Application.PickupVisits.Interfaces;
 using Supermarket.Application.Pos.Interfaces;
 using Supermarket.Application.Profile.Interfaces;
+using Supermarket.Application.Suppliers.Interfaces;
 using Supermarket.Application.WooCommerce.Interfaces;
 using Supermarket.Infrastructure.AI;
 using Supermarket.Infrastructure.Analytics;
@@ -45,6 +46,7 @@ using Supermarket.Infrastructure.Pos;
 using Supermarket.Infrastructure.Profile;
 using Supermarket.Infrastructure.Storage;
 using Supermarket.Infrastructure.Stores;
+using Supermarket.Infrastructure.Suppliers;
 using Supermarket.Infrastructure.WooCommerce;
 
 namespace Supermarket.Infrastructure;
@@ -187,6 +189,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IOwnerTaskService, OwnerTaskService>();
         services.AddScoped<IOwnerProfileService, OwnerProfileService>();
+        services.AddScoped<IStoreSupplierService, StoreSupplierService>();
         services.AddScoped<IWooCommerceIntegrationService, WooCommerceIntegrationService>();
         services.AddScoped<IPosterBackgroundService, PosterBackgroundService>();
         services.AddScoped<IPosterProductCutoutService, PosterProductCutoutService>();

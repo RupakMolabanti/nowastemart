@@ -26,4 +26,14 @@ public interface IWooCommerceIntegrationService
 
     /// <summary>Pause WooCommerce catalog and order sync (e.g. after restock while POS is updated).</summary>
     Task<DateTime?> PauseSyncForMinutesAsync(Guid storeId, int minutes, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Push a product image URL to the matching WooCommerce product (matched by SKU, then barcode).
+    /// No-ops with a message when WooCommerce is not connected or the product cannot be found.
+    /// </summary>
+    Task<WooCommerceProductImagePushResult> PushProductImageAsync(
+        Guid storeId,
+        Guid productId,
+        string imageUrl,
+        CancellationToken cancellationToken = default);
 }
