@@ -12,8 +12,10 @@ import {
 } from "../../lib/inventory/restockExport";
 import {
   clearRestockDraft,
+  listRestockDrafts,
   loadRestockDraft,
   saveRestockDraft,
+  type RestockSheetDraftSummary,
 } from "../../lib/inventory/restockDraftStorage";
 import {
   clearInvoiceImport,
@@ -118,6 +120,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [similarPrompt, setSimilarPrompt] = useState<SimilarPrompt | null>(null);
   const [sheetLines, setSheetLines] = useState<RestockSheetDraftRow[]>([]);
   const [draftSaved, setDraftSaved] = useState(false);
+  const [savedDrafts, setSavedDrafts] = useState<RestockSheetDraftSummary[]>([]);
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const [selectedDraftId, setSelectedDraftId] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [restockSaveEnabled, setRestockSaveEnabled] = useState(false);
   /** While editing Total, keep local text so typing isn't overwritten by qty×cost. */
@@ -170,7 +175,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   useEffect(() => {
     let cancelled = false;
     const draft = loadRestockDraft(storeId);
+    const drafts = listRestockDrafts(storeId);
     skipDraftDirtyRef.current = true;
+    setSavedDrafts(drafts);
+    setActiveDraftId(draft?.id ?? null);
+    setSelectedDraftId(draft?.id ?? "");
     setSheetLines(draft?.sheetLines ?? []);
     setGlobalSupplierName(draft?.globalSupplierName ?? "");
     setGlobalInvoiceNumber(draft?.globalInvoiceNumber ?? "");
@@ -191,8 +200,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   useEffect(() => {
     const staged = loadInvoiceImport(storeId);
-    const draft = loadRestockDraft(storeId);
-    const draftSupplier = (draft?.globalSupplierName ?? "").trim().toLowerCase();
+    const draftSupplier = globalSupplierName.trim().toLowerCase();
     if (
       staged &&
       staged.supplierName.trim() &&
@@ -210,7 +218,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     } else {
       setImportRemainingLabel("");
     }
-  }, [storeId]);
+  }, [storeId, globalSupplierName]);
 
   useEffect(() => {
     if (!invoiceImport) {
@@ -222,7 +230,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       if (!latest) {
         setInvoiceImport(null);
         setImportRemainingLabel("");
-        setHint("Invoice import expired after 1 hour and was cleared.");
+        setHint("Invoice import expired after 3 hours and was cleared.");
         return;
       }
       setInvoiceImport(latest);
@@ -261,9 +269,62 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   function clearSheet() {
     setSheetLines([]);
-    clearRestockDraft(storeId);
+    setActiveDraftId(null);
+    setSelectedDraftId("");
     setDraftSaved(false);
     setHint("");
+  }
+
+  function removeActiveDraftAfterFinish() {
+    if (activeDraftId) {
+      clearRestockDraft(storeId, activeDraftId);
+    }
+    setActiveDraftId(null);
+    setSelectedDraftId("");
+    setDraftSaved(false);
+    refreshSavedDrafts(null);
+  }
+
+  function refreshSavedDrafts(nextActiveId = activeDraftId) {
+    const drafts = listRestockDrafts(storeId);
+    setSavedDrafts(drafts);
+    if (nextActiveId && drafts.some((draft) => draft.id === nextActiveId)) {
+      setSelectedDraftId(nextActiveId);
+    } else {
+      setSelectedDraftId("");
+    }
+  }
+
+  function loadSavedDraft(draftId: string) {
+    const draft = loadRestockDraft(storeId, draftId);
+    if (!draft) {
+      refreshSavedDrafts(null);
+      setError("Saved draft was not found on this device.");
+      return;
+    }
+    skipDraftDirtyRef.current = true;
+    setSheetLines(draft.sheetLines);
+    setGlobalSupplierName(draft.globalSupplierName);
+    setGlobalInvoiceNumber(draft.globalInvoiceNumber);
+    setActiveDraftId(draft.id);
+    setSelectedDraftId(draft.id);
+    setDraftSaved(true);
+    setError("");
+    setSuccess(`Loaded draft “${draft.name}” (${draft.sheetLines.length} line${draft.sheetLines.length === 1 ? "" : "s"}).`);
+    window.setTimeout(() => {
+      skipDraftDirtyRef.current = false;
+    }, 0);
+  }
+
+  function deleteSavedDraft(draftId: string) {
+    if (!draftId) return;
+    clearRestockDraft(storeId, draftId);
+    if (activeDraftId === draftId) {
+      setActiveDraftId(null);
+      setDraftSaved(false);
+    }
+    refreshSavedDrafts(activeDraftId === draftId ? null : activeDraftId);
+    setSuccess("Saved draft removed.");
   }
 
   async function saveNewSupplier() {
@@ -309,19 +370,25 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       setError("Add at least one product before saving a draft.");
       return;
     }
-    const saved = saveRestockDraft(storeId, {
-      sheetLines,
-      globalSupplierName,
-      globalInvoiceNumber,
-    });
+    const saved = saveRestockDraft(
+      storeId,
+      {
+        sheetLines,
+        globalSupplierName,
+        globalInvoiceNumber,
+      },
+      activeDraftId
+    );
     if (!saved) {
       setError("Could not save draft on this device. Try again, or export now.");
       return;
     }
+    setActiveDraftId(saved.id);
+    refreshSavedDrafts(saved.id);
     setDraftSaved(true);
     setError("");
     setSuccess(
-      `Draft saved (${sheetLines.length} line${sheetLines.length === 1 ? "" : "s"}). It stays here until you export or save to catalog.`
+      `Draft “${saved.name}” saved (${sheetLines.length} line${sheetLines.length === 1 ? "" : "s"}). It stays here until you export or save to catalog.`
     );
   }
 
@@ -442,6 +509,15 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         clearStagedInvoice("Invoice import cleared because the supplier changed.");
       }
     }
+    const activeDraft = activeDraftId ? savedDrafts.find((draft) => draft.id === activeDraftId) : null;
+    if (
+      activeDraft &&
+      activeDraft.supplierName.trim().toLowerCase() !== next.trim().toLowerCase()
+    ) {
+      setActiveDraftId(null);
+      setSelectedDraftId("");
+      setDraftSaved(false);
+    }
     setGlobalSupplierName(next);
   }
 
@@ -529,7 +605,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
       setSuccess(
         `Invoice ready: ${staged.lines.length} line${staged.lines.length === 1 ? "" : "s"} from ${parser}` +
-          ` (${matchedCount} catalog-matched). Scan barcodes to pull qty and cost — import expires in 1 hour.`
+          ` (${matchedCount} catalog-matched). Scan barcodes to pull qty and cost — import expires in 3 hours.`
       );
       setHint(
         warnings.length > 0
@@ -796,7 +872,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }
 
     downloadPosRestockCsv(parsed.lines, includeExpiry, storeId);
-    clearSheet();
+    setSheetLines([]);
+    removeActiveDraftAfterFinish();
     setError("");
     setSuccess(
       `Exported ${parsed.lines.length} line(s) for Idealpos. Upload the CSV to your POS, then sync WooCommerce from Integrations.`
@@ -855,8 +932,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           ? new Date(pausedUntilRaw)
           : null;
       setSheetLines([]);
-      clearRestockDraft(storeId);
-      setDraftSaved(false);
+      removeActiveDraftAfterFinish();
       setHint("");
       const pauseNote =
         pausedUntil && !Number.isNaN(pausedUntil.getTime())
@@ -942,6 +1018,43 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             </button>
           </div>
 
+          {savedDrafts.length > 0 ? (
+            <div className="restock-draft-picker">
+              <label className="promo-label" style={{ margin: 0 }}>
+                Saved drafts
+                <select
+                  className="input"
+                  value={selectedDraftId}
+                  onChange={(e) => setSelectedDraftId(e.target.value)}
+                >
+                  <option value="">Select a saved draft…</option>
+                  {savedDrafts.map((draft) => (
+                    <option key={draft.id} value={draft.id}>
+                      {draft.name} · {draft.lineCount} line{draft.lineCount === 1 ? "" : "s"}
+                      {draft.invoiceNumber ? ` · Inv ${draft.invoiceNumber}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                className="btn-secondary"
+                type="button"
+                disabled={!selectedDraftId}
+                onClick={() => loadSavedDraft(selectedDraftId)}
+              >
+                Load draft
+              </button>
+              <button
+                className="btn-secondary"
+                type="button"
+                disabled={!selectedDraftId}
+                onClick={() => deleteSavedDraft(selectedDraftId)}
+              >
+                Delete draft
+              </button>
+            </div>
+          ) : null}
+
           <div className="restock-invoice-upload">
             <input
               ref={invoiceFileRef}
@@ -962,7 +1075,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               {invoiceLoading ? "Reading invoice…" : "Upload invoice (PDF)"}
             </button>
             <span className="muted restock-invoice-hint">
-              Upload stages invoice qty/cost for barcode scans (1 hour). Changing supplier clears it.
+              Upload stages invoice qty/cost for barcode scans (3 hours). Changing supplier clears it.
             </span>
           </div>
 

@@ -1138,6 +1138,16 @@ select.input:focus {
   flex: 1 1 280px;
   min-width: 0;
 }
+.restock-draft-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.restock-draft-picker .promo-label {
+  flex: 1 1 320px;
+  min-width: 0;
+}
 .restock-invoice-upload {
   display: flex;
   flex-wrap: wrap;
