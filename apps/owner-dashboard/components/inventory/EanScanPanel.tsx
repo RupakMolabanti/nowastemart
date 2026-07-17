@@ -107,6 +107,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [draftSaved, setDraftSaved] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [restockSaveEnabled, setRestockSaveEnabled] = useState(false);
+  /** While editing Total, keep local text so typing isn't overwritten by qty×cost. */
+  const [totalEdit, setTotalEdit] = useState<{ id: string; value: string } | null>(null);
 
   const focusScanInput = useCallback(() => {
     window.setTimeout(() => {
@@ -481,8 +483,32 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setSheetLines((prev) => prev.map((row) => (row.id === id ? { ...row, ...patch } : row)));
   }
 
+  /** Editing Total updates Cost ea. (= total ÷ qty) so export/save stay consistent. */
+  function applyLineTotal(id: string, totalRaw: string) {
+    const row = sheetLines.find((r) => r.id === id);
+    if (!row) return;
+    const qty = Number(row.quantityToAdd);
+    const trimmed = totalRaw.trim();
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setHint("Enter quantity first, then edit total — total sets cost as total ÷ qty.");
+      return;
+    }
+    if (trimmed === "") {
+      updateRow(id, { unitCostPrice: "" });
+      return;
+    }
+    const total = Number(trimmed);
+    if (!Number.isFinite(total) || total < 0) return;
+    const unitCost = total / qty;
+    const unitCostPrice = Number.isInteger(unitCost)
+      ? String(unitCost)
+      : unitCost.toFixed(4).replace(/\.?0+$/, "");
+    updateRow(id, { unitCostPrice });
+  }
+
   function removeSheetLine(id: string) {
     setSheetLines((prev) => prev.filter((line) => line.id !== id));
+    if (totalEdit?.id === id) setTotalEdit(null);
   }
 
   function openSimilarPrompt(
@@ -984,7 +1010,39 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                           aria-label={`Row ${index + 1} cost`}
                         />
                       </td>
-                      <td className="cell-readonly">{lineTotal !== null ? formatAud(lineTotal) : "—"}</td>
+                      <td>
+                        <input
+                          className="cell-input cell-num"
+                          value={
+                            totalEdit?.id === row.id
+                              ? totalEdit.value
+                              : lineTotal !== null
+                                ? lineTotal.toFixed(2)
+                                : ""
+                          }
+                          onFocus={() =>
+                            setTotalEdit({
+                              id: row.id,
+                              value: lineTotal !== null ? lineTotal.toFixed(2) : "",
+                            })
+                          }
+                          onChange={(e) => setTotalEdit({ id: row.id, value: e.target.value })}
+                          onBlur={(e) => {
+                            applyLineTotal(row.id, e.target.value);
+                            setTotalEdit(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              (e.target as HTMLInputElement).blur();
+                            }
+                          }}
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          aria-label={`Row ${index + 1} total cost`}
+                          title="Edit total to adjust cost ea. (total ÷ qty)"
+                        />
+                      </td>
                       <td>
                         <input
                           className="cell-input cell-num"
