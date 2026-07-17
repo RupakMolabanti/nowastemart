@@ -15,17 +15,20 @@ namespace Supermarket.Api.Controllers;
 public sealed class InventoryController : ControllerBase
 {
     private readonly IInventoryService _inventory;
+    private readonly IInvoiceParseService _invoiceParse;
     private readonly IStoreScopeService _storeScope;
     private readonly ICurrentUser _currentUser;
     private readonly IWebHostEnvironment _env;
 
     public InventoryController(
         IInventoryService inventory,
+        IInvoiceParseService invoiceParse,
         IStoreScopeService storeScope,
         ICurrentUser currentUser,
         IWebHostEnvironment env)
     {
         _inventory = inventory;
+        _invoiceParse = invoiceParse;
         _storeScope = storeScope;
         _currentUser = currentUser;
         _env = env;
@@ -58,6 +61,40 @@ public sealed class InventoryController : ControllerBase
             return BadRequest(new { title = "Restock batch failed.", errors = result.Errors });
 
         return Ok(result);
+    }
+
+    /// <summary>
+    /// Parse a supplier invoice PDF into editable restock lines (preview only — does not save stock).
+    /// Phase 1: Chetak Melbourne packing slips.
+    /// </summary>
+    [HttpPost("invoice/parse")]
+    [RequestSizeLimit(20_000_000)]
+    public async Task<IActionResult> ParseInvoice(
+        [FromQuery] Guid storeId,
+        [FromQuery] string? supplierName,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { title = "A PDF invoice file is required." });
+
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var result = await _invoiceParse.ParseAsync(
+                storeId,
+                stream,
+                file.FileName,
+                supplierName,
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
     }
 
     [HttpPost("set-expiry-by-sku")]

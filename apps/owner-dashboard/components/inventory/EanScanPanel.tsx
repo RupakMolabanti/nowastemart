@@ -82,12 +82,14 @@ function catalogScanCode(p: ProductFields) {
 
 export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const invoiceFileRef = useRef<HTMLInputElement>(null);
   const qtyFocusRef = useRef<string | null>(null);
   const qtyInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const skipDraftDirtyRef = useRef(false);
 
   const [ean, setEan] = useState("");
   const [loading, setLoading] = useState(false);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [hint, setHint] = useState("");
@@ -292,6 +294,150 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     qtyFocusRef.current = row.id;
     setError("");
     setSuccess("");
+  }
+
+  type InvoiceParseLine = {
+    cleanedName?: string;
+    CleanedName?: string;
+    rawName?: string;
+    RawName?: string;
+    receivedUnits?: number;
+    ReceivedUnits?: number;
+    unitCost?: number;
+    UnitCost?: number;
+    lineTotal?: number;
+    LineTotal?: number;
+    isFree?: boolean;
+    IsFree?: boolean;
+    matchStatus?: string;
+    MatchStatus?: string;
+    matchedProductId?: string;
+    MatchedProductId?: string;
+    matchedProductName?: string;
+    MatchedProductName?: string;
+    matchedBarcode?: string;
+    MatchedBarcode?: string;
+    matchedStockCode?: string;
+    MatchedStockCode?: string;
+    matchedSku?: string;
+    MatchedSku?: string;
+    matchedCategory?: string;
+    MatchedCategory?: string;
+    matchedUnitPrice?: number;
+    MatchedUnitPrice?: number;
+    matchedStockOnHand?: number;
+    MatchedStockOnHand?: number;
+  };
+
+  type InvoiceParseResponse = {
+    supplierHint?: string;
+    SupplierHint?: string;
+    invoiceNumber?: string;
+    InvoiceNumber?: string;
+    parserUsed?: string;
+    ParserUsed?: string;
+    lines?: InvoiceParseLine[];
+    Lines?: InvoiceParseLine[];
+    warnings?: string[];
+    Warnings?: string[];
+    title?: string;
+    Title?: string;
+  };
+
+  function draftRowFromInvoiceLine(line: InvoiceParseLine): RestockSheetDraftRow {
+    const cleaned = (line.cleanedName ?? line.CleanedName ?? line.rawName ?? line.RawName ?? "").trim();
+    const qty = String(line.receivedUnits ?? line.ReceivedUnits ?? "");
+    const unitCost = String(line.unitCost ?? line.UnitCost ?? "");
+    const matchedId = line.matchedProductId ?? line.MatchedProductId ?? "";
+    const matched = (line.matchStatus ?? line.MatchStatus ?? "").toLowerCase() === "matched" && matchedId;
+
+    if (matched) {
+      return createDraftRow("receive", line.matchedBarcode ?? line.MatchedBarcode ?? "", {
+        name: line.matchedProductName ?? line.MatchedProductName ?? cleaned,
+        stockCode: line.matchedStockCode ?? line.MatchedStockCode ?? "",
+        sku: line.matchedSku ?? line.MatchedSku ?? "",
+        category: line.matchedCategory ?? line.MatchedCategory ?? "",
+        unitPrice: String(line.matchedUnitPrice ?? line.MatchedUnitPrice ?? ""),
+        unitCostPrice: unitCost,
+        quantityToAdd: qty,
+        catalogProductId: matchedId,
+        currentStock: line.matchedStockOnHand ?? line.MatchedStockOnHand ?? 0,
+      });
+    }
+
+    return createDraftRow("manual", "", {
+      name: cleaned,
+      unitCostPrice: unitCost,
+      quantityToAdd: qty,
+    });
+  }
+
+  async function uploadInvoice(file: File) {
+    if (!storeId) return;
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Please upload a PDF invoice.");
+      return;
+    }
+
+    setInvoiceLoading(true);
+    setError("");
+    setSuccess("");
+    setHint("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const supplier = encodeURIComponent(globalSupplierName.trim());
+      const res = await apiFetch(
+        `/api/inventory/invoice/parse?storeId=${storeId}${supplier ? `&supplierName=${supplier}` : ""}`,
+        { method: "POST", body: form }
+      );
+      const body = (await res.json().catch(() => ({}))) as InvoiceParseResponse;
+      if (!res.ok) {
+        setError(formatApiError(body as Record<string, unknown>, "Could not read invoice PDF."));
+        return;
+      }
+
+      const parsedLines = body.lines ?? body.Lines ?? [];
+      if (parsedLines.length === 0) {
+        setError("No receivable lines found on this invoice.");
+        return;
+      }
+
+      const rows = parsedLines.map(draftRowFromInvoiceLine);
+      setSheetLines((prev) => [...prev, ...rows]);
+      qtyFocusRef.current = rows[0]?.id ?? null;
+
+      const inv = (body.invoiceNumber ?? body.InvoiceNumber ?? "").trim();
+      if (inv) setGlobalInvoiceNumber(inv);
+
+      const hintSupplier = (body.supplierHint ?? body.SupplierHint ?? "").trim();
+      if (hintSupplier && !globalSupplierName.trim()) {
+        setGlobalSupplierName(hintSupplier);
+      }
+
+      const matchedCount = parsedLines.filter(
+        (l) => (l.matchStatus ?? l.MatchStatus ?? "").toLowerCase() === "matched"
+      ).length;
+      const freeCount = parsedLines.filter((l) => l.isFree ?? l.IsFree).length;
+      const warnings = body.warnings ?? body.Warnings ?? [];
+      const parser = body.parserUsed ?? body.ParserUsed ?? "invoice";
+
+      setSuccess(
+        `Imported ${rows.length} line${rows.length === 1 ? "" : "s"} from ${parser}` +
+          ` (${matchedCount} matched, ${rows.length - matchedCount} need review` +
+          (freeCount > 0 ? `, ${freeCount} free at $0` : "") +
+          "). Review qty, cost, barcode, and expiry before export."
+      );
+      if (warnings.length > 0) {
+        setHint(warnings.join(" "));
+      }
+      setDraftSaved(false);
+    } catch {
+      setError("Could not upload or parse the invoice PDF.");
+    } finally {
+      setInvoiceLoading(false);
+      if (invoiceFileRef.current) invoiceFileRef.current.value = "";
+    }
   }
 
   function appendCatalogRow(product: ProductFields, scannedBarcode: string) {
@@ -647,6 +793,30 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             </button>
           </div>
 
+          <div className="restock-invoice-upload">
+            <input
+              ref={invoiceFileRef}
+              type="file"
+              accept="application/pdf,.pdf"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void uploadInvoice(file);
+              }}
+            />
+            <button
+              className="btn-secondary"
+              type="button"
+              disabled={!storeId || invoiceLoading}
+              onClick={() => invoiceFileRef.current?.click()}
+            >
+              {invoiceLoading ? "Reading invoice…" : "Upload invoice (PDF)"}
+            </button>
+            <span className="muted restock-invoice-hint">
+              Supports Chetak, Taj, Freshco, and Sabrini PDFs — review matched lines before export.
+            </span>
+          </div>
+
           <div className="restock-toolbar-scan">
             <input
               ref={inputRef}
@@ -722,7 +892,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
         <div className="restock-sheet-wrap">
           {sheetLines.length === 0 ? (
-            <p className="restock-sheet-empty">No lines yet — scan a barcode or search by name to start.</p>
+            <p className="restock-sheet-empty">
+              No lines yet — scan a barcode, search by name, or upload a supplier invoice PDF to start.
+            </p>
           ) : (
             <table className="restock-sheet-table">
               <thead>

@@ -42,4 +42,11 @@ internal sealed class FakeWooCommerceIntegrationService : IWooCommerceIntegratio
 
     public Task BootstrapFromConfigurationAsync(CancellationToken cancellationToken = default)
         => Task.CompletedTask;
+
+    public Task<WooCommerceProductImagePushResult> PushProductImageAsync(
+        Guid storeId,
+        Guid productId,
+        string imageUrl,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(new WooCommerceProductImagePushResult(false, false, "Not connected (test fake)."));
 }
