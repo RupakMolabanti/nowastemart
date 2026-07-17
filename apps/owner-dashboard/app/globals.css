@@ -1138,15 +1138,67 @@ select.input:focus {
   flex: 1 1 280px;
   min-width: 0;
 }
-.restock-draft-picker {
+.restock-draft-list {
+  display: grid;
+  gap: 8px;
+}
+.restock-draft-list-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.restock-draft-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  align-items: flex-end;
+  gap: 8px;
 }
-.restock-draft-picker .promo-label {
-  flex: 1 1 320px;
+.restock-draft-chip {
+  display: inline-flex;
+  align-items: stretch;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface, #fff);
+  overflow: hidden;
+}
+.restock-draft-chip.active {
+  border-color: var(--accent, #2563eb);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, #2563eb) 35%, transparent);
+}
+.restock-draft-chip-load {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
   min-width: 0;
+}
+.restock-draft-chip-load:hover {
+  background: color-mix(in srgb, var(--accent, #2563eb) 6%, transparent);
+}
+.restock-draft-chip-name {
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.restock-draft-chip-meta {
+  font-size: 0.8rem;
+}
+.restock-draft-chip-delete {
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  padding: 0 10px;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--muted, #666);
+}
+.restock-draft-chip-delete:hover {
+  background: color-mix(in srgb, #dc2626 10%, transparent);
+  color: #dc2626;
 }
 .restock-invoice-upload {
   display: flex;

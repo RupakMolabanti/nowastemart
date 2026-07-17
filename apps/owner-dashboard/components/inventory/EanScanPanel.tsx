@@ -122,7 +122,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [draftSaved, setDraftSaved] = useState(false);
   const [savedDrafts, setSavedDrafts] = useState<RestockSheetDraftSummary[]>([]);
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
-  const [selectedDraftId, setSelectedDraftId] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [restockSaveEnabled, setRestockSaveEnabled] = useState(false);
   /** While editing Total, keep local text so typing isn't overwritten by qty×cost. */
@@ -179,7 +178,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     skipDraftDirtyRef.current = true;
     setSavedDrafts(drafts);
     setActiveDraftId(draft?.id ?? null);
-    setSelectedDraftId(draft?.id ?? "");
     setSheetLines(draft?.sheetLines ?? []);
     setGlobalSupplierName(draft?.globalSupplierName ?? "");
     setGlobalInvoiceNumber(draft?.globalInvoiceNumber ?? "");
@@ -270,7 +268,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   function clearSheet() {
     setSheetLines([]);
     setActiveDraftId(null);
-    setSelectedDraftId("");
     setDraftSaved(false);
     setHint("");
   }
@@ -280,50 +277,55 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       clearRestockDraft(storeId, activeDraftId);
     }
     setActiveDraftId(null);
-    setSelectedDraftId("");
     setDraftSaved(false);
-    refreshSavedDrafts(null);
+    refreshSavedDrafts();
   }
 
-  function refreshSavedDrafts(nextActiveId = activeDraftId) {
-    const drafts = listRestockDrafts(storeId);
-    setSavedDrafts(drafts);
-    if (nextActiveId && drafts.some((draft) => draft.id === nextActiveId)) {
-      setSelectedDraftId(nextActiveId);
-    } else {
-      setSelectedDraftId("");
-    }
+  function refreshSavedDrafts() {
+    setSavedDrafts(listRestockDrafts(storeId));
   }
 
   function loadSavedDraft(draftId: string) {
     const draft = loadRestockDraft(storeId, draftId);
     if (!draft) {
-      refreshSavedDrafts(null);
+      refreshSavedDrafts();
       setError("Saved draft was not found on this device.");
       return;
     }
     skipDraftDirtyRef.current = true;
-    setSheetLines(draft.sheetLines);
+    // Set supplier first without clearing sheet (handleSupplierChange would wipe lines).
+    const supplier = draft.globalSupplierName.trim();
+    if (supplier) {
+      setSuppliers((prev) => {
+        if (prev.some((s) => s.toLowerCase() === supplier.toLowerCase())) return prev;
+        return [...prev, supplier].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+      });
+    }
     setGlobalSupplierName(draft.globalSupplierName);
     setGlobalInvoiceNumber(draft.globalInvoiceNumber);
+    setSheetLines(draft.sheetLines);
     setActiveDraftId(draft.id);
-    setSelectedDraftId(draft.id);
     setDraftSaved(true);
     setError("");
-    setSuccess(`Loaded draft “${draft.name}” (${draft.sheetLines.length} line${draft.sheetLines.length === 1 ? "" : "s"}).`);
+    setSuccess(
+      `Loaded draft “${draft.name}”` +
+        (supplier ? ` for ${supplier}` : "") +
+        ` (${draft.sheetLines.length} line${draft.sheetLines.length === 1 ? "" : "s"}).`
+    );
     window.setTimeout(() => {
       skipDraftDirtyRef.current = false;
     }, 0);
   }
 
-  function deleteSavedDraft(draftId: string) {
+  function deleteSavedDraft(draftId: string, event?: React.MouseEvent) {
+    event?.stopPropagation();
     if (!draftId) return;
     clearRestockDraft(storeId, draftId);
     if (activeDraftId === draftId) {
       setActiveDraftId(null);
       setDraftSaved(false);
     }
-    refreshSavedDrafts(activeDraftId === draftId ? null : activeDraftId);
+    refreshSavedDrafts();
     setSuccess("Saved draft removed.");
   }
 
@@ -384,7 +386,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       return;
     }
     setActiveDraftId(saved.id);
-    refreshSavedDrafts(saved.id);
+    refreshSavedDrafts();
     setDraftSaved(true);
     setError("");
     setSuccess(
@@ -503,21 +505,37 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   }
 
   function handleSupplierChange(next: string) {
+    const prev = globalSupplierName.trim().toLowerCase();
+    const nextNorm = next.trim().toLowerCase();
+
     if (invoiceImport) {
       const bound = invoiceImport.supplierName.trim().toLowerCase();
-      if (bound !== next.trim().toLowerCase()) {
+      if (bound !== nextNorm) {
         clearStagedInvoice("Invoice import cleared because the supplier changed.");
       }
     }
-    const activeDraft = activeDraftId ? savedDrafts.find((draft) => draft.id === activeDraftId) : null;
-    if (
-      activeDraft &&
-      activeDraft.supplierName.trim().toLowerCase() !== next.trim().toLowerCase()
-    ) {
+
+    // Switching between suppliers must not carry sheet lines into the next draft.
+    if (prev && nextNorm && prev !== nextNorm) {
+      const hadLines = sheetLines.length > 0;
+      setSheetLines([]);
+      setGlobalInvoiceNumber("");
       setActiveDraftId(null);
-      setSelectedDraftId("");
       setDraftSaved(false);
+      if (hadLines) {
+        setHint("Sheet cleared for the new supplier. Previous drafts remain under Saved drafts.");
+      }
+    } else {
+      const activeDraft = activeDraftId ? savedDrafts.find((draft) => draft.id === activeDraftId) : null;
+      if (
+        activeDraft &&
+        activeDraft.supplierName.trim().toLowerCase() !== nextNorm
+      ) {
+        setActiveDraftId(null);
+        setDraftSaved(false);
+      }
     }
+
     setGlobalSupplierName(next);
   }
 
@@ -1019,39 +1037,38 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           </div>
 
           {savedDrafts.length > 0 ? (
-            <div className="restock-draft-picker">
-              <label className="promo-label" style={{ margin: 0 }}>
-                Saved drafts
-                <select
-                  className="input"
-                  value={selectedDraftId}
-                  onChange={(e) => setSelectedDraftId(e.target.value)}
-                >
-                  <option value="">Select a saved draft…</option>
-                  {savedDrafts.map((draft) => (
-                    <option key={draft.id} value={draft.id}>
-                      {draft.name} · {draft.lineCount} line{draft.lineCount === 1 ? "" : "s"}
-                      {draft.invoiceNumber ? ` · Inv ${draft.invoiceNumber}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                className="btn-secondary"
-                type="button"
-                disabled={!selectedDraftId}
-                onClick={() => loadSavedDraft(selectedDraftId)}
-              >
-                Load draft
-              </button>
-              <button
-                className="btn-secondary"
-                type="button"
-                disabled={!selectedDraftId}
-                onClick={() => deleteSavedDraft(selectedDraftId)}
-              >
-                Delete draft
-              </button>
+            <div className="restock-draft-list">
+              <div className="restock-draft-list-label">Saved drafts</div>
+              <div className="restock-draft-chips">
+                {savedDrafts.map((draft) => (
+                  <div
+                    key={draft.id}
+                    className={`restock-draft-chip${activeDraftId === draft.id ? " active" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="restock-draft-chip-load"
+                      onClick={() => loadSavedDraft(draft.id)}
+                      title={`Load ${draft.name}${draft.supplierName ? ` (${draft.supplierName})` : ""}`}
+                    >
+                      <span className="restock-draft-chip-name">{draft.name}</span>
+                      <span className="muted restock-draft-chip-meta">
+                        {draft.lineCount} line{draft.lineCount === 1 ? "" : "s"}
+                        {draft.invoiceNumber ? ` · Inv ${draft.invoiceNumber}` : ""}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="restock-draft-chip-delete"
+                      aria-label={`Delete draft ${draft.name}`}
+                      title="Delete draft"
+                      onClick={(e) => deleteSavedDraft(draft.id, e)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : null}
 
