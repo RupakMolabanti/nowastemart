@@ -54,16 +54,27 @@ public sealed class InvoiceParseService : IInvoiceParseService
             throw new InvalidOperationException(
                 "No text could be extracted from this PDF. Scanned image invoices are not supported yet.");
 
-        // Prefer supplier-name match when selected; otherwise detect from PDF text.
-        var parser = !string.IsNullOrWhiteSpace(supplierName)
-            ? _parsers.FirstOrDefault(p => p.CanParse(string.Empty, supplierName))
-              ?? _parsers.FirstOrDefault(p => p.CanParse(text, null))
-            : _parsers.FirstOrDefault(p => p.CanParse(text, null));
+        // Dedicated parsers first; Generic is last-resort best-effort only.
+        var dedicated = _parsers.Where(p => !IsFallbackParser(p)).ToList();
+        var fallback = _parsers.FirstOrDefault(IsFallbackParser);
+
+        IInvoiceLineParser? parser = null;
+        if (!string.IsNullOrWhiteSpace(supplierName))
+        {
+            parser = dedicated.FirstOrDefault(p => p.CanParse(string.Empty, supplierName))
+                     ?? dedicated.FirstOrDefault(p => p.CanParse(text, null));
+        }
+        else
+        {
+            parser = dedicated.FirstOrDefault(p => p.CanParse(text, null));
+        }
+
+        parser ??= fallback is not null && fallback.CanParse(text, null) ? fallback : null;
 
         if (parser is null)
         {
             throw new InvalidOperationException(
-                "No invoice parser matched this PDF. Supported suppliers: Chetak, Taj Indian Foods, Freshco Foods Victoria, and Sabrini Foods.");
+                "Could not read product lines from this PDF. Dedicated support: Chetak, Taj, Freshco, Sabrini — or upload a clearer text invoice for best-effort parsing.");
         }
 
         var raw = parser.Parse(text);
@@ -181,6 +192,9 @@ public sealed class InvoiceParseService : IInvoiceParseService
             .Distinct()
             .ToList();
     }
+
+    private static bool IsFallbackParser(IInvoiceLineParser parser)
+        => string.Equals(parser.Name, GenericInvoiceParser.ParserName, StringComparison.OrdinalIgnoreCase);
 
     private static int ScoreNameSimilarity(string catalogName, IReadOnlyList<string> tokens)
     {

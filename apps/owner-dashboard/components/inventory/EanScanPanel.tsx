@@ -813,7 +813,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               {invoiceLoading ? "Reading invoice…" : "Upload invoice (PDF)"}
             </button>
             <span className="muted restock-invoice-hint">
-              Supports Chetak, Taj, Freshco, and Sabrini PDFs — review matched lines before export.
+              Chetak, Taj, Freshco, Sabrini, plus best-effort parsing for other text PDFs — always review before export.
             </span>
           </div>
 
