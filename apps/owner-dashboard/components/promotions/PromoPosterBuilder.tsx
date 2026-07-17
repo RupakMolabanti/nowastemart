@@ -64,6 +64,7 @@ export function PromoPosterBuilder({
   const [customMessage, setCustomMessage] = useState("");
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [uploadedImageBlob, setUploadedImageBlob] = useState<Blob | null>(null);
+  const [photoPickerOpen, setPhotoPickerOpen] = useState(false);
 
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
@@ -134,6 +135,7 @@ export function PromoPosterBuilder({
     if (uploadedImageUrl) URL.revokeObjectURL(uploadedImageUrl);
     setUploadedImageUrl(null);
     setUploadedImageBlob(null);
+    setPhotoPickerOpen(false);
   }
 
   function onImageFileSelected(file: File | null) {
@@ -148,6 +150,7 @@ export function PromoPosterBuilder({
     setImageUrl("");
     setPosterUrl(null);
     setPosterBlob(null);
+    setPhotoPickerOpen(false);
     setStatus("");
   }
 
@@ -351,14 +354,35 @@ export function PromoPosterBuilder({
 
           <div className="promo-label">
             Product photo
-            <ImageDropZone
-              onFile={(file) => onImageFileSelected(file)}
-              onError={(message) => setStatus(message)}
-              label="Drop photo here"
-              hint="Click to browse, or drag from your computer or a webpage"
-            />
+            {!photoPickerOpen ? (
+              <button
+                type="button"
+                className="btn"
+                style={{ width: "fit-content" }}
+                onClick={() => setPhotoPickerOpen(true)}
+              >
+                {uploadedImageUrl ? "Change photo" : "Upload photo"}
+              </button>
+            ) : (
+              <>
+                <ImageDropZone
+                  onFile={(file) => onImageFileSelected(file)}
+                  onError={(message) => setStatus(message)}
+                  label="Drop photo here"
+                  hint="Browse or drag from your computer or a webpage"
+                />
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ width: "fit-content", marginTop: 8 }}
+                  onClick={() => setPhotoPickerOpen(false)}
+                >
+                  Cancel
+                </button>
+              </>
+            )}
             <span className="muted promo-hint">
-              Optional — overrides the catalog image URL above for this poster.
+              Optional — click Upload/Change photo, then browse or drop an image.
             </span>
           </div>
 

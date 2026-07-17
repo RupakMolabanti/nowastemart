@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch, formatApiError, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
-import { resolveDroppedImage } from "../../lib/images/resolveDroppedImage";
+import { ImageDropZone } from "../../components/images/ImageDropZone";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -68,9 +68,7 @@ export default function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
-  const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const pendingUploadProductId = useRef<string | null>(null);
+  const [uploadTarget, setUploadTarget] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -127,10 +125,15 @@ export default function ProductsPage() {
     setQuery(search.trim());
   }
 
-  function startImageUpload(productId: string) {
+  function startImageUpload(productId: string, productName: string) {
     if (!storeId || uploadingId) return;
-    pendingUploadProductId.current = productId;
-    fileInputRef.current?.click();
+    setUploadTarget({ id: productId, name: productName });
+    setError(null);
+  }
+
+  function closeImageUpload() {
+    if (uploadingId) return;
+    setUploadTarget(null);
   }
 
   async function uploadProductImage(productId: string, file: File) {
@@ -165,40 +168,12 @@ export default function ProductsPage() {
       );
       const wooMessage = String(body.wooCommerceMessage ?? body.WooCommerceMessage ?? "").trim();
       setStatus(wooMessage || "Photo saved to this product.");
+      setUploadTarget(null);
     } catch {
       setError("Could not upload photo. Check your connection and try again.");
       setStatus(null);
     } finally {
       setUploadingId(null);
-      setDragOverId(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  }
-
-  async function onImageFileSelected(file: File | null) {
-    const productId = pendingUploadProductId.current;
-    pendingUploadProductId.current = null;
-    if (!file || !productId) return;
-    await uploadProductImage(productId, file);
-  }
-
-  async function onProductImageDrop(productId: string, e: DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragOverId(null);
-    if (!storeId || uploadingId) return;
-
-    try {
-      const file = await resolveDroppedImage(e.dataTransfer);
-      if (!file) {
-        setError("Could not read that drop. Try a local image or drag an image from a webpage.");
-        setStatus(null);
-        return;
-      }
-      await uploadProductImage(productId, file);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not use that image.");
-      setStatus(null);
     }
   }
 
@@ -220,14 +195,6 @@ export default function ProductsPage() {
       <p className="page-sub">
         Browse your catalog — upload product photos, check stock, expiry, and discounts.
       </p>
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
-        hidden
-        onChange={(e) => void onImageFileSelected(e.target.files?.[0] ?? null)}
-      />
 
       <div className="card" style={{ marginBottom: 16, display: "grid", gap: 12, maxWidth: 900 }}>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
@@ -256,8 +223,8 @@ export default function ProductsPage() {
           {loading ? "Loading…" : `${totalCount.toLocaleString()} product(s)`}
           {query ? ` matching “${query}”` : ""}
           {" · "}
-          Click <strong>Upload photo</strong> or drag and drop an image onto a product
-          (from your computer or from a webpage).
+          Click <strong>Upload photo</strong> / <strong>Change photo</strong>, then browse or drag an image
+          (from your computer or a webpage).
           {" "}
           When WooCommerce is connected, the same photo is pushed to the matching product (by SKU/barcode).
         </p>
@@ -290,25 +257,7 @@ export default function ProductsPage() {
 
             return (
               <article key={id} className="product-card">
-                <div
-                  className={`product-image-wrap${dragOverId === id ? " drag-over" : ""}`}
-                  onDragEnter={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (!uploading && storeId) setDragOverId(id);
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (!uploading && storeId) setDragOverId(id);
-                  }}
-                  onDragLeave={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (dragOverId === id) setDragOverId(null);
-                  }}
-                  onDrop={(e) => void onProductImageDrop(id, e)}
-                >
+                <div className="product-image-wrap">
                   <img
                     src={imageUrl || PLACEHOLDER}
                     alt={name}
@@ -320,14 +269,11 @@ export default function ProductsPage() {
                   />
                   {discount > 0 ? <span className="product-badge">-{discount}%</span> : null}
                   {needsExpiry ? <span className="product-badge warn">Set expiry</span> : null}
-                  {dragOverId === id ? (
-                    <div className="product-drop-hint">Drop photo</div>
-                  ) : null}
                   <button
                     type="button"
                     className="product-upload-btn"
                     disabled={uploading || !storeId}
-                    onClick={() => startImageUpload(id)}
+                    onClick={() => startImageUpload(id, name)}
                   >
                     {uploading ? "Uploading…" : imageUrl ? "Change photo" : "Upload photo"}
                   </button>
@@ -363,6 +309,46 @@ export default function ProductsPage() {
           <button className="btn" type="button" disabled={page >= totalPages || loading} onClick={() => setPage((p) => p + 1)}>
             Next
           </button>
+        </div>
+      ) : null}
+
+      {uploadTarget ? (
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="product-photo-upload-title"
+          onClick={closeImageUpload}
+        >
+          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <h3 id="product-photo-upload-title">
+              {uploadingId === uploadTarget.id ? "Uploading…" : "Add product photo"}
+            </h3>
+            <p className="muted" style={{ marginTop: 0 }}>
+              {uploadTarget.name}
+            </p>
+            <ImageDropZone
+              busy={uploadingId === uploadTarget.id}
+              disabled={!storeId}
+              label="Drop photo here"
+              hint="Browse or drag from your computer or a webpage"
+              onError={(message) => {
+                setError(message);
+                setStatus(null);
+              }}
+              onFile={(file) => void uploadProductImage(uploadTarget.id, file)}
+            />
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn"
+                disabled={uploadingId === uploadTarget.id}
+                onClick={closeImageUpload}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       ) : null}
     </section>
