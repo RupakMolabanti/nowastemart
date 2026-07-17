@@ -33,7 +33,7 @@ function multiStorageKey(storeId: string) {
 }
 
 function isTaxType(value: unknown): value is RestockTaxType {
-  return value === "Gst" || value === "GstFree" || value === "NotApplicable";
+  return value === "Gst" || value === "GstFree";
 }
 
 function isDraftRow(value: unknown): value is RestockSheetDraftRow {
@@ -49,7 +49,7 @@ function isDraftRow(value: unknown): value is RestockSheetDraftRow {
     typeof row.category === "string" &&
     typeof row.unitPrice === "string" &&
     typeof row.unitCostPrice === "string" &&
-    isTaxType(row.taxType) &&
+    (isTaxType(row.taxType) || row.taxType === "NotApplicable") &&
     typeof row.quantityToAdd === "string" &&
     typeof row.expiryDate === "string" &&
     (row.catalogProductId === null || typeof row.catalogProductId === "string") &&
@@ -87,7 +87,17 @@ function readMultiRaw(storeId: string): string | null {
 function parseDraft(raw: string): RestockSheetDraft | null {
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const lines = Array.isArray(parsed.sheetLines) ? parsed.sheetLines.filter(isDraftRow) : [];
+    const lines = Array.isArray(parsed.sheetLines)
+      ? parsed.sheetLines
+          .filter(isDraftRow)
+          .map((row) => ({
+            ...row,
+            // Migrate older N/A drafts to GST-free now that only two options exist.
+            taxType: (row as unknown as { taxType: string }).taxType === "NotApplicable"
+              ? "GstFree" as const
+              : row.taxType,
+          }))
+      : [];
     return {
       sheetLines: lines,
       globalSupplierName: typeof parsed.globalSupplierName === "string" ? parsed.globalSupplierName : "",

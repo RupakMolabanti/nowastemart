@@ -1,4 +1,4 @@
-export type RestockTaxType = "Gst" | "GstFree" | "NotApplicable";
+export type RestockTaxType = "Gst" | "GstFree";
 
 export type RestockSheetLine = {
   id: string;
@@ -114,14 +114,7 @@ export function parseAllDraftRows(
 }
 
 function taxLabel(taxType: RestockTaxType) {
-  switch (taxType) {
-    case "Gst":
-      return "GST";
-    case "GstFree":
-      return "GST-free";
-    default:
-      return "Not applicable";
-  }
+  return taxType === "Gst" ? "GST" : "GST-free";
 }
 
 function escapeCsv(value: string | number) {

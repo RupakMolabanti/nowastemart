@@ -410,7 +410,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       category: fields.category ?? "",
       unitPrice: fields.unitPrice ?? "",
       unitCostPrice: fields.unitCostPrice ?? "",
-      taxType: fields.taxType ?? "NotApplicable",
+      taxType: fields.taxType ?? "GstFree",
       quantityToAdd: fields.quantityToAdd ?? "",
       expiryDate: fields.expiryDate ?? "",
       catalogProductId: fields.catalogProductId ?? null,
@@ -1339,7 +1339,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                         >
                           <option value="Gst">GST</option>
                           <option value="GstFree">GST-free</option>
-                          <option value="NotApplicable">N/A</option>
                         </select>
                       </td>
                       <td>

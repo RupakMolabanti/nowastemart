@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
+import { ImageDropZone } from "../images/ImageDropZone";
 import { CLEARANCE_OFFER_TYPE, getOfferMeta, PROMO_OFFER_TYPES } from "../../lib/promotions/offerTypes";
 import {
   formatStoreAddress,
@@ -348,15 +349,18 @@ export function PromoPosterBuilder({
             <span className="muted promo-hint">From WooCommerce catalog — or upload your own photo below.</span>
           </label>
 
-          <label className="promo-label">
-            Upload product photo
-            <input
-              className="input"
-              type="file"
-              accept="image/*"
-              onChange={(e) => onImageFileSelected(e.target.files?.[0] ?? null)}
+          <div className="promo-label">
+            Product photo
+            <ImageDropZone
+              onFile={(file) => onImageFileSelected(file)}
+              onError={(message) => setStatus(message)}
+              label="Drop photo here"
+              hint="Click to browse, or drag from your computer or a webpage"
             />
-          </label>
+            <span className="muted promo-hint">
+              Optional — overrides the catalog image URL above for this poster.
+            </span>
+          </div>
 
           {uploadedImageUrl ? (
             <img src={uploadedImageUrl} alt="" className="promo-image-preview" />
