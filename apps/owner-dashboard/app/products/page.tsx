@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { apiFetch, formatApiError, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import { ImageDropZone } from "../../components/images/ImageDropZone";
@@ -135,6 +136,15 @@ export default function ProductsPage() {
     if (uploadingId) return;
     setUploadTarget(null);
   }
+
+  useEffect(() => {
+    if (!uploadTarget) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [uploadTarget]);
 
   async function uploadProductImage(productId: string, file: File) {
     if (!productId || !storeId) return;
@@ -312,45 +322,48 @@ export default function ProductsPage() {
         </div>
       ) : null}
 
-      {uploadTarget ? (
-        <div
-          className="modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="product-photo-upload-title"
-          onClick={closeImageUpload}
-        >
-          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
-            <h3 id="product-photo-upload-title">
-              {uploadingId === uploadTarget.id ? "Uploading…" : "Add product photo"}
-            </h3>
-            <p className="muted" style={{ marginTop: 0 }}>
-              {uploadTarget.name}
-            </p>
-            <ImageDropZone
-              busy={uploadingId === uploadTarget.id}
-              disabled={!storeId}
-              label="Drop photo here"
-              hint="Browse or drag from your computer or a webpage"
-              onError={(message) => {
-                setError(message);
-                setStatus(null);
-              }}
-              onFile={(file) => void uploadProductImage(uploadTarget.id, file)}
-            />
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="btn"
-                disabled={uploadingId === uploadTarget.id}
-                onClick={closeImageUpload}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {uploadTarget && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              className="modal-overlay"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="product-photo-upload-title"
+              onClick={closeImageUpload}
+            >
+              <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+                <h3 id="product-photo-upload-title">
+                  {uploadingId === uploadTarget.id ? "Uploading…" : "Add product photo"}
+                </h3>
+                <p className="muted" style={{ marginTop: 0 }}>
+                  {uploadTarget.name}
+                </p>
+                <ImageDropZone
+                  busy={uploadingId === uploadTarget.id}
+                  disabled={!storeId}
+                  label="Drop photo here"
+                  hint="Browse or drag from your computer or a webpage"
+                  onError={(message) => {
+                    setError(message);
+                    setStatus(null);
+                  }}
+                  onFile={(file) => void uploadProductImage(uploadTarget.id, file)}
+                />
+                <div className="modal-actions">
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={uploadingId === uploadTarget.id}
+                    onClick={closeImageUpload}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
     </section>
   );
 }
