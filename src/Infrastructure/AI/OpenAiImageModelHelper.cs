@@ -12,7 +12,7 @@ internal static class OpenAiImageModelHelper
 
     public static string NormalizeGenerationQuality(string? model, string? quality)
     {
-        var raw = (quality ?? "high").Trim().ToLowerInvariant();
+        var raw = (quality ?? "medium").Trim().ToLowerInvariant();
         if (IsGptImageModel(model))
         {
             return raw switch
@@ -21,7 +21,7 @@ internal static class OpenAiImageModelHelper
                 "hd" or "high" => "high",
                 "low" => "low",
                 "auto" => "auto",
-                _ => "high"
+                _ => "medium"
             };
         }
 

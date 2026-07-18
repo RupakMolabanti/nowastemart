@@ -26,13 +26,20 @@ if ([string]::IsNullOrWhiteSpace($ResourceGroup)) {
     exit 1
 }
 
-Write-Host "Setting OpenAI on $AppName (resource group: $ResourceGroup)..."
+Write-Host "Setting OpenAI poster key on $AppName (resource group: $ResourceGroup)..."
 az webapp config appsettings set `
     --name $AppName `
     --resource-group $ResourceGroup `
-    --settings "Ai__Provider=openai" "Ai__OpenAiApiKey=$key" `
+    --settings "Ai__OpenAiApiKey=$key" "Ai__OpenAiBaseUrl=https://api.openai.com/v1" `
     --output none
+
+# Customer chat no longer uses OpenAI; clear legacy chat provider settings if present.
+az webapp config appsettings delete `
+    --name $AppName `
+    --resource-group $ResourceGroup `
+    --setting-names Ai__Provider Ai__OpenAiModel Ai__OllamaBaseUrl Ai__OllamaModel `
+    --output none 2>$null
 
 Write-Host "Restarting app..."
 az webapp restart --name $AppName --resource-group $ResourceGroup --output none
-Write-Host "Done. AI features on https://api.nowastemart.com should use OpenAI."
+Write-Host "Done. Poster generation uses OpenAI; customer chat uses local fallback."

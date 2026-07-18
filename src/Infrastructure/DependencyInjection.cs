@@ -63,18 +63,9 @@ public static class DependencyInjection
         var posterAi = BuildPosterAiOptions(configuration);
         services.AddSingleton(ai);
         services.AddSingleton(posterAi);
-        services.AddTransient(sp => new OpenAiChatClient(new HttpClient(), new Microsoft.Extensions.Options.OptionsWrapper<AiProviderOptions>(sp.GetRequiredService<AiProviderOptions>())));
-        services.AddTransient(sp => new OllamaChatClient(new HttpClient(), new Microsoft.Extensions.Options.OptionsWrapper<AiProviderOptions>(sp.GetRequiredService<AiProviderOptions>())));
-        services.AddScoped<IAiChatClient>(sp =>
-        {
-            var opts = sp.GetRequiredService<AiProviderOptions>();
-            return opts.Provider.ToLowerInvariant() switch
-            {
-                "openai" => sp.GetRequiredService<OpenAiChatClient>(),
-                "ollama" => sp.GetRequiredService<OllamaChatClient>(),
-                _ => new FallbackAiChatClient()
-            };
-        });
+        // Customer chat uses a local fallback for now (no OpenAI/Ollama spend).
+        // Poster generation still uses Ai.OpenAiApiKey via OpenAiImageClient.
+        services.AddScoped<IAiChatClient>(_ => new FallbackAiChatClient());
 
         services.Configure<AzureStorageOptions>(o =>
         {
@@ -221,12 +212,8 @@ public static class DependencyInjection
         var section = configuration.GetSection(AiProviderOptions.SectionName);
         return new AiProviderOptions
         {
-            Provider = section["Provider"] ?? "fallback",
             OpenAiApiKey = section["OpenAiApiKey"] ?? string.Empty,
-            OpenAiModel = section["OpenAiModel"] ?? "gpt-4o-mini",
-            OpenAiBaseUrl = section["OpenAiBaseUrl"] ?? "https://api.openai.com/v1",
-            OllamaBaseUrl = section["OllamaBaseUrl"] ?? "http://localhost:11434",
-            OllamaModel = section["OllamaModel"] ?? "llama3.1"
+            OpenAiBaseUrl = section["OpenAiBaseUrl"] ?? "https://api.openai.com/v1"
         };
     }
 
@@ -238,10 +225,10 @@ public static class DependencyInjection
             Enabled = !bool.TryParse(section["Enabled"], out var enabled) || enabled,
             ImageModel = section["ImageModel"] ?? "gpt-image-2",
             ImageSize = section["ImageSize"] ?? "1024x1536",
-            ImageQuality = section["ImageQuality"] ?? "high",
+            ImageQuality = section["ImageQuality"] ?? "medium",
             CutoutEnabled = !bool.TryParse(section["CutoutEnabled"], out var cutoutEnabled) || cutoutEnabled,
             CutoutModel = section["CutoutModel"] ?? "gpt-image-1.5",
-            CutoutQuality = section["CutoutQuality"] ?? "high",
+            CutoutQuality = section["CutoutQuality"] ?? "medium",
             CacheHours = int.TryParse(section["CacheHours"], out var hours) ? hours : 168,
             PromptVersion = section["PromptVersion"] ?? "v1"
         };

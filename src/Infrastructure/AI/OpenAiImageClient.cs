@@ -73,7 +73,8 @@ public sealed class OpenAiImageClient
 
         if (OpenAiImageModelHelper.IsGptImageModel(model))
         {
-            content.Add(new StringContent("high"), "input_fidelity");
+            var fidelity = quality is "high" or "auto" ? "high" : "low";
+            content.Add(new StringContent(fidelity), "input_fidelity");
         }
 
         var imageContent = new ByteArrayContent(imageBytes);
@@ -109,7 +110,8 @@ public sealed class OpenAiImageClient
         if (model.Contains("gpt-image-1.5", StringComparison.OrdinalIgnoreCase)
             || model.Equals("gpt-image-1", StringComparison.OrdinalIgnoreCase))
         {
-            content.Add(new StringContent("high"), "input_fidelity");
+            var fidelity = quality is "high" or "auto" ? "high" : "low";
+            content.Add(new StringContent(fidelity), "input_fidelity");
         }
 
         var imageContent = new ByteArrayContent(imageBytes);
