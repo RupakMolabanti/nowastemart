@@ -1206,6 +1206,23 @@ select.input:focus {
   gap: 10px;
   align-items: center;
 }
+.restock-invoice-modes {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.restock-invoice-mode {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.restock-invoice-mode input {
+  margin-top: 3px;
+}
 .restock-invoice-hint {
   flex: 1 1 240px;
   font-size: 0.9rem;
@@ -1225,6 +1242,11 @@ select.input:focus {
   flex: 1 1 240px;
   font-size: 0.92rem;
   line-height: 1.4;
+}
+.restock-invoice-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .restock-toolbar-scan,
 .restock-toolbar-search {

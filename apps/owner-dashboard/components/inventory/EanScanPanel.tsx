@@ -105,6 +105,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [ean, setEan] = useState("");
   const [loading, setLoading] = useState(false);
   const [invoiceLoading, setInvoiceLoading] = useState(false);
+  /** Default: stage invoice for barcode scan fill. Optional: dump all lines into the sheet. */
+  const [invoiceImportMode, setInvoiceImportMode] = useState<"scanMap" | "loadSheet">("scanMap");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [hint, setHint] = useState("");
@@ -497,6 +499,63 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     };
   }
 
+  function sheetRowFromInvoiceLine(line: InvoiceParseLine): RestockSheetDraftRow {
+    const barcode = (line.matchedBarcode ?? line.MatchedBarcode ?? "").trim();
+    const name = (
+      line.matchedProductName ??
+      line.MatchedProductName ??
+      line.cleanedName ??
+      line.CleanedName ??
+      line.rawName ??
+      line.RawName ??
+      ""
+    ).trim();
+    const qty = Number(line.receivedUnits ?? line.ReceivedUnits ?? 0);
+    const unitCost = Number(line.unitCost ?? line.UnitCost ?? 0);
+    const unitPrice = Number(line.matchedUnitPrice ?? line.MatchedUnitPrice ?? 0);
+    const stockOnHand = Number(line.matchedStockOnHand ?? line.MatchedStockOnHand ?? 0);
+    const stockCode = (line.matchedStockCode ?? line.MatchedStockCode ?? "").trim();
+    const sku = (line.matchedSku ?? line.MatchedSku ?? "").trim();
+    const category = (line.matchedCategory ?? line.MatchedCategory ?? "").trim();
+    const productId = (line.matchedProductId ?? line.MatchedProductId ?? "").trim();
+
+    return createDraftRow("receive", barcode, {
+      name: name || "Invoice line",
+      stockCode,
+      sku: sku || defaultSkuFromBarcode(barcode),
+      category,
+      unitPrice: Number.isFinite(unitPrice) && unitPrice > 0 ? String(unitPrice) : "",
+      unitCostPrice: Number.isFinite(unitCost) && unitCost >= 0 ? String(unitCost) : "",
+      quantityToAdd: Number.isFinite(qty) && qty > 0 ? String(qty) : "",
+      catalogProductId: productId || null,
+      currentStock: Number.isFinite(stockOnHand) ? stockOnHand : 0,
+    });
+  }
+
+  function loadStagedLinesIntoSheet(lines: StagedInvoiceLine[], clearImport: boolean) {
+    if (lines.length === 0) {
+      setError("No invoice lines left to load.");
+      return;
+    }
+    const rows = lines.map((line) =>
+      createDraftRow("receive", (line.matchedBarcode ?? "").trim(), {
+        name: (line.matchedName ?? line.cleanedName ?? line.rawName ?? "Invoice line").trim(),
+        unitCostPrice: String(line.unitCost ?? 0),
+        quantityToAdd: String(line.quantity ?? 0),
+        catalogProductId: line.matchedProductId,
+      })
+    );
+    setSheetLines((prev) => [...prev, ...rows]);
+    if (clearImport) {
+      clearStagedInvoice();
+    }
+    setSuccess(
+      `Loaded ${rows.length} invoice line${rows.length === 1 ? "" : "s"} into the sheet. Review qty, cost, and expiry before saving.`
+    );
+    setHint("Full invoice load — fix any unmatched names, then set expiry dates and save to catalog.");
+    setError("");
+  }
+
   function clearStagedInvoice(message?: string) {
     clearInvoiceImport(storeId);
     setInvoiceImport(null);
@@ -602,6 +661,28 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       }
 
       const parser = body.parserUsed ?? body.ParserUsed ?? "invoice";
+      const matchedCount = parsedLines.filter(
+        (l) => (l.matchStatus ?? l.MatchStatus ?? "").toLowerCase() === "matched"
+      ).length;
+      const warnings = body.warnings ?? body.Warnings ?? [];
+
+      if (invoiceImportMode === "loadSheet") {
+        const rows = parsedLines.map(sheetRowFromInvoiceLine);
+        setSheetLines((prev) => [...prev, ...rows]);
+        clearInvoiceImport(storeId);
+        setInvoiceImport(null);
+        setSuccess(
+          `Loaded full invoice into sheet: ${rows.length} line${rows.length === 1 ? "" : "s"} from ${parser}` +
+            ` (${matchedCount} catalog-matched). Review and set expiry before saving.`
+        );
+        setHint(
+          warnings.length > 0
+            ? warnings.join(" ")
+            : "Full invoice load — edit any incorrect matches, add expiry dates, then save to catalog."
+        );
+        return;
+      }
+
       const now = Date.now();
       const staged: StagedInvoiceImport = {
         storeId,
@@ -615,11 +696,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       saveInvoiceImport(storeId, staged);
       setInvoiceImport(staged);
       setImportRemainingLabel(formatImportRemaining(INVOICE_IMPORT_TTL_MS));
-
-      const matchedCount = parsedLines.filter(
-        (l) => (l.matchStatus ?? l.MatchStatus ?? "").toLowerCase() === "matched"
-      ).length;
-      const warnings = body.warnings ?? body.Warnings ?? [];
 
       setSuccess(
         `Invoice ready: ${staged.lines.length} line${staged.lines.length === 1 ? "" : "s"} from ${parser}` +
@@ -1083,16 +1159,48 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                 if (file) void uploadInvoice(file);
               }}
             />
+            <div className="restock-invoice-modes" role="radiogroup" aria-label="Invoice import mode">
+              <label className="restock-invoice-mode">
+                <input
+                  type="radio"
+                  name="invoiceImportMode"
+                  checked={invoiceImportMode === "scanMap"}
+                  onChange={() => setInvoiceImportMode("scanMap")}
+                  disabled={invoiceLoading}
+                />
+                <span>
+                  <strong>Scan &amp; map</strong> (default) — stage qty/cost, fill when you scan each barcode
+                </span>
+              </label>
+              <label className="restock-invoice-mode">
+                <input
+                  type="radio"
+                  name="invoiceImportMode"
+                  checked={invoiceImportMode === "loadSheet"}
+                  onChange={() => setInvoiceImportMode("loadSheet")}
+                  disabled={invoiceLoading}
+                />
+                <span>
+                  <strong>Load full invoice</strong> — put every line on the sheet now (no barcode scan needed)
+                </span>
+              </label>
+            </div>
             <button
               className="btn-secondary"
               type="button"
               disabled={!storeId || invoiceLoading}
               onClick={() => invoiceFileRef.current?.click()}
             >
-              {invoiceLoading ? "Reading invoice…" : "Upload invoice (PDF)"}
+              {invoiceLoading
+                ? "Reading invoice…"
+                : invoiceImportMode === "loadSheet"
+                  ? "Upload invoice → load sheet"
+                  : "Upload invoice (PDF)"}
             </button>
             <span className="muted restock-invoice-hint">
-              Upload stages invoice qty/cost for barcode scans (3 hours). Changing supplier clears it.
+              {invoiceImportMode === "loadSheet"
+                ? "Loads all parsed lines into the restock sheet for review. Changing supplier still clears a staged scan-map import."
+                : "Upload stages invoice qty/cost for barcode scans (3 hours). Changing supplier clears it."}
             </span>
           </div>
 
@@ -1108,13 +1216,25 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                 {importRemainingLabel ? ` · expires in ${importRemainingLabel}` : ""}
                 . Scan barcodes to fill qty and cost from this file.
               </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => clearStagedInvoice("Invoice import cleared.")}
-              >
-                Clear import
-              </button>
+              <div className="restock-invoice-banner-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    const remaining = invoiceImport.lines.filter((line) => !line.used);
+                    loadStagedLinesIntoSheet(remaining, true);
+                  }}
+                >
+                  Load remaining into sheet
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => clearStagedInvoice("Invoice import cleared.")}
+                >
+                  Clear import
+                </button>
+              </div>
             </div>
           ) : null}
 
