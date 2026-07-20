@@ -12,6 +12,7 @@ const NAV_MAIN = [
   { href: "/todos", label: "To-do", icon: "▥" },
   { href: "/alerts", label: "Alerts", icon: "◉" },
   { href: "/orders", label: "Orders", icon: "▣" },
+  { href: "/enquiries", label: "Enquiries", icon: "?" },
   { href: "/analytics", label: "Analytics", icon: "◈" },
   { href: "/campaigns", label: "Promotions", icon: "✦" },
   { href: "/clearance", label: "Imperfect Sale", icon: "◐" },

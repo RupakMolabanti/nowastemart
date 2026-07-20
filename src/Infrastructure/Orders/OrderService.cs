@@ -3,10 +3,13 @@ using Microsoft.Extensions.Logging;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
+using Supermarket.Infrastructure.Customer;
+using Supermarket.Infrastructure.Notifications;
 
 namespace Supermarket.Infrastructure.Orders;
 
@@ -16,6 +19,7 @@ public sealed class OrderService : IOrderService
     private readonly ICurrentUser _currentUser;
     private readonly IStoreScopeService _storeScope;
     private readonly IEmailSender _emailSender;
+    private readonly ICustomerPushService _customerPush;
     private readonly ILogger<OrderService> _logger;
 
     public OrderService(
@@ -23,12 +27,14 @@ public sealed class OrderService : IOrderService
         ICurrentUser currentUser,
         IStoreScopeService storeScope,
         IEmailSender emailSender,
+        ICustomerPushService customerPush,
         ILogger<OrderService> logger)
     {
         _db = db;
         _currentUser = currentUser;
         _storeScope = storeScope;
         _emailSender = emailSender;
+        _customerPush = customerPush;
         _logger = logger;
     }
 
@@ -119,6 +125,16 @@ public sealed class OrderService : IOrderService
         {
             if (request.DeliveryAddress is null || string.IsNullOrWhiteSpace(request.DeliveryAddress.Line1))
                 throw new InvalidOperationException("Delivery address is required.");
+            if (string.IsNullOrWhiteSpace(request.DeliveryAddress.City))
+                throw new InvalidOperationException("City is required.");
+            if (string.IsNullOrWhiteSpace(request.DeliveryAddress.PostalCode))
+                throw new InvalidOperationException("Postcode is required.");
+
+            var phone = request.DeliveryAddress.Phone?.Trim();
+            if (string.IsNullOrWhiteSpace(phone))
+                throw new InvalidOperationException("A contact phone number is required for delivery.");
+            if (!CustomerAddressService.IsValidPhone(phone))
+                throw new InvalidOperationException("Enter a valid phone number (e.g. 04XX XXX XXX or +61…).");
         }
 
         var customerId = _currentUser.UserId;
@@ -340,14 +356,68 @@ public sealed class OrderService : IOrderService
         }
 
         order.Status = request.Status;
+        var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         order.StatusHistory.Add(new OrderStatusHistory
         {
             Status = request.Status,
-            Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim()
+            Notes = notes
         });
 
         await _db.SaveChangesAsync(cancellationToken);
+        await NotifyCustomerStatusAsync(order, notes, cancellationToken);
         return ToOwnerDto(order);
+    }
+
+    public async Task<CustomerOrderDto> CancelMyOrderAsync(
+        Guid orderId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var order = await _db.Orders
+            .Include(o => o.Items)
+                .ThenInclude(i => i.Product)
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == _currentUser.UserId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        if (order.Status is OrderStatus.Cancelled or OrderStatus.Delivered)
+            throw new InvalidOperationException("This order can no longer be cancelled.");
+
+        if (order.Status is OrderStatus.OutForDelivery or OrderStatus.ReadyForPickup)
+            throw new InvalidOperationException("This order is already on the way or ready — contact the store to cancel.");
+
+        const string notes = "Cancelled by customer";
+        order.Status = OrderStatus.Cancelled;
+        order.StatusHistory.Add(new OrderStatusHistory
+        {
+            Status = OrderStatus.Cancelled,
+            Notes = notes
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await NotifyCustomerStatusAsync(order, notes, cancellationToken);
+        return ToCustomerDto(order, order.Store.Name);
+    }
+
+    private async Task NotifyCustomerStatusAsync(Order order, string? notes, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var storeName = order.Store?.Name
+                ?? await _db.Stores.AsNoTracking()
+                    .Where(s => s.Id == order.StoreId)
+                    .Select(s => s.Name)
+                    .FirstOrDefaultAsync(cancellationToken)
+                ?? "the store";
+
+            var (title, message) = CustomerOrderNotificationCopy.ForStatus(order, storeName, notes);
+            await _customerPush.NotifyCustomerAsync(order.CustomerId, title, message, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Customer order notification failed for order {OrderId}", order.Id);
+        }
     }
 
     public async Task<OwnerOrderDto> MarkPaymentReceivedAsync(
@@ -386,6 +456,20 @@ public sealed class OrderService : IOrderService
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (order.PaymentMethod == PaymentMethod.OnlineCard && order.PaymentStatus == PaymentStatus.Paid)
+        {
+            try
+            {
+                var (title, message) = CustomerOrderNotificationCopy.ForPayment(order, order.Store.Name);
+                await _customerPush.NotifyCustomerAsync(order.CustomerId, title, message, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Payment notification failed for order {OrderId}", order.Id);
+            }
+        }
+
         return ToOwnerDto(order);
     }
 

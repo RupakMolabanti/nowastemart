@@ -45,6 +45,7 @@ public sealed class ReceiveStockBatchTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             new FakeEmailSender(),
+            new FakeStockWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
 
         var expiry = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(30));

@@ -85,6 +85,7 @@ public sealed class OwnerInventoryAlertTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             email,
+            new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
 
         var result = await service.ProcessOwnerInventoryAlertsAsync();
@@ -148,6 +149,7 @@ public sealed class OwnerInventoryAlertTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             email,
+            new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
 
         var first = await service.CreateExpiryAlertsAsync();

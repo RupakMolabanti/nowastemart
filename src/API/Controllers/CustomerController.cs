@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
+using Supermarket.Application.Enquiries.Interfaces;
+using Supermarket.Application.Enquiries.Models;
+using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Application.Payments.Interfaces;
@@ -14,6 +17,8 @@ namespace Supermarket.Api.Controllers;
 public sealed record AddToCartRequest(Guid ProductId, int Quantity);
 public sealed record UpdateCartItemRequest(Guid ProductId, int Quantity);
 public sealed record WishlistAddRequest(Guid ProductId);
+public sealed record StockWatchRequest(Guid ProductId);
+public sealed record RegisterPushTokenRequest(string ExpoPushToken, string? Platform);
 
 [ApiController]
 [Route("api/[controller]")]
@@ -22,21 +27,33 @@ public sealed class CustomerController : ControllerBase
 {
     private readonly ICustomerCatalogService _service;
     private readonly ICustomerCommerceService _commerce;
+    private readonly ICustomerAddressService _addresses;
+    private readonly IStockWatchService _stockWatches;
+    private readonly IStoreEnquiryService _enquiries;
     private readonly IOrderService _orders;
     private readonly IPaymentService _payments;
+    private readonly ICustomerPushService _customerPush;
     private readonly ICurrentUser _currentUser;
 
     public CustomerController(
         ICustomerCatalogService service,
         ICustomerCommerceService commerce,
+        ICustomerAddressService addresses,
+        IStockWatchService stockWatches,
+        IStoreEnquiryService enquiries,
         IOrderService orders,
         IPaymentService payments,
+        ICustomerPushService customerPush,
         ICurrentUser currentUser)
     {
         _service = service;
         _commerce = commerce;
+        _addresses = addresses;
+        _stockWatches = stockWatches;
+        _enquiries = enquiries;
         _orders = orders;
         _payments = payments;
+        _customerPush = customerPush;
         _currentUser = currentUser;
     }
 
@@ -49,8 +66,17 @@ public sealed class CustomerController : ControllerBase
         => Ok(await _service.GetImperfectSaleAsync(page, pageSize, cancellationToken));
 
     [HttpGet("search")]
-    public async Task<IActionResult> Search([FromQuery] string q, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
-        => Ok(await _service.SearchProductsAsync(q, page, pageSize, cancellationToken));
+    public async Task<IActionResult> Search(
+        [FromQuery] string? q,
+        [FromQuery] string? category,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
+        => Ok(await _service.SearchProductsAsync(q ?? string.Empty, page, pageSize, category, cancellationToken));
+
+    [HttpGet("categories")]
+    public async Task<IActionResult> Categories(CancellationToken cancellationToken = default)
+        => Ok(await _service.GetCategoriesAsync(cancellationToken));
 
     [HttpGet("products/{productId:guid}")]
     public async Task<IActionResult> ProductDetails(Guid productId, CancellationToken cancellationToken)
@@ -62,6 +88,17 @@ public sealed class CustomerController : ControllerBase
     [HttpGet("nearby-stores")]
     public async Task<IActionResult> NearbyStores([FromQuery] double latitude, [FromQuery] double longitude, [FromQuery] double radiusKm = 10, CancellationToken cancellationToken = default)
         => Ok(await _service.GetNearbyStoresAsync(latitude, longitude, radiusKm, cancellationToken));
+
+    [HttpGet("stores")]
+    public async Task<IActionResult> SearchStores([FromQuery] string? q, CancellationToken cancellationToken = default)
+        => Ok(await _service.SearchStoresAsync(q ?? string.Empty, cancellationToken));
+
+    [HttpGet("stores/{storeId:guid}")]
+    public async Task<IActionResult> StoreDetails(Guid storeId, CancellationToken cancellationToken)
+    {
+        var store = await _service.GetStoreDetailsAsync(storeId, cancellationToken);
+        return store is null ? NotFound() : Ok(store);
+    }
 
     [HttpPost("ai-chat")]
     public async Task<ActionResult<AiChatResponse>> AiChat([FromBody] AiChatRequest request, CancellationToken cancellationToken)
@@ -108,6 +145,42 @@ public sealed class CustomerController : ControllerBase
         => Ok(await _commerce.GetWishlistAsync(cancellationToken));
 
     [Authorize(Roles = "Customer")]
+    [HttpPost("stock-watches")]
+    public async Task<ActionResult<StockWatchListDto>> WatchStock(
+        [FromBody] StockWatchRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _stockWatches.WatchAsync(request.ProductId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpDelete("stock-watches/{productId:guid}")]
+    public async Task<ActionResult<StockWatchListDto>> UnwatchStock(
+        Guid productId,
+        CancellationToken cancellationToken)
+        => Ok(await _stockWatches.UnwatchAsync(productId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("stock-watches")]
+    public async Task<ActionResult<StockWatchListDto>> MyStockWatches(CancellationToken cancellationToken)
+        => Ok(await _stockWatches.ListMineAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("enquiries")]
+    public async Task<ActionResult<StoreEnquiryDto>> CreateEnquiry(
+        [FromBody] CreateEnquiryRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _enquiries.CreateAsync(request, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("enquiries")]
+    public async Task<ActionResult<IReadOnlyList<StoreEnquiryDto>>> MyEnquiries(CancellationToken cancellationToken)
+        => Ok(await _enquiries.ListMineAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("enquiries/{enquiryId:guid}")]
+    public async Task<ActionResult<StoreEnquiryDto>> GetEnquiry(Guid enquiryId, CancellationToken cancellationToken)
+        => Ok(await _enquiries.GetMineAsync(enquiryId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
     [HttpPost("cart/schedule-pickup")]
     public async Task<ActionResult<PickupVisitDto>> SchedulePickup(
         [FromBody] SchedulePickupRequest request,
@@ -131,6 +204,34 @@ public sealed class CustomerController : ControllerBase
         => Ok(await _orders.GetFulfillmentOptionsAsync(storeId, cancellationToken));
 
     [Authorize(Roles = "Customer")]
+    [HttpGet("addresses")]
+    public async Task<ActionResult<IReadOnlyList<CustomerAddressDto>>> ListAddresses(CancellationToken cancellationToken)
+        => Ok(await _addresses.ListAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("addresses")]
+    public async Task<ActionResult<CustomerAddressDto>> CreateAddress(
+        [FromBody] UpsertCustomerAddressRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _addresses.CreateAsync(request, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPut("addresses/{addressId:guid}")]
+    public async Task<ActionResult<CustomerAddressDto>> UpdateAddress(
+        Guid addressId,
+        [FromBody] UpsertCustomerAddressRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _addresses.UpdateAsync(addressId, request, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpDelete("addresses/{addressId:guid}")]
+    public async Task<IActionResult> DeleteAddress(Guid addressId, CancellationToken cancellationToken)
+    {
+        await _addresses.DeleteAsync(addressId, cancellationToken);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Customer")]
     [HttpPost("orders")]
     public async Task<ActionResult<CustomerOrderDto>> PlaceOrder(
         [FromBody] PlaceOrderRequest request,
@@ -146,6 +247,21 @@ public sealed class CustomerController : ControllerBase
     [HttpGet("orders/{orderId:guid}")]
     public async Task<ActionResult<CustomerOrderDto>> GetOrder(Guid orderId, CancellationToken cancellationToken)
         => Ok(await _orders.GetMyOrderAsync(orderId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("orders/{orderId:guid}/cancel")]
+    public async Task<ActionResult<CustomerOrderDto>> CancelOrder(Guid orderId, CancellationToken cancellationToken)
+        => Ok(await _orders.CancelMyOrderAsync(orderId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("push-token")]
+    public async Task<IActionResult> RegisterPushToken(
+        [FromBody] RegisterPushTokenRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _customerPush.RegisterTokenAsync(request.ExpoPushToken, request.Platform, cancellationToken);
+        return NoContent();
+    }
 
     [Authorize(Roles = "Customer")]
     [HttpPost("orders/{orderId:guid}/checkout")]

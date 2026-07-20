@@ -7,7 +7,7 @@ namespace Supermarket.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "Owner,Admin")]
+[Authorize(Roles = "Owner,Admin,Customer")]
 public sealed class NotificationsController : ControllerBase
 {
     private readonly INotificationService _notifications;

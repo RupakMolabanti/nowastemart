@@ -16,13 +16,15 @@
       "permissions": [
         "CAMERA",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION"
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS"
       ]
     },
     "ios": {
       "infoPlist": {
         "NSCameraUsageDescription": "Scan product barcodes to find near-expiry deals.",
-        "NSLocationWhenInUseUsageDescription": "Find participating supermarkets near you."
+        "NSLocationWhenInUseUsageDescription": "Find participating supermarkets near you and confirm delivery to your address.",
+        "NSUserNotificationsUsageDescription": "Get alerts when your order is accepted, preparing, out for delivery, or delivered."
       },
       "bundleIdentifier": "com.nowastemart.customer"
     },
@@ -39,7 +41,8 @@
         {
           "locationWhenInUsePermission": "Allow NoWasteMart to find stores near you and confirm delivery to your address."
         }
-      ]
+      ],
+      "expo-notifications"
     ]
   }
 }

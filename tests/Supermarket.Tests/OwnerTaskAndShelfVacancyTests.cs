@@ -122,6 +122,7 @@ public sealed class ShelfVacancyAlertTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             email,
+            new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
 
         var created = await service.CreateShelfVacancyAlertsAsync();
@@ -179,6 +180,7 @@ public sealed class ShelfVacancyAlertTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             email,
+            new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
 
         Assert.Equal(1, await service.CreateShelfVacancyAlertsAsync());

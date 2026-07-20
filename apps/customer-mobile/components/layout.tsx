@@ -7,12 +7,12 @@ export function AppTopBar({
   title,
   subtitle,
   onBack,
-  onSignOut,
+  onAccount,
 }: {
   title: string;
   subtitle?: string;
   onBack?: () => void;
-  onSignOut?: () => void;
+  onAccount?: () => void;
 }) {
   return (
     <View style={styles.topBar}>
@@ -36,9 +36,9 @@ export function AppTopBar({
             </Text>
           ) : null}
         </View>
-        {onSignOut ? (
-          <Pressable onPress={onSignOut} style={styles.signOutBtn}>
-            <Text style={styles.signOutText}>Sign out</Text>
+        {onAccount ? (
+          <Pressable onPress={onAccount} style={styles.signOutBtn}>
+            <Text style={styles.signOutText}>Account</Text>
           </Pressable>
         ) : (
           <View style={styles.topBarSpacer} />

@@ -16,6 +16,13 @@ public sealed class AuthController : ControllerBase
     public AuthController(IAuthService authService) => _authService = authService;
 
     [AllowAnonymous]
+    [HttpPost("register")]
+    public async Task<ActionResult<AuthResponse>> Register(
+        [FromBody] RegisterRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _authService.RegisterCustomerAsync(request with { Role = "Customer" }, cancellationToken));
+
+    [AllowAnonymous]
     [HttpPost("register/request-invite")]
     public async Task<IActionResult> RequestRegistrationInvite(
         [FromBody] RequestRegistrationInviteRequest request,
@@ -73,6 +80,16 @@ public sealed class AuthController : ControllerBase
     public async Task<IActionResult> Revoke([FromBody] RefreshRequest request, CancellationToken cancellationToken)
     {
         await _authService.RevokeRefreshTokenAsync(request, cancellationToken);
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpDelete("me")]
+    public async Task<IActionResult> DeleteAccount(
+        [FromServices] Supermarket.Application.Common.Interfaces.ICurrentUser currentUser,
+        CancellationToken cancellationToken)
+    {
+        await _authService.DeleteAccountAsync(currentUser.UserId, cancellationToken);
         return NoContent();
     }
 

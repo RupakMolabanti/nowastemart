@@ -56,6 +56,7 @@ public sealed class ReceiveStockByBarcodeTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             new FakeEmailSender(),
+            new FakeStockWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
 
         var expiry = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(45));
@@ -136,6 +137,7 @@ public sealed class ReceiveStockByBarcodeTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             new FakeEmailSender(),
+            new FakeStockWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
 
         var expiry = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(45));

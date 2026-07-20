@@ -15,9 +15,10 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
             .Matches("[A-Z]").WithMessage("Password must contain at least one uppercase letter.")
             .Matches("[a-z]").WithMessage("Password must contain at least one lowercase letter.")
             .Matches("[0-9]").WithMessage("Password must contain at least one number.");
+        RuleFor(x => x.PhoneNumber).MaximumLength(40).When(x => !string.IsNullOrWhiteSpace(x.PhoneNumber));
+        // Public self-signup is Customer-only. Owners continue to use invite registration.
         RuleFor(x => x.Role)
-            .NotEmpty()
-            .Must(r => new[] { "Owner", "Customer", "Admin" }.Contains(r))
-            .WithMessage("Role must be Owner, Customer, or Admin.");
+            .Must(r => string.IsNullOrWhiteSpace(r) || r.Equals("Customer", StringComparison.OrdinalIgnoreCase))
+            .WithMessage("Only Customer self-registration is allowed.");
     }
 }

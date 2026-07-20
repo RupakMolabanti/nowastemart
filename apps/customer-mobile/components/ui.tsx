@@ -1,7 +1,6 @@
 import React from "react";
 import {
   ActivityIndicator,
-  Image,
   Linking,
   Pressable,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import { Image } from "expo-image";
 import { formatAud } from "../lib/currency";
 import { displayProductCode } from "../lib/normalize";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_MARK, SUPPORT_EMAIL } from "../lib/brand";
@@ -159,8 +159,28 @@ export function LoadMoreButton({ label, onPress, disabled }: { label: string; on
 }
 
 export function ProductImage({ uri, size = 72 }: { uri?: string; size?: number }) {
-  if (!uri) return null;
-  return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: radii.sm }} resizeMode="cover" />;
+  if (!uri) {
+    return (
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: radii.sm,
+          backgroundColor: "#E8EEF7",
+        }}
+      />
+    );
+  }
+  return (
+    <Image
+      source={{ uri }}
+      style={{ width: size, height: size, borderRadius: radii.sm }}
+      contentFit="cover"
+      cachePolicy="memory-disk"
+      recyclingKey={uri}
+      transition={120}
+    />
+  );
 }
 
 export function ProductCodeRow({ barcode, sku }: { barcode?: string; sku?: string }) {
@@ -188,9 +208,11 @@ export function OfferCard({
   imageUrl,
   inList,
   saved,
+  watching,
   onDetails,
   onAddCart,
   onWishlist,
+  onNotifyMe,
 }: {
   name: string;
   storeName: string;
@@ -205,19 +227,28 @@ export function OfferCard({
   imageUrl?: string;
   inList?: boolean;
   saved?: boolean;
+  watching?: boolean;
   onDetails: () => void;
   onAddCart: () => void;
   onWishlist: () => void;
+  onNotifyMe?: () => void;
 }) {
+  const outOfStock = quantity <= 0;
   return (
-    <View style={styles.offerCard}>
+    <View style={[styles.offerCard, outOfStock && styles.offerCardOos]}>
       <View style={styles.offerHeaderRow}>
         <ProductImage uri={imageUrl} />
         <View style={{ flex: 1, gap: 4 }}>
           <View style={styles.offerTop}>
-            <View style={styles.discountPill}>
-              <Text style={styles.discountPillText}>{discountPercent}% OFF</Text>
-            </View>
+            {outOfStock ? (
+              <View style={styles.oosPill}>
+                <Text style={styles.oosPillText}>Out of stock</Text>
+              </View>
+            ) : (
+              <View style={styles.discountPill}>
+                <Text style={styles.discountPillText}>{discountPercent}% OFF</Text>
+              </View>
+            )}
             {isDamaged ? (
               <View style={styles.damagedPill}>
                 <Text style={styles.damagedPillText}>Imperfect Sale</Text>
@@ -234,14 +265,49 @@ export function OfferCard({
         <Text style={styles.priceWas}>{formatAud(originalPrice)}</Text>
       </View>
       <Text style={styles.offerFoot}>
-        {quantity} left · Exp {expiryDate?.slice(0, 10) ?? "—"}
+        {outOfStock ? "Currently unavailable" : `${quantity} left · Exp ${expiryDate?.slice(0, 10) ?? "—"}`}
       </Text>
       <ButtonRow>
         <PrimaryButton label="View" onPress={onDetails} />
-        <SecondaryButton label={inList ? "✓ Listed" : "+ List"} onPress={onAddCart} compact active={inList} />
+        {outOfStock ? (
+          <SecondaryButton
+            label={watching ? "Watching" : "Notify me"}
+            onPress={onNotifyMe ?? onWishlist}
+            compact
+            active={watching}
+          />
+        ) : (
+          <SecondaryButton
+            label={inList ? "✓ Listed" : "+ List"}
+            onPress={onAddCart}
+            compact
+            active={inList}
+          />
+        )}
         <SecondaryButton label={saved ? "♥ Saved" : "♡ Save"} onPress={onWishlist} compact active={saved} />
       </ButtonRow>
     </View>
+  );
+}
+
+export function CategoryChip({
+  label,
+  count,
+  active,
+  onPress,
+}: {
+  label: string;
+  count?: number;
+  active?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable onPress={onPress} style={[styles.categoryChip, active && styles.categoryChipActive]}>
+      <Text style={[styles.categoryChipText, active && styles.categoryChipTextActive]} numberOfLines={1}>
+        {label}
+        {count != null ? ` (${count})` : ""}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -251,18 +317,21 @@ export function BottomNav({
   onSearch,
   onList,
   onWishlist,
+  onEnquiries,
 }: {
-  active: "home" | "search" | "list" | "wishlist";
+  active: "home" | "search" | "list" | "wishlist" | "enquiries";
   onHome: () => void;
   onSearch: () => void;
   onList: () => void;
   onWishlist: () => void;
+  onEnquiries: () => void;
 }) {
   const items = [
     { key: "home" as const, label: "Deals", onPress: onHome },
     { key: "search" as const, label: "Search", onPress: onSearch },
     { key: "list" as const, label: "List", onPress: onList },
     { key: "wishlist" as const, label: "Saved", onPress: onWishlist },
+    { key: "enquiries" as const, label: "Ask", onPress: onEnquiries },
   ];
 
   return (
@@ -285,6 +354,63 @@ export function JsonPanel({ data }: { data: unknown }) {
   return (
     <View style={styles.jsonPanel}>
       <Text style={styles.jsonText}>{data ? JSON.stringify(data, null, 2) : "Nothing loaded yet."}</Text>
+    </View>
+  );
+}
+
+export function CartSummary({
+  subtotal,
+  deliveryFee,
+  fulfillmentLabel,
+  itemCount,
+  paymentLabel,
+  addressSummary,
+}: {
+  subtotal: number;
+  deliveryFee: number;
+  fulfillmentLabel?: string;
+  itemCount: number;
+  paymentLabel?: string;
+  addressSummary?: string;
+}) {
+  const total = Math.max(0, subtotal) + Math.max(0, deliveryFee);
+  return (
+    <View style={styles.cartSummary}>
+      <Text style={styles.cartSummaryTitle}>Order summary</Text>
+      {fulfillmentLabel ? (
+        <View style={styles.cartSummaryRow}>
+          <Text style={typography.body}>Fulfillment</Text>
+          <Text style={typography.body}>{fulfillmentLabel}</Text>
+        </View>
+      ) : null}
+      {paymentLabel ? (
+        <View style={styles.cartSummaryRow}>
+          <Text style={typography.body}>Payment</Text>
+          <Text style={typography.body}>{paymentLabel}</Text>
+        </View>
+      ) : null}
+      {addressSummary ? (
+        <View style={{ marginBottom: 8 }}>
+          <Text style={typography.body}>Deliver to</Text>
+          <Text style={{ ...typography.body, color: colors.muted, marginTop: 2 }}>{addressSummary}</Text>
+        </View>
+      ) : null}
+      <View style={styles.cartSummaryRow}>
+        <Text style={typography.body}>
+          Subtotal ({itemCount} item{itemCount === 1 ? "" : "s"})
+        </Text>
+        <Text style={typography.body}>{formatAud(subtotal)}</Text>
+      </View>
+      <View style={styles.cartSummaryRow}>
+        <Text style={typography.body}>
+          {fulfillmentLabel && fulfillmentLabel !== "Collect in store" ? "Delivery fee" : "Fee"}
+        </Text>
+        <Text style={typography.body}>{deliveryFee > 0 ? formatAud(deliveryFee) : "Free"}</Text>
+      </View>
+      <View style={[styles.cartSummaryRow, styles.cartSummaryTotalRow]}>
+        <Text style={styles.cartSummaryTotalLabel}>Total</Text>
+        <Text style={styles.cartSummaryTotalValue}>{formatAud(total)}</Text>
+      </View>
     </View>
   );
 }
@@ -383,14 +509,16 @@ export function VisitCard({
   when,
   status,
   items,
+  onPress,
 }: {
   storeName: string;
   when: string;
   status: string;
   items: { productName: string; quantity: number }[];
+  onPress?: () => void;
 }) {
-  return (
-    <View style={styles.lineItem}>
+  const body = (
+    <>
       <Text style={styles.lineItemName}>{storeName}</Text>
       <Text style={typography.caption}>{when}</Text>
       <Text style={styles.statusPill}>{status}</Text>
@@ -399,7 +527,13 @@ export function VisitCard({
           • {item.productName} × {item.quantity}
         </Text>
       ))}
-    </View>
+    </>
+  );
+  if (!onPress) return <View style={styles.lineItem}>{body}</View>;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.lineItem, pressed && { opacity: 0.85 }]}>
+      {body}
+    </Pressable>
   );
 }
 
@@ -408,25 +542,42 @@ export function StoreCard({
   city,
   address,
   distanceKm,
+  openStatus,
+  todayHours,
+  onPress,
   onBrowse,
 }: {
   name: string;
   city?: string;
   address?: string;
   distanceKm?: number;
+  openStatus?: string;
+  todayHours?: string;
+  onPress?: () => void;
   onBrowse?: () => void;
 }) {
+  const open = openStatus === "Open";
+  const closed = openStatus === "Closed";
   return (
-    <View style={styles.lineItem}>
-      <Text style={styles.lineItemName}>{name}</Text>
+    <Pressable onPress={onPress} disabled={!onPress} style={styles.lineItem}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
+        <Text style={[styles.lineItemName, { flex: 1 }]}>{name}</Text>
+        {openStatus ? (
+          <Text style={[typography.caption, { color: open ? "#15803D" : closed ? colors.error : colors.muted, fontWeight: "700" }]}>
+            {openStatus}
+          </Text>
+        ) : null}
+      </View>
       <Text style={typography.caption}>
         {[address, city].filter(Boolean).join(", ") || "Address not listed"}
       </Text>
+      {todayHours ? <Text style={typography.caption}>Today: {todayHours}</Text> : null}
       {distanceKm != null ? (
         <Text style={typography.caption}>{distanceKm.toFixed(1)} km away</Text>
       ) : null}
       {onBrowse ? <SecondaryButton label="Search this area" onPress={onBrowse} compact /> : null}
-    </View>
+      {onPress ? <Text style={[typography.caption, { marginTop: 4 }]}>View details →</Text> : null}
+    </Pressable>
   );
 }
 
@@ -632,6 +783,10 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     ...shadows.card,
   },
+  offerCardOos: {
+    opacity: 0.78,
+    borderColor: "rgba(220, 38, 38, 0.25)",
+  },
   offerHeaderRow: {
     flexDirection: "row",
     gap: spacing.sm,
@@ -735,6 +890,41 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
   },
+  oosPill: {
+    backgroundColor: colors.errorDim,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: "rgba(220, 38, 38, 0.3)",
+  },
+  oosPillText: {
+    color: colors.error,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  categoryChip: {
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgSurface,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginRight: 8,
+    marginBottom: 8,
+  },
+  categoryChipActive: {
+    borderColor: colors.dealBorder,
+    backgroundColor: colors.dealDim,
+  },
+  categoryChipText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  categoryChipTextActive: {
+    color: colors.deal,
+  },
   offerName: {
     color: colors.text,
     fontSize: 17,
@@ -792,12 +982,47 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryDim,
   },
   navLabel: {
-    fontSize: 12,
+    fontSize: 11,
     color: colors.muted,
     fontWeight: "600",
   },
   navLabelActive: {
     color: colors.primary,
+    fontWeight: "700",
+  },
+  cartSummary: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    gap: 8,
+  },
+  cartSummaryTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  cartSummaryRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  cartSummaryTotalRow: {
+    marginTop: 6,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  cartSummaryTotalLabel: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: "700",
+  },
+  cartSummaryTotalValue: {
+    color: colors.deal,
+    fontSize: 20,
     fontWeight: "700",
   },
   jsonPanel: {

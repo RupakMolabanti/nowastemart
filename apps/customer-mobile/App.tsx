@@ -3,7 +3,7 @@ import * as Linking from "expo-linking";
 import * as Location from "expo-location";
 import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useMemo, useState } from "react";
-import { SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, AppState, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import { AppTopBar, AuthHero, FeedHeader, QuickActionGrid, ScreenBody } from "./components/layout";
 import {
@@ -13,6 +13,8 @@ import {
   ButtonRow,
   Card,
   CartItemRow,
+  CartSummary,
+  CategoryChip,
   EmptyState,
   HelpSupport,
   LoadMoreButton,
@@ -30,8 +32,12 @@ import {
   LoadingSpinner,
 } from "./components/ui";
 import { formatAud } from "./lib/currency";
+import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
+import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
+import { getLocationFix, openAppSettings } from "./lib/location";
 import {
   formatVisitWhen,
+  normalizeAddress,
   normalizeCartItem,
   normalizeOffer,
   normalizeOrder,
@@ -42,6 +48,7 @@ import {
   PAYMENT_LABELS,
   PAYMENT_STATUS_LABELS,
   type FulfillmentOption,
+  type NormalizedAddress,
   type NormalizedOrder,
   num,
   pick,
@@ -50,11 +57,16 @@ import {
   type NormalizedStore,
   type NormalizedWishlistItem,
 } from "./lib/normalize";
+import { phoneValidationMessage } from "./lib/phone";
+import { ensureNotificationPermission, registerForPushNotifications } from "./lib/push";
 import { colors, shared, typography } from "./theme";
 import { createOrderCheckout, refreshOrder } from "./lib/stripeCheckout";
 
+installGlobalErrorHandlers();
+
 const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
 const PAGE_SIZE = 20;
+const ORDER_POLL_MS = 15000;
 
 type Screen =
   | "login"
@@ -67,8 +79,12 @@ type Screen =
   | "ai"
   | "shoppingList"
   | "wishlist"
+  | "enquiries"
   | "pickupVisits"
-  | "scheduleConfirm";
+  | "orderDetails"
+  | "scheduleConfirm"
+  | "account"
+  | "storeDetails";
 
 type AuthResponse = {
   accessToken?: string;
@@ -82,6 +98,7 @@ type CartState = {
   storeId: string;
   storeName: string;
   items: ReturnType<typeof normalizeCartItem>[];
+  subtotal: number;
 };
 
 type AiState = {
@@ -103,7 +120,7 @@ type ProductDetailsState = {
   offers: NormalizedOffer[];
 };
 
-const NAV_SCREENS: Screen[] = ["home", "imperfectSale", "search", "ai", "shoppingList", "wishlist"];
+const NAV_SCREENS: Screen[] = ["home", "imperfectSale", "search", "ai", "shoppingList", "wishlist", "enquiries"];
 
 function authTitle(screen: Screen): string {
   if (screen === "login") return "Sign in";
@@ -125,12 +142,20 @@ function screenTitle(screen: Screen): string {
       return "Checkout";
     case "wishlist":
       return "Saved items";
+    case "enquiries":
+      return "Ask a store";
     case "product":
       return "Product";
     case "pickupVisits":
       return "My orders";
+    case "orderDetails":
+      return "Order details";
     case "scheduleConfirm":
       return "Visit scheduled";
+    case "account":
+      return "Account";
+    case "storeDetails":
+      return "Store details";
     default:
       return "NoWasteMart";
   }
@@ -150,21 +175,28 @@ function screenSubtitle(screen: Screen): string | undefined {
       return "Pickup or delivery from one store";
     case "wishlist":
       return "Products you want to buy later";
+    case "enquiries":
+      return "Message a supermarket — they reply here";
+    case "account":
+      return "Sign out or delete your account";
+    case "storeDetails":
+      return "Hours, status, and how to visit";
     default:
       return undefined;
   }
 }
 
-function bottomNavTab(screen: Screen): "home" | "search" | "list" | "wishlist" {
+function bottomNavTab(screen: Screen): "home" | "search" | "list" | "wishlist" | "enquiries" {
   if (screen === "search") return "search";
   if (screen === "shoppingList") return "list";
   if (screen === "wishlist") return "wishlist";
+  if (screen === "enquiries") return "enquiries";
   return "home";
 }
 
 function canGoBack(screen: Screen): boolean {
-  return screen === "product" || screen === "pickupVisits" || screen === "scheduleConfirm"
-    || screen === "imperfectSale" || screen === "ai";
+  return screen === "product" || screen === "pickupVisits" || screen === "orderDetails" || screen === "scheduleConfirm"
+    || screen === "imperfectSale" || screen === "ai" || screen === "account" || screen === "storeDetails";
 }
 
 function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
@@ -189,8 +221,12 @@ export default function App() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [query, setQuery] = useState("high protein low sugar snacks");
   const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [categories, setCategories] = useState<{ name: string; offerCount: number }[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const [homeItems, setHomeItems] = useState<NormalizedOffer[]>([]);
@@ -206,6 +242,9 @@ export default function App() {
   const [searchHasMore, setSearchHasMore] = useState(false);
 
   const [nearbyStores, setNearbyStores] = useState<NormalizedStore[]>([]);
+  const [storeSearch, setStoreSearch] = useState("");
+  const [storeSearchResults, setStoreSearchResults] = useState<NormalizedStore[]>([]);
+  const [selectedStore, setSelectedStore] = useState<NormalizedStore | null>(null);
 
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [productDetails, setProductDetails] = useState<ProductDetailsState | null>(null);
@@ -214,6 +253,23 @@ export default function App() {
   const [cartStoreId, setCartStoreId] = useState("");
   const [cart, setCart] = useState<CartState | null>(null);
   const [wishlistItems, setWishlistItems] = useState<NormalizedWishlistItem[]>([]);
+  const [stockWatchProductIds, setStockWatchProductIds] = useState<Set<string>>(new Set());
+  const [myEnquiries, setMyEnquiries] = useState<
+    {
+      enquiryId: string;
+      storeId: string;
+      storeName: string;
+      subject: string;
+      message: string;
+      status: string;
+      ownerReply?: string;
+      createdAtUtc: string;
+    }[]
+  >([]);
+  const [enquiryStoreId, setEnquiryStoreId] = useState("");
+  const [enquirySubject, setEnquirySubject] = useState("");
+  const [enquiryMessage, setEnquiryMessage] = useState("");
+  const [enquiryStores, setEnquiryStores] = useState<NormalizedStore[]>([]);
 
   const [lastOrder, setLastOrder] = useState<NormalizedOrder | null>(null);
   const [myOrders, setMyOrders] = useState<NormalizedOrder[]>([]);
@@ -230,12 +286,19 @@ export default function App() {
   const [paymentMethod, setPaymentMethod] = useState(0);
   const [fulfillmentOptions, setFulfillmentOptions] = useState<FulfillmentOption[]>([]);
   const [deliveryLine1, setDeliveryLine1] = useState("");
+  const [deliveryLine2, setDeliveryLine2] = useState("");
   const [deliveryCity, setDeliveryCity] = useState("");
   const [deliveryPostal, setDeliveryPostal] = useState("");
   const [deliveryPhone, setDeliveryPhone] = useState("");
   const [deliveryLat, setDeliveryLat] = useState<number | null>(null);
   const [deliveryLng, setDeliveryLng] = useState<number | null>(null);
   const [locatingDelivery, setLocatingDelivery] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<NormalizedAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
+  const [addressLabel, setAddressLabel] = useState("Home");
+  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [saveAddressAsDefault, setSaveAddressAsDefault] = useState(true);
+  const [showAddressForm, setShowAddressForm] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -258,7 +321,49 @@ export default function App() {
   useEffect(() => {
     if (!accessToken) return;
     void refreshSavedState();
+    void registerForPushNotifications(authedFetch).catch(() => {
+      // Permission may be denied — in-app notices still work.
+    });
   }, [accessToken]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    if (screen !== "pickupVisits" && screen !== "orderDetails" && screen !== "scheduleConfirm") return;
+
+    let cancelled = false;
+    async function poll() {
+      try {
+        if (screen === "orderDetails" && lastOrder?.orderId) {
+          const refreshed = await refreshOrder(authedFetch, lastOrder.orderId);
+          if (cancelled) return;
+          const normalized = normalizeOrder(refreshed);
+          setLastOrder(normalized);
+          setMyOrders((prev) => prev.map((o) => (o.orderId === normalized.orderId ? normalized : o)));
+        } else if (screen === "scheduleConfirm" && lastOrder?.orderId) {
+          const refreshed = await refreshOrder(authedFetch, lastOrder.orderId);
+          if (cancelled) return;
+          setLastOrder(normalizeOrder(refreshed));
+        } else if (screen === "pickupVisits") {
+          const res = await authedFetch(`/api/customer/orders`, { method: "GET" });
+          if (!res.ok || cancelled) return;
+          const body = await res.json().catch(() => []);
+          setMyOrders((Array.isArray(body) ? body : []).map(normalizeOrder));
+        }
+      } catch {
+        // Polling is best-effort.
+      }
+    }
+
+    const id = setInterval(() => void poll(), ORDER_POLL_MS);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void poll();
+    });
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [accessToken, screen, lastOrder?.orderId]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -269,7 +374,12 @@ export default function App() {
         const parsed = Linking.parse(url);
         const orderId = typeof parsed.queryParams?.orderId === "string" ? parsed.queryParams.orderId : null;
         if (!orderId) return;
-        await syncOrderPaymentStatus(orderId);
+        const cancelled = url.includes("payment/cancel");
+        if (cancelled) {
+          setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
+          setError(null);
+        }
+        await syncOrderPaymentStatus(orderId, { cancelled });
       } catch {
         // Ignore malformed deep links.
       }
@@ -290,6 +400,7 @@ export default function App() {
     if (!accessToken) return;
     if (screen === "home") void loadHome(1, false);
     if (screen === "imperfectSale") void loadImperfectSale(1, false);
+    if (screen === "search") void loadCategories();
   }, [screen, accessToken]);
 
   const cartProductIds = useMemo(
@@ -316,6 +427,10 @@ export default function App() {
     setRefreshToken(null);
     await AsyncStorage.removeItem("accessToken");
     await AsyncStorage.removeItem("refreshToken");
+    await AsyncStorage.removeItem("cartStoreId");
+    setCart(null);
+    setCartStoreId("");
+    setWishlistItems([]);
   }
 
   async function authedFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
@@ -324,10 +439,10 @@ export default function App() {
       "Content-Type": "application/json",
     };
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-    const res = await fetch(`${API}${path}`, { ...init, headers });
+    const res = await resilientFetch(`${API}${path}`, { ...init, headers });
     if (res.status !== 401 || !retry || !refreshToken) return res;
 
-    const refreshRes = await fetch(`${API}/api/auth/refresh`, {
+    const refreshRes = await resilientFetch(`${API}/api/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
@@ -343,11 +458,18 @@ export default function App() {
 
   function applyCartBody(body: unknown) {
     const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
+    const items = itemsRaw.map(normalizeCartItem);
+    const apiSubtotal = num(body, "subtotal", "Subtotal");
+    const computedSubtotal = items.reduce((sum, item) => {
+      const unit = item.discountedUnitPrice && item.discountedUnitPrice > 0 ? item.discountedUnitPrice : item.unitPrice;
+      return sum + unit * item.quantity;
+    }, 0);
     const next: CartState = {
       cartId: str(body, "cartId", "CartId"),
       storeId: str(body, "storeId", "StoreId"),
       storeName: str(body, "storeName", "StoreName"),
-      items: itemsRaw.map(normalizeCartItem),
+      items,
+      subtotal: apiSubtotal > 0 ? apiSubtotal : computedSubtotal,
     };
     setCart(next);
     if (next.storeId) {
@@ -366,6 +488,8 @@ export default function App() {
         setWishlistItems(itemsRaw.map(normalizeWishlistItem));
       }
 
+      await loadStockWatches();
+
       const storeId = (await AsyncStorage.getItem("cartStoreId")) ?? cartStoreId;
       if (storeId) {
         const cartRes = await authedFetch(`/api/customer/cart?storeId=${storeId}`, { method: "GET" });
@@ -378,25 +502,198 @@ export default function App() {
     }
   }
 
+  async function loadStockWatches() {
+    try {
+      const res = await authedFetch(`/api/customer/stock-watches`, { method: "GET" });
+      if (!res.ok) return;
+      const body = await res.json().catch(() => ({}));
+      const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
+      const ids = new Set(
+        itemsRaw.map((item) => str(item, "productId", "ProductId")).filter(Boolean)
+      );
+      setStockWatchProductIds(ids);
+    } catch {
+      // Non-blocking.
+    }
+  }
+
+  async function watchStock(productId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const granted = await ensureNotificationPermission();
+      if (!granted) {
+        Alert.alert(
+          "Notifications needed",
+          "Allow notifications so we can alert you when this item is back in stock.",
+          [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => void openAppSettings() },
+          ]
+        );
+      } else {
+        await registerForPushNotifications(authedFetch).catch(() => null);
+      }
+
+      const res = await authedFetch(`/api/customer/stock-watches`, {
+        method: "POST",
+        body: JSON.stringify({ productId }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.message ?? body?.title ?? `Could not set alert (${res.status})`);
+        return;
+      }
+      const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
+      setStockWatchProductIds(
+        new Set(itemsRaw.map((item) => str(item, "productId", "ProductId")).filter(Boolean))
+      );
+      setNotice("We’ll notify you when this is back in stock.");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function unwatchStock(productId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/stock-watches/${productId}`, { method: "DELETE" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.message ?? `Could not remove alert (${res.status})`);
+        return;
+      }
+      const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
+      setStockWatchProductIds(
+        new Set(itemsRaw.map((item) => str(item, "productId", "ProductId")).filter(Boolean))
+      );
+      setNotice("Stock alert removed.");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function normalizeEnquiry(raw: unknown) {
+    const statusRaw = pick<string | number>(raw, "status", "Status");
+    const statusKey = statusRaw == null ? "" : String(statusRaw);
+    const statusLabel =
+      statusKey === "0" || statusKey === "Open"
+        ? "Open"
+        : statusKey === "1" || statusKey === "Answered"
+          ? "Answered"
+          : statusKey === "2" || statusKey === "Closed"
+            ? "Closed"
+            : statusKey || "Open";
+    return {
+      enquiryId: str(raw, "enquiryId", "EnquiryId"),
+      storeId: str(raw, "storeId", "StoreId"),
+      storeName: str(raw, "storeName", "StoreName"),
+      subject: str(raw, "subject", "Subject"),
+      message: str(raw, "message", "Message"),
+      status: statusLabel,
+      ownerReply: str(raw, "ownerReply", "OwnerReply") || undefined,
+      createdAtUtc: str(raw, "createdAtUtc", "CreatedAtUtc"),
+    };
+  }
+
+  async function loadEnquiriesScreen(prefillStoreId?: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const [enqRes, storesRes] = await Promise.all([
+        authedFetch(`/api/customer/enquiries`, { method: "GET" }),
+        authedFetch(`/api/customer/stores`, { method: "GET" }),
+      ]);
+      if (enqRes.ok) {
+        const body = await enqRes.json().catch(() => []);
+        setMyEnquiries((Array.isArray(body) ? body : []).map(normalizeEnquiry));
+      }
+      if (storesRes.ok) {
+        const body = await storesRes.json().catch(() => []);
+        const stores = (Array.isArray(body) ? body : []).map(normalizeStore);
+        setEnquiryStores(stores);
+        const preferred =
+          prefillStoreId ||
+          selectedStore?.storeId ||
+          cartStoreId ||
+          stores[0]?.storeId ||
+          "";
+        if (preferred) setEnquiryStoreId(preferred);
+      }
+      setScreen("enquiries");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function submitEnquiry() {
+    if (!enquiryStoreId) {
+      setError("Choose a store.");
+      return;
+    }
+    if (!enquirySubject.trim() || !enquiryMessage.trim()) {
+      setError("Enter a subject and message.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/enquiries`, {
+        method: "POST",
+        body: JSON.stringify({
+          storeId: enquiryStoreId,
+          subject: enquirySubject.trim(),
+          message: enquiryMessage.trim(),
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.message ?? body?.title ?? `Could not send (${res.status})`);
+        return;
+      }
+      setEnquirySubject("");
+      setEnquiryMessage("");
+      setNotice("Enquiry sent — the store will reply here.");
+      const listRes = await authedFetch(`/api/customer/enquiries`, { method: "GET" });
+      if (listRes.ok) {
+        const list = await listRes.json().catch(() => []);
+        setMyEnquiries((Array.isArray(list) ? list : []).map(normalizeEnquiry));
+      }
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function login() {
     setLoading(true);
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${API}/api/auth/login`, {
+      const res = await resilientFetch(`${API}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body?.message ?? `Login failed (${res.status})`);
+        setError(body?.message ?? describeHttpError(res.status, `Login failed (${res.status})`));
         return;
       }
       await saveTokens(body);
       setScreen("home");
       setNotice("Welcome back.");
       void refreshSavedState();
+    } catch (err) {
+      setError(describeCaughtError(err));
     } finally {
       setLoading(false);
     }
@@ -407,20 +704,35 @@ export default function App() {
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`${API}/api/auth/register/request-invite`, {
+      if (!fullName.trim()) {
+        setError("Enter your full name.");
+        return;
+      }
+      if (password.length < 8) {
+        setError("Password must be at least 8 characters and include upper, lower, and a number.");
+        return;
+      }
+      const res = await fetch(`${API}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, role: "Customer" }),
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim(),
+          phoneNumber: phoneNumber.trim() || null,
+          role: "Customer",
+        }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body?.message ?? `Request failed (${res.status})`);
+        setError(body?.message ?? `Sign up failed (${res.status})`);
         return;
       }
-      setNotice(
-        "If this email can be registered, we sent a sign-up link. Finish creating your account, then sign in here."
-      );
-      setScreen("login");
+      await saveTokens(body as AuthResponse);
+      setPassword("");
+      setScreen("home");
+      setNotice("Account created. Welcome to NoWasteMart.");
+      void refreshSavedState();
     } finally {
       setLoading(false);
     }
@@ -449,10 +761,59 @@ export default function App() {
   }
 
   async function logout() {
-    await clearTokens();
-    setScreen("login");
-    setNotice(null);
+    setLoading(true);
     setError(null);
+    try {
+      if (refreshToken) {
+        try {
+          await fetch(`${API}/api/auth/revoke`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+            },
+            body: JSON.stringify({ refreshToken }),
+          });
+        } catch {
+          // Still sign out locally if revoke fails.
+        }
+      }
+      await clearTokens();
+      setScreen("login");
+      setNotice("Signed out.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function confirmDeleteAccount() {
+    Alert.alert(
+      "Delete account?",
+      "This permanently removes your login, cart, and wishlist. Past orders are kept for stores. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete account", style: "destructive", onPress: () => void deleteAccount() },
+      ]
+    );
+  }
+
+  async function deleteAccount() {
+    setLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await authedFetch(`/api/auth/me`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError((body as { message?: string })?.message ?? `Could not delete account (${res.status})`);
+        return;
+      }
+      await clearTokens();
+      setScreen("login");
+      setNotice("Your account has been deleted.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function loadHome(page = 1, append = false) {
@@ -497,28 +858,75 @@ export default function App() {
     }
   }
 
-  async function runSearch(page = 1, append = false, term = search) {
-    if (!term.trim()) {
-      setError("Enter a product name, category, or EAN barcode.");
+  async function loadCategories() {
+    try {
+      const res = await authedFetch(`/api/customer/categories`, { method: "GET" });
+      const body = await res.json().catch(() => []);
+      if (!res.ok) return;
+      const rows = (Array.isArray(body) ? body : []).map((row) => ({
+        name: str(row, "name", "Name"),
+        offerCount: num(row, "offerCount", "OfferCount"),
+      })).filter((c) => c.name);
+      setCategories(rows);
+    } catch {
+      // Non-blocking.
+    }
+  }
+
+  async function runSearch(page = 1, append = false, term = search, category = selectedCategory) {
+    if (!term.trim() && !category) {
+      setError("Enter a product name or pick a category.");
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const q = encodeURIComponent(term.trim());
-      const res = await authedFetch(`/api/customer/search?q=${q}&page=${page}&pageSize=${PAGE_SIZE}`, { method: "GET" });
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(PAGE_SIZE),
+      });
+      if (term.trim()) params.set("q", term.trim());
+      if (category) params.set("category", category);
+      const res = await authedFetch(`/api/customer/search?${params}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(`Search failed (${res.status})`);
+        setError(describeHttpError(res.status, `Search failed (${res.status})`));
         return;
       }
       const parsed = parsePagedOffers(body, append ? searchItems : []);
       setSearchItems(parsed.items);
       setSearchPage(parsed.page || page);
       setSearchHasMore(parsed.hasNext);
-      if (!append) setNotice(`Found ${parsed.total || parsed.items.length} offer${parsed.total === 1 ? "" : "s"}`);
+      if (!append) {
+        if (parsed.items.length === 0) {
+          const looksLikeBarcode = /^\d{8,14}$/.test(term.trim());
+          setNotice(
+            looksLikeBarcode
+              ? "No product found for that barcode. Try another scan or search by name."
+              : "No matching products. Try a different name or category."
+          );
+        } else {
+          const label = category ? ` in ${category}` : "";
+          setNotice(`Found ${parsed.total || parsed.items.length} offer${parsed.total === 1 ? "" : "s"}${label}`);
+        }
+      }
+    } catch (err) {
+      setError(describeCaughtError(err));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function browseCategory(category: string) {
+    const next = selectedCategory === category ? null : category;
+    setSelectedCategory(next);
+    setScreen("search");
+    if (next) {
+      setSearch("");
+      await runSearch(1, false, "", next);
+    } else {
+      setSearchItems([]);
+      setNotice(null);
     }
   }
 
@@ -526,25 +934,82 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) {
-        setError("Location permission is needed to find nearby stores.");
+      const fix = await getLocationFix({ highAccuracy: false, maxAccuracyMeters: 250 });
+      if (!fix.ok) {
+        setError(fix.message);
+        if (fix.reason === "permission_denied" || fix.reason === "services_disabled") {
+          Alert.alert("Location needed", fix.message, [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => void openAppSettings() },
+          ]);
+        }
+        setNotice("You can still search stores by name or suburb.");
         return;
       }
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude } = fix;
       const res = await authedFetch(
         `/api/customer/nearby-stores?latitude=${latitude}&longitude=${longitude}&radiusKm=25`,
         { method: "GET" }
       );
       const body = await res.json().catch(() => []);
       if (!res.ok) {
-        setError(`Could not load stores (${res.status})`);
+        setError(describeHttpError(res.status, `Could not load stores (${res.status})`));
         return;
       }
       const stores = (Array.isArray(body) ? body : []).map(normalizeStore);
       setNearbyStores(stores);
-      setNotice(stores.length ? `${stores.length} store${stores.length === 1 ? "" : "s"} nearby` : "No stores with location data nearby.");
+      if (stores.length === 0) {
+        setNotice("No stores with location data nearby — try searching by suburb.");
+      } else {
+        const closest = stores[0];
+        setNotice(
+          closest.distanceKm != null
+            ? `Closest: ${closest.name} (${closest.distanceKm.toFixed(1)} km) · ${stores.length} nearby`
+            : `${stores.length} store${stores.length === 1 ? "" : "s"} nearby`
+        );
+      }
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function searchStores(query?: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const q = (query ?? storeSearch).trim();
+      const res = await authedFetch(`/api/customer/stores?q=${encodeURIComponent(q)}`, { method: "GET" });
+      const body = await res.json().catch(() => []);
+      if (!res.ok) {
+        setError(`Store search failed (${res.status})`);
+        return;
+      }
+      const stores = (Array.isArray(body) ? body : []).map(normalizeStore);
+      setStoreSearchResults(stores);
+      setNotice(
+        q
+          ? `${stores.length} supermarket${stores.length === 1 ? "" : "s"} matching “${q}”`
+          : `${stores.length} supermarket${stores.length === 1 ? "" : "s"} found`
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function openStoreDetails(storeId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/stores/${storeId}`, { method: "GET" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(`Could not load store (${res.status})`);
+        return;
+      }
+      setSelectedStore(normalizeStore(body));
+      setScreen("storeDetails");
     } finally {
       setLoading(false);
     }
@@ -558,7 +1023,12 @@ export default function App() {
       const res = await authedFetch(`/api/customer/products/${productId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(`Product load failed (${res.status})`);
+        setProductDetails(null);
+        setError(
+          res.status === 404
+            ? "This product is no longer available."
+            : describeHttpError(res.status, `Product load failed (${res.status})`)
+        );
         return;
       }
       const offersRaw = pick<unknown[]>(body, "offers", "Offers") ?? [];
@@ -575,6 +1045,9 @@ export default function App() {
         offers: offersRaw.map(normalizeOffer),
       });
       setScreen("product");
+    } catch (err) {
+      reportCrash(err, { screen: "product" });
+      setError(describeCaughtError(err));
     } finally {
       setLoading(false);
     }
@@ -618,7 +1091,12 @@ export default function App() {
           setError("Shopping list requires a customer account. Register or sign in as a customer (not store owner).");
           return;
         }
-        setError(body?.message ?? body?.title ?? `Add to cart failed (${res.status})`);
+        const message = String(body?.message ?? body?.title ?? "");
+        if (/not enough stock|out of stock/i.test(message)) {
+          setError("This item is out of stock right now.");
+          return;
+        }
+        setError(message || `Add to cart failed (${res.status})`);
         return;
       }
       applyCartBody(body);
@@ -683,7 +1161,131 @@ export default function App() {
       }
       applyCartBody(body);
       await loadFulfillmentOptions(cartStoreId);
+      await loadAddresses();
       setScreen("shoppingList");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadAddresses() {
+    try {
+      const res = await authedFetch(`/api/customer/addresses`, { method: "GET" });
+      if (!res.ok) return;
+      const body = await res.json().catch(() => []);
+      const list = (Array.isArray(body) ? body : []).map(normalizeAddress);
+      setSavedAddresses(list);
+      const preferred =
+        (selectedAddressId ? list.find((a) => a.addressId === selectedAddressId) : null) ??
+        list.find((a) => a.isDefault) ??
+        list[0];
+      if (preferred && !deliveryLine1.trim()) {
+        applyAddressToForm(preferred);
+      }
+    } catch {
+      // Non-blocking — inline address entry still works.
+    }
+  }
+
+  function applyAddressToForm(address: NormalizedAddress) {
+    setSelectedAddressId(address.addressId);
+    setAddressLabel(address.label);
+    setDeliveryLine1(address.line1);
+    setDeliveryLine2(address.line2 ?? "");
+    setDeliveryCity(address.city);
+    setDeliveryPostal(address.postalCode);
+    setDeliveryPhone(address.phone ?? "");
+    setDeliveryLat(address.latitude ?? null);
+    setDeliveryLng(address.longitude ?? null);
+    setEditingAddressId(null);
+    setShowAddressForm(false);
+    setSaveAddressAsDefault(address.isDefault);
+  }
+
+  function startNewAddress() {
+    setEditingAddressId(null);
+    setSelectedAddressId(null);
+    setAddressLabel("Home");
+    setDeliveryLine1("");
+    setDeliveryLine2("");
+    setDeliveryCity("");
+    setDeliveryPostal("");
+    setDeliveryPhone("");
+    setDeliveryLat(null);
+    setDeliveryLng(null);
+    setSaveAddressAsDefault(savedAddresses.length === 0);
+    setShowAddressForm(true);
+  }
+
+  function startEditAddress(address: NormalizedAddress) {
+    applyAddressToForm(address);
+    setEditingAddressId(address.addressId);
+    setShowAddressForm(true);
+  }
+
+  async function saveCurrentAddress() {
+    const phoneError = phoneValidationMessage(deliveryPhone);
+    if (!deliveryLine1.trim() || !deliveryCity.trim() || !deliveryPostal.trim()) {
+      setError("Street, city, and postcode are required to save an address.");
+      return;
+    }
+    if (phoneError) {
+      setError(phoneError);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const payload = {
+        label: addressLabel.trim() || "Home",
+        line1: deliveryLine1.trim(),
+        line2: deliveryLine2.trim() || null,
+        city: deliveryCity.trim(),
+        postalCode: deliveryPostal.trim(),
+        phone: deliveryPhone.trim(),
+        latitude: deliveryLat,
+        longitude: deliveryLng,
+        isDefault: saveAddressAsDefault,
+      };
+      const res = await authedFetch(
+        editingAddressId ? `/api/customer/addresses/${editingAddressId}` : `/api/customer/addresses`,
+        {
+          method: editingAddressId ? "PUT" : "POST",
+          body: JSON.stringify(payload),
+        }
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.message ?? body?.title ?? `Could not save address (${res.status})`);
+        return;
+      }
+      const saved = normalizeAddress(body);
+      setNotice(editingAddressId ? "Address updated." : "Address saved.");
+      setShowAddressForm(false);
+      setEditingAddressId(null);
+      await loadAddresses();
+      applyAddressToForm(saved);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function deleteAddress(addressId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/addresses/${addressId}`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setError(body?.message ?? `Could not delete address (${res.status})`);
+        return;
+      }
+      if (selectedAddressId === addressId) {
+        setSelectedAddressId(null);
+      }
+      setNotice("Address deleted.");
+      await loadAddresses();
     } finally {
       setLoading(false);
     }
@@ -767,14 +1369,31 @@ export default function App() {
     setLocatingDelivery(true);
     setError(null);
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) {
-        setError("Location permission is needed to confirm delivery to your address.");
+      const fix = await getLocationFix({ highAccuracy: true, maxAccuracyMeters: 120 });
+      if (!fix.ok) {
+        if (fix.reason === "inaccurate") {
+          setNotice(fix.message);
+          // Still allow using the fix if we can get a weaker reading for radius checks.
+          const weak = await getLocationFix({ highAccuracy: true, maxAccuracyMeters: 5000 });
+          if (weak.ok) {
+            setDeliveryLat(weak.latitude);
+            setDeliveryLng(weak.longitude);
+          } else {
+            setError(fix.message);
+          }
+        } else {
+          setError(fix.message);
+          if (fix.reason === "permission_denied" || fix.reason === "services_disabled") {
+            Alert.alert("Location needed", fix.message, [
+              { text: "Not now", style: "cancel" },
+              { text: "Open Settings", onPress: () => void openAppSettings() },
+            ]);
+          }
+        }
         return;
       }
 
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      const { latitude, longitude } = position.coords;
+      const { latitude, longitude } = fix;
       setDeliveryLat(latitude);
       setDeliveryLng(longitude);
 
@@ -788,10 +1407,13 @@ export default function App() {
           if (place.postalCode) setDeliveryPostal(place.postalCode);
         }
       } catch {
-        // Coordinates are still valid even if reverse geocoding fails.
+        setNotice("Location captured — enter street details if the address looks wrong.");
+        return;
       }
 
       setNotice("Location captured — check your address looks correct.");
+    } catch (err) {
+      setError(describeCaughtError(err));
     } finally {
       setLocatingDelivery(false);
     }
@@ -818,6 +1440,11 @@ export default function App() {
           setError("Enter your delivery address.");
           return;
         }
+        const phoneError = phoneValidationMessage(deliveryPhone);
+        if (phoneError) {
+          setError(phoneError);
+          return;
+        }
         if (deliveryLat == null || deliveryLng == null) {
           setError('Tap "Use my location" so we can confirm delivery is in range.');
           return;
@@ -836,10 +1463,10 @@ export default function App() {
               ? null
               : {
                   line1: deliveryLine1.trim(),
-                  line2: null,
+                  line2: deliveryLine2.trim() || null,
                   city: deliveryCity.trim(),
                   postalCode: deliveryPostal.trim(),
-                  phone: deliveryPhone.trim() || null,
+                  phone: deliveryPhone.trim(),
                   latitude: deliveryLat,
                   longitude: deliveryLng,
                 },
@@ -869,7 +1496,7 @@ export default function App() {
     }
   }
 
-  async function syncOrderPaymentStatus(orderId: string) {
+  async function syncOrderPaymentStatus(orderId: string, opts?: { cancelled?: boolean }) {
     const refreshed = await refreshOrder(authedFetch, orderId);
     const normalized = normalizeOrder(refreshed);
     setLastOrder((current) => (current?.orderId === orderId ? normalized : current));
@@ -879,6 +1506,9 @@ export default function App() {
       setError(null);
     } else if (normalized.paymentStatus === 3) {
       setError("Payment failed. You can try again.");
+    } else if (opts?.cancelled) {
+      setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
+      setError(null);
     }
     return normalized;
   }
@@ -887,12 +1517,22 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
+      const redirectUrl = Linking.createURL("payment");
       const successUrl = Linking.createURL("payment/success", { queryParams: { orderId } });
       const cancelUrl = Linking.createURL("payment/cancel", { queryParams: { orderId } });
       const checkout = await createOrderCheckout(authedFetch, orderId, successUrl, cancelUrl);
-      const result = await WebBrowser.openAuthSessionAsync(checkout.checkoutUrl, successUrl);
-      if (result.type === "success" || result.type === "dismiss" || result.type === "cancel") {
-        await syncOrderPaymentStatus(orderId);
+      const result = await WebBrowser.openAuthSessionAsync(checkout.checkoutUrl, redirectUrl);
+      if (result.type === "success") {
+        const cancelled = (result.url ?? "").includes("payment/cancel");
+        if (cancelled) {
+          setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
+          setError(null);
+        }
+        await syncOrderPaymentStatus(orderId, { cancelled });
+      } else if (result.type === "cancel" || result.type === "dismiss") {
+        setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
+        setError(null);
+        await syncOrderPaymentStatus(orderId, { cancelled: true });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start payment.");
@@ -908,11 +1548,75 @@ export default function App() {
       const res = await authedFetch(`/api/customer/orders`, { method: "GET" });
       const body = await res.json().catch(() => []);
       if (!res.ok) {
-        setError(`Could not load orders (${res.status})`);
+        setError(describeHttpError(res.status, `Could not load orders (${res.status})`));
         return;
       }
       setMyOrders((Array.isArray(body) ? body : []).map(normalizeOrder));
       setScreen("pickupVisits");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function openOrderDetails(orderId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const body = await refreshOrder(authedFetch, orderId);
+      const order = normalizeOrder(body);
+      setLastOrder(order);
+      setScreen("orderDetails");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function cancelOrder(orderId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/orders/${orderId}/cancel`, { method: "POST" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.message ?? body?.title ?? describeHttpError(res.status, `Cancel failed (${res.status})`));
+        return;
+      }
+      const order = normalizeOrder(body);
+      setLastOrder(order);
+      setMyOrders((prev) => prev.map((o) => (o.orderId === order.orderId ? order : o)));
+      setNotice("Order cancelled.");
+      setScreen("orderDetails");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function enableNotifications() {
+    setLoading(true);
+    setError(null);
+    try {
+      const granted = await ensureNotificationPermission();
+      if (!granted) {
+        Alert.alert(
+          "Notifications blocked",
+          "Enable notifications in Settings to get order updates.",
+          [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => void openAppSettings() },
+          ]
+        );
+        return;
+      }
+      const token = await registerForPushNotifications(authedFetch);
+      setNotice(token ? "Notifications enabled — you’ll get order updates." : "Permission granted (push token unavailable on this device).");
+    } catch (err) {
+      setError(describeCaughtError(err));
     } finally {
       setLoading(false);
     }
@@ -923,9 +1627,13 @@ export default function App() {
   }
 
   function onBarcodeScanned(value: string) {
-    setSearch(value.replace(/\D/g, ""));
+    const code = value.replace(/\D/g, "");
+    setSearch(code);
     setScreen("search");
-    void runSearch(1, false, value.replace(/\D/g, ""));
+    void (async () => {
+      await runSearch(1, false, code);
+      // runSearch sets notice; reinforce invalid product UX if empty
+    })();
   }
 
   const currentList = useMemo(() => {
@@ -940,15 +1648,18 @@ export default function App() {
 
   function goBack() {
     if (screen === "product") setScreen("home");
+    else if (screen === "orderDetails") setScreen("pickupVisits");
     else if (screen === "pickupVisits") setScreen("shoppingList");
     else if (screen === "scheduleConfirm") setScreen("home");
+    else if (screen === "account") setScreen("home");
+    else if (screen === "storeDetails") setScreen("search");
     else setScreen("home");
   }
 
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
   const showBottomNav = !showAuth && NAV_SCREENS.includes(screen);
 
-  const bestOffer = productDetails?.offers[0];
+  const bestOffer = productDetails?.offers.find((o) => o.availableQuantity > 0) ?? productDetails?.offers[0];
 
   const offerList = (
     <>
@@ -981,9 +1692,15 @@ export default function App() {
           imageUrl={offer.imageUrl}
           inList={cartProductIds.has(offer.productId)}
           saved={wishlistProductIds.has(offer.productId)}
+          watching={stockWatchProductIds.has(offer.productId)}
           onDetails={() => void loadProduct(offer.productId)}
           onAddCart={() => void addToCart(offer.productId, 1)}
           onWishlist={() => void addToWishlist(offer.productId)}
+          onNotifyMe={() =>
+            void (stockWatchProductIds.has(offer.productId)
+              ? unwatchStock(offer.productId)
+              : watchStock(offer.productId))
+          }
         />
       ))}
       {listHasMore ? (
@@ -1023,7 +1740,7 @@ export default function App() {
           title={screenTitle(screen)}
           subtitle={screenSubtitle(screen)}
           onBack={canGoBack(screen) ? goBack : undefined}
-          onSignOut={logout}
+          onAccount={screen !== "account" ? () => setScreen("account") : undefined}
         />
       ) : null}
 
@@ -1039,15 +1756,28 @@ export default function App() {
               <Text style={typography.label}>Account</Text>
               <SectionTitle>{authTitle(screen)}</SectionTitle>
               {screen === "register" ? (
-                <Text style={typography.body}>Enter your email and we will send you a secure link to finish signing up.</Text>
+                <Text style={typography.body}>
+                  Create your customer account. Password needs 8+ characters with upper, lower, and a number.
+                </Text>
+              ) : null}
+              {screen === "register" ? (
+                <PremiumInput value={fullName} onChangeText={setFullName} placeholder="Full name" autoCapitalize="words" />
               ) : null}
               <PremiumInput value={email} onChangeText={setEmail} placeholder="Email" keyboardType="email-address" autoCapitalize="none" />
-              {screen !== "forgot" && screen !== "register" ? (
+              {screen === "register" ? (
+                <PremiumInput
+                  value={phoneNumber}
+                  onChangeText={setPhoneNumber}
+                  placeholder="Phone (optional)"
+                  keyboardType="phone-pad"
+                />
+              ) : null}
+              {screen !== "forgot" ? (
                 <PremiumInput value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry />
               ) : null}
               <ButtonRow>
                 <PrimaryButton
-                  label={screen === "login" ? "Sign in" : screen === "register" ? "Send registration link" : "Send reset link"}
+                  label={screen === "login" ? "Sign in" : screen === "register" ? "Create account" : "Send reset link"}
                   onPress={screen === "login" ? login : screen === "register" ? register : forgotPassword}
                   disabled={loading}
                 />
@@ -1062,6 +1792,31 @@ export default function App() {
           </>
         ) : (
           <ScreenBody>
+            {screen === "account" ? (
+              <Card>
+                <SectionTitle>Your account</SectionTitle>
+                <Text style={typography.body}>
+                  Sign out on this device, or permanently delete your NoWasteMart customer account (required for App Store).
+                </Text>
+                <ButtonRow>
+                  <PrimaryButton
+                    label="Ask a store"
+                    onPress={() => void loadEnquiriesScreen()}
+                    disabled={loading}
+                  />
+                  <PrimaryButton
+                    label="Enable order notifications"
+                    onPress={() => void enableNotifications()}
+                    disabled={loading}
+                  />
+                </ButtonRow>
+                <ButtonRow>
+                  <PrimaryButton label="Sign out" onPress={() => void logout()} disabled={loading} />
+                  <SecondaryButton label="Delete account" onPress={confirmDeleteAccount} disabled={loading} />
+                </ButtonRow>
+              </Card>
+            ) : null}
+
             {screen === "home" ? (
               <>
                 <QuickActionGrid
@@ -1097,27 +1852,78 @@ export default function App() {
                     value={search}
                     onChangeText={setSearch}
                     placeholder="Product name, category, or EAN…"
-                    onSubmitEditing={() => void runSearch(1, false)}
+                    onSubmitEditing={() => {
+                      setSelectedCategory(null);
+                      void runSearch(1, false, search, null);
+                    }}
                   />
                   <ButtonRow>
-                    <PrimaryButton label="Search" onPress={() => void runSearch(1, false)} disabled={loading} />
+                    <PrimaryButton
+                      label="Search"
+                      onPress={() => {
+                        setSelectedCategory(null);
+                        void runSearch(1, false, search, null);
+                      }}
+                      disabled={loading}
+                    />
                     <SecondaryButton label="Scan barcode" onPress={() => setScannerOpen(true)} />
                   </ButtonRow>
                 </Card>
                 <Card>
-                  <SectionTitle>Nearby supermarkets</SectionTitle>
-                  <Text style={typography.body}>Find participating stores close to you.</Text>
-                  <PrimaryButton label="Use my location" onPress={() => void loadNearbyStores()} disabled={loading} />
-                  {nearbyStores.length === 0 ? (
-                    <EmptyState message="Tap above to load stores near you." />
+                  <SectionTitle>Browse categories</SectionTitle>
+                  <Text style={typography.body}>Tap a category to see deals in that aisle.</Text>
+                  {categories.length === 0 ? (
+                    <EmptyState message="No categories with deals yet." />
                   ) : (
-                    nearbyStores.map((store) => (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 8 }}>
+                      {categories.map((cat) => (
+                        <CategoryChip
+                          key={cat.name}
+                          label={cat.name}
+                          count={cat.offerCount}
+                          active={selectedCategory === cat.name}
+                          onPress={() => void browseCategory(cat.name)}
+                        />
+                      ))}
+                    </View>
+                  )}
+                  {selectedCategory ? (
+                    <SecondaryButton
+                      label={`Clear “${selectedCategory}”`}
+                      onPress={() => {
+                        setSelectedCategory(null);
+                        setSearchItems([]);
+                        setNotice(null);
+                      }}
+                    />
+                  ) : null}
+                </Card>
+                <Card>
+                  <SectionTitle>Find a supermarket</SectionTitle>
+                  <Text style={typography.body}>Search by store name, suburb, or address — or use your location.</Text>
+                  <PremiumInput
+                    value={storeSearch}
+                    onChangeText={setStoreSearch}
+                    placeholder="e.g. Ashok, Blackburn, Whitehorse…"
+                    onSubmitEditing={() => void searchStores()}
+                  />
+                  <ButtonRow>
+                    <PrimaryButton label="Search stores" onPress={() => void searchStores()} disabled={loading} />
+                    <SecondaryButton label="Near me" onPress={() => void loadNearbyStores()} disabled={loading} />
+                  </ButtonRow>
+                  {(storeSearchResults.length > 0 ? storeSearchResults : nearbyStores).length === 0 ? (
+                    <EmptyState message="Search for a supermarket or tap Near me." />
+                  ) : (
+                    (storeSearchResults.length > 0 ? storeSearchResults : nearbyStores).map((store) => (
                       <StoreCard
                         key={store.storeId}
                         name={store.name}
                         city={store.city}
                         address={store.addressLine1}
                         distanceKm={store.distanceKm}
+                        openStatus={store.openStatus}
+                        todayHours={store.todayHours}
+                        onPress={() => void openStoreDetails(store.storeId)}
                       />
                     ))
                   )}
@@ -1129,6 +1935,71 @@ export default function App() {
                   </>
                 ) : null}
               </>
+            ) : null}
+
+            {screen === "storeDetails" && selectedStore ? (
+              <Card>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
+                  <SectionTitle>{selectedStore.name}</SectionTitle>
+                  <Text
+                    style={[
+                      typography.caption,
+                      {
+                        fontWeight: "700",
+                        color:
+                          selectedStore.openStatus === "Open"
+                            ? "#15803D"
+                            : selectedStore.openStatus === "Closed"
+                              ? colors.error
+                              : colors.muted,
+                      },
+                    ]}
+                  >
+                    {selectedStore.openStatus ?? "Unknown"}
+                  </Text>
+                </View>
+                {selectedStore.description ? <Text style={typography.body}>{selectedStore.description}</Text> : null}
+                <Text style={typography.body}>
+                  {[selectedStore.addressLine1, selectedStore.city, selectedStore.postalCode].filter(Boolean).join(", ")
+                    || "Address not listed"}
+                </Text>
+                {selectedStore.phoneNumber ? <Text style={typography.caption}>Phone: {selectedStore.phoneNumber}</Text> : null}
+                {selectedStore.todayHours ? <Text style={typography.caption}>Today: {selectedStore.todayHours}</Text> : null}
+                {selectedStore.distanceKm != null ? (
+                  <Text style={typography.caption}>{selectedStore.distanceKm.toFixed(1)} km away</Text>
+                ) : null}
+                <Text style={typography.caption}>
+                  Pickup {selectedStore.pickupEnabled ? "available" : "unavailable"}
+                  {selectedStore.storeDeliveryEnabled
+                    ? ` · Delivery within ${selectedStore.deliveryRadiusKm ?? "?"} km`
+                    : " · Store delivery not offered"}
+                </Text>
+                <SectionTitle>Opening hours</SectionTitle>
+                {(selectedStore.weeklyHours ?? []).length === 0 ? (
+                  <EmptyState message="Hours not listed yet." />
+                ) : (
+                  selectedStore.weeklyHours!.map((day) => (
+                    <Text key={day.day} style={typography.body}>
+                      {day.day}: {day.hoursLabel}
+                    </Text>
+                  ))
+                )}
+                <ButtonRow>
+                  <PrimaryButton
+                    label="Browse deals"
+                    onPress={() => {
+                      setSearch(selectedStore.name);
+                      setScreen("search");
+                      void runSearch(1, false);
+                    }}
+                  />
+                  <SecondaryButton
+                    label="Ask this store"
+                    onPress={() => void loadEnquiriesScreen(selectedStore.storeId)}
+                  />
+                  <SecondaryButton label="Back" onPress={() => setScreen("search")} />
+                </ButtonRow>
+              </Card>
             ) : null}
 
             {screen === "ai" ? (
@@ -1166,45 +2037,80 @@ export default function App() {
                   </View>
                 </View>
                 {productDetails.description ? <Text style={typography.body}>{productDetails.description}</Text> : null}
-                {bestOffer ? (
-                  <Text style={{ color: colors.deal, fontSize: 24, fontWeight: "700" }}>
-                    {formatAud(bestOffer.discountedPrice)}{" "}
-                    <Text style={{ fontSize: 14, color: colors.muted, textDecorationLine: "line-through" }}>
-                      {formatAud(productDetails.unitPrice)}
-                    </Text>
-                  </Text>
-                ) : (
-                  <Text style={{ color: colors.primary, fontSize: 24, fontWeight: "700" }}>{formatAud(productDetails.unitPrice)}</Text>
-                )}
-                {productDetails.nutritionSummary ? (
-                  <View style={{ marginTop: 8 }}>
-                    <Text style={typography.label}>Nutrition</Text>
-                    <Text style={typography.body}>{productDetails.nutritionSummary}</Text>
-                  </View>
-                ) : null}
-                {productDetails.offers.length > 0 ? (
-                  <>
-                    <Text style={typography.label}>Available at</Text>
-                    {productDetails.offers.map((offer) => (
-                      <Text key={`${offer.storeId}-${offer.expiryDate}`} style={typography.body}>
-                        {offer.storeName}: {formatAud(offer.discountedPrice)} · {offer.discountPercent}% off · exp {offer.expiryDate.slice(0, 10)}
-                      </Text>
-                    ))}
-                  </>
-                ) : null}
-                {selectedProductId ? (
-                  <ButtonRow>
-                    <PrimaryButton
-                      label={cartProductIds.has(selectedProductId) ? "✓ On your list" : "Add to list"}
-                      onPress={() => void addToCart(selectedProductId, 1)}
-                    />
-                    <SecondaryButton
-                      label={wishlistProductIds.has(selectedProductId) ? "♥ Saved" : "Save"}
-                      onPress={() => void addToWishlist(selectedProductId)}
-                      active={wishlistProductIds.has(selectedProductId)}
-                    />
-                  </ButtonRow>
-                ) : null}
+                {(() => {
+                  const inStockOffers = productDetails.offers.filter((o) => o.availableQuantity > 0);
+                  const outOfStock = inStockOffers.length === 0;
+                  return (
+                    <>
+                      {outOfStock ? (
+                        <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: colors.errorDim }}>
+                          <Text style={{ color: colors.error, fontWeight: "700" }}>Out of stock</Text>
+                          <Text style={typography.body}>
+                            This product isn’t available to add right now. Tap Notify me and we’ll alert you when it’s back.
+                          </Text>
+                        </View>
+                      ) : bestOffer ? (
+                        <Text style={{ color: colors.deal, fontSize: 24, fontWeight: "700" }}>
+                          {formatAud(bestOffer.discountedPrice)}{" "}
+                          <Text style={{ fontSize: 14, color: colors.muted, textDecorationLine: "line-through" }}>
+                            {formatAud(productDetails.unitPrice)}
+                          </Text>
+                        </Text>
+                      ) : (
+                        <Text style={{ color: colors.primary, fontSize: 24, fontWeight: "700" }}>{formatAud(productDetails.unitPrice)}</Text>
+                      )}
+                      {productDetails.nutritionSummary ? (
+                        <View style={{ marginTop: 8 }}>
+                          <Text style={typography.label}>Nutrition</Text>
+                          <Text style={typography.body}>{productDetails.nutritionSummary}</Text>
+                        </View>
+                      ) : null}
+                      {productDetails.offers.length > 0 ? (
+                        <>
+                          <Text style={typography.label}>Available at</Text>
+                          {productDetails.offers.map((offer) => (
+                            <Text key={`${offer.storeId}-${offer.expiryDate}`} style={typography.body}>
+                              {offer.storeName}: {formatAud(offer.discountedPrice)} · {offer.discountPercent}% off ·{" "}
+                              {offer.availableQuantity > 0
+                                ? `exp ${offer.expiryDate.slice(0, 10)} · ${offer.availableQuantity} left`
+                                : "Out of stock"}
+                            </Text>
+                          ))}
+                        </>
+                      ) : null}
+                      {selectedProductId ? (
+                        <ButtonRow>
+                          {outOfStock ? (
+                            <PrimaryButton
+                              label={
+                                stockWatchProductIds.has(selectedProductId) ? "Watching — tap to stop" : "Notify me"
+                              }
+                              onPress={() =>
+                                void (stockWatchProductIds.has(selectedProductId)
+                                  ? unwatchStock(selectedProductId)
+                                  : watchStock(selectedProductId))
+                              }
+                              disabled={loading}
+                            />
+                          ) : (
+                            <PrimaryButton
+                              label={
+                                cartProductIds.has(selectedProductId) ? "✓ On your list" : "Add to list"
+                              }
+                              onPress={() => void addToCart(selectedProductId, 1)}
+                              disabled={loading}
+                            />
+                          )}
+                          <SecondaryButton
+                            label={wishlistProductIds.has(selectedProductId) ? "♥ Saved" : "Save"}
+                            onPress={() => void addToWishlist(selectedProductId)}
+                            active={wishlistProductIds.has(selectedProductId)}
+                          />
+                        </ButtonRow>
+                      ) : null}
+                    </>
+                  );
+                })()}
               </Card>
             ) : null}
 
@@ -1264,23 +2170,104 @@ export default function App() {
                 ) : (
                   <>
                     <Text style={typography.label}>Delivery address</Text>
-                    <SecondaryButton
-                      label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
-                      onPress={() => void useMyLocationForDelivery()}
-                      active={deliveryLat != null}
-                      disabled={locatingDelivery}
-                    />
-                    {deliveryLat != null ? (
-                      <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
-                        GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
-                      </Text>
+                    {savedAddresses.length > 0 ? (
+                      <>
+                        <Text style={typography.body}>Saved addresses</Text>
+                        {savedAddresses.map((address) => (
+                          <View key={address.addressId} style={{ gap: 6, marginBottom: 8 }}>
+                            <SecondaryButton
+                              label={`${address.isDefault ? "★ " : ""}${address.label} — ${address.line1}, ${address.city}`}
+                              onPress={() => applyAddressToForm(address)}
+                              active={selectedAddressId === address.addressId}
+                            />
+                            <ButtonRow>
+                              <SecondaryButton label="Edit" onPress={() => startEditAddress(address)} compact />
+                              <SecondaryButton
+                                label="Delete"
+                                onPress={() =>
+                                  Alert.alert("Delete address?", "This cannot be undone.", [
+                                    { text: "Cancel", style: "cancel" },
+                                    { text: "Delete", style: "destructive", onPress: () => void deleteAddress(address.addressId) },
+                                  ])
+                                }
+                                compact
+                              />
+                            </ButtonRow>
+                          </View>
+                        ))}
+                      </>
                     ) : (
-                      <Text style={typography.body}>We need your precise location to check the store&apos;s delivery radius.</Text>
+                      <Text style={typography.body}>No saved addresses yet — add one below or use GPS.</Text>
                     )}
-                    <PremiumInput value={deliveryLine1} onChangeText={setDeliveryLine1} placeholder="Street address" />
-                    <PremiumInput value={deliveryCity} onChangeText={setDeliveryCity} placeholder="City" />
-                    <PremiumInput value={deliveryPostal} onChangeText={setDeliveryPostal} placeholder="Postcode" />
-                    <PremiumInput value={deliveryPhone} onChangeText={setDeliveryPhone} placeholder="Phone (optional)" />
+                    <ButtonRow>
+                      <SecondaryButton
+                        label={showAddressForm ? "Hide form" : editingAddressId ? "Editing…" : "Add address"}
+                        onPress={() => {
+                          if (showAddressForm) {
+                            setShowAddressForm(false);
+                            setEditingAddressId(null);
+                          } else {
+                            startNewAddress();
+                          }
+                        }}
+                      />
+                    </ButtonRow>
+                    {(showAddressForm || savedAddresses.length === 0 || !selectedAddressId) ? (
+                      <>
+                        <PremiumInput value={addressLabel} onChangeText={setAddressLabel} placeholder="Label (Home, Work…)" />
+                        <SecondaryButton
+                          label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
+                          onPress={() => void useMyLocationForDelivery()}
+                          active={deliveryLat != null}
+                          disabled={locatingDelivery}
+                        />
+                        {deliveryLat != null ? (
+                          <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
+                            GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
+                          </Text>
+                        ) : (
+                          <Text style={typography.body}>We need your precise location to check the store&apos;s delivery radius.</Text>
+                        )}
+                        <PremiumInput value={deliveryLine1} onChangeText={setDeliveryLine1} placeholder="Street address" />
+                        <PremiumInput value={deliveryLine2} onChangeText={setDeliveryLine2} placeholder="Apt / unit (optional)" />
+                        <PremiumInput value={deliveryCity} onChangeText={setDeliveryCity} placeholder="City" />
+                        <PremiumInput value={deliveryPostal} onChangeText={setDeliveryPostal} placeholder="Postcode" />
+                        <PremiumInput
+                          value={deliveryPhone}
+                          onChangeText={setDeliveryPhone}
+                          placeholder="Phone (04XX XXX XXX)"
+                          keyboardType="phone-pad"
+                        />
+                        <SecondaryButton
+                          label={saveAddressAsDefault ? "★ Default address" : "Set as default"}
+                          onPress={() => setSaveAddressAsDefault((v) => !v)}
+                          active={saveAddressAsDefault}
+                        />
+                        <PrimaryButton
+                          label={editingAddressId ? "Update address" : "Save address"}
+                          onPress={() => void saveCurrentAddress()}
+                          disabled={loading}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <Text style={{ ...typography.body, color: colors.muted }}>
+                          {[deliveryLine1, deliveryLine2, deliveryCity, deliveryPostal].filter(Boolean).join(", ")}
+                          {deliveryPhone ? ` · ${deliveryPhone}` : ""}
+                        </Text>
+                        {deliveryLat == null ? (
+                          <SecondaryButton
+                            label={locatingDelivery ? "Getting location…" : "Use my location (required)"}
+                            onPress={() => void useMyLocationForDelivery()}
+                            disabled={locatingDelivery}
+                          />
+                        ) : (
+                          <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
+                            GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
+                          </Text>
+                        )}
+                      </>
+                    )}
                     <Text style={typography.label}>Payment</Text>
                     {(fulfillmentOptions.find((o) => o.type === fulfillmentType)?.allowedPaymentMethods ?? []).map((pm) => (
                       <SecondaryButton
@@ -1297,6 +2284,24 @@ export default function App() {
                 )}
 
                 <PremiumInput value={pickupNotes} onChangeText={setPickupNotes} placeholder="Optional note for the store" multiline />
+                {cart && cart.items.length > 0 ? (
+                  <CartSummary
+                    subtotal={cart.subtotal}
+                    deliveryFee={
+                      fulfillmentOptions.find((o) => o.type === fulfillmentType && o.available)?.deliveryFee
+                      ?? fulfillmentOptions.find((o) => o.type === fulfillmentType)?.deliveryFee
+                      ?? 0
+                    }
+                    fulfillmentLabel={FULFILLMENT_LABELS[fulfillmentType] ?? "Fulfillment"}
+                    paymentLabel={PAYMENT_LABELS[paymentMethod] ?? undefined}
+                    addressSummary={
+                      fulfillmentType === 0
+                        ? undefined
+                        : [deliveryLine1, deliveryCity, deliveryPostal].filter(Boolean).join(", ") || undefined
+                    }
+                    itemCount={cart.items.reduce((sum, item) => sum + item.quantity, 0)}
+                  />
+                ) : null}
                 <ButtonRow>
                   <SecondaryButton label="Refresh" onPress={() => void openCart()} />
                   <PrimaryButton
@@ -1335,6 +2340,59 @@ export default function App() {
               </Card>
             ) : null}
 
+            {screen === "enquiries" ? (
+              <Card>
+                <Text style={typography.label}>Ask</Text>
+                <SectionTitle>Message a store</SectionTitle>
+                <Text style={typography.body}>
+                  Ask about stock, hours, or your order. The supermarket replies in their owner dashboard — you’ll get a notification.
+                </Text>
+                <Text style={typography.label}>Store</Text>
+                {enquiryStores.length === 0 ? (
+                  <EmptyState message="No stores loaded. Try Search → Near me first." />
+                ) : (
+                  enquiryStores.slice(0, 12).map((store) => (
+                    <SecondaryButton
+                      key={store.storeId}
+                      label={store.name}
+                      onPress={() => setEnquiryStoreId(store.storeId)}
+                      active={enquiryStoreId === store.storeId}
+                    />
+                  ))
+                )}
+                <PremiumInput value={enquirySubject} onChangeText={setEnquirySubject} placeholder="Subject" />
+                <PremiumInput
+                  value={enquiryMessage}
+                  onChangeText={setEnquiryMessage}
+                  placeholder="Your question…"
+                  multiline
+                />
+                <PrimaryButton label="Send enquiry" onPress={() => void submitEnquiry()} disabled={loading} />
+
+                <Text style={{ ...typography.label, marginTop: 16 }}>Your enquiries</Text>
+                {myEnquiries.length === 0 ? (
+                  <EmptyState message="No enquiries yet." />
+                ) : (
+                  myEnquiries.map((item) => (
+                    <View key={item.enquiryId} style={{ gap: 6, marginBottom: 14 }}>
+                      <Text style={typography.body}>
+                        {item.subject} · {item.storeName}
+                      </Text>
+                      <Text style={typography.caption}>
+                        {item.status} · {formatVisitWhen(item.createdAtUtc)}
+                      </Text>
+                      <Text style={typography.body}>{item.message}</Text>
+                      {item.ownerReply ? (
+                        <Text style={{ ...typography.body, color: colors.primary }}>
+                          Store reply: {item.ownerReply}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ))
+                )}
+              </Card>
+            ) : null}
+
             {screen === "scheduleConfirm" && lastOrder ? (
               <Card>
                 <Text style={typography.label}>Confirmed</Text>
@@ -1348,17 +2406,22 @@ export default function App() {
                       ? "The store has been notified and will prepare your delivery."
                       : "The store has been notified. Pay and collect your items when you arrive."}
                 </Text>
+                <Text style={typography.body}>
+                  Status: {lastOrder.statusLabel} · {FULFILLMENT_LABELS[lastOrder.fulfillmentType] ?? "Order"} ·{" "}
+                  {PAYMENT_LABELS[lastOrder.paymentMethod] ?? "Payment"} · {formatAud(lastOrder.totalAmount)}
+                  {lastOrder.deliveryFee > 0 ? ` (incl. ${formatAud(lastOrder.deliveryFee)} delivery)` : ""}
+                </Text>
                 {lastOrder.paymentRequired ? (
                   <Text style={typography.body}>
-                    Payment status: {PAYMENT_STATUS_LABELS[lastOrder.paymentStatus] ?? "Pending"} · Total{" "}
-                    {formatAud(lastOrder.totalAmount)}
+                    Payment status: {PAYMENT_STATUS_LABELS[lastOrder.paymentStatus] ?? "Pending"}
                   </Text>
                 ) : null}
                 <VisitCard
                   storeName={lastOrder.storeName}
                   when={formatVisitWhen(lastOrder.plannedPickupAtUtc ?? lastOrder.deliveryEtaUtc ?? lastOrder.placedAtUtc)}
-                  status={lastOrder.status}
+                  status={lastOrder.statusLabel}
                   items={lastOrder.items}
+                  onPress={() => void openOrderDetails(lastOrder.orderId)}
                 />
                 <ButtonRow>
                   {lastOrder.paymentRequired && lastOrder.paymentStatus !== 2 ? (
@@ -1368,8 +2431,89 @@ export default function App() {
                       disabled={loading}
                     />
                   ) : null}
-                  <PrimaryButton label="My orders" onPress={() => void loadMyOrders()} />
+                  {lastOrder.canCancel ? (
+                    <SecondaryButton
+                      label="Cancel order"
+                      onPress={() =>
+                        Alert.alert("Cancel order?", "The store will be notified.", [
+                          { text: "Keep order", style: "cancel" },
+                          { text: "Cancel order", style: "destructive", onPress: () => void cancelOrder(lastOrder.orderId) },
+                        ])
+                      }
+                    />
+                  ) : null}
+                  <PrimaryButton label="Order details" onPress={() => void openOrderDetails(lastOrder.orderId)} />
                   <SecondaryButton label="Browse deals" onPress={() => setScreen("home")} />
+                </ButtonRow>
+              </Card>
+            ) : null}
+
+            {screen === "orderDetails" && lastOrder ? (
+              <Card>
+                <Text style={typography.label}>Live status</Text>
+                <SectionTitle>{lastOrder.storeName}</SectionTitle>
+                <Text style={{ ...typography.label, fontSize: 18, marginVertical: 6 }}>{lastOrder.statusLabel}</Text>
+                <Text style={typography.body}>
+                  {FULFILLMENT_LABELS[lastOrder.fulfillmentType] ?? "Order"} · {PAYMENT_LABELS[lastOrder.paymentMethod] ?? "Payment"}
+                </Text>
+                <Text style={typography.body}>
+                  Placed {formatVisitWhen(lastOrder.placedAtUtc)}
+                  {lastOrder.plannedPickupAtUtc ? ` · Pickup ${formatVisitWhen(lastOrder.plannedPickupAtUtc)}` : ""}
+                  {lastOrder.deliveryEtaUtc ? ` · ETA ${formatVisitWhen(lastOrder.deliveryEtaUtc)}` : ""}
+                </Text>
+                {lastOrder.deliveryAddress ? (
+                  <Text style={typography.body}>
+                    Deliver to {[lastOrder.deliveryAddress.line1, lastOrder.deliveryAddress.city, lastOrder.deliveryAddress.postalCode]
+                      .filter(Boolean)
+                      .join(", ")}
+                    {lastOrder.deliveryAddress.phone ? ` · ${lastOrder.deliveryAddress.phone}` : ""}
+                  </Text>
+                ) : null}
+                {lastOrder.customerNotes ? <Text style={typography.body}>Note: {lastOrder.customerNotes}</Text> : null}
+                <Text style={typography.label}>Items</Text>
+                {lastOrder.items.map((item) => (
+                  <Text key={`${item.productId}-${item.productName}`} style={typography.body}>
+                    • {item.productName} × {item.quantity}
+                    {item.discountedUnitPrice > 0 || item.unitPrice > 0
+                      ? ` · ${formatAud((item.discountedUnitPrice || item.unitPrice) * item.quantity)}`
+                      : ""}
+                  </Text>
+                ))}
+                <CartSummary
+                  subtotal={lastOrder.subtotalAmount || Math.max(0, lastOrder.totalAmount - lastOrder.deliveryFee)}
+                  deliveryFee={lastOrder.deliveryFee}
+                  fulfillmentLabel={FULFILLMENT_LABELS[lastOrder.fulfillmentType]}
+                  paymentLabel={PAYMENT_LABELS[lastOrder.paymentMethod]}
+                  addressSummary={
+                    lastOrder.deliveryAddress
+                      ? [lastOrder.deliveryAddress.line1, lastOrder.deliveryAddress.city].filter(Boolean).join(", ")
+                      : undefined
+                  }
+                  itemCount={lastOrder.items.reduce((sum, item) => sum + item.quantity, 0)}
+                />
+                {lastOrder.paymentRequired ? (
+                  <Text style={typography.body}>
+                    {PAYMENT_STATUS_LABELS[lastOrder.paymentStatus] ?? "Payment pending"} · Updates refresh automatically
+                  </Text>
+                ) : (
+                  <Text style={typography.body}>Status updates refresh automatically while this screen is open.</Text>
+                )}
+                <ButtonRow>
+                  {lastOrder.paymentRequired && lastOrder.paymentStatus !== 2 && lastOrder.statusLabel !== "Cancelled" ? (
+                    <PrimaryButton label="Pay now" onPress={() => void payForOrder(lastOrder.orderId)} disabled={loading} />
+                  ) : null}
+                  {lastOrder.canCancel ? (
+                    <SecondaryButton
+                      label="Cancel order"
+                      onPress={() =>
+                        Alert.alert("Cancel order?", "The store will be notified.", [
+                          { text: "Keep order", style: "cancel" },
+                          { text: "Cancel order", style: "destructive", onPress: () => void cancelOrder(lastOrder.orderId) },
+                        ])
+                      }
+                    />
+                  ) : null}
+                  <SecondaryButton label="All orders" onPress={() => void loadMyOrders()} />
                 </ButtonRow>
               </Card>
             ) : null}
@@ -1378,6 +2522,7 @@ export default function App() {
               <Card>
                 <Text style={typography.label}>History</Text>
                 <SectionTitle>My orders</SectionTitle>
+                <Text style={typography.body}>Tap an order for live details. Status refreshes every few seconds.</Text>
                 {myOrders.length === 0 ? (
                   <EmptyState message="No orders yet." />
                 ) : (
@@ -1386,21 +2531,34 @@ export default function App() {
                       <VisitCard
                         storeName={`${order.storeName} · ${FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"}`}
                         when={formatVisitWhen(order.plannedPickupAtUtc ?? order.deliveryEtaUtc ?? order.placedAtUtc)}
-                        status={order.status}
+                        status={order.statusLabel}
                         items={order.items}
+                        onPress={() => void openOrderDetails(order.orderId)}
                       />
-                      {order.paymentRequired ? (
-                        <Text style={typography.body}>
-                          {PAYMENT_STATUS_LABELS[order.paymentStatus] ?? "Payment pending"} · {formatAud(order.totalAmount)}
-                        </Text>
-                      ) : null}
-                      {order.paymentRequired && order.paymentStatus !== 2 ? (
-                        <PrimaryButton
-                          label="Pay now"
-                          onPress={() => void payForOrder(order.orderId)}
-                          disabled={loading}
-                        />
-                      ) : null}
+                      <Text style={typography.body}>
+                        {formatAud(order.totalAmount)}
+                        {order.paymentRequired
+                          ? ` · ${PAYMENT_STATUS_LABELS[order.paymentStatus] ?? "Payment pending"}`
+                          : ""}
+                      </Text>
+                      <ButtonRow>
+                        <SecondaryButton label="Details" onPress={() => void openOrderDetails(order.orderId)} compact />
+                        {order.paymentRequired && order.paymentStatus !== 2 && order.statusLabel !== "Cancelled" ? (
+                          <PrimaryButton label="Pay now" onPress={() => void payForOrder(order.orderId)} disabled={loading} />
+                        ) : null}
+                        {order.canCancel ? (
+                          <SecondaryButton
+                            label="Cancel"
+                            compact
+                            onPress={() =>
+                              Alert.alert("Cancel order?", "The store will be notified.", [
+                                { text: "Keep", style: "cancel" },
+                                { text: "Cancel", style: "destructive", onPress: () => void cancelOrder(order.orderId) },
+                              ])
+                            }
+                          />
+                        ) : null}
+                      </ButtonRow>
                     </View>
                   ))
                 )}
@@ -1422,6 +2580,7 @@ export default function App() {
           onSearch={() => setScreen("search")}
           onList={() => void openCart()}
           onWishlist={() => void openWishlist()}
+          onEnquiries={() => void loadEnquiriesScreen()}
         />
       ) : null}
     </SafeAreaView>

@@ -108,6 +108,7 @@ public sealed class RegistrationInviteTests
             config,
             new RequestRegistrationInviteRequestValidator(),
             new CompleteRegistrationRequestValidator(),
+            new RegisterRequestValidator(),
             new LoginRequestValidator(),
             new RefreshRequestValidator());
     }

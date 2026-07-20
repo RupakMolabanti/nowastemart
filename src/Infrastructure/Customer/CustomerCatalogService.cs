@@ -5,6 +5,7 @@ using Supermarket.Application.Common.Models;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Infrastructure.Persistence.FullTextSearch;
+using Supermarket.Infrastructure.Stores;
 
 namespace Supermarket.Infrastructure.Customer;
 
@@ -57,44 +58,70 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         return PagedResult<DiscountProductDto>.Create(items, Math.Max(1, page), take, total);
     }
 
-    public async Task<PagedResult<DiscountProductDto>> SearchProductsAsync(string query, int page, int pageSize, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<DiscountProductDto>> SearchProductsAsync(
+        string query,
+        int page,
+        int pageSize,
+        string? category = null,
+        CancellationToken cancellationToken = default)
     {
         var skip = Math.Max(0, (Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100));
         var take = Math.Clamp(pageSize, 1, 100);
         var trimmed = (query ?? string.Empty).Trim();
+        var categoryFilter = (category ?? string.Empty).Trim();
+        var browsingCategory = !string.IsNullOrWhiteSpace(categoryFilter);
 
+        // Category browse includes out-of-stock discounted/imperfect lines so shoppers see availability.
+        // Text/barcode search stays in-stock-first unless browsing a category.
         IQueryable<Domain.Entities.InventoryItem> offersQuery = _db.Inventory
             .AsNoTracking()
             .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => !i.NeedsOwnerExpiry && i.Quantity > i.ReservedQuantity && (i.DiscountPercent > 0 || i.IsDamaged));
+            .Where(i => !i.NeedsOwnerExpiry && (i.DiscountPercent > 0 || i.IsDamaged));
 
-        var barcodeDigits = BarcodeNormalizer.DigitsOnly(trimmed);
-        if (barcodeDigits.Length >= 8)
+        if (!browsingCategory)
+            offersQuery = offersQuery.Where(i => i.Quantity > i.ReservedQuantity);
+
+        if (browsingCategory)
         {
-            var keys = BarcodeNormalizer.MatchKeys(trimmed).ToHashSet(StringComparer.Ordinal);
-            var matches = await _db.Products.AsNoTracking()
-                .Where(p => p.IsActive && p.Barcode != null)
-                .Select(p => new { p.Id, p.Barcode })
-                .ToListAsync(cancellationToken);
-
-            var matchedIds = matches
-                .Where(p => keys.Contains(p.Barcode!.Trim()) || keys.Contains(BarcodeNormalizer.DigitsOnly(p.Barcode)))
-                .Select(p => p.Id)
-                .ToList();
-
-            if (matchedIds.Count == 0)
-                return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
-
-            offersQuery = offersQuery.Where(i => matchedIds.Contains(i.ProductId));
+            var catLower = categoryFilter.ToLowerInvariant();
+            offersQuery = offersQuery.Where(i => i.Product.Category.ToLower() == catLower);
         }
-        else
+
+        if (!string.IsNullOrWhiteSpace(trimmed))
         {
-            var productIds = _db.Products.AsNoTracking().Where(p => p.IsActive).WhereMatchesSearch(trimmed).Select(p => p.Id);
-            offersQuery = offersQuery.Where(i => productIds.Contains(i.ProductId));
+            var barcodeDigits = BarcodeNormalizer.DigitsOnly(trimmed);
+            if (barcodeDigits.Length >= 8)
+            {
+                var keys = BarcodeNormalizer.MatchKeys(trimmed).ToHashSet(StringComparer.Ordinal);
+                var matches = await _db.Products.AsNoTracking()
+                    .Where(p => p.IsActive && p.Barcode != null)
+                    .Select(p => new { p.Id, p.Barcode })
+                    .ToListAsync(cancellationToken);
+
+                var matchedIds = matches
+                    .Where(p => keys.Contains(p.Barcode!.Trim()) || keys.Contains(BarcodeNormalizer.DigitsOnly(p.Barcode)))
+                    .Select(p => p.Id)
+                    .ToList();
+
+                if (matchedIds.Count == 0)
+                    return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
+
+                offersQuery = offersQuery.Where(i => matchedIds.Contains(i.ProductId));
+            }
+            else
+            {
+                var productIds = _db.Products.AsNoTracking().Where(p => p.IsActive).WhereMatchesSearch(trimmed).Select(p => p.Id);
+                offersQuery = offersQuery.Where(i => productIds.Contains(i.ProductId));
+            }
+        }
+        else if (!browsingCategory)
+        {
+            return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
         }
 
         var offers = offersQuery
-            .OrderByDescending(i => i.IsDamaged)
+            .OrderByDescending(i => i.Quantity > i.ReservedQuantity)
+            .ThenByDescending(i => i.IsDamaged)
             .ThenByDescending(i => i.DiscountPercent)
             .ThenBy(i => i.ExpiryDate)
             .Select(MapOffer());
@@ -104,16 +131,34 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         return PagedResult<DiscountProductDto>.Create(items, Math.Max(1, page), take, total);
     }
 
+    public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
+    {
+        return await _db.Inventory
+            .AsNoTracking()
+            .Include(i => i.Product)
+            .Where(i =>
+                !i.NeedsOwnerExpiry
+                && i.Quantity > i.ReservedQuantity
+                && (i.DiscountPercent > 0 || i.IsDamaged)
+                && i.Product.Category != "")
+            .GroupBy(i => i.Product.Category)
+            .Select(g => new CategoryDto(g.Key, g.Count()))
+            .OrderBy(c => c.Name)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<ProductDetailsDto?> GetProductDetailsAsync(Guid productId, CancellationToken cancellationToken = default)
     {
         var product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId && p.IsActive, cancellationToken);
         if (product is null) return null;
 
+        // Include zero-stock rows so the app can show an explicit out-of-stock state.
         var offers = await _db.Inventory
             .AsNoTracking()
             .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => !i.NeedsOwnerExpiry && i.ProductId == productId && i.Quantity > i.ReservedQuantity)
-            .OrderByDescending(i => i.IsDamaged)
+            .Where(i => !i.NeedsOwnerExpiry && i.ProductId == productId && (i.DiscountPercent > 0 || i.IsDamaged || i.Quantity > i.ReservedQuantity))
+            .OrderByDescending(i => i.Quantity > i.ReservedQuantity)
+            .ThenByDescending(i => i.IsDamaged)
             .ThenByDescending(i => i.DiscountPercent)
             .ThenBy(i => i.ExpiryDate)
             .Select(MapOffer())
@@ -138,16 +183,47 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
     public async Task<IReadOnlyList<StoreDto>> GetNearbyStoresAsync(double latitude, double longitude, double radiusKm, CancellationToken cancellationToken = default)
     {
-        var stores = await _db.Stores.AsNoTracking().Where(s => s.IsActive && s.Latitude != null && s.Longitude != null).ToListAsync(cancellationToken);
+        var stores = await _db.Stores.AsNoTracking()
+            .Where(s => s.IsActive && s.Latitude != null && s.Longitude != null)
+            .ToListAsync(cancellationToken);
 
         return stores.Select(s =>
             {
                 var d = Haversine(latitude, longitude, s.Latitude!.Value, s.Longitude!.Value);
-                return new StoreDto(s.Id, s.Name, s.City, s.AddressLine1, s.Latitude, s.Longitude, d);
+                return MapStore(s, d);
             })
             .Where(s => s.DistanceKm <= radiusKm)
             .OrderBy(s => s.DistanceKm)
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<StoreDto>> SearchStoresAsync(string query, CancellationToken cancellationToken = default)
+    {
+        var term = (query ?? string.Empty).Trim().ToLowerInvariant();
+        var storesQuery = _db.Stores.AsNoTracking().Where(s => s.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(term))
+        {
+            storesQuery = storesQuery.Where(s =>
+                s.Name.ToLower().Contains(term)
+                || (s.City != null && s.City.ToLower().Contains(term))
+                || (s.AddressLine1 != null && s.AddressLine1.ToLower().Contains(term))
+                || (s.PostalCode != null && s.PostalCode.ToLower().Contains(term)));
+        }
+
+        var stores = await storesQuery
+            .OrderBy(s => s.Name)
+            .Take(50)
+            .ToListAsync(cancellationToken);
+
+        return stores.Select(s => MapStore(s, null)).ToList();
+    }
+
+    public async Task<StoreDto?> GetStoreDetailsAsync(Guid storeId, CancellationToken cancellationToken = default)
+    {
+        var store = await _db.Stores.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken);
+        return store is null ? null : MapStore(store, null);
     }
 
     public async Task<AiChatResponse> AskAssistantAsync(string message, CancellationToken cancellationToken = default)
@@ -207,6 +283,34 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             i.Product.Barcode,
             i.Product.Sku,
             i.Product.ImageUrl);
+
+    private static StoreDto MapStore(Domain.Entities.Store s, double? distanceKm)
+    {
+        var (isOpen, status, todayHours) = StoreHoursEvaluator.Evaluate(s.OpeningHoursJson, s.TimeZoneId);
+        var weekly = StoreHoursEvaluator.GetWeeklyHours(s.OpeningHoursJson)
+            .Select(d => new StoreDayHoursDto(d.Day, d.HoursLabel, d.IsClosed))
+            .ToList();
+
+        return new StoreDto(
+            s.Id,
+            s.Name,
+            s.City,
+            s.AddressLine1,
+            s.Latitude,
+            s.Longitude,
+            distanceKm,
+            s.PhoneNumber,
+            s.Description,
+            s.PostalCode,
+            s.LogoUrl,
+            s.DeliveryRadiusKm,
+            s.PickupEnabled,
+            s.StoreDeliveryEnabled,
+            isOpen,
+            status,
+            todayHours,
+            weekly);
+    }
 
     private static string ExtractSearchTerm(string query)
     {

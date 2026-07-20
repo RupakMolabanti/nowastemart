@@ -10,5 +10,6 @@ public enum NotificationType
     SlowMovingStock = 5,
     SalesCampaign = 6,
     PickupVisit = 7,
-    ShelfVacancyRisk = 8
+    ShelfVacancyRisk = 8,
+    CustomerEnquiry = 9
 }

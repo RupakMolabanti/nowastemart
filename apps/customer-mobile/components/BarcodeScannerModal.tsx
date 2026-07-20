@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { colors, radii, spacing, typography } from "../theme";
 import { PrimaryButton, SecondaryButton } from "./ui";
@@ -41,8 +41,21 @@ export function BarcodeScannerModal({ visible, onClose, onScanned }: BarcodeScan
         {!permission?.granted ? (
           <View style={styles.permissionBox}>
             <Text style={typography.section}>Camera access</Text>
-            <Text style={typography.body}>Allow camera access to scan product barcodes.</Text>
-            <PrimaryButton label="Allow camera" onPress={() => void requestPermission()} />
+            <Text style={typography.body}>
+              {permission?.canAskAgain === false
+                ? "Camera permission is blocked. Open Settings and allow camera for NoWasteMart."
+                : "Allow camera access to scan product barcodes."}
+            </Text>
+            <PrimaryButton
+              label={permission?.canAskAgain === false ? "Open Settings" : "Allow camera"}
+              onPress={() => {
+                if (permission?.canAskAgain === false) {
+                  void Linking.openSettings();
+                } else {
+                  void requestPermission();
+                }
+              }}
+            />
             <SecondaryButton label="Cancel" onPress={onClose} />
           </View>
         ) : (

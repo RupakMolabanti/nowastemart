@@ -18,6 +18,12 @@ public sealed class Store : AuditableEntity
     public string? ExternalStoreCode { get; set; }
     public string? WooCommerceSiteUrl { get; set; }
 
+    /// <summary>JSON map of weekday hours, e.g. {"monday":"08:00-20:00","sunday":"closed"}.</summary>
+    public string? OpeningHoursJson { get; set; }
+
+    /// <summary>IANA or Windows time zone id used for open/closed status.</summary>
+    public string TimeZoneId { get; set; } = "Australia/Melbourne";
+
     public bool PickupEnabled { get; set; } = true;
     public bool StoreDeliveryEnabled { get; set; }
     public bool ThirdPartyDeliveryEnabled { get; set; }

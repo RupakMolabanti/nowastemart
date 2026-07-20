@@ -8,6 +8,7 @@ using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
 using Supermarket.Application.WooCommerce.Interfaces;
@@ -28,6 +29,7 @@ public sealed class InventoryService : IInventoryService
     private readonly IOwnerProductCatalogService _catalog;
     private readonly IWooCommerceIntegrationService _wooCommerce;
     private readonly IEmailSender _emailSender;
+    private readonly IStockWatchService _stockWatches;
     private readonly ILogger<InventoryService> _logger;
 
     public InventoryService(
@@ -41,6 +43,7 @@ public sealed class InventoryService : IInventoryService
         IOwnerProductCatalogService catalog,
         IWooCommerceIntegrationService wooCommerce,
         IEmailSender emailSender,
+        IStockWatchService stockWatches,
         ILogger<InventoryService> logger)
     {
         _db = db;
@@ -53,6 +56,7 @@ public sealed class InventoryService : IInventoryService
         _catalog = catalog;
         _wooCommerce = wooCommerce;
         _emailSender = emailSender;
+        _stockWatches = stockWatches;
         _logger = logger;
     }
 
@@ -1116,6 +1120,18 @@ public sealed class InventoryService : IInventoryService
 
         var newOnHand = previousOnHand + request.QuantityToAdd;
         var totalCostPrice = request.UnitCostPrice * request.QuantityToAdd;
+
+        if (previousOnHand <= 0 && newOnHand > 0)
+        {
+            try
+            {
+                await _stockWatches.NotifyBackInStockAsync(product.Id, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Back-in-stock notify failed for product {ProductId}", product.Id);
+            }
+        }
 
         return new ReceiveStockResult(
             product.Id,

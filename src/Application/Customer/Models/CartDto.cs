@@ -4,4 +4,5 @@ public sealed record CartDto(
     Guid CartId,
     Guid StoreId,
     string StoreName,
-    IReadOnlyList<CartItemDto> Items);
+    IReadOnlyList<CartItemDto> Items,
+    decimal Subtotal = 0m);

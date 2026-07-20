@@ -48,6 +48,7 @@ public sealed class SlowMovingStockTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             new FakeEmailSender(),
+            new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
 
         var report = await service.GetSlowMovingReportAsync(store.Id, 14);
@@ -102,6 +103,7 @@ public sealed class SlowMovingStockTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             new FakeEmailSender(),
+            new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
         var report = await service.GetSlowMovingReportAsync(store.Id, 14);
 

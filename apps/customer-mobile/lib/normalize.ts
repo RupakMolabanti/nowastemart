@@ -106,16 +106,41 @@ export type NormalizedStore = {
   name: string;
   city?: string;
   addressLine1?: string;
+  postalCode?: string;
+  phoneNumber?: string;
+  description?: string;
   distanceKm?: number;
+  deliveryRadiusKm?: number;
+  pickupEnabled?: boolean;
+  storeDeliveryEnabled?: boolean;
+  isOpenNow?: boolean | null;
+  openStatus?: string;
+  todayHours?: string;
+  weeklyHours?: { day: string; hoursLabel: string; isClosed: boolean }[];
 };
 
 export function normalizeStore(raw: unknown): NormalizedStore {
+  const weeklyRaw = pick<unknown[]>(raw, "weeklyHours", "WeeklyHours") ?? [];
   return {
     storeId: str(raw, "storeId", "StoreId"),
     name: str(raw, "name", "Name"),
     city: str(raw, "city", "City") || undefined,
     addressLine1: str(raw, "addressLine1", "AddressLine1") || undefined,
+    postalCode: str(raw, "postalCode", "PostalCode") || undefined,
+    phoneNumber: str(raw, "phoneNumber", "PhoneNumber") || undefined,
+    description: str(raw, "description", "Description") || undefined,
     distanceKm: num(raw, "distanceKm", "DistanceKm") || undefined,
+    deliveryRadiusKm: num(raw, "deliveryRadiusKm", "DeliveryRadiusKm") || undefined,
+    pickupEnabled: Boolean(pick(raw, "pickupEnabled", "PickupEnabled") ?? true),
+    storeDeliveryEnabled: Boolean(pick(raw, "storeDeliveryEnabled", "StoreDeliveryEnabled")),
+    isOpenNow: pick(raw, "isOpenNow", "IsOpenNow") as boolean | null | undefined,
+    openStatus: str(raw, "openStatus", "OpenStatus") || undefined,
+    todayHours: str(raw, "todayHours", "TodayHours") || undefined,
+    weeklyHours: weeklyRaw.map((day) => ({
+      day: str(day, "day", "Day"),
+      hoursLabel: str(day, "hoursLabel", "HoursLabel"),
+      isClosed: Boolean(pick(day, "isClosed", "IsClosed")),
+    })),
   };
 }
 
@@ -181,17 +206,66 @@ export type NormalizedOrder = {
   paymentMethod: number;
   paymentStatus: number;
   status: string;
+  statusLabel: string;
+  subtotalAmount: number;
+  discountAmount: number;
   totalAmount: number;
   deliveryFee: number;
   placedAtUtc: string;
   plannedPickupAtUtc?: string;
   deliveryEtaUtc?: string;
+  customerNotes?: string;
   paymentRequired: boolean;
-  items: { productId: string; productName: string; quantity: number }[];
+  canCancel: boolean;
+  deliveryAddress?: {
+    line1: string;
+    line2?: string;
+    city: string;
+    postalCode: string;
+    phone?: string;
+  };
+  items: {
+    productId: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    discountedUnitPrice: number;
+  }[];
 };
+
+/** Customer-facing labels aligned with Phase 9 notification names. */
+export const ORDER_STATUS_LABELS: Record<string, string> = {
+  Placed: "Placed",
+  Confirmed: "Accepted",
+  Processing: "Preparing",
+  ReadyForPickup: "Ready for pickup",
+  OutForDelivery: "Out for delivery",
+  Delivered: "Delivered",
+  Cancelled: "Cancelled",
+  "0": "Placed",
+  "1": "Preparing",
+  "2": "Ready for pickup",
+  "3": "Out for delivery",
+  "4": "Delivered",
+  "5": "Cancelled",
+  "6": "Accepted",
+};
+
+export function orderStatusLabel(status: string | number): string {
+  const key = String(status);
+  return ORDER_STATUS_LABELS[key] ?? key;
+}
+
+export function canCancelOrder(status: string | number): boolean {
+  const label = orderStatusLabel(status);
+  return label === "Placed" || label === "Accepted" || label === "Preparing";
+}
 
 export function normalizeOrder(raw: unknown): NormalizedOrder {
   const itemsRaw = pick<unknown[]>(raw, "items", "Items") ?? [];
+  const statusRaw = pick<string | number>(raw, "status", "Status");
+  const status = statusRaw == null ? "" : String(statusRaw);
+  const addressRaw = pick<unknown>(raw, "deliveryAddress", "DeliveryAddress");
   return {
     orderId: str(raw, "orderId", "OrderId"),
     storeId: str(raw, "storeId", "StoreId"),
@@ -199,18 +273,64 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     fulfillmentType: num(raw, "fulfillmentType", "FulfillmentType"),
     paymentMethod: num(raw, "paymentMethod", "PaymentMethod"),
     paymentStatus: num(raw, "paymentStatus", "PaymentStatus"),
-    status: str(raw, "status", "Status"),
+    status,
+    statusLabel: orderStatusLabel(status),
+    subtotalAmount: num(raw, "subtotalAmount", "SubtotalAmount"),
+    discountAmount: num(raw, "discountAmount", "DiscountAmount"),
     totalAmount: num(raw, "totalAmount", "TotalAmount"),
     deliveryFee: num(raw, "deliveryFee", "DeliveryFee"),
     placedAtUtc: str(raw, "placedAtUtc", "PlacedAtUtc"),
     plannedPickupAtUtc: str(raw, "plannedPickupAtUtc", "PlannedPickupAtUtc") || undefined,
     deliveryEtaUtc: str(raw, "deliveryEtaUtc", "DeliveryEtaUtc") || undefined,
+    customerNotes: str(raw, "customerNotes", "CustomerNotes") || undefined,
     paymentRequired: Boolean(pick(raw, "paymentRequired", "PaymentRequired")),
+    canCancel: canCancelOrder(status),
+    deliveryAddress: addressRaw
+      ? {
+          line1: str(addressRaw, "line1", "Line1"),
+          line2: str(addressRaw, "line2", "Line2") || undefined,
+          city: str(addressRaw, "city", "City"),
+          postalCode: str(addressRaw, "postalCode", "PostalCode"),
+          phone: str(addressRaw, "phone", "Phone") || undefined,
+        }
+      : undefined,
     items: itemsRaw.map((item) => ({
       productId: str(item, "productId", "ProductId"),
       productName: str(item, "productName", "ProductName"),
       quantity: num(item, "quantity", "Quantity"),
+      unitPrice: num(item, "unitPrice", "UnitPrice"),
+      discountedUnitPrice: num(item, "discountedUnitPrice", "DiscountedUnitPrice"),
     })),
+  };
+}
+
+export type NormalizedAddress = {
+  addressId: string;
+  label: string;
+  line1: string;
+  line2?: string;
+  city: string;
+  postalCode: string;
+  phone?: string;
+  latitude?: number;
+  longitude?: number;
+  isDefault: boolean;
+};
+
+export function normalizeAddress(raw: unknown): NormalizedAddress {
+  const lat = pick<number | string>(raw, "latitude", "Latitude");
+  const lng = pick<number | string>(raw, "longitude", "Longitude");
+  return {
+    addressId: str(raw, "addressId", "AddressId", "id", "Id"),
+    label: str(raw, "label", "Label") || "Home",
+    line1: str(raw, "line1", "Line1"),
+    line2: str(raw, "line2", "Line2") || undefined,
+    city: str(raw, "city", "City"),
+    postalCode: str(raw, "postalCode", "PostalCode"),
+    phone: str(raw, "phone", "Phone") || undefined,
+    latitude: lat == null || lat === "" ? undefined : Number(lat),
+    longitude: lng == null || lng === "" ? undefined : Number(lng),
+    isDefault: Boolean(pick(raw, "isDefault", "IsDefault")),
   };
 }
 

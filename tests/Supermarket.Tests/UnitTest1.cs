@@ -4,6 +4,7 @@ using Supermarket.Application.Common.Models;
 using Supermarket.Application.Common.Validation;
 using Supermarket.Application.Inventory.Models;
 using Supermarket.Application.Inventory.Validation;
+using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
 using Supermarket.Infrastructure.Auth;
@@ -127,6 +128,7 @@ public sealed class OwnerExpiryManagementTests
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
             new FakeEmailSender(),
+            new FakeStockWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
 
         var expiry = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5));
@@ -325,6 +327,15 @@ internal sealed class FakeStoreScopeService : IStoreScopeService
         => Task.FromResult<IReadOnlyList<Guid>>(Array.Empty<Guid>());
 }
 
+internal sealed class FakeCustomerPushService : ICustomerPushService
+{
+    public Task RegisterTokenAsync(string expoPushToken, string? platform, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task NotifyCustomerAsync(Guid customerId, string title, string message, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+}
+
 internal static class CustomerCommerceTestFactory
 {
     public static CustomerCommerceService CreateCustomerCommerce(TestApplicationDbContext db, User customer)
@@ -336,6 +347,7 @@ internal static class CustomerCommerceTestFactory
             currentUser,
             new FakeStoreScopeService(),
             email,
+            new FakeCustomerPushService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OrderService>.Instance);
 
         return new CustomerCommerceService(
@@ -374,6 +386,10 @@ internal sealed class TestApplicationDbContext : DbContext, IApplicationDbContex
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
     public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
+    public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
+    public DbSet<CustomerDeviceToken> CustomerDeviceTokens => Set<CustomerDeviceToken>();
+    public DbSet<StockWatch> StockWatches => Set<StockWatch>();
+    public DbSet<StoreEnquiry> StoreEnquiries => Set<StoreEnquiry>();
     public DbSet<PickupVisit> PickupVisits => Set<PickupVisit>();
     public DbSet<PickupVisitItem> PickupVisitItems => Set<PickupVisitItem>();
     public DbSet<Order> Orders => Set<Order>();

@@ -21,6 +21,7 @@ public sealed class AuthService : IAuthService
     private readonly string _registrationBaseUrl;
     private readonly IValidator<RequestRegistrationInviteRequest> _inviteValidator;
     private readonly IValidator<CompleteRegistrationRequest> _completeRegistrationValidator;
+    private readonly IValidator<RegisterRequest> _registerValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<RefreshRequest> _refreshValidator;
 
@@ -32,6 +33,7 @@ public sealed class AuthService : IAuthService
         IConfiguration configuration,
         IValidator<RequestRegistrationInviteRequest> inviteValidator,
         IValidator<CompleteRegistrationRequest> completeRegistrationValidator,
+        IValidator<RegisterRequest> registerValidator,
         IValidator<LoginRequest> loginValidator,
         IValidator<RefreshRequest> refreshValidator)
     {
@@ -43,6 +45,7 @@ public sealed class AuthService : IAuthService
         _registrationBaseUrl = configuration["Auth:RegistrationBaseUrl"] ?? "http://localhost:3000/register/complete";
         _inviteValidator = inviteValidator;
         _completeRegistrationValidator = completeRegistrationValidator;
+        _registerValidator = registerValidator;
         _loginValidator = loginValidator;
         _refreshValidator = refreshValidator;
     }
@@ -156,6 +159,33 @@ public sealed class AuthService : IAuthService
         return await IssueTokensAsync(user, null, cancellationToken);
     }
 
+    public async Task<AuthResponse> RegisterCustomerAsync(
+        RegisterRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _registerValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var email = request.Email.Trim().ToLowerInvariant();
+        var exists = await _db.Users.AnyAsync(u => u.Email == email, cancellationToken);
+        if (exists)
+            throw new InvalidOperationException("Email is already registered.");
+
+        var user = new User
+        {
+            Email = email,
+            PasswordHash = _passwordHasher.HashPassword(request.Password),
+            FullName = request.FullName.Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim(),
+            Role = UserRole.Customer,
+            IsActive = true
+        };
+
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return await IssueTokensAsync(user, null, cancellationToken);
+    }
+
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         await _loginValidator.ValidateAndThrowAsync(request, cancellationToken);
@@ -196,6 +226,57 @@ public sealed class AuthService : IAuthService
             return;
 
         stored.RevokedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeleteAccountAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken)
+            ?? throw new InvalidOperationException("Account not found.");
+
+        if (user.Role is UserRole.Admin)
+            throw new InvalidOperationException("Admin accounts cannot be deleted from the app.");
+
+        if (user.Role is UserRole.Owner)
+        {
+            var ownsStores = await _db.Stores.AnyAsync(s => s.OwnerId == user.Id, cancellationToken);
+            if (ownsStores)
+                throw new InvalidOperationException("Owner accounts with stores cannot be deleted from the customer app.");
+        }
+
+        var refreshTokens = await _db.RefreshTokens
+            .Where(t => t.UserId == user.Id && t.RevokedAtUtc == null)
+            .ToListAsync(cancellationToken);
+        foreach (var token in refreshTokens)
+            token.RevokedAtUtc = DateTime.UtcNow;
+
+        var resetTokens = await _db.PasswordResetTokens
+            .Where(t => t.UserId == user.Id && t.UsedAtUtc == null)
+            .ToListAsync(cancellationToken);
+        foreach (var token in resetTokens)
+            token.UsedAtUtc = DateTime.UtcNow;
+
+        var wishlist = await _db.WishlistItems
+            .Where(w => w.CustomerId == user.Id)
+            .ToListAsync(cancellationToken);
+        _db.WishlistItems.RemoveRange(wishlist);
+
+        var carts = await _db.Carts
+            .Include(c => c.Items)
+            .Where(c => c.CustomerId == user.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var cart in carts)
+        {
+            _db.CartItems.RemoveRange(cart.Items);
+            _db.Carts.Remove(cart);
+        }
+
+        user.IsActive = false;
+        user.FullName = "Deleted User";
+        user.PhoneNumber = null;
+        user.PasswordHash = _passwordHasher.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        user.Email = $"deleted-{user.Id:N}@deleted.local";
+
         await _db.SaveChangesAsync(cancellationToken);
     }
 

@@ -21,6 +21,8 @@ public sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.Property(s => s.ExternalStoreCode).HasMaxLength(64);
         builder.Property(s => s.WooCommerceSiteUrl).HasMaxLength(500);
         builder.Property(s => s.LogoUrl).HasMaxLength(500);
+        builder.Property(s => s.OpeningHoursJson).HasMaxLength(2000);
+        builder.Property(s => s.TimeZoneId).HasMaxLength(100);
         builder.Property(s => s.Latitude).HasPrecision(10, 7);
         builder.HasIndex(s => s.ExternalStoreCode);
         builder.Property(s => s.Longitude).HasPrecision(10, 7);

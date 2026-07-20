@@ -167,7 +167,7 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         await _db.SaveChangesAsync(cancellationToken);
 
         return await GetActiveCartAsync(product.StoreId, cancellationToken)
-               ?? new CartDto(cart.Id, cart.StoreId, "Store", Array.Empty<CartItemDto>());
+               ?? new CartDto(cart.Id, cart.StoreId, "Store", Array.Empty<CartItemDto>(), 0m);
     }
 
     public async Task<CartDto?> GetActiveCartAsync(Guid storeId, CancellationToken cancellationToken = default)
@@ -218,7 +218,13 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             })
             .ToList();
 
-        return new CartDto(cart.Id, cart.StoreId, store?.Name ?? "Store", items);
+        var subtotal = items.Sum(i =>
+        {
+            var unit = i.DiscountedUnitPrice is > 0 ? i.DiscountedUnitPrice.Value : i.UnitPrice;
+            return unit * i.Quantity;
+        });
+
+        return new CartDto(cart.Id, cart.StoreId, store?.Name ?? "Store", items, subtotal);
     }
 
     public async Task<WishlistDto> AddToWishlistAsync(Guid productId, CancellationToken cancellationToken = default)

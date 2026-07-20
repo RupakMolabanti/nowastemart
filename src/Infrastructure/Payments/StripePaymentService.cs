@@ -4,9 +4,11 @@ using Microsoft.Extensions.Options;
 using Stripe;
 using Stripe.Checkout;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Payments.Interfaces;
 using Supermarket.Application.Payments.Models;
 using Supermarket.Domain.Enums;
+using Supermarket.Infrastructure.Notifications;
 
 namespace Supermarket.Infrastructure.Payments;
 
@@ -14,15 +16,18 @@ public sealed class StripePaymentService : IPaymentService
 {
     private readonly IApplicationDbContext _db;
     private readonly StripeOptions _options;
+    private readonly ICustomerPushService _customerPush;
     private readonly ILogger<StripePaymentService> _logger;
 
     public StripePaymentService(
         IApplicationDbContext db,
         IOptions<StripeOptions> options,
+        ICustomerPushService customerPush,
         ILogger<StripePaymentService> logger)
     {
         _db = db;
         _options = options.Value;
+        _customerPush = customerPush;
         _logger = logger;
     }
 
@@ -158,6 +163,20 @@ public sealed class StripePaymentService : IPaymentService
         });
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            var storeName = await _db.Stores.AsNoTracking()
+                .Where(s => s.Id == order.StoreId)
+                .Select(s => s.Name)
+                .FirstOrDefaultAsync(cancellationToken) ?? "the store";
+            var (title, message) = CustomerOrderNotificationCopy.ForPayment(order, storeName);
+            await _customerPush.NotifyCustomerAsync(order.CustomerId, title, message, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Payment success notification failed for order {OrderId}", order.Id);
+        }
     }
 
     private async Task MarkOrderPaymentFailedAsync(PaymentIntent intent, CancellationToken cancellationToken)
