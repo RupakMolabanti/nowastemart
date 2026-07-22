@@ -514,12 +514,16 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     const unitCost = Number(line.unitCost ?? line.UnitCost ?? 0);
     const unitPrice = Number(line.matchedUnitPrice ?? line.MatchedUnitPrice ?? 0);
     const stockOnHand = Number(line.matchedStockOnHand ?? line.MatchedStockOnHand ?? 0);
-    const stockCode = (line.matchedStockCode ?? line.MatchedStockCode ?? "").trim();
+    const matchedStockCode = (line.matchedStockCode ?? line.MatchedStockCode ?? "").trim();
+    const supplierCode = (line.supplierCode ?? line.SupplierCode ?? "").trim();
     const sku = (line.matchedSku ?? line.MatchedSku ?? "").trim();
     const category = (line.matchedCategory ?? line.MatchedCategory ?? "").trim();
     const productId = (line.matchedProductId ?? line.MatchedProductId ?? "").trim();
+    const isMatched = Boolean(productId);
+    const stockCode = matchedStockCode || (!isMatched ? supplierCode : "");
 
-    return createDraftRow("receive", barcode, {
+    // Unmatched invoice items are new catalog products — owner must enter barcode/stock code.
+    return createDraftRow(isMatched ? "receive" : "new", barcode, {
       name: name || "Invoice line",
       stockCode,
       sku: sku || defaultSkuFromBarcode(barcode),
@@ -537,14 +541,17 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       setError("No invoice lines left to load.");
       return;
     }
-    const rows = lines.map((line) =>
-      createDraftRow("receive", (line.matchedBarcode ?? "").trim(), {
+    const rows = lines.map((line) => {
+      const barcode = (line.matchedBarcode ?? "").trim();
+      const isMatched = Boolean(line.matchedProductId);
+      return createDraftRow(isMatched ? "receive" : "new", barcode, {
         name: (line.matchedName ?? line.cleanedName ?? line.rawName ?? "Invoice line").trim(),
+        stockCode: isMatched ? "" : (line.supplierCode ?? "").trim(),
         unitCostPrice: String(line.unitCost ?? 0),
         quantityToAdd: String(line.quantity ?? 0),
         catalogProductId: line.matchedProductId,
-      })
-    );
+      });
+    });
     setSheetLines((prev) => [...prev, ...rows]);
     if (clearImport) {
       clearStagedInvoice();
@@ -552,7 +559,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setSuccess(
       `Loaded ${rows.length} invoice line${rows.length === 1 ? "" : "s"} into the sheet. Review qty, cost, and expiry before saving.`
     );
-    setHint("Full invoice load — fix any unmatched names, then set expiry dates and save to catalog.");
+    setHint(
+      "Unmatched lines are marked New — enter barcode and stock code, then set expiry before saving."
+    );
     setError("");
   }
 
@@ -678,7 +687,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         setHint(
           warnings.length > 0
             ? warnings.join(" ")
-            : "Full invoice load — edit any incorrect matches, add expiry dates, then save to catalog."
+            : "Full invoice load — unmatched lines need a barcode and stock code, then set expiry and save."
         );
         return;
       }
@@ -1008,7 +1017,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             quantityToAdd: line.quantityToAdd,
             expiryDate: line.expiryDate,
             productId: line.catalogProductId,
-            createIfMissing: line.mode === "new" || line.mode === "manual",
+            createIfMissing:
+              line.mode === "new" || line.mode === "manual" || !line.catalogProductId,
           })),
         }),
       });
@@ -1352,17 +1362,45 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                           className="cell-input"
                           value={row.stockCode}
                           onChange={(e) => updateRow(row.id, { stockCode: e.target.value })}
-                          placeholder="POS code"
+                          placeholder={
+                            row.mode === "new" || row.mode === "manual" || !row.catalogProductId
+                              ? "Enter stock code"
+                              : "POS code"
+                          }
                           aria-label={`Row ${index + 1} stock code`}
+                          title={
+                            row.mode === "new" || row.mode === "manual" || !row.catalogProductId
+                              ? "Not in catalog — enter the POS stock code for this new product"
+                              : undefined
+                          }
                         />
                       </td>
                       <td>
                         <input
                           className="cell-input"
                           value={row.barcode}
-                          onChange={(e) => updateRow(row.id, { barcode: e.target.value })}
-                          placeholder="Barcode"
+                          onChange={(e) => {
+                            const nextBarcode = e.target.value;
+                            const patch: Partial<RestockSheetDraftRow> = { barcode: nextBarcode };
+                            if (row.mode === "new" || row.mode === "manual" || !row.catalogProductId) {
+                              const prevDefault = defaultSkuFromBarcode(row.barcode);
+                              if (!row.sku.trim() || row.sku.trim() === prevDefault) {
+                                patch.sku = defaultSkuFromBarcode(nextBarcode);
+                              }
+                            }
+                            updateRow(row.id, patch);
+                          }}
+                          placeholder={
+                            row.mode === "new" || row.mode === "manual" || !row.catalogProductId
+                              ? "Enter barcode"
+                              : "Barcode"
+                          }
                           aria-label={`Row ${index + 1} barcode`}
+                          title={
+                            row.mode === "new" || row.mode === "manual" || !row.catalogProductId
+                              ? "Not in catalog — enter or scan the barcode for this new product"
+                              : undefined
+                          }
                         />
                       </td>
                       <td>

@@ -74,7 +74,7 @@ public sealed class InvoiceParseService : IInvoiceParseService
         if (parser is null)
         {
             throw new InvalidOperationException(
-                "Could not read product lines from this PDF. Dedicated support: Chetak, Taj, Freshco, Sabrini — or upload a clearer text invoice for best-effort parsing.");
+                "Could not read product lines from this PDF. Dedicated support: Chetak, Taj, Freshco, Sabrini, CHMFOODS/Royal Gold — or upload a clearer text invoice for best-effort parsing.");
         }
 
         var raw = parser.Parse(text);
