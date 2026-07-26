@@ -293,6 +293,78 @@ public sealed class AnalyticsService : IAnalyticsService
             quotes);
     }
 
+    public async Task<ProductSupplierCompareResponse> CompareProductSuppliersBySearchAsync(
+        Guid storeId,
+        string search,
+        CancellationToken cancellationToken = default)
+    {
+        var term = search.Trim().ToLowerInvariant();
+        const int maxMatches = 20;
+
+        var products = await _db.Products
+            .AsNoTracking()
+            .Where(p => p.StoreId == storeId && p.IsActive)
+            .Where(p =>
+                p.Name.ToLower().Contains(term) ||
+                (p.Sku != null && p.Sku.ToLower().Contains(term)) ||
+                (p.StockCode != null && p.StockCode.ToLower().Contains(term)) ||
+                (p.Barcode != null && p.Barcode.ToLower().Contains(term)) ||
+                p.Category.ToLower().Contains(term))
+            .OrderBy(p => p.Name)
+            .Take(maxMatches)
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                p.Sku,
+                p.StockCode,
+                p.Barcode,
+                StockOnHand = p.InventoryItems.Sum(i => i.Quantity - i.ReservedQuantity)
+            })
+            .ToListAsync(cancellationToken);
+
+        var productIds = products.Select(p => p.Id).ToList();
+        var receipts = productIds.Count == 0
+            ? new List<StockReceipt>()
+            : await _db.StockReceipts
+                .AsNoTracking()
+                .Where(r => r.StoreId == storeId
+                            && productIds.Contains(r.ProductId)
+                            && r.SupplierName != null
+                            && r.SupplierName != "")
+                .ToListAsync(cancellationToken);
+
+        var inputs = products
+            .Select(p => new ProductSupplierCompareHelper.ProductInput(
+                p.Id,
+                p.Name,
+                p.Sku,
+                p.StockCode,
+                p.Barcode,
+                p.StockOnHand))
+            .ToList();
+
+        var result = ProductSupplierCompareHelper.Resolve(search, inputs, receipts);
+
+        return new ProductSupplierCompareResponse(
+            search.Trim(),
+            result.Summary,
+            result.CheapestProductId,
+            result.CheapestProductName,
+            result.CheapestSupplier,
+            result.CheapestAvgUnitCost,
+            result.Matches.Select(m => new ProductSupplierCompareMatchDto(
+                m.ProductId,
+                m.Name,
+                m.Sku,
+                m.StockCode,
+                m.Barcode,
+                m.StockOnHand,
+                m.SuggestedSupplier,
+                m.AvgUnitCost,
+                m.SupplierReason)).ToList());
+    }
+
     public async Task<CatalogInsightsResponse> GetCatalogInsightsAsync(
         Guid storeId,
         CancellationToken cancellationToken = default)

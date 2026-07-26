@@ -24,4 +24,9 @@ public interface IAnalyticsService
         Guid storeId,
         RestockListSupplierRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<ProductSupplierCompareResponse> CompareProductSuppliersBySearchAsync(
+        Guid storeId,
+        string search,
+        CancellationToken cancellationToken = default);
 }

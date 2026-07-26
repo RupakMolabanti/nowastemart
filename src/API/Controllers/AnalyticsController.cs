@@ -58,4 +58,17 @@ public sealed class AnalyticsController : ControllerBase
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
         return Ok(await _analytics.GetRestockListSupplierSuggestionAsync(storeId, request, cancellationToken));
     }
+
+    [HttpGet("stores/{storeId:guid}/product-supplier-compare")]
+    public async Task<IActionResult> ProductSupplierCompare(
+        Guid storeId,
+        [FromQuery] string search,
+        CancellationToken cancellationToken)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        if (string.IsNullOrWhiteSpace(search) || search.Trim().Length < 2)
+            return BadRequest(new { title = "Enter at least 2 characters to compare brands and suppliers." });
+
+        return Ok(await _analytics.CompareProductSuppliersBySearchAsync(storeId, search, cancellationToken));
+    }
 }

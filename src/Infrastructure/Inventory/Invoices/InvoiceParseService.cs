@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Inventory;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
 
@@ -12,15 +13,18 @@ public sealed class InvoiceParseService : IInvoiceParseService
     private readonly IApplicationDbContext _db;
     private readonly IStoreScopeService _storeScope;
     private readonly IReadOnlyList<IInvoiceLineParser> _parsers;
+    private readonly IInvoiceLayoutOcrService _layoutOcr;
 
     public InvoiceParseService(
         IApplicationDbContext db,
         IStoreScopeService storeScope,
-        IEnumerable<IInvoiceLineParser> parsers)
+        IEnumerable<IInvoiceLineParser> parsers,
+        IInvoiceLayoutOcrService layoutOcr)
     {
         _db = db;
         _storeScope = storeScope;
         _parsers = parsers.ToList();
+        _layoutOcr = layoutOcr;
     }
 
     public async Task<InvoiceParseResult> ParseAsync(
@@ -38,7 +42,8 @@ public sealed class InvoiceParseService : IInvoiceParseService
         var extension = Path.GetExtension(fileName ?? string.Empty);
         if (!string.IsNullOrEmpty(extension) &&
             !extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Only PDF invoices are supported.");
+            throw new InvalidOperationException(
+                "Use layout-extract for image invoices (JPG/PNG), or upload a text PDF.");
 
         string text;
         try
@@ -47,12 +52,13 @@ public sealed class InvoiceParseService : IInvoiceParseService
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("Could not read this PDF. It may be scanned or corrupt.", ex);
+            throw new InvalidOperationException(
+                "Could not read this PDF. It may be scanned — try invoice layout extract (OCR) instead.", ex);
         }
 
         if (string.IsNullOrWhiteSpace(text))
             throw new InvalidOperationException(
-                "No text could be extracted from this PDF. Scanned image invoices are not supported yet.");
+                "No text could be extracted from this PDF. Use invoice layout extract (OCR) for scanned or photo invoices.");
 
         // Dedicated parsers first; Generic is last-resort best-effort only.
         var dedicated = _parsers.Where(p => !IsFallbackParser(p)).ToList();
@@ -74,10 +80,104 @@ public sealed class InvoiceParseService : IInvoiceParseService
         if (parser is null)
         {
             throw new InvalidOperationException(
-                "Could not read product lines from this PDF. Dedicated support: Chetak, Taj, Freshco, Sabrini, CHMFOODS/Royal Gold — or upload a clearer text invoice for best-effort parsing.");
+                "Could not read product lines from this PDF. Dedicated support: Chetak, Taj, Freshco, Sabrini, CHMFOODS/Royal Gold — or use layout extract (OCR) and map columns.");
         }
 
         var raw = parser.Parse(text);
+        return await ToParseResultAsync(storeId, supplierName, parser.Name, raw, cancellationToken);
+    }
+
+    public async Task<InvoiceLayoutExtractResult> ExtractLayoutAsync(
+        Guid storeId,
+        Stream documentStream,
+        string? fileName,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        if (!_layoutOcr.IsConfigured)
+        {
+            return new InvoiceLayoutExtractResult(
+                OcrConfigured: false,
+                FileName: fileName,
+                RawTextPreview: null,
+                Tables: Array.Empty<InvoiceLayoutTableDto>(),
+                Warnings: ["Invoice image OCR is not configured. Set DocumentIntelligence:Endpoint and DocumentIntelligence:ApiKey."],
+                SuggestedMapping: null);
+        }
+
+        var extension = Path.GetExtension(fileName ?? string.Empty).ToLowerInvariant();
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".pdf", ".jpg", ".jpeg", ".png", ".webp"
+        };
+        if (!string.IsNullOrEmpty(extension) && !allowed.Contains(extension))
+            throw new InvalidOperationException("Supported formats: PDF, JPG, PNG, WEBP.");
+
+        var ocr = await _layoutOcr.ExtractTablesAsync(documentStream, fileName, cancellationToken);
+        var tables = ocr.Tables
+            .Select((t, i) => new InvoiceLayoutTableDto(i, t.RowCount, t.ColumnCount, t.Cells))
+            .ToList();
+
+        InvoiceLayoutColumnGuess? guess = null;
+        if (tables.Count > 0)
+        {
+            var mapped = InvoiceLayoutColumnMapper.GuessMapping(tables[0].Cells);
+            if (mapped is not null)
+                guess = mapped with { TableIndex = 0 };
+        }
+
+        var preview = ocr.RawText.Length <= 400 ? ocr.RawText : ocr.RawText[..400] + "…";
+        var warnings = new List<string>
+        {
+            "Review the table and confirm column labels before applying. OCR may misread blurry photos."
+        };
+
+        return new InvoiceLayoutExtractResult(
+            OcrConfigured: true,
+            FileName: fileName,
+            RawTextPreview: preview,
+            Tables: tables,
+            Warnings: warnings,
+            SuggestedMapping: guess);
+    }
+
+    public async Task<InvoiceParseResult> ApplyLayoutAsync(
+        Guid storeId,
+        InvoiceLayoutApplyRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var rawLines = InvoiceLayoutColumnMapper.Apply(
+            request.Cells,
+            request.HeaderRowIndex,
+            request.NameCol,
+            request.QtyCol,
+            request.UnitCostCol,
+            request.LineTotalCol);
+
+        if (rawLines.Count == 0)
+            throw new InvalidOperationException(
+                "No product lines found with this column mapping. Check name/qty/cost columns and header row.");
+
+        var raw = new InvoiceParseRawResult(
+            SupplierHint: string.IsNullOrWhiteSpace(request.SupplierName) ? "Unknown supplier" : request.SupplierName.Trim(),
+            InvoiceNumber: null,
+            InvoiceDate: null,
+            Lines: rawLines,
+            Warnings: ["Mapped from OCR layout table — review qty and cost before saving."]);
+
+        return await ToParseResultAsync(storeId, request.SupplierName, "LayoutOCR", raw, cancellationToken);
+    }
+
+    private async Task<InvoiceParseResult> ToParseResultAsync(
+        Guid storeId,
+        string? supplierName,
+        string parserUsed,
+        InvoiceParseRawResult raw,
+        CancellationToken cancellationToken)
+    {
         var catalog = await LoadCatalogAsync(storeId, cancellationToken);
         var lines = new List<InvoiceParseLineDto>(raw.Lines.Count);
 
@@ -95,7 +195,7 @@ public sealed class InvoiceParseService : IInvoiceParseService
             SupplierHint: supplierHint,
             InvoiceNumber: raw.InvoiceNumber,
             InvoiceDate: raw.InvoiceDate,
-            ParserUsed: parser.Name,
+            ParserUsed: parserUsed,
             Lines: lines,
             Warnings: raw.Warnings);
     }

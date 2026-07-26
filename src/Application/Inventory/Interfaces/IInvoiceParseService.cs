@@ -10,4 +10,15 @@ public interface IInvoiceParseService
         string? fileName,
         string? supplierName,
         CancellationToken cancellationToken = default);
+
+    Task<InvoiceLayoutExtractResult> ExtractLayoutAsync(
+        Guid storeId,
+        Stream documentStream,
+        string? fileName,
+        CancellationToken cancellationToken = default);
+
+    Task<InvoiceParseResult> ApplyLayoutAsync(
+        Guid storeId,
+        InvoiceLayoutApplyRequest request,
+        CancellationToken cancellationToken = default);
 }

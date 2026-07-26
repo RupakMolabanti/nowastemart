@@ -1,0 +1,197 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Supermarket.Application.Inventory.Interfaces;
+using Supermarket.Application.Inventory.Models;
+
+namespace Supermarket.Application.Inventory;
+
+/// <summary>
+/// Maps an OCR layout table + owner column labels into invoice line rows.
+/// </summary>
+public static class InvoiceLayoutColumnMapper
+{
+    public const string RoleIgnore = "ignore";
+    public const string RoleName = "name";
+    public const string RoleQty = "qty";
+    public const string RoleUnitCost = "unitCost";
+    public const string RoleLineTotal = "lineTotal";
+
+    public static InvoiceLayoutColumnGuess? GuessMapping(IReadOnlyList<IReadOnlyList<string>> cells)
+    {
+        if (cells.Count == 0)
+            return null;
+
+        var colCount = cells.Max(r => r.Count);
+        if (colCount == 0)
+            return null;
+
+        var bestHeader = 0;
+        var bestScore = -1;
+        for (var r = 0; r < Math.Min(cells.Count, 8); r++)
+        {
+            var score = ScoreHeaderRow(PadRow(cells[r], colCount));
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestHeader = r;
+            }
+        }
+
+        if (bestScore < 1)
+            return null;
+
+        var header = PadRow(cells[bestHeader], colCount);
+        var nameCol = FindCol(header, "description", "product", "item", "particulars", "goods", "name");
+        var qtyCol = FindCol(header, "qty", "quantity", "units", "shipped", "received");
+        var unitCostCol = FindCol(header, "rate", "unit price", "unit cost", "price", "net price", "disc");
+        var lineTotalCol = FindCol(header, "amount", "line total", "line amount", "extended", "total");
+
+        if (nameCol < 0 || qtyCol < 0)
+            return null;
+
+        return new InvoiceLayoutColumnGuess(
+            TableIndex: 0,
+            HeaderRowIndex: bestHeader,
+            NameCol: nameCol,
+            QtyCol: qtyCol,
+            UnitCostCol: unitCostCol >= 0 ? unitCostCol : null,
+            LineTotalCol: lineTotalCol >= 0 ? lineTotalCol : null);
+    }
+
+    public static IReadOnlyList<InvoiceParseRawLine> Apply(
+        IReadOnlyList<IReadOnlyList<string>> cells,
+        int headerRowIndex,
+        int nameCol,
+        int qtyCol,
+        int? unitCostCol,
+        int? lineTotalCol)
+    {
+        if (cells.Count == 0)
+            return Array.Empty<InvoiceParseRawLine>();
+
+        var colCount = cells.Max(r => r.Count);
+        if (nameCol < 0 || qtyCol < 0 || nameCol >= colCount || qtyCol >= colCount)
+            throw new InvalidOperationException("Name and quantity columns are required and must be valid indexes.");
+
+        if (unitCostCol is null && lineTotalCol is null)
+            throw new InvalidOperationException("Map at least one of unit cost or line total.");
+
+        var lines = new List<InvoiceParseRawLine>();
+        for (var r = 0; r < cells.Count; r++)
+        {
+            if (r == headerRowIndex)
+                continue;
+
+            var row = PadRow(cells[r], colCount);
+            var name = row[nameCol].Trim();
+            if (name.Length < 2 || LooksLikeNoise(name))
+                continue;
+
+            if (!TryParseInt(row[qtyCol], out var qty) || qty <= 0)
+                continue;
+
+            decimal lineTotal = 0m;
+            decimal unitCost = 0m;
+            var hasTotal = lineTotalCol is int tc && tc >= 0 && tc < colCount && TryParseMoney(row[tc], out lineTotal);
+            var hasUnit = unitCostCol is int uc && uc >= 0 && uc < colCount && TryParseMoney(row[uc], out unitCost);
+
+            if (!hasTotal && !hasUnit)
+                continue;
+
+            if (!hasUnit && hasTotal && qty > 0)
+                unitCost = Math.Round(lineTotal / qty, 4, MidpointRounding.AwayFromZero);
+            if (!hasTotal && hasUnit)
+                lineTotal = Math.Round(unitCost * qty, 2, MidpointRounding.AwayFromZero);
+
+            var isFree = lineTotal == 0m && unitCost == 0m;
+            lines.Add(new InvoiceParseRawLine(
+                RawName: name,
+                CleanedName: name,
+                SupplierCode: null,
+                UnitType: null,
+                UnitsPerCarton: 1,
+                CartonsOrdered: qty,
+                CartonsReceived: qty,
+                ReceivedUnits: qty,
+                CartonPrice: unitCost,
+                UnitCost: isFree ? 0m : unitCost,
+                LineTotal: lineTotal,
+                IsFree: isFree));
+        }
+
+        return lines;
+    }
+
+    private static int ScoreHeaderRow(IReadOnlyList<string> row)
+    {
+        var score = 0;
+        foreach (var cell in row)
+        {
+            var n = Normalize(cell);
+            if (ContainsAny(n, "description", "product", "item", "particulars", "goods", "name"))
+                score++;
+            if (ContainsAny(n, "qty", "quantity", "units"))
+                score++;
+            if (ContainsAny(n, "rate", "unit price", "unit cost", "price"))
+                score++;
+            if (ContainsAny(n, "amount", "line total", "total", "extended"))
+                score++;
+        }
+
+        return score;
+    }
+
+    private static int FindCol(IReadOnlyList<string> header, params string[] needles)
+    {
+        for (var c = 0; c < header.Count; c++)
+        {
+            var n = Normalize(header[c]);
+            if (ContainsAny(n, needles))
+                return c;
+        }
+
+        return -1;
+    }
+
+    private static bool ContainsAny(string haystack, params string[] needles)
+        => needles.Any(n => haystack.Contains(n, StringComparison.Ordinal));
+
+    private static string Normalize(string value)
+        => Regex.Replace(value.ToLowerInvariant(), @"[^a-z0-9%]+", " ").Trim();
+
+    private static List<string> PadRow(IReadOnlyList<string> row, int colCount)
+    {
+        var list = row.Select(c => c ?? "").ToList();
+        while (list.Count < colCount)
+            list.Add("");
+        return list;
+    }
+
+    private static bool LooksLikeNoise(string name)
+    {
+        var n = Normalize(name);
+        return n is "subtotal" or "total" or "gst" or "tax" or "freight" or "balance"
+               || n.StartsWith("subtotal ", StringComparison.Ordinal)
+               || n.StartsWith("total ", StringComparison.Ordinal)
+               || n.StartsWith("page ", StringComparison.Ordinal);
+    }
+
+    private static bool TryParseInt(string raw, out int value)
+    {
+        value = 0;
+        var cleaned = Regex.Replace(raw ?? "", @"[^\d\-]", "");
+        return int.TryParse(cleaned, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static bool TryParseMoney(string raw, out decimal value)
+    {
+        value = 0m;
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+        var cleaned = raw.Replace("$", "", StringComparison.Ordinal)
+            .Replace(",", "", StringComparison.Ordinal)
+            .Replace("AUD", "", StringComparison.OrdinalIgnoreCase)
+            .Trim();
+        return decimal.TryParse(cleaned, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
+    }
+}

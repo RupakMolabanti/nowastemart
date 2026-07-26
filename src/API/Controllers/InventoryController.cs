@@ -65,7 +65,7 @@ public sealed class InventoryController : ControllerBase
 
     /// <summary>
     /// Parse a supplier invoice PDF into editable restock lines (preview only — does not save stock).
-    /// Phase 1: Chetak Melbourne packing slips.
+    /// Text PDFs use dedicated/generic parsers. For images or scanned PDFs use layout-extract + layout-apply.
     /// </summary>
     [HttpPost("invoice/parse")]
     [RequestSizeLimit(20_000_000)]
@@ -89,6 +89,62 @@ public sealed class InventoryController : ControllerBase
                 file.FileName,
                 supplierName,
                 cancellationToken);
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// OCR layout extract (Azure Document Intelligence prebuilt-layout) for image/scanned invoices.
+    /// Returns tables for the owner to map columns; does not save stock.
+    /// </summary>
+    [HttpPost("invoice/layout-extract")]
+    [RequestSizeLimit(20_000_000)]
+    public async Task<IActionResult> ExtractInvoiceLayout(
+        [FromQuery] Guid storeId,
+        IFormFile file,
+        CancellationToken cancellationToken = default)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { title = "An invoice PDF or image file is required." });
+
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var result = await _invoiceParse.ExtractLayoutAsync(
+                storeId,
+                stream,
+                file.FileName,
+                cancellationToken);
+            if (!result.OcrConfigured)
+                return BadRequest(new { title = result.Warnings.FirstOrDefault() ?? "Invoice image OCR is not configured." });
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Apply owner column mapping to an OCR table and return the same shape as invoice/parse.
+    /// </summary>
+    [HttpPost("invoice/layout-apply")]
+    public async Task<IActionResult> ApplyInvoiceLayout(
+        [FromQuery] Guid storeId,
+        [FromBody] InvoiceLayoutApplyRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        try
+        {
+            var result = await _invoiceParse.ApplyLayoutAsync(storeId, request, cancellationToken);
             return Ok(result);
         }
         catch (InvalidOperationException ex)

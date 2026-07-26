@@ -67,6 +67,44 @@ type OrderSuggestionLine = {
   SuggestedOrderQty?: number;
 };
 
+type ProductSupplierCompareMatch = {
+  productId?: string;
+  ProductId?: string;
+  name?: string;
+  Name?: string;
+  sku?: string;
+  Sku?: string;
+  stockCode?: string;
+  StockCode?: string;
+  barcode?: string;
+  Barcode?: string;
+  stockOnHand?: number;
+  StockOnHand?: number;
+  suggestedSupplier?: string | null;
+  SuggestedSupplier?: string | null;
+  avgUnitCost?: number | null;
+  AvgUnitCost?: number | null;
+  supplierReason?: string | null;
+  SupplierReason?: string | null;
+};
+
+type ProductSupplierCompareResponse = {
+  search?: string;
+  Search?: string;
+  summary?: string;
+  Summary?: string;
+  cheapestProductId?: string | null;
+  CheapestProductId?: string | null;
+  cheapestProductName?: string | null;
+  CheapestProductName?: string | null;
+  cheapestSupplier?: string | null;
+  CheapestSupplier?: string | null;
+  cheapestAvgUnitCost?: number | null;
+  CheapestAvgUnitCost?: number | null;
+  matches?: ProductSupplierCompareMatch[];
+  Matches?: ProductSupplierCompareMatch[];
+};
+
 type RestockPlanningPanelProps = {
   storeId: string;
 };
@@ -75,11 +113,23 @@ function productIdOf(p: ProductFields) {
   return p.productId ?? p.ProductId ?? "";
 }
 
+function matchToProduct(match: ProductSupplierCompareMatch): ProductFields {
+  return {
+    productId: match.productId ?? match.ProductId,
+    name: match.name ?? match.Name,
+    sku: match.sku ?? match.Sku,
+    stockCode: match.stockCode ?? match.StockCode,
+    barcode: match.barcode ?? match.Barcode,
+    stockOnHand: match.stockOnHand ?? match.StockOnHand,
+  };
+}
+
 export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
   const scanRef = useRef<HTMLInputElement>(null);
   const [scanCode, setScanCode] = useState("");
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<ProductFields[]>([]);
+  const [brandCompare, setBrandCompare] = useState<ProductSupplierCompareResponse | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [scanLoading, setScanLoading] = useState(false);
   const [error, setError] = useState("");
@@ -101,6 +151,8 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
   useEffect(() => {
     setPlanLines([]);
     setSupplierResult(null);
+    setBrandCompare(null);
+    setSearchResults([]);
     setError("");
     setSuccess("");
   }, [storeId]);
@@ -189,7 +241,26 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
 
     setSearchLoading(true);
     setError("");
+    setBrandCompare(null);
     try {
+      if (query.length >= 2) {
+        const compareRes = await apiFetch(
+          `/api/analytics/stores/${storeId}/product-supplier-compare?search=${encodeURIComponent(query)}`,
+        );
+        const compareBody = (await compareRes.json().catch(() => ({}))) as ProductSupplierCompareResponse &
+          Record<string, unknown>;
+        if (!compareRes.ok) {
+          setError(formatApiError(compareBody, "Search failed."));
+          setSearchResults([]);
+          return;
+        }
+
+        setBrandCompare(compareBody);
+        const matches = compareBody.matches ?? compareBody.Matches ?? [];
+        setSearchResults(matches.map(matchToProduct));
+        return;
+      }
+
       const params = new URLSearchParams({ storeId, search: query, page: "1", pageSize: "12" });
       const res = await apiFetch(`/api/products?${params.toString()}`);
       const body = (await res.json().catch(() => ({}))) as { items?: ProductFields[]; Items?: ProductFields[] };
@@ -202,6 +273,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed.");
       setSearchResults([]);
+      setBrandCompare(null);
     } finally {
       setSearchLoading(false);
     }
@@ -322,7 +394,8 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
         <h3 style={{ marginTop: 0 }}>Build your order list</h3>
         <p className="muted" style={{ marginTop: 0 }}>
           Plan what to buy <strong>before</strong> you order or receive stock. Scan or search products, set
-          quantities, then compare which supplier is cheapest for the whole list. When stock arrives, use{" "}
+          quantities, then compare which supplier is cheapest for the whole list. Name search ranks matching brands
+          by your past buy cost. When stock arrives, use{" "}
           <Link href="/inventory">Inventory → Receive stock</Link>.
         </p>
 
@@ -370,7 +443,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
           >
             <input
               className="input"
-              placeholder="Search by product name…"
+              placeholder="Search by product name (e.g. cardamom)…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{ flex: "1 1 200px" }}
@@ -380,7 +453,91 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
             </button>
           </form>
 
-          {searchResults.length > 0 ? (
+          {brandCompare ? (
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 8,
+                border: "1px solid var(--border, #e2e8f0)",
+                background: "var(--surface-muted, #f8fafc)",
+              }}
+            >
+              <strong>Brand / supplier compare</strong>
+              <p style={{ margin: "6px 0 0" }}>{brandCompare.summary ?? brandCompare.Summary}</p>
+            </div>
+          ) : null}
+
+          {brandCompare && (brandCompare.matches ?? brandCompare.Matches ?? []).length > 0 ? (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Brand</th>
+                    <th>Supplier</th>
+                    <th>Avg cost</th>
+                    <th>On hand</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {(brandCompare.matches ?? brandCompare.Matches ?? []).map((match) => {
+                    const id = match.productId ?? match.ProductId ?? "";
+                    const cheapestId = brandCompare.cheapestProductId ?? brandCompare.CheapestProductId;
+                    const isCheapest = Boolean(cheapestId && id === cheapestId);
+                    const supplier = match.suggestedSupplier ?? match.SuggestedSupplier;
+                    const cost = match.avgUnitCost ?? match.AvgUnitCost;
+                    const stock = match.stockOnHand ?? match.StockOnHand ?? 0;
+                    const qty = Number(qtyDraft);
+                    return (
+                      <tr
+                        key={id}
+                        style={
+                          isCheapest
+                            ? { background: "color-mix(in srgb, var(--accent, #2563eb) 10%, transparent)" }
+                            : undefined
+                        }
+                      >
+                        <td>
+                          {isCheapest ? <strong>Cheapest · </strong> : null}
+                          {match.name ?? match.Name ?? "—"}
+                          <div className="muted" style={{ fontSize: 12 }}>
+                            {displayRestockCode(matchToProduct(match))}
+                          </div>
+                        </td>
+                        <td style={{ fontSize: 13 }}>
+                          {supplier ? (
+                            <>
+                              <strong>{supplier}</strong>
+                              {(match.supplierReason ?? match.SupplierReason) ? (
+                                <div className="muted" style={{ fontSize: 12 }}>
+                                  {match.supplierReason ?? match.SupplierReason}
+                                </div>
+                              ) : null}
+                            </>
+                          ) : (
+                            <span className="muted">No buy history yet</span>
+                          )}
+                        </td>
+                        <td>{cost != null ? formatAud(cost) : "—"}</td>
+                        <td>{stock}</td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() =>
+                              upsertLine(matchToProduct(match), Number.isFinite(qty) && qty > 0 ? qty : 1)
+                            }
+                          >
+                            Add
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : searchResults.length > 0 ? (
             <div style={{ display: "grid", gap: 8 }}>
               {searchResults.map((p) => {
                 const id = productIdOf(p);

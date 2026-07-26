@@ -189,6 +189,13 @@ public static class DependencyInjection
         services.AddScoped<IOwnerTaskService, OwnerTaskService>();
         services.AddScoped<IOwnerProfileService, OwnerProfileService>();
         services.AddScoped<IStoreSupplierService, StoreSupplierService>();
+        services.Configure<DocumentIntelligenceOptions>(o =>
+        {
+            var s = configuration.GetSection(DocumentIntelligenceOptions.SectionName);
+            o.Endpoint = s["Endpoint"] ?? string.Empty;
+            o.ApiKey = s["ApiKey"] ?? string.Empty;
+        });
+        services.AddScoped<IInvoiceLayoutOcrService, AzureInvoiceLayoutOcrService>();
         services.AddScoped<IInvoiceLineParser, ChetakInvoiceParser>();
         services.AddScoped<IInvoiceLineParser, TajInvoiceParser>();
         services.AddScoped<IInvoiceLineParser, FreshcoInvoiceParser>();
