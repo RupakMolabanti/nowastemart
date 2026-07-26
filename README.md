@@ -13,6 +13,7 @@ src/
 apps/
   owner-dashboard/
   customer-mobile/
+  www/                 # apex marketing one-pager (nowastemart.com)
 ```
 
 ## Local setup
@@ -46,9 +47,10 @@ This starts API + owner dashboard + customer mobile together.
 |-----------|----------|-----|
 | API | App Service `nowastemart-api` | https://api.nowastemart.com |
 | Owner dashboard | Static Web App `nowastemart-manager` | https://manager.nowastemart.com |
+| Marketing (apex) | Static Web App `nowastemart-www` (source `apps/www`) | https://nowastemart.com |
 | Database | PostgreSQL `nwm-postgres-prod` / `nowastemart` | — |
 | Storage | Blob `nowastemartstorage` | `poster-backgrounds`, `product-images`, `pos-inbox` |
 
-Deployments run via GitHub Actions (`.github/workflows/`). The dashboard build must set `NEXT_PUBLIC_API_BASE_URL=https://api.nowastemart.com` at build time.
+Deployments run via GitHub Actions (`.github/workflows/`). The dashboard build must set `NEXT_PUBLIC_API_BASE_URL=https://api.nowastemart.com` at build time. Apex marketing deploys from `apps/www` via `.github/workflows/azure-static-web-apps-www.yml` (secret `AZURE_STATIC_WEB_APPS_API_TOKEN_WWW`). Create the SWA with `scripts/create-www-static-web-app.ps1`, then add the custom domain `nowastemart.com` / `www` in Azure. Set App Store / Play URLs in `apps/www/config.js` when the customer app is public.
 
 Database migration from Neon: `scripts/migrate-neon-to-azure.ps1`
