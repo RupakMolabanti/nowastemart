@@ -102,6 +102,9 @@ function catalogScanCode(p: ProductFields) {
   return p.barcode ?? p.Barcode ?? p.stockCode ?? p.StockCode ?? "";
 }
 
+/** Temporary testing: skip dedicated parsers and always use Azure Layout OCR + column mapping. */
+const FORCE_INVOICE_OCR = true;
+
 export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const invoiceFileRef = useRef<HTMLInputElement>(null);
@@ -836,7 +839,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setHint("");
     setLayoutMapper(null);
     try {
-      if (isImageInvoice(file)) {
+      // Temporary: force OCR for PDFs too (e.g. CHMFOODS OCR testing). Set FORCE_INVOICE_OCR=false to restore parsers.
+      if (FORCE_INVOICE_OCR || isImageInvoice(file)) {
+        setHint(FORCE_INVOICE_OCR ? "OCR mode (parsers temporarily disabled)…" : "");
         await extractInvoiceLayout(file);
         return;
       }
