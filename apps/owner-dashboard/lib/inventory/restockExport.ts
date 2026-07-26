@@ -11,6 +11,8 @@ export type RestockSheetLine = {
   unitPrice: number;
   unitCostPrice: number;
   taxType: RestockTaxType;
+  /** Line GST dollars from invoice when known; null if not stated. */
+  taxAmount: number | null;
   quantityToAdd: number;
   expiryDate: string;
   catalogProductId: string | null;
@@ -29,6 +31,8 @@ export type RestockSheetDraftRow = {
   unitPrice: string;
   unitCostPrice: string;
   taxType: RestockTaxType;
+  /** Empty string when invoice did not state a GST dollar amount. */
+  taxAmount: string;
   quantityToAdd: string;
   expiryDate: string;
   catalogProductId: string | null;
@@ -67,6 +71,16 @@ export function parseSheetDraftRow(
     return { ok: false, error: `${label} (${name}): enter quantity.` };
   }
 
+  const taxAmountRaw = row.taxAmount.trim();
+  let taxAmount: number | null = null;
+  if (taxAmountRaw) {
+    const parsedTax = Number(taxAmountRaw);
+    if (!Number.isFinite(parsedTax) || parsedTax < 0) {
+      return { ok: false, error: `${label} (${name}): enter a valid GST amount, or leave blank.` };
+    }
+    taxAmount = parsedTax;
+  }
+
   if (!row.expiryDate) {
     return { ok: false, error: `${label} (${name}): expiry date is required.` };
   }
@@ -90,6 +104,7 @@ export function parseSheetDraftRow(
       unitPrice,
       unitCostPrice,
       taxType: row.taxType,
+      taxAmount,
       quantityToAdd,
       expiryDate: row.expiryDate,
       catalogProductId: row.catalogProductId,
@@ -125,14 +140,15 @@ function escapeCsv(value: string | number) {
 
 export function buildPosRestockCsv(lines: RestockSheetLine[], includeExpiry: boolean) {
   const headers = includeExpiry
-    ? ["Barcode", "StockCode", "SKU", "Name", "Quantity", "UnitCost", "UnitPrice", "Tax", "TotalCost", "ExpiryDate"]
-    : ["Barcode", "StockCode", "SKU", "Name", "Quantity", "UnitCost", "UnitPrice", "Tax", "TotalCost"];
+    ? ["Barcode", "StockCode", "SKU", "Name", "Quantity", "UnitCost", "UnitPrice", "Tax", "GstAmount", "TotalCost", "ExpiryDate"]
+    : ["Barcode", "StockCode", "SKU", "Name", "Quantity", "UnitCost", "UnitPrice", "Tax", "GstAmount", "TotalCost"];
 
   const rows = lines.map((line) => {
     const totalCost = line.unitCostPrice * line.quantityToAdd;
     const digits = line.barcode.replace(/\D/g, "");
     const sku = line.sku || (digits.length >= 8 ? digits : "");
     const stockCode = line.stockCode || sku;
+    const gstAmount = line.taxAmount == null ? "" : line.taxAmount.toFixed(2);
     const base = [
       line.barcode,
       stockCode,
@@ -142,6 +158,7 @@ export function buildPosRestockCsv(lines: RestockSheetLine[], includeExpiry: boo
       line.unitCostPrice.toFixed(2),
       line.unitPrice.toFixed(2),
       taxLabel(line.taxType),
+      gstAmount,
       totalCost.toFixed(2),
     ];
     return includeExpiry ? [...base, line.expiryDate] : base;

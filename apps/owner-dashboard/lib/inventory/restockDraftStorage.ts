@@ -50,6 +50,7 @@ function isDraftRow(value: unknown): value is RestockSheetDraftRow {
     typeof row.unitPrice === "string" &&
     typeof row.unitCostPrice === "string" &&
     (isTaxType(row.taxType) || row.taxType === "NotApplicable") &&
+    (row.taxAmount === undefined || typeof row.taxAmount === "string") &&
     typeof row.quantityToAdd === "string" &&
     typeof row.expiryDate === "string" &&
     (row.catalogProductId === null || typeof row.catalogProductId === "string") &&
@@ -96,6 +97,7 @@ function parseDraft(raw: string): RestockSheetDraft | null {
             taxType: (row as unknown as { taxType: string }).taxType === "NotApplicable"
               ? "GstFree" as const
               : row.taxType,
+            taxAmount: typeof row.taxAmount === "string" ? row.taxAmount : "",
           }))
       : [];
     return {

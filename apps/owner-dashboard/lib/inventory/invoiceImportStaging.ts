@@ -1,4 +1,5 @@
 import { normalizeProductName } from "./productSearchDisplay";
+import type { RestockTaxType } from "./restockExport";
 
 const STORAGE_PREFIX = "nowastemart:restock-invoice-import:";
 export const INVOICE_IMPORT_TTL_MS = 3 * 60 * 60 * 1000; // 3 hours
@@ -11,6 +12,9 @@ export type StagedInvoiceLine = {
   unitCost: number;
   lineTotal: number;
   isFree: boolean;
+  taxType: RestockTaxType;
+  /** Null when the invoice did not state a GST dollar amount. */
+  taxAmount: number | null;
   matchedProductId: string | null;
   matchedBarcode: string | null;
   matchedName: string | null;
@@ -35,6 +39,14 @@ function storageKey(storeId: string) {
 function isStagedLine(value: unknown): value is StagedInvoiceLine {
   if (!value || typeof value !== "object") return false;
   const row = value as Record<string, unknown>;
+  const taxOk =
+    row.taxType === undefined ||
+    row.taxType === "Gst" ||
+    row.taxType === "GstFree";
+  const taxAmountOk =
+    row.taxAmount === undefined ||
+    row.taxAmount === null ||
+    (typeof row.taxAmount === "number" && Number.isFinite(row.taxAmount));
   return (
     typeof row.id === "string" &&
     typeof row.cleanedName === "string" &&
@@ -43,6 +55,8 @@ function isStagedLine(value: unknown): value is StagedInvoiceLine {
     typeof row.unitCost === "number" &&
     typeof row.lineTotal === "number" &&
     typeof row.isFree === "boolean" &&
+    taxOk &&
+    taxAmountOk &&
     (row.matchedProductId === null || typeof row.matchedProductId === "string") &&
     (row.matchedBarcode === null || typeof row.matchedBarcode === "string") &&
     (row.matchedName === null || typeof row.matchedName === "string") &&
@@ -61,7 +75,12 @@ function parseImport(raw: string): StagedInvoiceImport | null {
     if (typeof parsed.importedAt !== "number") return null;
     if (typeof parsed.expiresAt !== "number") return null;
     if (!Array.isArray(parsed.lines)) return null;
-    const lines = parsed.lines.filter(isStagedLine);
+    const lines = parsed.lines.filter(isStagedLine).map((line) => ({
+      ...line,
+      taxType: (line.taxType === "Gst" || line.taxType === "GstFree" ? line.taxType : "GstFree") as RestockTaxType,
+      taxAmount:
+        typeof line.taxAmount === "number" && Number.isFinite(line.taxAmount) ? line.taxAmount : null,
+    }));
     if (lines.length === 0) return null;
     return {
       storeId: parsed.storeId,

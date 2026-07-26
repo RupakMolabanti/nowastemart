@@ -28,4 +28,8 @@ public sealed record InvoiceParseRawLine(
     decimal CartonPrice,
     decimal UnitCost,
     decimal LineTotal,
-    bool IsFree);
+    bool IsFree,
+    /// <summary>Restock tax: "Gst" or "GstFree". Null when the invoice did not state tax.</summary>
+    string? TaxType = null,
+    /// <summary>Line GST/tax dollars when printed on the invoice. Null when not stated.</summary>
+    decimal? TaxAmount = null);

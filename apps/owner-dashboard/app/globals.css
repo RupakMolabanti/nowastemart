@@ -1356,8 +1356,9 @@ select.input:focus {
 .restock-sheet-table .col-cost { width: 6%; }
 .restock-sheet-table .col-total { width: 6%; }
 .restock-sheet-table .col-sell { width: 6%; }
-.restock-sheet-table .col-tax { width: 7%; }
-.restock-sheet-table .col-expiry { width: 11%; }
+.restock-sheet-table .col-tax { width: 6%; }
+.restock-sheet-table .col-gst { width: 5%; }
+.restock-sheet-table .col-expiry { width: 10%; }
 .restock-sheet-table .col-actions { width: 3.5%; }
 .restock-sheet-table tbody tr:nth-child(even) {
   background: rgba(255, 255, 255, 0.015);

@@ -86,6 +86,8 @@ public sealed class ChmFoodsInvoiceParser : IInvoiceLineParser
             var qty = int.Parse(detail.Groups["qty"].Value, CultureInfo.InvariantCulture);
             var unitCost = decimal.Parse(detail.Groups["rate"].Value, CultureInfo.InvariantCulture);
             var amount = decimal.Parse(detail.Groups["amount"].Value, CultureInfo.InvariantCulture);
+            var gstLabel = detail.Groups["gst"].Value;
+            var taxType = gstLabel.Contains("Free", StringComparison.OrdinalIgnoreCase) ? "GstFree" : "Gst";
             if (qty <= 0)
             {
                 pendingName.Clear();
@@ -125,7 +127,8 @@ public sealed class ChmFoodsInvoiceParser : IInvoiceLineParser
                 CartonPrice: unitCost,
                 UnitCost: isFree ? 0m : unitCost,
                 LineTotal: amount,
-                IsFree: isFree));
+                IsFree: isFree,
+                TaxType: taxType));
         }
 
         if (lines.Count == 0)

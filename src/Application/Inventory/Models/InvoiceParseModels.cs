@@ -29,4 +29,8 @@ public sealed record InvoiceParseLineDto(
     string? MatchedSku,
     string? MatchedCategory,
     decimal? MatchedUnitPrice,
-    int? MatchedStockOnHand);
+    int? MatchedStockOnHand,
+    /// <summary>Restock tax: "Gst" or "GstFree". Null when the invoice did not state tax.</summary>
+    string? TaxType = null,
+    /// <summary>Line GST/tax dollars when printed on the invoice. Null when not stated.</summary>
+    decimal? TaxAmount = null);

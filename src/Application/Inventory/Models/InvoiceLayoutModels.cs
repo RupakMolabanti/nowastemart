@@ -12,7 +12,7 @@ public sealed record InvoiceLayoutExtractResult(
     string? RawTextPreview,
     IReadOnlyList<InvoiceLayoutTableDto> Tables,
     IReadOnlyList<string> Warnings,
-    /// <summary>Best-effort guesses for the largest table (may be -1 if unknown).</summary>
+    /// <summary>Best-effort guess for the largest table (may be -1 if unknown).</summary>
     InvoiceLayoutColumnGuess? SuggestedMapping);
 
 public sealed record InvoiceLayoutColumnGuess(
@@ -21,7 +21,9 @@ public sealed record InvoiceLayoutColumnGuess(
     int NameCol,
     int QtyCol,
     int? UnitCostCol,
-    int? LineTotalCol);
+    int? LineTotalCol,
+    int? TaxCol = null,
+    int? TaxAmountCol = null);
 
 public sealed record InvoiceLayoutApplyRequest(
     IReadOnlyList<IReadOnlyList<string>> Cells,
@@ -30,4 +32,6 @@ public sealed record InvoiceLayoutApplyRequest(
     int QtyCol,
     int? UnitCostCol,
     int? LineTotalCol,
-    string? SupplierName);
+    string? SupplierName,
+    int? TaxCol = null,
+    int? TaxAmountCol = null);

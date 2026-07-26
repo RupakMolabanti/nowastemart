@@ -429,6 +429,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       unitPrice: fields.unitPrice ?? "",
       unitCostPrice: fields.unitCostPrice ?? "",
       taxType: fields.taxType ?? "GstFree",
+      taxAmount: fields.taxAmount ?? "",
       quantityToAdd: fields.quantityToAdd ?? "",
       expiryDate: fields.expiryDate ?? "",
       catalogProductId: fields.catalogProductId ?? null,
@@ -477,7 +478,31 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     MatchedStockOnHand?: number;
     supplierCode?: string;
     SupplierCode?: string;
+    taxType?: string | null;
+    TaxType?: string | null;
+    taxAmount?: number | string | null;
+    TaxAmount?: number | string | null;
   };
+
+  function taxTypeFromInvoiceLine(line: InvoiceParseLine): RestockTaxType {
+    const raw = (line.taxType ?? line.TaxType ?? "").trim();
+    if (!raw) return "GstFree";
+    const n = raw.toLowerCase().replace(/[\s_-]+/g, "");
+    if (n === "gst" || n === "taxable" || n === "tax") return "Gst";
+    if (n.includes("free") || n.includes("exempt") || n === "gstfree") return "GstFree";
+    if (raw === "Gst") return "Gst";
+    if (raw === "GstFree") return "GstFree";
+    return "GstFree";
+  }
+
+  /** Empty string when invoice did not state a GST dollar amount. */
+  function taxAmountFromInvoiceLine(line: InvoiceParseLine): string {
+    const raw = line.taxAmount ?? line.TaxAmount;
+    if (raw == null || raw === "") return "";
+    const n = typeof raw === "number" ? raw : Number(String(raw).replace(/[$,\s]/g, ""));
+    if (!Number.isFinite(n) || n < 0) return "";
+    return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "");
+  }
 
   type InvoiceParseResponse = {
     supplierHint?: string;
@@ -507,6 +532,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       unitCost: Number.isFinite(unitCost) ? unitCost : 0,
       lineTotal: Number.isFinite(lineTotal) ? lineTotal : 0,
       isFree: Boolean(line.isFree ?? line.IsFree),
+      taxType: taxTypeFromInvoiceLine(line),
+      taxAmount: (() => {
+        const raw = taxAmountFromInvoiceLine(line);
+        if (!raw) return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : null;
+      })(),
       matchedProductId: (line.matchedProductId ?? line.MatchedProductId ?? null) || null,
       matchedBarcode: (line.matchedBarcode ?? line.MatchedBarcode ?? null) || null,
       matchedName: (line.matchedProductName ?? line.MatchedProductName ?? null) || null,
@@ -546,6 +578,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       category,
       unitPrice: Number.isFinite(unitPrice) && unitPrice > 0 ? String(unitPrice) : "",
       unitCostPrice: Number.isFinite(unitCost) && unitCost >= 0 ? String(unitCost) : "",
+      taxType: taxTypeFromInvoiceLine(line),
+      taxAmount: taxAmountFromInvoiceLine(line),
       quantityToAdd: Number.isFinite(qty) && qty > 0 ? String(qty) : "",
       catalogProductId: productId || null,
       currentStock: Number.isFinite(stockOnHand) ? stockOnHand : 0,
@@ -564,6 +598,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         name: (line.matchedName ?? line.cleanedName ?? line.rawName ?? "Invoice line").trim(),
         stockCode: isMatched ? "" : (line.supplierCode ?? "").trim(),
         unitCostPrice: String(line.unitCost ?? 0),
+        taxType: line.taxType ?? "GstFree",
+        taxAmount: line.taxAmount == null ? "" : String(line.taxAmount),
         quantityToAdd: String(line.quantity ?? 0),
         catalogProductId: line.matchedProductId,
       });
@@ -573,7 +609,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       clearStagedInvoice();
     }
     setSuccess(
-      `Loaded ${rows.length} invoice line${rows.length === 1 ? "" : "s"} into the sheet. Review qty, cost, and expiry before saving.`
+      `Loaded ${rows.length} invoice line${rows.length === 1 ? "" : "s"} into the sheet. Review qty, cost, tax, and expiry before saving.`
     );
     setHint(
       "Unmatched lines are marked New — enter barcode and stock code, then set expiry before saving."
@@ -642,6 +678,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     return {
       quantityToAdd: String(line.quantity),
       unitCostPrice: String(line.unitCost),
+      taxType: line.taxType ?? "GstFree",
+      taxAmount: line.taxAmount == null ? "" : String(line.taxAmount),
     };
   }
 
@@ -773,13 +811,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       fileName: file.name,
     });
     setSuccess("");
-    setHint("Confirm which columns are Name, Qty, Unit cost, and Line total, then apply.");
+    setHint("Confirm which columns are Name, Qty, costs, Tax type, and GST amount (optional), then apply.");
     setError("");
   }
 
   async function applyLayoutMapping() {
     if (!storeId || !layoutMapper) return;
-    const { nameCol, qtyCol, unitCostCol, lineTotalCol } = mappingIndexes(layoutMapper.roles);
+    const { nameCol, qtyCol, unitCostCol, lineTotalCol, taxCol, taxAmountCol } = mappingIndexes(layoutMapper.roles);
     if (nameCol < 0 || qtyCol < 0) {
       setError("Map both Name and Qty columns.");
       return;
@@ -802,6 +840,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           qtyCol,
           unitCostCol,
           lineTotalCol,
+          taxCol,
+          taxAmountCol,
           supplierName: globalSupplierName.trim() || null,
         }),
       });
@@ -915,7 +955,12 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       category: productCategory,
       similarBypassed,
       ...(fromInvoice
-        ? { quantityToAdd: String(fromInvoice.quantity), unitCostPrice: String(fromInvoice.unitCost) }
+        ? {
+            quantityToAdd: String(fromInvoice.quantity),
+            unitCostPrice: String(fromInvoice.unitCost),
+            taxType: fromInvoice.taxType ?? "GstFree",
+            taxAmount: fromInvoice.taxAmount == null ? "" : String(fromInvoice.taxAmount),
+          }
         : {}),
     });
     appendRow(row);
@@ -1424,6 +1469,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                             <option value="qty">Qty</option>
                             <option value="unitCost">Unit cost</option>
                             <option value="lineTotal">Line total</option>
+                            <option value="tax">Tax type</option>
+                            <option value="taxAmount">GST amount</option>
                           </select>
                         </th>
                       ))}
@@ -1596,6 +1643,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   <th className="col-total">Total</th>
                   <th className="col-sell">Sell</th>
                   <th className="col-tax">Tax</th>
+                  <th className="col-gst">GST $</th>
                   <th className="col-expiry">Expiry</th>
                   <th className="col-actions" aria-label="Actions" />
                 </tr>
@@ -1752,6 +1800,17 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                           <option value="Gst">GST</option>
                           <option value="GstFree">GST-free</option>
                         </select>
+                      </td>
+                      <td>
+                        <input
+                          className="cell-input cell-num"
+                          value={row.taxAmount}
+                          onChange={(e) => updateRow(row.id, { taxAmount: e.target.value })}
+                          inputMode="decimal"
+                          placeholder="—"
+                          aria-label={`Row ${index + 1} GST amount`}
+                          title="Leave blank when the invoice does not show a GST dollar amount"
+                        />
                       </td>
                       <td>
                         <input

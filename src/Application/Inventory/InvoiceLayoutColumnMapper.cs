@@ -15,6 +15,8 @@ public static class InvoiceLayoutColumnMapper
     public const string RoleQty = "qty";
     public const string RoleUnitCost = "unitCost";
     public const string RoleLineTotal = "lineTotal";
+    public const string RoleTax = "tax";
+    public const string RoleTaxAmount = "taxAmount";
 
     public static InvoiceLayoutColumnGuess? GuessMapping(IReadOnlyList<IReadOnlyList<string>> cells)
     {
@@ -45,6 +47,8 @@ public static class InvoiceLayoutColumnMapper
         var qtyCol = FindCol(header, "qty", "quantity", "units", "shipped", "received");
         var unitCostCol = FindCol(header, "rate", "unit price", "unit cost", "price", "net price", "disc");
         var lineTotalCol = FindCol(header, "amount", "line total", "line amount", "extended", "total");
+        var taxCol = FindTaxCol(header);
+        var taxAmountCol = FindTaxAmountCol(header);
 
         if (nameCol < 0 || qtyCol < 0)
             return null;
@@ -55,7 +59,9 @@ public static class InvoiceLayoutColumnMapper
             NameCol: nameCol,
             QtyCol: qtyCol,
             UnitCostCol: unitCostCol >= 0 ? unitCostCol : null,
-            LineTotalCol: lineTotalCol >= 0 ? lineTotalCol : null);
+            LineTotalCol: lineTotalCol >= 0 ? lineTotalCol : null,
+            TaxCol: taxCol >= 0 ? taxCol : null,
+            TaxAmountCol: taxAmountCol >= 0 ? taxAmountCol : null);
     }
 
     public static IReadOnlyList<InvoiceParseRawLine> Apply(
@@ -64,7 +70,9 @@ public static class InvoiceLayoutColumnMapper
         int nameCol,
         int qtyCol,
         int? unitCostCol,
-        int? lineTotalCol)
+        int? lineTotalCol,
+        int? taxCol = null,
+        int? taxAmountCol = null)
     {
         if (cells.Count == 0)
             return Array.Empty<InvoiceParseRawLine>();
@@ -103,6 +111,17 @@ public static class InvoiceLayoutColumnMapper
             if (!hasTotal && hasUnit)
                 lineTotal = Math.Round(unitCost * qty, 2, MidpointRounding.AwayFromZero);
 
+            string? taxType = null;
+            if (taxCol is int taxIdx && taxIdx >= 0 && taxIdx < colCount)
+                taxType = NormalizeTaxType(row[taxIdx]);
+
+            decimal? taxAmount = null;
+            if (taxAmountCol is int taIdx && taIdx >= 0 && taIdx < colCount
+                && TryParseMoney(row[taIdx], out var parsedTax) && parsedTax >= 0m)
+            {
+                taxAmount = parsedTax;
+            }
+
             var isFree = lineTotal == 0m && unitCost == 0m;
             lines.Add(new InvoiceParseRawLine(
                 RawName: name,
@@ -116,10 +135,37 @@ public static class InvoiceLayoutColumnMapper
                 CartonPrice: unitCost,
                 UnitCost: isFree ? 0m : unitCost,
                 LineTotal: lineTotal,
-                IsFree: isFree));
+                IsFree: isFree,
+                TaxType: taxType,
+                TaxAmount: taxAmount));
         }
 
         return lines;
+    }
+
+    /// <summary>Maps invoice GST labels to restock tax values ("Gst" / "GstFree").</summary>
+    public static string? NormalizeTaxType(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var n = Normalize(raw);
+        if (n.Length == 0)
+            return null;
+
+        if (n is "gst free" or "gstfree" or "tax free" or "taxfree" or "exempt" or "free" or "nil" or "n a" or "na")
+            return "GstFree";
+
+        if (n.Contains("free", StringComparison.Ordinal) || n.Contains("exempt", StringComparison.Ordinal))
+            return "GstFree";
+
+        if (n is "gst" or "tax" or "taxable" or "10" or "10%" or "gst 10" or "gst10")
+            return "Gst";
+
+        if (n.Contains("gst", StringComparison.Ordinal) || n.Contains("tax", StringComparison.Ordinal))
+            return "Gst";
+
+        return null;
     }
 
     private static int ScoreHeaderRow(IReadOnlyList<string> row)
@@ -136,6 +182,10 @@ public static class InvoiceLayoutColumnMapper
                 score++;
             if (ContainsAny(n, "amount", "line total", "total", "extended"))
                 score++;
+            if (IsTaxHeader(n))
+                score++;
+            if (IsTaxAmountHeader(n))
+                score++;
         }
 
         return score;
@@ -151,6 +201,53 @@ public static class InvoiceLayoutColumnMapper
         }
 
         return -1;
+    }
+
+    private static int FindTaxCol(IReadOnlyList<string> header)
+    {
+        for (var c = 0; c < header.Count; c++)
+        {
+            if (IsTaxHeader(Normalize(header[c])))
+                return c;
+        }
+
+        return -1;
+    }
+
+    private static int FindTaxAmountCol(IReadOnlyList<string> header)
+    {
+        for (var c = 0; c < header.Count; c++)
+        {
+            if (IsTaxAmountHeader(Normalize(header[c])))
+                return c;
+        }
+
+        return -1;
+    }
+
+    private static bool IsTaxAmountHeader(string normalized)
+    {
+        if (normalized is "gst amount" or "tax amount" or "gst amt" or "tax amt" or "gst $" or "vat amount")
+            return true;
+        if (normalized.Contains("gst amount", StringComparison.Ordinal)
+            || normalized.Contains("tax amount", StringComparison.Ordinal)
+            || normalized.Contains("gst amt", StringComparison.Ordinal))
+            return true;
+        return false;
+    }
+
+    private static bool IsTaxHeader(string normalized)
+    {
+        if (IsTaxAmountHeader(normalized))
+            return false;
+        if (normalized is "gst" or "tax" or "tax type" or "gst status" or "tax code" or "taxable")
+            return true;
+        if (normalized.Contains("gst free", StringComparison.Ordinal))
+            return true;
+        // Avoid matching "gst amount" / "tax total" money columns.
+        if (normalized.Contains("amount", StringComparison.Ordinal) || normalized.Contains("total", StringComparison.Ordinal))
+            return false;
+        return normalized is "gst" || (normalized.StartsWith("gst ", StringComparison.Ordinal) && normalized.Length <= 12);
     }
 
     private static bool ContainsAny(string haystack, params string[] needles)

@@ -84,16 +84,20 @@ public sealed class ChmFoodsInvoiceParserTests
         Assert.Equal(1, result.Lines[0].ReceivedUnits);
         Assert.Equal(24.00m, result.Lines[0].UnitCost);
         Assert.Equal(24.00m, result.Lines[0].LineTotal);
+        Assert.Equal("Gst", result.Lines[0].TaxType);
+        Assert.Null(result.Lines[0].TaxAmount);
 
         Assert.Contains("Perk Choclate", result.Lines[1].CleanedName, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("PCx20.6G)", result.Lines[1].CleanedName, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1, result.Lines[1].ReceivedUnits);
         Assert.Equal(15.00m, result.Lines[1].UnitCost);
+        Assert.Equal("GstFree", result.Lines[1].TaxType);
 
         Assert.Contains("BIGEN POWER HAIR COLOR", result.Lines[2].CleanedName, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(12, result.Lines[2].ReceivedUnits);
         Assert.Equal(2.75m, result.Lines[2].UnitCost);
         Assert.Equal(33.00m, result.Lines[2].LineTotal);
+        Assert.Equal("GstFree", result.Lines[2].TaxType);
 
         Assert.Contains("MOOV CREAM", result.Lines[5].CleanedName, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("in outer)", result.Lines[5].CleanedName, StringComparison.OrdinalIgnoreCase);
@@ -104,6 +108,7 @@ public sealed class ChmFoodsInvoiceParserTests
         Assert.Contains("IN BOX", result.Lines[6].CleanedName, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(6, result.Lines[6].ReceivedUnits);
         Assert.Equal(2.80m, result.Lines[6].UnitCost);
+        Assert.Equal("Gst", result.Lines[6].TaxType);
 
         Assert.Equal(1, result.Lines[7].ReceivedUnits);
         Assert.Equal(150.00m, result.Lines[7].UnitCost);

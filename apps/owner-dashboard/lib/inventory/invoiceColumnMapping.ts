@@ -1,4 +1,4 @@
-export type InvoiceColumnRole = "ignore" | "name" | "qty" | "unitCost" | "lineTotal";
+export type InvoiceColumnRole = "ignore" | "name" | "qty" | "unitCost" | "lineTotal" | "tax" | "taxAmount";
 
 export type SavedInvoiceColumnMapping = {
   headerRowIndex: number;
@@ -50,6 +50,10 @@ export function rolesFromGuess(colCount: number, guess?: {
   UnitCostCol?: number | null;
   lineTotalCol?: number | null;
   LineTotalCol?: number | null;
+  taxCol?: number | null;
+  TaxCol?: number | null;
+  taxAmountCol?: number | null;
+  TaxAmountCol?: number | null;
   headerRowIndex?: number;
   HeaderRowIndex?: number;
 } | null): { headerRowIndex: number; roles: InvoiceColumnRole[] } {
@@ -60,6 +64,8 @@ export function rolesFromGuess(colCount: number, guess?: {
   const qtyCol = guess.qtyCol ?? guess.QtyCol ?? -1;
   const unitCostCol = guess.unitCostCol ?? guess.UnitCostCol ?? null;
   const lineTotalCol = guess.lineTotalCol ?? guess.LineTotalCol ?? null;
+  const taxCol = guess.taxCol ?? guess.TaxCol ?? null;
+  const taxAmountCol = guess.taxAmountCol ?? guess.TaxAmountCol ?? null;
   const headerRowIndex = guess.headerRowIndex ?? guess.HeaderRowIndex ?? 0;
 
   if (nameCol >= 0 && nameCol < colCount) roles[nameCol] = "name";
@@ -67,6 +73,10 @@ export function rolesFromGuess(colCount: number, guess?: {
   if (unitCostCol != null && unitCostCol >= 0 && unitCostCol < colCount) roles[unitCostCol] = "unitCost";
   if (lineTotalCol != null && lineTotalCol >= 0 && lineTotalCol < colCount) {
     roles[lineTotalCol] = "lineTotal";
+  }
+  if (taxCol != null && taxCol >= 0 && taxCol < colCount) roles[taxCol] = "tax";
+  if (taxAmountCol != null && taxAmountCol >= 0 && taxAmountCol < colCount) {
+    roles[taxAmountCol] = "taxAmount";
   }
 
   return { headerRowIndex, roles };
@@ -77,10 +87,14 @@ export function mappingIndexes(roles: InvoiceColumnRole[]) {
   const qtyCol = roles.indexOf("qty");
   const unitCostCol = roles.indexOf("unitCost");
   const lineTotalCol = roles.indexOf("lineTotal");
+  const taxCol = roles.indexOf("tax");
+  const taxAmountCol = roles.indexOf("taxAmount");
   return {
     nameCol,
     qtyCol,
     unitCostCol: unitCostCol >= 0 ? unitCostCol : null,
     lineTotalCol: lineTotalCol >= 0 ? lineTotalCol : null,
+    taxCol: taxCol >= 0 ? taxCol : null,
+    taxAmountCol: taxAmountCol >= 0 ? taxAmountCol : null,
   };
 }

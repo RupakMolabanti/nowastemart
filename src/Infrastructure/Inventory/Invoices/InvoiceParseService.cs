@@ -155,7 +155,9 @@ public sealed class InvoiceParseService : IInvoiceParseService
             request.NameCol,
             request.QtyCol,
             request.UnitCostCol,
-            request.LineTotalCol);
+            request.LineTotalCol,
+            request.TaxCol,
+            request.TaxAmountCol);
 
         if (rawLines.Count == 0)
             throw new InvalidOperationException(
@@ -280,7 +282,9 @@ public sealed class InvoiceParseService : IInvoiceParseService
             MatchedSku: match?.Sku,
             MatchedCategory: match?.Category,
             MatchedUnitPrice: match?.UnitPrice,
-            MatchedStockOnHand: match?.StockOnHand);
+            MatchedStockOnHand: match?.StockOnHand,
+            TaxType: line.TaxType,
+            TaxAmount: line.TaxAmount);
     }
 
     private static List<string> TokenizeName(string value)
