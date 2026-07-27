@@ -123,17 +123,35 @@ public static class InvoiceLayoutColumnMapper
             }
 
             var isFree = lineTotal == 0m && unitCost == 0m;
+            var cartons = qty;
+            var unitsPerCarton = 1;
+            var receivedUnits = qty;
+            var cartonPrice = unitCost;
+            var finalUnitCost = isFree ? 0m : unitCost;
+
+            if (!isFree
+                && InvoiceDescriptionPack.TryExpandCartonQty(
+                    name, qty, unitCost, lineTotal, unitType: null,
+                    out cartons, out unitsPerCarton, out receivedUnits, out cartonPrice, out finalUnitCost))
+            {
+                // Expanded from description pack (x20pc / *20pc).
+            }
+            else if (InvoiceDescriptionPack.TryGetMultiplierPack(name, out var packHint) && packHint > 1)
+            {
+                unitsPerCarton = packHint;
+            }
+
             lines.Add(new InvoiceParseRawLine(
                 RawName: name,
                 CleanedName: name,
                 SupplierCode: null,
                 UnitType: null,
-                UnitsPerCarton: 1,
-                CartonsOrdered: qty,
-                CartonsReceived: qty,
-                ReceivedUnits: qty,
-                CartonPrice: unitCost,
-                UnitCost: isFree ? 0m : unitCost,
+                UnitsPerCarton: unitsPerCarton,
+                CartonsOrdered: cartons,
+                CartonsReceived: cartons,
+                ReceivedUnits: receivedUnits,
+                CartonPrice: cartonPrice,
+                UnitCost: isFree ? 0m : finalUnitCost,
                 LineTotal: lineTotal,
                 IsFree: isFree,
                 TaxType: taxType,

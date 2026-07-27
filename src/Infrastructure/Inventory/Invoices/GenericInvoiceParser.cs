@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using Supermarket.Application.Inventory;
 using Supermarket.Application.Inventory.Interfaces;
 
 namespace Supermarket.Infrastructure.Inventory.Invoices;
@@ -164,29 +165,65 @@ public sealed class GenericInvoiceParser : IInvoiceLineParser
             return null;
 
         // Drop trailing unit words glued before prices: "12 PKT 12.75"
+        // Prefer "... Box 1" / "... 1" at the end so "x 20pc" is not mistaken for qty.
         var qty = 0;
         var unitType = (string?)null;
-        var qtyMatch = Regex.Match(
-            nameRegion,
-            @"^(?<name>.+?)\s+(?<qty>\d{1,5})(?:\s+(?<unit>[A-Za-z]{1,6}))?\s*$",
-            RegexOptions.CultureInvariant);
         string rawName;
-        if (qtyMatch.Success && qtyMatch.Groups["name"].Value.Trim().Length >= 3)
+        var trailingCartonQty = Regex.Match(
+            nameRegion,
+            @"^(?<name>.+?)\s+(?<unit>Box(?:es)?|Ctn(?:s)?|Carton(?:s)?|Case(?:s)?|Outer(?:s)?|Pkt(?:s)?|Pack(?:s)?|Bag(?:s)?|Each|Ea|Unit(?:s)?)\s+(?<qty>\d{1,5})\s*$",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        var trailingQty = Regex.Match(
+            nameRegion,
+            @"^(?<name>.+?)\s+(?<qty>\d{1,5})(?:\s+(?<unit>[A-Za-z]{1,8}))?\s*$",
+            RegexOptions.CultureInvariant);
+
+        if (trailingCartonQty.Success && trailingCartonQty.Groups["name"].Value.Trim().Length >= 3)
         {
-            rawName = qtyMatch.Groups["name"].Value.Trim();
-            qty = int.Parse(qtyMatch.Groups["qty"].Value, CultureInfo.InvariantCulture);
-            if (qtyMatch.Groups["unit"].Success)
-                unitType = qtyMatch.Groups["unit"].Value.ToUpperInvariant();
+            rawName = trailingCartonQty.Groups["name"].Value.Trim();
+            qty = int.Parse(trailingCartonQty.Groups["qty"].Value, CultureInfo.InvariantCulture);
+            unitType = trailingCartonQty.Groups["unit"].Value.ToUpperInvariant();
+        }
+        else if (trailingQty.Success
+                 && trailingQty.Groups["name"].Value.Trim().Length >= 3
+                 && !InvoiceDescriptionPack.TryGetMultiplierPack(trailingQty.Groups["name"].Value, out _)
+                 && !LooksLikePackMultiplierQty(trailingQty))
+        {
+            rawName = trailingQty.Groups["name"].Value.Trim();
+            qty = int.Parse(trailingQty.Groups["qty"].Value, CultureInfo.InvariantCulture);
+            if (trailingQty.Groups["unit"].Success)
+                unitType = trailingQty.Groups["unit"].Value.ToUpperInvariant();
         }
         else
         {
             // Qty may sit after part of the name: take last integer before money as qty.
+            // Skip integers that belong to "x 20pc" / "*12" pack multipliers.
             var intMatches = Regex.Matches(nameRegion, @"\b(\d{1,5})\b");
-            if (intMatches.Count > 0)
+            Match? chosen = null;
+            for (var i = intMatches.Count - 1; i >= 0; i--)
             {
-                var last = intMatches[^1];
-                qty = int.Parse(last.Groups[1].Value, CultureInfo.InvariantCulture);
-                rawName = nameRegion[..last.Index].Trim();
+                var candidate = intMatches[i];
+                if (IsInsidePackMultiplier(nameRegion, candidate.Index))
+                    continue;
+                chosen = candidate;
+                break;
+            }
+
+            if (chosen is not null)
+            {
+                qty = int.Parse(chosen.Groups[1].Value, CultureInfo.InvariantCulture);
+                rawName = nameRegion[..chosen.Index].Trim();
+                // Optional UoM immediately before qty: "Box 1"
+                var uomBefore = Regex.Match(
+                    rawName,
+                    @"^(?<name>.+?)\s+(?<unit>Box(?:es)?|Ctn(?:s)?|Carton(?:s)?|Case(?:s)?|Outer(?:s)?|Pkt(?:s)?|Pack(?:s)?|Bag(?:s)?|Each|Ea)\s*$",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                if (uomBefore.Success && uomBefore.Groups["name"].Value.Trim().Length >= 3)
+                {
+                    unitType = uomBefore.Groups["unit"].Value.ToUpperInvariant();
+                    rawName = uomBefore.Groups["name"].Value.Trim();
+                }
+
                 if (rawName.Length < 3)
                 {
                     rawName = nameRegion;
@@ -248,6 +285,7 @@ public sealed class GenericInvoiceParser : IInvoiceLineParser
         // If pack size found and qty looks like cartons (small), expand to units.
         var packOnly = PackCtnOfRegex.Match(line);
         var receivedUnits = qty;
+        var cartonPrice = cartons > 0 ? Math.Round(lineTotal / cartons, 4, MidpointRounding.AwayFromZero) : lineTotal;
         if (packOnly.Success && int.TryParse(packOnly.Groups["n"].Value, out var pack) && pack > 1)
         {
             // Pattern: "1 Ctn Of 15" — qty is cartons.
@@ -258,6 +296,7 @@ public sealed class GenericInvoiceParser : IInvoiceLineParser
                 receivedUnits = cartonsReceived * pack;
                 cartons = cartonsReceived;
                 unitsPerCarton = pack;
+                cartonPrice = cartons > 0 ? Math.Round(lineTotal / cartons, 4, MidpointRounding.AwayFromZero) : lineTotal;
                 // Prefer explicit unit price column if amount/pack math fits.
                 if (amounts.Count >= 3)
                 {
@@ -266,6 +305,16 @@ public sealed class GenericInvoiceParser : IInvoiceLineParser
                         unitCost = maybeUnit;
                 }
             }
+        }
+        else if (InvoiceDescriptionPack.TryExpandCartonQty(
+                     rawName, qty, unitCost, lineTotal, unitType,
+                     out var expCartons, out var expPack, out var expReceived, out var expCartonPrice, out var expUnitCost))
+        {
+            cartons = expCartons;
+            unitsPerCarton = expPack;
+            receivedUnits = expReceived;
+            cartonPrice = expCartonPrice;
+            unitCost = expUnitCost;
         }
 
         var isFree = lineTotal == 0m;
@@ -281,10 +330,30 @@ public sealed class GenericInvoiceParser : IInvoiceLineParser
             CartonsOrdered: cartons,
             CartonsReceived: cartons,
             ReceivedUnits: receivedUnits,
-            CartonPrice: cartons > 0 ? Math.Round(lineTotal / cartons, 4, MidpointRounding.AwayFromZero) : lineTotal,
+            CartonPrice: cartonPrice,
             UnitCost: unitCost,
             LineTotal: lineTotal,
             IsFree: isFree);
+    }
+
+    private static bool LooksLikePackMultiplierQty(Match trailingQty)
+    {
+        // "… x 20pc" captured as qty=20 unit=pc — not a real qty column.
+        if (!trailingQty.Groups["unit"].Success)
+            return false;
+        var unit = trailingQty.Groups["unit"].Value;
+        return unit.Equals("pc", StringComparison.OrdinalIgnoreCase)
+               || unit.Equals("pcs", StringComparison.OrdinalIgnoreCase)
+               || unit.Equals("piece", StringComparison.OrdinalIgnoreCase)
+               || unit.Equals("pieces", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsInsidePackMultiplier(string text, int numberIndex)
+    {
+        if (numberIndex <= 0)
+            return false;
+        var prefix = text[..numberIndex];
+        return Regex.IsMatch(prefix, @"[x×\*]\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     }
 
     internal static int FindHeaderIndex(IReadOnlyList<string> lines)

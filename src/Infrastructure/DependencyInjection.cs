@@ -206,6 +206,7 @@ public static class DependencyInjection
         services.AddScoped<IInvoiceLineParser, FreshcoInvoiceParser>();
         services.AddScoped<IInvoiceLineParser, SabriniInvoiceParser>();
         services.AddScoped<IInvoiceLineParser, ChmFoodsInvoiceParser>();
+        services.AddScoped<IInvoiceLineParser, AahaFoodInvoiceParser>();
         services.AddScoped<IInvoiceLineParser, GenericInvoiceParser>();
         services.AddScoped<IInvoiceParseService, InvoiceParseService>();
         services.AddScoped<IWooCommerceIntegrationService, WooCommerceIntegrationService>();
