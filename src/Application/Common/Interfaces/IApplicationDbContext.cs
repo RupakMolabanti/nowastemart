@@ -21,6 +21,7 @@ public interface IApplicationDbContext
     DbSet<CustomerDeviceToken> CustomerDeviceTokens { get; }
     DbSet<StockWatch> StockWatches { get; }
     DbSet<StoreEnquiry> StoreEnquiries { get; }
+    DbSet<OwnerJoinLead> OwnerJoinLeads { get; }
 
     DbSet<PickupVisit> PickupVisits { get; }
     DbSet<PickupVisitItem> PickupVisitItems { get; }

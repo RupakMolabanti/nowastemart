@@ -98,6 +98,12 @@ builder.Services.AddRateLimiter(options =>
         policy.Window = TimeSpan.FromMinutes(1);
         policy.QueueLimit = 0;
     });
+    options.AddFixedWindowLimiter("public", policy =>
+    {
+        policy.PermitLimit = 5;
+        policy.Window = TimeSpan.FromMinutes(1);
+        policy.QueueLimit = 0;
+    });
 });
 
 builder.Services.AddSwaggerGen(c =>

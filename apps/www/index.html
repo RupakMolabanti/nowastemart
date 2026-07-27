@@ -6,7 +6,7 @@
     <title>NoWasteMart — Save more on near-expiry groceries</title>
     <meta
       name="description"
-      content="NoWasteMart helps you find near-expiry groceries near you at better prices — less waste, more savings. Store owners: manage ops at Manager."
+      content="NoWasteMart helps you find near-expiry groceries near you at better prices — less waste, more savings. Store owners can join from this page or open Manager."
     />
     <meta name="theme-color" content="#060608" />
     <link rel="icon" href="brand/logo.png" type="image/png" />
@@ -34,9 +34,7 @@
         <div class="cta-row">
           <a class="btn btn-ghost is-soon" id="cta-app-store" aria-disabled="true">Coming soon</a>
           <a class="btn btn-ghost is-soon" id="cta-play-store" aria-disabled="true">Coming soon</a>
-          <a class="btn btn-primary" id="cta-manager" href="https://manager.nowastemart.com">
-            Store owners: Manager
-          </a>
+          <a class="btn btn-primary" href="#join">Join as a store</a>
         </div>
       </div>
     </header>
@@ -47,6 +45,76 @@
         <p>
           A marketplace for near-expiry groceries — shoppers discover deals close by, and stores move stock before it goes to waste.
         </p>
+      </div>
+    </section>
+
+    <section class="join" id="join" aria-labelledby="join-heading">
+      <div class="join-inner">
+        <h2 id="join-heading">Join NoWasteMart</h2>
+        <p class="join-lead">
+          Tell us about your store and we’ll be in touch to get you set up.
+          Already onboard?
+          <a id="cta-manager" href="https://manager.nowastemart.com">Open Manager</a>
+        </p>
+
+        <form class="join-form" id="join-form" novalidate>
+          <div class="hp" aria-hidden="true">
+            <label for="companyWebsite">Company website</label>
+            <input type="text" id="companyWebsite" name="companyWebsite" tabindex="-1" autocomplete="off" />
+          </div>
+
+          <div class="form-grid">
+            <label>
+              <span>Your name</span>
+              <input type="text" name="fullName" required maxlength="120" autocomplete="name" />
+            </label>
+            <label>
+              <span>Phone</span>
+              <input type="tel" name="phone" required maxlength="40" autocomplete="tel" />
+            </label>
+            <label class="span-2">
+              <span>Email</span>
+              <input type="email" name="email" required maxlength="200" autocomplete="email" />
+            </label>
+            <label class="span-2">
+              <span>Shop name</span>
+              <input type="text" name="shopName" required maxlength="160" autocomplete="organization" />
+            </label>
+            <label class="span-2">
+              <span>Location (suburb / address)</span>
+              <input type="text" name="location" required maxlength="200" autocomplete="street-address" />
+            </label>
+            <label>
+              <span>State</span>
+              <select name="state">
+                <option value="">Select</option>
+                <option value="NSW">NSW</option>
+                <option value="VIC">VIC</option>
+                <option value="QLD">QLD</option>
+                <option value="SA">SA</option>
+                <option value="WA">WA</option>
+                <option value="TAS">TAS</option>
+                <option value="NT">NT</option>
+                <option value="ACT">ACT</option>
+              </select>
+            </label>
+            <label>
+              <span>Postcode</span>
+              <input type="text" name="postcode" maxlength="12" autocomplete="postal-code" inputmode="numeric" />
+            </label>
+            <label class="span-2">
+              <span>ABN <em>(optional)</em></span>
+              <input type="text" name="abn" maxlength="20" autocomplete="off" />
+            </label>
+            <label class="span-2">
+              <span>Anything else? <em>(optional)</em></span>
+              <textarea name="message" rows="3" maxlength="2000"></textarea>
+            </label>
+          </div>
+
+          <button class="btn btn-primary" type="submit" id="join-submit">Send details</button>
+          <p class="form-status" id="join-status" role="status" aria-live="polite" hidden></p>
+        </form>
       </div>
     </section>
 

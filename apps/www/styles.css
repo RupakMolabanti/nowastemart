@@ -213,6 +213,146 @@ a {
   color: var(--text-muted);
 }
 
+.join {
+  padding: clamp(3.5rem, 10vw, 6rem) clamp(1.25rem, 5vw, 4rem);
+  border-top: 1px solid rgba(212, 175, 90, 0.12);
+}
+
+.join-inner {
+  max-width: 36rem;
+  animation: riseIn 1s 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.join h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+  font-weight: 400;
+  color: var(--gold-bright);
+}
+
+.join-lead {
+  margin: 0 0 1.75rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.join-lead a {
+  color: var(--gold-bright);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.join-lead a:hover {
+  color: var(--text);
+}
+
+.join-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.hp {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 1rem;
+}
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.form-grid label.span-2 {
+  grid-column: 1 / -1;
+}
+
+.form-grid label em {
+  font-style: normal;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.form-grid input,
+.form-grid select,
+.form-grid textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.35rem;
+  border: 1px solid rgba(212, 175, 90, 0.35);
+  background: rgba(18, 16, 24, 0.85);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.form-grid textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.form-grid input:focus-visible,
+.form-grid select:focus-visible,
+.form-grid textarea:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+  border-color: var(--gold);
+}
+
+.form-grid select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%),
+    linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+  background-position: calc(100% - 1.1rem) 1.15rem, calc(100% - 0.75rem) 1.15rem;
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  background-repeat: no-repeat;
+  padding-right: 2rem;
+}
+
+.join-form .btn {
+  align-self: flex-start;
+  min-width: 10rem;
+  cursor: pointer;
+}
+
+.join-form .btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+  transform: none;
+  box-shadow: none;
+}
+
+.form-status {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.form-status.is-ok {
+  color: #b8d4a8;
+}
+
+.form-status.is-err {
+  color: #e8a0a0;
+}
+
 .site-footer {
   padding: 1.75rem clamp(1.25rem, 5vw, 4rem) 2.5rem;
   border-top: 1px solid rgba(212, 175, 90, 0.12);
@@ -243,5 +383,14 @@ a {
 
   .btn {
     width: 100%;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .join-form .btn {
+    width: 100%;
+    align-self: stretch;
   }
 }

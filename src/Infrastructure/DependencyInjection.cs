@@ -12,6 +12,9 @@ using Supermarket.Application.Common.Validation;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Enquiries.Interfaces;
+using Supermarket.Application.Leads.Interfaces;
+using Supermarket.Application.Leads.Models;
+using Supermarket.Application.Leads.Validation;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
 using Supermarket.Application.Inventory.Validation;
@@ -30,6 +33,7 @@ using Supermarket.Infrastructure.Barcode;
 using Supermarket.Infrastructure.Comms;
 using Supermarket.Infrastructure.Customer;
 using Supermarket.Infrastructure.Enquiries;
+using Supermarket.Infrastructure.Leads;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Application.Payments.Interfaces;
@@ -177,6 +181,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerAddressService, CustomerAddressService>();
         services.AddScoped<IStockWatchService, StockWatchService>();
         services.AddScoped<IStoreEnquiryService, StoreEnquiryService>();
+        services.AddScoped<IOwnerJoinLeadService, OwnerJoinLeadService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IPickupVisitService, PickupVisitService>();
         services.AddScoped<IPosIntegrationService, PosIntegrationService>();
@@ -218,6 +223,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<SetExpiryByBarcodeRequest>, SetExpiryByBarcodeRequestValidator>();
         services.AddScoped<IValidator<ReceiveStockByBarcodeRequest>, ReceiveStockByBarcodeRequestValidator>();
         services.AddScoped<IValidator<ReceiveStockBatchRequest>, ReceiveStockBatchRequestValidator>();
+        services.AddScoped<IValidator<OwnerJoinLeadRequest>, OwnerJoinLeadRequestValidator>();
 
         return services;
     }
