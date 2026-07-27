@@ -102,9 +102,6 @@ function catalogScanCode(p: ProductFields) {
   return p.barcode ?? p.Barcode ?? p.stockCode ?? p.StockCode ?? "";
 }
 
-/** Temporary testing: skip dedicated parsers and always use Azure Layout OCR + column mapping. */
-const FORCE_INVOICE_OCR = true;
-
 export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const invoiceFileRef = useRef<HTMLInputElement>(null);
@@ -761,15 +758,23 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   async function extractInvoiceLayout(file: File) {
     const form = new FormData();
     form.append("file", file);
-    const res = await apiFetch(`/api/inventory/invoice/layout-extract?storeId=${storeId}`, {
-      method: "POST",
-      body: form,
-    });
+    const supplier = encodeURIComponent(globalSupplierName.trim());
+    const res = await apiFetch(
+      `/api/inventory/invoice/layout-extract?storeId=${storeId}${supplier ? `&supplierName=${supplier}` : ""}`,
+      {
+        method: "POST",
+        body: form,
+      }
+    );
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown> & {
       tables?: Array<{ cells?: string[][]; Cells?: string[][]; columnCount?: number; ColumnCount?: number }>;
       Tables?: Array<{ cells?: string[][]; Cells?: string[][]; columnCount?: number; ColumnCount?: number }>;
       suggestedMapping?: Parameters<typeof rolesFromGuess>[1];
       SuggestedMapping?: Parameters<typeof rolesFromGuess>[1];
+      detectedParserName?: string | null;
+      DetectedParserName?: string | null;
+      parserLineCount?: number | null;
+      ParserLineCount?: number | null;
     };
     if (!res.ok) {
       setError(formatApiError(body, "Could not OCR this invoice."));
@@ -778,7 +783,16 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }
 
     const tables = body.tables ?? body.Tables ?? [];
+    const detectedParser = (body.detectedParserName ?? body.DetectedParserName ?? "").trim();
+    const parserLines = Number(body.parserLineCount ?? body.ParserLineCount ?? 0);
+
     if (tables.length === 0) {
+      // OCR found no grid — fall back to dedicated parser when it matched the text.
+      if (detectedParser && Number.isFinite(parserLines) && parserLines > 0) {
+        setHint(`${detectedParser} matched after OCR (no table grid). Loading parser lines…`);
+        await parseInvoiceWithParser(file);
+        return;
+      }
       setError("OCR found no product table. Try a clearer photo of the line-item grid.");
       setLayoutMapper(null);
       return;
@@ -811,8 +825,30 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       fileName: file.name,
     });
     setSuccess("");
-    setHint("Confirm which columns are Name, Qty, costs, Tax type, and GST amount (optional), then apply.");
+    if (detectedParser && Number.isFinite(parserLines) && parserLines > 0) {
+      setHint(
+        `OCR ready. ${detectedParser} also recognized ~${parserLines} line${parserLines === 1 ? "" : "s"} — confirm columns, then apply.`
+      );
+    } else {
+      setHint("Confirm which columns are Name, Qty, costs, Tax type, and GST amount (optional), then apply.");
+    }
     setError("");
+  }
+
+  async function parseInvoiceWithParser(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    const supplier = encodeURIComponent(globalSupplierName.trim());
+    const res = await apiFetch(
+      `/api/inventory/invoice/parse?storeId=${storeId}${supplier ? `&supplierName=${supplier}` : ""}`,
+      { method: "POST", body: form }
+    );
+    const body = (await res.json().catch(() => ({}))) as InvoiceParseResponse & Record<string, unknown>;
+    if (!res.ok) {
+      setError(formatApiError(body, "Could not read invoice with parser after OCR."));
+      return;
+    }
+    await applyParsedInvoice(body);
   }
 
   async function applyLayoutMapping() {
@@ -876,41 +912,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setInvoiceLoading(true);
     setError("");
     setSuccess("");
-    setHint("");
+    setHint("OCR first…");
     setLayoutMapper(null);
     try {
-      // Temporary: force OCR for PDFs too (e.g. CHMFOODS OCR testing). Set FORCE_INVOICE_OCR=false to restore parsers.
-      if (FORCE_INVOICE_OCR || isImageInvoice(file)) {
-        setHint(FORCE_INVOICE_OCR ? "OCR mode (parsers temporarily disabled)…" : "");
-        await extractInvoiceLayout(file);
-        return;
-      }
-
-      const form = new FormData();
-      form.append("file", file);
-      const supplier = encodeURIComponent(globalSupplierName.trim());
-      const res = await apiFetch(
-        `/api/inventory/invoice/parse?storeId=${storeId}${supplier ? `&supplierName=${supplier}` : ""}`,
-        { method: "POST", body: form }
-      );
-      const body = (await res.json().catch(() => ({}))) as InvoiceParseResponse & Record<string, unknown>;
-      if (!res.ok) {
-        const msg = formatApiError(body, "Could not read invoice PDF.");
-        const needsOcr =
-          /scanned|no text|layout extract|ocr|corrupt/i.test(msg) ||
-          /scanned|no text|layout extract|ocr/i.test(String(body.title ?? body.Title ?? ""));
-        if (needsOcr) {
-          setHint("Text parse failed — trying OCR layout extract…");
-          await extractInvoiceLayout(file);
-          return;
-        }
-        setError(msg);
-        return;
-      }
-
-      await applyParsedInvoice(body);
+      // Always OCR → (optional parser hint) → column mapping. Parser-only path only if OCR has no table.
+      await extractInvoiceLayout(file);
     } catch {
-      setError("Could not upload or parse the invoice.");
+      setError("Could not upload or read the invoice.");
     } finally {
       setInvoiceLoading(false);
       if (invoiceFileRef.current) invoiceFileRef.current.value = "";

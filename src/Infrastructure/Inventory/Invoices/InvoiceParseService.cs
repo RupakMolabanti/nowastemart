@@ -61,21 +61,7 @@ public sealed class InvoiceParseService : IInvoiceParseService
                 "No text could be extracted from this PDF. Use invoice layout extract (OCR) for scanned or photo invoices.");
 
         // Dedicated parsers first; Generic is last-resort best-effort only.
-        var dedicated = _parsers.Where(p => !IsFallbackParser(p)).ToList();
-        var fallback = _parsers.FirstOrDefault(IsFallbackParser);
-
-        IInvoiceLineParser? parser = null;
-        if (!string.IsNullOrWhiteSpace(supplierName))
-        {
-            parser = dedicated.FirstOrDefault(p => p.CanParse(string.Empty, supplierName))
-                     ?? dedicated.FirstOrDefault(p => p.CanParse(text, null));
-        }
-        else
-        {
-            parser = dedicated.FirstOrDefault(p => p.CanParse(text, null));
-        }
-
-        parser ??= fallback is not null && fallback.CanParse(text, null) ? fallback : null;
+        var parser = ResolveParser(text, supplierName);
 
         if (parser is null)
         {
@@ -91,6 +77,7 @@ public sealed class InvoiceParseService : IInvoiceParseService
         Guid storeId,
         Stream documentStream,
         string? fileName,
+        string? supplierName = null,
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
@@ -114,7 +101,12 @@ public sealed class InvoiceParseService : IInvoiceParseService
         if (!string.IsNullOrEmpty(extension) && !allowed.Contains(extension))
             throw new InvalidOperationException("Supported formats: PDF, JPG, PNG, WEBP.");
 
-        var ocr = await _layoutOcr.ExtractTablesAsync(documentStream, fileName, cancellationToken);
+        // Buffer so we can OCR, then optionally re-read PDF text for dedicated parsers.
+        await using var buffer = new MemoryStream();
+        await documentStream.CopyToAsync(buffer, cancellationToken);
+        buffer.Position = 0;
+
+        var ocr = await _layoutOcr.ExtractTablesAsync(buffer, fileName, cancellationToken);
         var tables = ocr.Tables
             .Select((t, i) => new InvoiceLayoutTableDto(i, t.RowCount, t.ColumnCount, t.Cells))
             .ToList();
@@ -127,19 +119,91 @@ public sealed class InvoiceParseService : IInvoiceParseService
                 guess = mapped with { TableIndex = 0 };
         }
 
-        var preview = ocr.RawText.Length <= 400 ? ocr.RawText : ocr.RawText[..400] + "…";
+        string? pdfText = null;
+        if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                buffer.Position = 0;
+                pdfText = PdfInvoiceTextExtractor.ExtractText(buffer);
+            }
+            catch
+            {
+                // Scanned PDFs often have no extractable text — OCR text is enough for parser hints.
+            }
+        }
+
+        var parserText = !string.IsNullOrWhiteSpace(pdfText) ? pdfText! : ocr.RawText;
+        var (detectedParser, parserLineCount) = TryPreviewParser(parserText, supplierName);
+
+        var previewSource = !string.IsNullOrWhiteSpace(ocr.RawText) ? ocr.RawText : (pdfText ?? "");
+        var preview = previewSource.Length <= 400
+            ? previewSource
+            : previewSource[..400] + "…";
+
         var warnings = new List<string>
         {
             "Review the table and confirm column labels before applying. OCR may misread blurry photos."
         };
+        if (!string.IsNullOrWhiteSpace(detectedParser) && parserLineCount is int n && n > 0)
+        {
+            warnings.Add(
+                $"{detectedParser} also recognized this invoice ({n} line{(n == 1 ? "" : "s")}). Confirm OCR columns — mapped lines are what get loaded.");
+        }
 
         return new InvoiceLayoutExtractResult(
             OcrConfigured: true,
             FileName: fileName,
-            RawTextPreview: preview,
+            RawTextPreview: string.IsNullOrWhiteSpace(preview) ? null : preview,
             Tables: tables,
             Warnings: warnings,
-            SuggestedMapping: guess);
+            SuggestedMapping: guess,
+            DetectedParserName: detectedParser,
+            ParserLineCount: parserLineCount);
+    }
+
+    /// <summary>
+    /// After OCR, try dedicated/generic parsers on text so the UI can hint which supplier format matched.
+    /// Does not replace the OCR column-mapping path.
+    /// </summary>
+    private (string? ParserName, int? LineCount) TryPreviewParser(string text, string? supplierName)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return (null, null);
+
+        var parser = ResolveParser(text, supplierName);
+        if (parser is null)
+            return (null, null);
+
+        try
+        {
+            var raw = parser.Parse(text);
+            var count = raw.Lines.Count;
+            return count > 0 ? (parser.Name, count) : (parser.Name, 0);
+        }
+        catch
+        {
+            return (parser.Name, null);
+        }
+    }
+
+    private IInvoiceLineParser? ResolveParser(string text, string? supplierName)
+    {
+        var dedicated = _parsers.Where(p => !IsFallbackParser(p)).ToList();
+        var fallback = _parsers.FirstOrDefault(IsFallbackParser);
+
+        IInvoiceLineParser? parser = null;
+        if (!string.IsNullOrWhiteSpace(supplierName))
+        {
+            parser = dedicated.FirstOrDefault(p => p.CanParse(string.Empty, supplierName))
+                     ?? dedicated.FirstOrDefault(p => p.CanParse(text, null));
+        }
+        else
+        {
+            parser = dedicated.FirstOrDefault(p => p.CanParse(text, null));
+        }
+
+        return parser ?? (fallback is not null && fallback.CanParse(text, null) ? fallback : null);
     }
 
     public async Task<InvoiceParseResult> ApplyLayoutAsync(

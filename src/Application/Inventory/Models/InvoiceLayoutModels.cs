@@ -13,7 +13,11 @@ public sealed record InvoiceLayoutExtractResult(
     IReadOnlyList<InvoiceLayoutTableDto> Tables,
     IReadOnlyList<string> Warnings,
     /// <summary>Best-effort guess for the largest table (may be -1 if unknown).</summary>
-    InvoiceLayoutColumnGuess? SuggestedMapping);
+    InvoiceLayoutColumnGuess? SuggestedMapping,
+    /// <summary>Dedicated/generic parser that matched OCR (or PDF) text, if any.</summary>
+    string? DetectedParserName = null,
+    /// <summary>Line count from that parser preview (null when no parser matched).</summary>
+    int? ParserLineCount = null);
 
 public sealed record InvoiceLayoutColumnGuess(
     int TableIndex,

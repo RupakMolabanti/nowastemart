@@ -65,7 +65,7 @@ public sealed class InventoryController : ControllerBase
 
     /// <summary>
     /// Parse a supplier invoice PDF into editable restock lines (preview only — does not save stock).
-    /// Text PDFs use dedicated/generic parsers. For images or scanned PDFs use layout-extract + layout-apply.
+    /// Prefer layout-extract for uploads (OCR-first). This endpoint remains for text-PDF / parser fallback.
     /// </summary>
     [HttpPost("invoice/parse")]
     [RequestSizeLimit(20_000_000)]
@@ -98,13 +98,14 @@ public sealed class InventoryController : ControllerBase
     }
 
     /// <summary>
-    /// OCR layout extract (Azure Document Intelligence prebuilt-layout) for image/scanned invoices.
-    /// Returns tables for the owner to map columns; does not save stock.
+    /// OCR layout extract (Azure Document Intelligence prebuilt-layout) for all invoices.
+    /// Always runs OCR first; then tries dedicated parsers on OCR/PDF text to hint the column mapper.
     /// </summary>
     [HttpPost("invoice/layout-extract")]
     [RequestSizeLimit(20_000_000)]
     public async Task<IActionResult> ExtractInvoiceLayout(
         [FromQuery] Guid storeId,
+        [FromQuery] string? supplierName,
         IFormFile file,
         CancellationToken cancellationToken = default)
     {
@@ -120,6 +121,7 @@ public sealed class InventoryController : ControllerBase
                 storeId,
                 stream,
                 file.FileName,
+                supplierName,
                 cancellationToken);
             if (!result.OcrConfigured)
                 return BadRequest(new { title = result.Warnings.FirstOrDefault() ?? "Invoice image OCR is not configured." });

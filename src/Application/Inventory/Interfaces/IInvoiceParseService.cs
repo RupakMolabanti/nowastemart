@@ -15,6 +15,7 @@ public interface IInvoiceParseService
         Guid storeId,
         Stream documentStream,
         string? fileName,
+        string? supplierName = null,
         CancellationToken cancellationToken = default);
 
     Task<InvoiceParseResult> ApplyLayoutAsync(
