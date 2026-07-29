@@ -27,6 +27,7 @@ internal static class OwnerAnalyticsDigest
         sb.AppendLine($"NoWasteMart {period.ToLowerInvariant()} analytics digest");
         sb.AppendLine();
         sb.AppendLine("Items are grouped by supplier so you can plan restocks quickly.");
+        sb.AppendLine("Low-stock lines include same-brand restock price and a cheaper brand/vendor option when buy history exists.");
         sb.AppendLine();
 
         foreach (var supplierGroup in lines

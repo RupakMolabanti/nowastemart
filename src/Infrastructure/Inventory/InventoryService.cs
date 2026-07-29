@@ -4,11 +4,13 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
+using Supermarket.Application.Analytics;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Customer.Interfaces;
+using Supermarket.Application.Inventory;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
 using Supermarket.Application.WooCommerce.Interfaces;
@@ -436,25 +438,38 @@ public sealed class InventoryService : IInventoryService
                 $"expires {item.ExpiryDate:yyyy-MM-dd}"));
         }
 
-        foreach (var item in inventory
-                     .GroupBy(i => i.ProductId)
-                     .Select(g => new
-                     {
-                         ProductId = g.Key,
-                         Product = g.First().Product,
-                         Available = g.Sum(x => x.Quantity - x.ReservedQuantity)
-                     })
-                     .Where(x =>
-                         x.Available > 0 &&
-                         x.Available <= OwnerInventoryAlertRules.LowStockThreshold))
+        var lowStockItems = inventory
+            .GroupBy(i => i.ProductId)
+            .Select(g => new
+            {
+                ProductId = g.Key,
+                Product = g.First().Product,
+                StoreId = g.First().Product.StoreId,
+                Available = g.Sum(x => x.Quantity - x.ReservedQuantity)
+            })
+            .Where(x =>
+                x.Available > 0 &&
+                x.Available <= OwnerInventoryAlertRules.LowStockThreshold)
+            .ToList();
+
+        var lowStockSuggestions = await LoadLowStockRestockSuggestionsAsync(lowStockItems
+            .Select(x => (x.ProductId, x.StoreId, x.Product.Name, x.Available))
+            .ToList(), cancellationToken);
+        var lowStockById = lowStockSuggestions.ToDictionary(s => s.ProductId);
+
+        foreach (var item in lowStockItems)
         {
+            var detail = lowStockById.TryGetValue(item.ProductId, out var suggestion)
+                ? suggestion.EmailDetail
+                : (item.Available == 1 ? "1 unit left" : $"{item.Available} unit(s) left");
+
             lines.Add(new DigestSourceLine(
                 item.Product.Store.OwnerId,
                 item.ProductId,
                 item.Product.Name,
                 supplierByProduct.GetValueOrDefault(item.ProductId, OwnerAnalyticsDigest.NoSupplierLabel),
                 "Low stock",
-                $"{item.Available} unit(s) left"));
+                detail));
         }
 
         foreach (var sale in hotSales)
@@ -472,6 +487,96 @@ public sealed class InventoryService : IInventoryService
         }
 
         return lines;
+    }
+
+    private async Task<List<LowStockRestockSuggestionHelper.Suggestion>> LoadLowStockRestockSuggestionsAsync(
+        IReadOnlyList<(Guid ProductId, Guid StoreId, string Name, int Available)> lowStockItems,
+        CancellationToken cancellationToken)
+    {
+        var results = new List<LowStockRestockSuggestionHelper.Suggestion>();
+        if (lowStockItems.Count == 0)
+            return results;
+
+        var storeIds = lowStockItems.Select(x => x.StoreId).Distinct().ToList();
+        const int maxMatchesPerSearch = 20;
+
+        var catalog = await _db.Products.AsNoTracking()
+            .Where(p => storeIds.Contains(p.StoreId) && p.IsActive)
+            .Select(p => new
+            {
+                p.Id,
+                p.StoreId,
+                p.Name,
+                p.Sku,
+                p.StockCode,
+                p.Barcode,
+                p.Category,
+                StockOnHand = p.InventoryItems.Sum(i => i.Quantity - i.ReservedQuantity)
+            })
+            .ToListAsync(cancellationToken);
+
+        var catalogByStore = catalog.GroupBy(p => p.StoreId).ToDictionary(g => g.Key, g => g.ToList());
+
+        var catalogIds = catalog.Select(p => p.Id).ToList();
+        var receipts = catalogIds.Count == 0
+            ? new List<StockReceipt>()
+            : await _db.StockReceipts.AsNoTracking()
+                .Where(r => storeIds.Contains(r.StoreId)
+                            && catalogIds.Contains(r.ProductId)
+                            && r.SupplierName != null
+                            && r.SupplierName != "")
+                .ToListAsync(cancellationToken);
+
+        var receiptsByStore = receipts
+            .GroupBy(r => r.StoreId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var item in lowStockItems)
+        {
+            var search = LowStockRestockSuggestionHelper.DeriveCompareSearch(item.Name);
+            if (string.IsNullOrWhiteSpace(search)
+                || !catalogByStore.TryGetValue(item.StoreId, out var storeCatalog))
+            {
+                results.Add(LowStockRestockSuggestionHelper.BuildSuggestion(
+                    item.ProductId, item.Name, item.Available, null));
+                continue;
+            }
+
+            var term = search.ToLowerInvariant();
+            var matches = storeCatalog
+                .Where(p =>
+                    p.Id == item.ProductId
+                    || p.Name.ToLower().Contains(term)
+                    || (p.Sku != null && p.Sku.ToLower().Contains(term))
+                    || (p.StockCode != null && p.StockCode.ToLower().Contains(term))
+                    || (p.Barcode != null && p.Barcode.ToLower().Contains(term))
+                    || p.Category.ToLower().Contains(term))
+                .OrderBy(p => p.Name)
+                .Take(maxMatchesPerSearch)
+                .Select(p => new ProductSupplierCompareHelper.ProductInput(
+                    p.Id, p.Name, p.Sku, p.StockCode, p.Barcode, p.StockOnHand))
+                .ToList();
+
+            if (matches.All(m => m.ProductId != item.ProductId))
+            {
+                var self = storeCatalog.FirstOrDefault(p => p.Id == item.ProductId);
+                if (self is not null)
+                {
+                    matches.Insert(0, new ProductSupplierCompareHelper.ProductInput(
+                        self.Id, self.Name, self.Sku, self.StockCode, self.Barcode, self.StockOnHand));
+                }
+            }
+
+            var storeReceipts = receiptsByStore.GetValueOrDefault(item.StoreId) ?? [];
+            var compare = ProductSupplierCompareHelper.Resolve(search, matches, storeReceipts);
+            results.Add(LowStockRestockSuggestionHelper.BuildSuggestion(
+                item.ProductId, item.Name, item.Available, compare));
+        }
+
+        return results
+            .OrderBy(s => s.AvailableQty)
+            .ThenBy(s => s.ProductName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     private async Task<Dictionary<Guid, string>> LoadLatestSupplierByProductAsync(
@@ -625,6 +730,57 @@ public sealed class InventoryService : IInventoryService
                 .Where(v => storeIds.Contains(v.StoreId) && v.Status == PickupVisitStatus.Scheduled)
                 .CountAsync(cancellationToken);
 
+        var expirySavings = await ComputeExpiryAlertSavingsAsync(storeIds, cancellationToken);
+
+        var lowStockRestock = Array.Empty<LowStockRestockSuggestionDto>();
+        if (storeIds.Count > 0)
+        {
+            var lowStockRows = await _db.Inventory.AsNoTracking()
+                .Where(i =>
+                    storeIds.Contains(i.Product.StoreId) &&
+                    i.Quantity > i.ReservedQuantity)
+                .Select(i => new
+                {
+                    i.ProductId,
+                    i.Product.StoreId,
+                    i.Product.Name,
+                    Available = i.Quantity - i.ReservedQuantity
+                })
+                .ToListAsync(cancellationToken);
+
+            var lowStockItems = lowStockRows
+                .GroupBy(x => x.ProductId)
+                .Select(g => (
+                    ProductId: g.Key,
+                    StoreId: g.First().StoreId,
+                    Name: g.First().Name,
+                    Available: g.Sum(x => x.Available)))
+                .Where(x =>
+                    x.Available > 0 &&
+                    x.Available <= OwnerInventoryAlertRules.LowStockThreshold)
+                .OrderBy(x => x.Available)
+                .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                .Take(8)
+                .ToList();
+
+            var suggestions = await LoadLowStockRestockSuggestionsAsync(lowStockItems, cancellationToken);
+            lowStockRestock = suggestions
+                .Select(s => new LowStockRestockSuggestionDto(
+                    s.ProductId,
+                    s.ProductName,
+                    s.AvailableQty,
+                    s.SameLine,
+                    s.SameSupplier,
+                    s.SameAvgUnitCost,
+                    s.IsCheapestMatched,
+                    s.AlternativeKind,
+                    s.AlternativeProductName,
+                    s.AlternativeSupplier,
+                    s.AlternativeAvgUnitCost,
+                    s.AlternativeLine))
+                .ToArray();
+        }
+
         return new OwnerOperationsOverviewDto(
             slowItems.Count,
             unreadSlow,
@@ -635,7 +791,87 @@ public sealed class InventoryService : IInventoryService
             unreadLowStock,
             unreadShelfVacancy,
             openTodos,
-            scheduledPickups);
+            scheduledPickups,
+            expirySavings.WasteAvoidedAud,
+            expirySavings.UnitsSold,
+            expirySavings.CustomerDiscountAud,
+            lowStockRestock);
+    }
+
+    private async Task<ExpiryAlertSavingsCalculator.Result> ComputeExpiryAlertSavingsAsync(
+        List<Guid> storeIds,
+        CancellationToken cancellationToken)
+    {
+        if (storeIds.Count == 0)
+            return new ExpiryAlertSavingsCalculator.Result(0m, 0, 0m, 0);
+
+        var lookbackStart = DateTime.UtcNow.AddDays(-ExpiryAlertSavingsCalculator.DefaultLookbackDays);
+        // Alerts may have fired before the 30-day sales window.
+        var alertLookbackStart = lookbackStart.AddDays(-OwnerInventoryAlertRules.ExpiryWarningDays);
+
+        var ownerIds = await _db.Stores.AsNoTracking()
+            .Where(s => storeIds.Contains(s.Id))
+            .Select(s => s.OwnerId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var alertRows = await _db.Notifications.AsNoTracking()
+            .Where(n =>
+                n.Type == NotificationType.ExpiryAlert &&
+                ownerIds.Contains(n.UserId) &&
+                n.CreatedAtUtc >= alertLookbackStart)
+            .Select(n => new { n.Message, n.CreatedAtUtc })
+            .ToListAsync(cancellationToken);
+
+        var alertStamps = new List<ExpiryAlertSavingsCalculator.AlertStamp>();
+        foreach (var row in alertRows)
+        {
+            var inventoryId = ExpiryAlertSavingsCalculator.TryParseInventoryId(row.Message);
+            if (inventoryId is null)
+                continue;
+            alertStamps.Add(new ExpiryAlertSavingsCalculator.AlertStamp(inventoryId.Value, row.CreatedAtUtc));
+        }
+
+        var earliestAlerts = ExpiryAlertSavingsCalculator.ParseEarliestAlerts(alertStamps);
+
+        var soldRows = await _db.OrderItems.AsNoTracking()
+            .Where(oi =>
+                storeIds.Contains(oi.Order.StoreId) &&
+                oi.Order.Status != OrderStatus.Cancelled &&
+                oi.Order.PlacedAtUtc != null &&
+                oi.Order.PlacedAtUtc >= lookbackStart &&
+                oi.ExpiryDate != null &&
+                oi.Quantity > 0)
+            .Select(oi => new
+            {
+                oi.InventoryItemId,
+                PlacedAtUtc = oi.Order.PlacedAtUtc!.Value,
+                oi.ExpiryDate,
+                oi.Quantity,
+                oi.UnitPrice,
+                oi.DiscountedUnitPrice,
+                oi.DiscountPercent,
+                UnitCostPrice = oi.InventoryItem != null ? (decimal?)oi.InventoryItem.UnitCostPrice : null
+            })
+            .ToListAsync(cancellationToken);
+
+        var lines = soldRows
+            .Select(r => new ExpiryAlertSavingsCalculator.SoldLine(
+                r.InventoryItemId,
+                r.PlacedAtUtc,
+                r.ExpiryDate,
+                r.Quantity,
+                r.UnitPrice,
+                r.DiscountedUnitPrice,
+                r.UnitCostPrice is > 0m ? r.UnitCostPrice : null,
+                r.DiscountPercent))
+            .ToList();
+
+        return ExpiryAlertSavingsCalculator.Compute(
+            lines,
+            earliestAlerts,
+            OwnerInventoryAlertRules.ExpiryWarningDays,
+            lookbackStart);
     }
 
     public async Task<int> CreateSlowMovingStockAlertsAsync(int lookbackDays = 14, List<Guid>? storeIds = null, CancellationToken cancellationToken = default)

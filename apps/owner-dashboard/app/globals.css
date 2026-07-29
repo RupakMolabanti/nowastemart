@@ -624,6 +624,48 @@ a {
   margin-bottom: 28px;
 }
 
+.overview-savings-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 22px;
+  padding: 1.25rem 1.4rem;
+  background:
+    linear-gradient(135deg, rgba(46, 125, 50, 0.12), rgba(255, 255, 255, 0.92) 55%),
+    var(--surface, #fff);
+  border: 1px solid rgba(46, 125, 50, 0.22);
+}
+
+.overview-savings-eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #2e7d32;
+}
+
+.overview-savings-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.15;
+  color: #1b5e20;
+}
+
+.overview-savings-detail {
+  margin: 0.45rem 0 0;
+  max-width: 40rem;
+  line-height: 1.45;
+}
+
+.overview-savings-link {
+  flex-shrink: 0;
+}
+
 .overview-preview-card {
   min-height: 220px;
   display: flex;

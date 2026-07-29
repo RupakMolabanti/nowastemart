@@ -8,6 +8,21 @@ import { OverviewPreviewCard } from "../components/overview/OverviewPreviewCard"
 import { WindowsStartupPanel } from "../components/WindowsStartupPanel";
 import { apiFetch, getAccessToken } from "../lib/api";
 
+type LowStockRestockSuggestion = {
+  productId?: string;
+  ProductId?: string;
+  productName?: string;
+  ProductName?: string;
+  availableQty?: number;
+  AvailableQty?: number;
+  sameLine?: string;
+  SameLine?: string;
+  alternativeKind?: string | null;
+  AlternativeKind?: string | null;
+  alternativeLine?: string | null;
+  AlternativeLine?: string | null;
+};
+
 type Overview = {
   slowMovingSkuCount?: number;
   SlowMovingSkuCount?: number;
@@ -27,6 +42,14 @@ type Overview = {
   PendingExpiryCount?: number;
   scheduledPickupCount?: number;
   ScheduledPickupCount?: number;
+  expiryWasteAvoidedAudLast30Days?: number;
+  ExpiryWasteAvoidedAudLast30Days?: number;
+  expiryAlertSavedUnitsLast30Days?: number;
+  ExpiryAlertSavedUnitsLast30Days?: number;
+  expiryCustomerDiscountAudLast30Days?: number;
+  ExpiryCustomerDiscountAudLast30Days?: number;
+  lowStockRestockSuggestions?: LowStockRestockSuggestion[];
+  LowStockRestockSuggestions?: LowStockRestockSuggestion[];
 };
 
 type OwnerTask = {
@@ -195,6 +218,14 @@ export default function HomePage() {
   const openTodos = overview?.openTodoCount ?? overview?.OpenTodoCount ?? 0;
   const pendingExpiry = overview?.pendingExpiryCount ?? overview?.PendingExpiryCount ?? 0;
   const scheduledPickups = overview?.scheduledPickupCount ?? overview?.ScheduledPickupCount ?? 0;
+  const wasteAvoided =
+    overview?.expiryWasteAvoidedAudLast30Days ?? overview?.ExpiryWasteAvoidedAudLast30Days ?? 0;
+  const savedUnits =
+    overview?.expiryAlertSavedUnitsLast30Days ?? overview?.ExpiryAlertSavedUnitsLast30Days ?? 0;
+  const customerDiscount =
+    overview?.expiryCustomerDiscountAudLast30Days ?? overview?.ExpiryCustomerDiscountAudLast30Days ?? 0;
+  const lowStockRestock =
+    overview?.lowStockRestockSuggestions ?? overview?.LowStockRestockSuggestions ?? [];
 
   return (
     <section>
@@ -203,6 +234,26 @@ export default function HomePage() {
         title="Operations overview"
         subtitle="Start with what needs action today. Scroll for the rest of your store metrics."
       />
+
+      {token ? (
+        <div className="card overview-savings-banner" role="region" aria-label="Expiry alert savings">
+          <div className="overview-savings-copy">
+            <p className="overview-savings-eyebrow">Expiry alerts · last 30 days</p>
+            <h2 className="overview-savings-title">You saved {formatAud(wasteAvoided)}</h2>
+            <p className="muted overview-savings-detail">
+              {savedUnits > 0
+                ? `${savedUnits} near-expiry unit${savedUnits === 1 ? "" : "s"} sold after alerts — value kept from waste.`
+                : "When near-expiry stock sells after an expiry alert, the recovered value shows up here."}
+              {customerDiscount > 0
+                ? ` Shoppers also got ${formatAud(customerDiscount)} off on those sales.`
+                : ""}
+            </p>
+          </div>
+          <Link className="btn-secondary overview-savings-link" href="/analytics?focus=catalog-expiring">
+            View expiring stock
+          </Link>
+        </div>
+      ) : null}
 
       <div className="overview-spotlight">
         <OverviewPreviewCard
@@ -246,6 +297,44 @@ export default function HomePage() {
                   <li key={id}>
                     <strong>{alert.title ?? alert.Title ?? "Expiry"}</strong>
                     <span className="muted">{message}</span>
+                  </li>
+                );
+              })
+            : null}
+        </OverviewPreviewCard>
+
+        <OverviewPreviewCard
+          title="Low stock restock"
+          countLabel={
+            token
+              ? lowStockRestock.length > 0
+                ? `${lowStockRestock.length} product${lowStockRestock.length === 1 ? "" : "s"} · same brand & cheaper options`
+                : `${unreadLowStock} unread alert${unreadLowStock === 1 ? "" : "s"}`
+              : "Login required"
+          }
+          href="/alerts?filter=low-stock#recent-alerts"
+          emptyText="No low-stock products right now."
+          loading={Boolean(token) && !overview}
+        >
+          {lowStockRestock.length
+            ? lowStockRestock.map((row) => {
+                const id = row.productId ?? row.ProductId ?? "";
+                const name = row.productName ?? row.ProductName ?? "Product";
+                const qty = row.availableQty ?? row.AvailableQty ?? 0;
+                const same = row.sameLine ?? row.SameLine ?? "";
+                const altKind = row.alternativeKind ?? row.AlternativeKind;
+                const altLine = row.alternativeLine ?? row.AlternativeLine;
+                return (
+                  <li key={id}>
+                    <strong>
+                      {name} · {qty} left
+                    </strong>
+                    <span className="muted">Same: {same}</span>
+                    {altKind && altLine ? (
+                      <span className="muted">
+                        {altKind}: {altLine}
+                      </span>
+                    ) : null}
                   </li>
                 );
               })
