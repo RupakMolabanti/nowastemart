@@ -101,9 +101,12 @@
 
         form.reset();
         setStatus((body && body.message) || "Thanks — we received your details and will be in touch soon.", "is-ok");
-      } catch (_) {
+      } catch (err) {
+        const offline = typeof navigator !== "undefined" && navigator.onLine === false;
         setStatus(
-          "Could not reach the server. Check your connection or email " + (cfg.supportEmail || "support@nowastemart.com") + ".",
+          offline
+            ? "You appear to be offline. Check your connection or email " + (cfg.supportEmail || "support@nowastemart.com") + "."
+            : "Could not reach the API (often a CORS/network block). Email " + (cfg.supportEmail || "support@nowastemart.com") + " or try again shortly.",
           "is-err"
         );
       } finally {

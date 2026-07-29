@@ -82,8 +82,24 @@ builder.Services.AddCors(options =>
         }
         else
         {
-            var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-                ?? ["http://localhost:3000"];
+            // Always include marketing + manager origins so Azure App Setting drift
+            // cannot break the public join form on www.nowastemart.com.
+            var configured = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                ?? [];
+            string[] required =
+            [
+                "https://nowastemart.com",
+                "https://www.nowastemart.com",
+                "https://manager.nowastemart.com",
+                "https://gentle-pond-07e796200.7.azurestaticapps.net"
+            ];
+            var origins = configured
+                .Concat(required)
+                .Where(o => !string.IsNullOrWhiteSpace(o))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (origins.Length == 0)
+                origins = ["http://localhost:3000"];
             policy.WithOrigins(origins);
         }
 
