@@ -26,6 +26,8 @@ using Supermarket.Application.Pos.Interfaces;
 using Supermarket.Application.Profile.Interfaces;
 using Supermarket.Application.Suppliers.Interfaces;
 using Supermarket.Application.WooCommerce.Interfaces;
+using Supermarket.Application.Billing.Interfaces;
+using Supermarket.Infrastructure.Billing;
 using Supermarket.Infrastructure.AI;
 using Supermarket.Infrastructure.Analytics;
 using Supermarket.Infrastructure.Auth;
@@ -106,8 +108,16 @@ public static class DependencyInjection
             o.WebhookSecret = s["WebhookSecret"] ?? string.Empty;
             o.MobileReturnUrlScheme = s["MobileReturnUrlScheme"] ?? "nowastemart";
             o.Enabled = bool.TryParse(s["Enabled"], out var enabled) && enabled;
+            o.ManagerPriceId = s["ManagerPriceId"] ?? o.ManagerPriceId;
+            o.ManagerProductId = s["ManagerProductId"] ?? o.ManagerProductId;
+            if (decimal.TryParse(s["ManagerPriceAud"], out var priceAud))
+                o.ManagerPriceAud = priceAud;
+            o.ManagerBillingSuccessUrl = s["ManagerBillingSuccessUrl"] ?? o.ManagerBillingSuccessUrl;
+            o.ManagerBillingCancelUrl = s["ManagerBillingCancelUrl"] ?? o.ManagerBillingCancelUrl;
+            o.ManagerBillingPortalReturnUrl = s["ManagerBillingPortalReturnUrl"] ?? o.ManagerBillingPortalReturnUrl;
         });
         services.AddScoped<IPaymentService, StripePaymentService>();
+        services.AddScoped<IOwnerBillingService, OwnerBillingService>();
         services.AddScoped<LocalPosInboxReader>();
         services.AddScoped<AzureBlobPosInboxReader>();
         services.AddScoped<IPosInboxReader>(sp =>

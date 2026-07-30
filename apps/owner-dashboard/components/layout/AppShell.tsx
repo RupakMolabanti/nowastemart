@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SubscriptionGate } from "../billing/SubscriptionGate";
 import { AccountMenu } from "./AccountMenu";
 import { BrandLogo } from "./BrandLogo";
 const NAV_MAIN = [
@@ -17,6 +18,7 @@ const NAV_MAIN = [
   { href: "/campaigns", label: "Promotions", icon: "✦" },
   { href: "/clearance", label: "Imperfect Sale", icon: "◐" },
   { href: "/integrations", label: "WooCommerce", icon: "⇄" },
+  { href: "/billing", label: "Billing", icon: "$" },
   { href: "/store/setup", label: "My Store", icon: "⌂" },
 ];
 
@@ -30,6 +32,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="app-shell">
+      <SubscriptionGate />
       <div className="ambient-bg" aria-hidden>
         <div className="orb orb-1" />
         <div className="orb orb-2" />

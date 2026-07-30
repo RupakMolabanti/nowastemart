@@ -9,4 +9,20 @@ public sealed class StripeOptions
     public string WebhookSecret { get; set; } = "";
     public bool Enabled { get; set; }
     public string MobileReturnUrlScheme { get; set; } = "nowastemart";
+
+    /// <summary>Stripe Price ID for manager store subscription (AUD monthly).</summary>
+    public string ManagerPriceId { get; set; } = "price_1Tyhkv2QGewTyWR7IXnuZQFV";
+
+    public string ManagerProductId { get; set; } = "prod_Uyf5TAluSjMn3z";
+
+    public decimal ManagerPriceAud { get; set; } = 35m;
+
+    public string ManagerBillingSuccessUrl { get; set; } =
+        "https://manager.nowastemart.com/billing?checkout=success&storeId={STORE_ID}";
+
+    public string ManagerBillingCancelUrl { get; set; } =
+        "https://manager.nowastemart.com/billing?checkout=cancel&storeId={STORE_ID}";
+
+    public string ManagerBillingPortalReturnUrl { get; set; } =
+        "https://manager.nowastemart.com/billing?storeId={STORE_ID}";
 }

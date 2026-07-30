@@ -204,6 +204,7 @@ RecurringJob.AddOrUpdate<Supermarket.Application.WooCommerce.Interfaces.IWooComm
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<StoreSubscriptionGateMiddleware>();
 app.MapControllers();
 
 app.Run();

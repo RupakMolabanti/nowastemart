@@ -1369,6 +1369,53 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.ToTable("StoreEnquiries", (string)null);
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.StoreSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CurrentPeriodEndUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StripeCustomerId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("StripePriceId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("StripeSubscriptionId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoreId")
+                        .IsUnique();
+
+                    b.HasIndex("StripeCustomerId");
+
+                    b.HasIndex("StripeSubscriptionId");
+
+                    b.ToTable("StoreSubscriptions", (string)null);
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.StoreSupplier", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1877,6 +1924,17 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+
+                    b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.StoreSubscription", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.Store", "Store")
+                        .WithOne()
+                        .HasForeignKey("Supermarket.Domain.Entities.StoreSubscription", "StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Store");
                 });

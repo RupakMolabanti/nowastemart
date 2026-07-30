@@ -88,6 +88,19 @@ export async function apiFetch(path: string, init: RequestInit = {}, retry = tru
     headers,
   });
 
+  if (res.status === 402 && typeof window !== "undefined") {
+    const body = await res
+      .clone()
+      .json()
+      .catch(() => null) as { code?: string; storeId?: string } | null;
+    if (body?.code === "subscription_required") {
+      const storeId = body.storeId ? `?storeId=${encodeURIComponent(body.storeId)}` : "";
+      if (!window.location.pathname.startsWith("/billing")) {
+        window.location.assign(`/billing${storeId}`);
+      }
+    }
+  }
+
   if (res.status !== 401 || !retry) return res;
 
   const refreshToken = getRefreshToken();

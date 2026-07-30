@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Stripe;
 using Stripe.Checkout;
+using Supermarket.Application.Billing.Interfaces;
+using Supermarket.Application.Billing.Models;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Payments.Interfaces;
@@ -17,17 +19,20 @@ public sealed class StripePaymentService : IPaymentService
     private readonly IApplicationDbContext _db;
     private readonly StripeOptions _options;
     private readonly ICustomerPushService _customerPush;
+    private readonly IOwnerBillingService _billing;
     private readonly ILogger<StripePaymentService> _logger;
 
     public StripePaymentService(
         IApplicationDbContext db,
         IOptions<StripeOptions> options,
         ICustomerPushService customerPush,
+        IOwnerBillingService billing,
         ILogger<StripePaymentService> logger)
     {
         _db = db;
         _options = options.Value;
         _customerPush = customerPush;
+        _billing = billing;
         _logger = logger;
     }
 
@@ -132,7 +137,98 @@ public sealed class StripePaymentService : IPaymentService
         {
             case EventTypes.CheckoutSessionCompleted:
                 if (stripeEvent.Data.Object is Session session)
-                    await MarkOrderPaidFromCheckoutAsync(session, cancellationToken);
+                {
+                    if (string.Equals(session.Mode, "subscription", StringComparison.OrdinalIgnoreCase)
+                        || (session.Metadata is not null
+                            && session.Metadata.TryGetValue("purpose", out var purpose)
+                            && purpose == "manager_subscription"))
+                    {
+                        Guid? storeId = null;
+                        Guid? ownerId = null;
+                        if (session.Metadata is not null)
+                        {
+                            if (session.Metadata.TryGetValue("store_id", out var storeRaw)
+                                && Guid.TryParse(storeRaw, out var sid))
+                                storeId = sid;
+                            if (session.Metadata.TryGetValue("owner_id", out var ownerRaw)
+                                && Guid.TryParse(ownerRaw, out var oid))
+                                ownerId = oid;
+                        }
+
+                        if (storeId is null
+                            && !string.IsNullOrWhiteSpace(session.ClientReferenceId)
+                            && Guid.TryParse(session.ClientReferenceId, out var refStoreId))
+                        {
+                            storeId = refStoreId;
+                        }
+
+                        await _billing.ApplyCheckoutCompletedAsync(
+                            new OwnerBillingCheckoutCompleted(
+                                session.Id,
+                                session.CustomerId,
+                                session.SubscriptionId,
+                                storeId,
+                                ownerId),
+                            cancellationToken);
+                    }
+                    else
+                    {
+                        await MarkOrderPaidFromCheckoutAsync(session, cancellationToken);
+                    }
+                }
+                break;
+            case EventTypes.CustomerSubscriptionCreated:
+            case EventTypes.CustomerSubscriptionUpdated:
+            case EventTypes.CustomerSubscriptionDeleted:
+                if (stripeEvent.Data.Object is Subscription subscription)
+                {
+                    Guid? storeId = null;
+                    if (subscription.Metadata.TryGetValue("store_id", out var storeRaw)
+                        && Guid.TryParse(storeRaw, out var sid))
+                        storeId = sid;
+
+                    await _billing.ApplySubscriptionSnapshotAsync(
+                        new OwnerBillingSubscriptionSnapshot(
+                            subscription.Id,
+                            subscription.Status,
+                            subscription.CustomerId,
+                            subscription.Items?.Data?.FirstOrDefault()?.Price?.Id,
+                            StripeSubscriptionHelpers.GetCurrentPeriodEndUtc(subscription),
+                            storeId),
+                        cancellationToken);
+                }
+                break;
+            case EventTypes.InvoicePaid:
+            case EventTypes.InvoicePaymentFailed:
+                if (stripeEvent.Data.Object is Invoice invoice)
+                {
+                    var invoiceSubscriptionId = StripeSubscriptionHelpers.GetInvoiceSubscriptionId(invoice);
+                    if (string.IsNullOrWhiteSpace(invoiceSubscriptionId))
+                        break;
+
+                    StripeConfiguration.ApiKey = _options.SecretKey;
+                    var sub = await new SubscriptionService().GetAsync(
+                        invoiceSubscriptionId,
+                        cancellationToken: cancellationToken);
+                    Guid? storeId = null;
+                    if (sub.Metadata.TryGetValue("store_id", out var storeRaw)
+                        && Guid.TryParse(storeRaw, out var sid))
+                        storeId = sid;
+
+                    var status = stripeEvent.Type == EventTypes.InvoicePaymentFailed
+                        ? "past_due"
+                        : sub.Status;
+
+                    await _billing.ApplySubscriptionSnapshotAsync(
+                        new OwnerBillingSubscriptionSnapshot(
+                            sub.Id,
+                            status,
+                            sub.CustomerId,
+                            sub.Items?.Data?.FirstOrDefault()?.Price?.Id,
+                            StripeSubscriptionHelpers.GetCurrentPeriodEndUtc(sub),
+                            storeId),
+                        cancellationToken);
+                }
                 break;
             case EventTypes.PaymentIntentPaymentFailed:
                 if (stripeEvent.Data.Object is PaymentIntent intent)

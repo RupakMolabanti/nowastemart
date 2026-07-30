@@ -22,6 +22,7 @@ public interface IApplicationDbContext
     DbSet<StockWatch> StockWatches { get; }
     DbSet<StoreEnquiry> StoreEnquiries { get; }
     DbSet<OwnerJoinLead> OwnerJoinLeads { get; }
+    DbSet<StoreSubscription> StoreSubscriptions { get; }
 
     DbSet<PickupVisit> PickupVisits { get; }
     DbSet<PickupVisitItem> PickupVisitItems { get; }

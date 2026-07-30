@@ -39,7 +39,7 @@ export default function StoreSetupPage() {
       .then(async (res) => {
         if (!res.ok) return;
         const stores = (await res.json()) as unknown[];
-        if (stores.length > 0) router.replace("/integrations");
+        if (stores.length > 0) router.replace("/billing");
       })
       .finally(() => setChecking(false));
   }, [router]);
@@ -73,7 +73,7 @@ export default function StoreSetupPage() {
         return;
       }
 
-      router.push("/integrations");
+      router.push(`/billing?storeId=${encodeURIComponent(data?.storeId ?? data?.StoreId ?? "")}`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Could not create store.";
       setError(msg === "Failed to fetch" ? "Cannot reach API. Is the backend running?" : msg);

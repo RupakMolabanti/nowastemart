@@ -391,6 +391,7 @@ internal sealed class TestApplicationDbContext : DbContext, IApplicationDbContex
     public DbSet<StockWatch> StockWatches => Set<StockWatch>();
     public DbSet<StoreEnquiry> StoreEnquiries => Set<StoreEnquiry>();
     public DbSet<OwnerJoinLead> OwnerJoinLeads => Set<OwnerJoinLead>();
+    public DbSet<StoreSubscription> StoreSubscriptions => Set<StoreSubscription>();
     public DbSet<PickupVisit> PickupVisits => Set<PickupVisit>();
     public DbSet<PickupVisitItem> PickupVisitItems => Set<PickupVisitItem>();
     public DbSet<Order> Orders => Set<Order>();
