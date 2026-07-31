@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common.Interfaces;
@@ -9,6 +10,10 @@ namespace Supermarket.Infrastructure.Profile;
 
 public sealed class OwnerProfileService : IOwnerProfileService
 {
+    private static readonly Regex HexColorRegex = new(
+        @"^#[0-9A-Fa-f]{6}$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
 
@@ -64,6 +69,9 @@ public sealed class OwnerProfileService : IOwnerProfileService
         user.Email = email;
         user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
         user.RestockSaveToDatabaseEnabled = request.RestockSaveToDatabaseEnabled;
+        user.UiThemeBackground = NormalizeThemeColor(request.UiThemeBackground, "Background");
+        user.UiThemeSurface = NormalizeThemeColor(request.UiThemeSurface, "Surface");
+        user.UiThemeAccent = NormalizeThemeColor(request.UiThemeAccent, "Accent");
 
         var store = await _db.Stores
             .Where(s => s.OwnerId == user.Id && s.IsActive)
@@ -90,6 +98,18 @@ public sealed class OwnerProfileService : IOwnerProfileService
         return ToDto(user, store);
     }
 
+    private static string? NormalizeThemeColor(string? raw, string label)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var value = raw.Trim();
+        if (!HexColorRegex.IsMatch(value))
+            throw new InvalidOperationException($"{label} color must be a hex value like #060608.");
+
+        return value.ToUpperInvariant();
+    }
+
     private static OwnerProfileDto ToDto(Domain.Entities.User user, Domain.Entities.Store? store) =>
         new(
             user.Id,
@@ -102,5 +122,8 @@ public sealed class OwnerProfileService : IOwnerProfileService
             store?.City,
             store?.PostalCode,
             store?.PhoneNumber,
-            user.RestockSaveToDatabaseEnabled);
+            user.RestockSaveToDatabaseEnabled,
+            user.UiThemeBackground,
+            user.UiThemeSurface,
+            user.UiThemeAccent);
 }

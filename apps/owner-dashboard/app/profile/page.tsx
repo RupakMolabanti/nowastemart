@@ -5,8 +5,16 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { HelpSupport } from "../../components/layout/HelpSupport";
 import { PageHeader } from "../../components/layout/PageHeader";
-import { PasswordField } from "../../components/auth/PasswordField";
 import { apiFetch, clearTokens, getAccessToken } from "../../lib/api";
+import {
+  applyUiThemeToDocument,
+  cacheUiTheme,
+  DEFAULT_UI_THEME,
+  matchingPresetId,
+  normalizeHex,
+  type UiThemeColors,
+  UI_THEME_PRESETS,
+} from "../../lib/uiTheme";
 
 type Profile = {
   userId?: string;
@@ -31,6 +39,12 @@ type Profile = {
   StorePhoneNumber?: string;
   restockSaveToDatabaseEnabled?: boolean;
   RestockSaveToDatabaseEnabled?: boolean;
+  uiThemeBackground?: string | null;
+  UiThemeBackground?: string | null;
+  uiThemeSurface?: string | null;
+  UiThemeSurface?: string | null;
+  uiThemeAccent?: string | null;
+  UiThemeAccent?: string | null;
 };
 
 function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -53,6 +67,7 @@ export default function ProfilePage() {
   const [postalCode, setPostalCode] = useState("");
   const [storePhoneNumber, setStorePhoneNumber] = useState("");
   const [restockSaveToDatabaseEnabled, setRestockSaveToDatabaseEnabled] = useState(false);
+  const [theme, setTheme] = useState<UiThemeColors>({ ...DEFAULT_UI_THEME });
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -62,6 +77,11 @@ export default function ProfilePage() {
 
     void loadProfile();
   }, [router]);
+
+  function updateTheme(next: UiThemeColors) {
+    setTheme(next);
+    applyUiThemeToDocument(next);
+  }
 
   async function loadProfile() {
     setLoading(true);
@@ -95,6 +115,22 @@ export default function ProfilePage() {
           )
         )
       );
+
+      const loadedTheme: UiThemeColors = {
+        background:
+          normalizeHex(
+            pick<string>(profile as Record<string, unknown>, "uiThemeBackground", "UiThemeBackground")
+          ) ?? DEFAULT_UI_THEME.background,
+        surface:
+          normalizeHex(pick<string>(profile as Record<string, unknown>, "uiThemeSurface", "UiThemeSurface")) ??
+          DEFAULT_UI_THEME.surface,
+        accent:
+          normalizeHex(pick<string>(profile as Record<string, unknown>, "uiThemeAccent", "UiThemeAccent")) ??
+          DEFAULT_UI_THEME.accent,
+      };
+      setTheme(loadedTheme);
+      applyUiThemeToDocument(loadedTheme);
+      cacheUiTheme(loadedTheme);
     } finally {
       setLoading(false);
     }
@@ -105,6 +141,15 @@ export default function ProfilePage() {
     setSaving(true);
     setStatus("");
     try {
+      const background = normalizeHex(theme.background);
+      const surface = normalizeHex(theme.surface);
+      const accent = normalizeHex(theme.accent);
+      if (!background || !surface || !accent) {
+        setStatus("Appearance colors must be hex values like #060608.");
+        return;
+      }
+      const savedTheme = { background, surface, accent };
+
       const res = await apiFetch("/api/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -118,6 +163,9 @@ export default function ProfilePage() {
           postalCode: postalCode || null,
           storePhoneNumber: storePhoneNumber || null,
           restockSaveToDatabaseEnabled,
+          uiThemeBackground: savedTheme.background,
+          uiThemeSurface: savedTheme.surface,
+          uiThemeAccent: savedTheme.accent,
         }),
       });
 
@@ -128,6 +176,9 @@ export default function ProfilePage() {
       }
 
       if (email) localStorage.setItem("userEmail", email);
+      setTheme(savedTheme);
+      applyUiThemeToDocument(savedTheme);
+      cacheUiTheme(savedTheme);
       window.dispatchEvent(new Event("owner-auth-changed"));
       setStatus("Profile saved.");
     } finally {
@@ -139,6 +190,8 @@ export default function ProfilePage() {
     clearTokens();
     router.push("/login");
   }
+
+  const activePreset = matchingPresetId(theme);
 
   if (loading) {
     return (
@@ -153,7 +206,7 @@ export default function ProfilePage() {
       <PageHeader
         badge="Account"
         title="My profile"
-        subtitle="Update your personal details and store information."
+        subtitle="Update your personal details, store information, and dashboard colors."
       />
 
       <form className="card" onSubmit={onSubmit} style={{ maxWidth: 640 }}>
@@ -241,6 +294,103 @@ export default function ProfilePage() {
           </p>
         )}
 
+        <h3 style={{ marginTop: 28 }}>Appearance</h3>
+        <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
+          60% background · 30% panels · 10% accent. Saved to your account and syncs across devices.
+        </p>
+
+        <div className="theme-preset-row" role="list">
+          {UI_THEME_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              role="listitem"
+              className={`theme-preset-chip${activePreset === preset.id ? " active" : ""}`}
+              onClick={() => updateTheme({ ...preset.colors })}
+              title={preset.label}
+            >
+              <span
+                className="theme-preset-swatches"
+                aria-hidden
+              >
+                <i style={{ background: preset.colors.background }} />
+                <i style={{ background: preset.colors.surface }} />
+                <i style={{ background: preset.colors.accent }} />
+              </span>
+              <span>{preset.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="theme-color-grid">
+          <label className="theme-color-field">
+            <span>Background (60%)</span>
+            <span className="theme-color-inputs">
+              <input
+                type="color"
+                value={normalizeHex(theme.background) ?? DEFAULT_UI_THEME.background}
+                onChange={(e) => updateTheme({ ...theme, background: e.target.value.toUpperCase() })}
+                aria-label="Background color"
+              />
+              <input
+                className="input"
+                value={theme.background}
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  if (normalizeHex(v)) updateTheme({ ...theme, background: normalizeHex(v)! });
+                  else setTheme({ ...theme, background: v });
+                }}
+                maxLength={7}
+                spellCheck={false}
+              />
+            </span>
+          </label>
+          <label className="theme-color-field">
+            <span>Surface (30%)</span>
+            <span className="theme-color-inputs">
+              <input
+                type="color"
+                value={normalizeHex(theme.surface) ?? DEFAULT_UI_THEME.surface}
+                onChange={(e) => updateTheme({ ...theme, surface: e.target.value.toUpperCase() })}
+                aria-label="Surface color"
+              />
+              <input
+                className="input"
+                value={theme.surface}
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  if (normalizeHex(v)) updateTheme({ ...theme, surface: normalizeHex(v)! });
+                  else setTheme({ ...theme, surface: v });
+                }}
+                maxLength={7}
+                spellCheck={false}
+              />
+            </span>
+          </label>
+          <label className="theme-color-field">
+            <span>Accent (10%)</span>
+            <span className="theme-color-inputs">
+              <input
+                type="color"
+                value={normalizeHex(theme.accent) ?? DEFAULT_UI_THEME.accent}
+                onChange={(e) => updateTheme({ ...theme, accent: e.target.value.toUpperCase() })}
+                aria-label="Accent color"
+              />
+              <input
+                className="input"
+                value={theme.accent}
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  if (normalizeHex(v)) updateTheme({ ...theme, accent: normalizeHex(v)! });
+                  else setTheme({ ...theme, accent: v });
+                }}
+                maxLength={7}
+                spellCheck={false}
+              />
+            </span>
+          </label>
+        </div>
+
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 24 }}>
           <button className="btn" type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save profile"}
@@ -253,7 +403,14 @@ export default function ProfilePage() {
           </button>
         </div>
 
-        {status ? <p className={status.includes("failed") || status.includes("Could not") ? "error" : "success"} style={{ marginTop: 12 }}>{status}</p> : null}
+        {status ? (
+          <p
+            className={status.includes("failed") || status.includes("Could not") ? "error" : "success"}
+            style={{ marginTop: 12 }}
+          >
+            {status}
+          </p>
+        ) : null}
       </form>
 
       <HelpSupport />

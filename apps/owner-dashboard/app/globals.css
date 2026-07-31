@@ -1,29 +1,39 @@
 :root {
-  --bg-deep: #060608;
-  --bg-surface: rgba(18, 17, 20, 0.65);
-  --bg-surface-solid: #121114;
-  --bg-elevated: rgba(28, 26, 31, 0.85);
+  /* 60-30-10 roles — ThemeProvider overrides these on the documentElement */
+  --theme-60: #060608;
+  --theme-30: #121114;
+  --theme-10: #d4af5a;
+
+  --bg-deep: var(--theme-60);
+  --bg-surface: color-mix(in srgb, var(--theme-30) 65%, transparent);
+  --bg-surface-solid: var(--theme-30);
+  --bg-elevated: color-mix(in srgb, var(--theme-30) 85%, var(--theme-10) 8%);
   --border: rgba(255, 255, 255, 0.07);
   --border-strong: rgba(255, 255, 255, 0.12);
-  --border-glow: rgba(212, 175, 90, 0.4);
+  --border-glow: color-mix(in srgb, var(--theme-10) 40%, transparent);
 
   --text: #f4f1ea;
   --text-soft: #c8c2b6;
   --muted: #8a8378;
 
-  --gold: #d4af5a;
-  --gold-bright: #f0d78c;
-  --gold-muted: #b8943f;
-  --gold-soft: #c9a84a;
-  --gold-dim: rgba(212, 175, 90, 0.14);
-  --gold-dim-strong: rgba(212, 175, 90, 0.22);
+  --gold: var(--theme-10);
+  --gold-bright: color-mix(in srgb, var(--theme-10) 72%, white);
+  --gold-muted: color-mix(in srgb, var(--theme-10) 65%, var(--theme-60));
+  --gold-soft: color-mix(in srgb, var(--theme-10) 85%, white);
+  --gold-dim: color-mix(in srgb, var(--theme-10) 14%, transparent);
+  --gold-dim-strong: color-mix(in srgb, var(--theme-10) 22%, transparent);
 
-  --accent: var(--gold);
+  --accent: var(--theme-10);
   --accent-2: var(--gold-muted);
   --success: var(--gold-bright);
   --success-dim: var(--gold-dim);
   --error: #e8c97a;
-  --error-dim: rgba(212, 175, 90, 0.1);
+  --error-dim: color-mix(in srgb, var(--theme-10) 10%, transparent);
+
+  --orb-1: color-mix(in srgb, var(--theme-10) 22%, transparent);
+  --orb-2: color-mix(in srgb, var(--gold-muted) 16%, transparent);
+  --orb-3: color-mix(in srgb, var(--gold-bright) 10%, transparent);
+  --selection-bg: color-mix(in srgb, var(--theme-10) 35%, transparent);
 
   --radius-sm: 10px;
   --radius-md: 14px;
@@ -32,7 +42,7 @@
 
   --shadow-soft: 0 8px 32px rgba(0, 0, 0, 0.35);
   --shadow-card: 0 16px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --shadow-glow: 0 0 60px rgba(212, 175, 90, 0.08);
+  --shadow-glow: 0 0 60px color-mix(in srgb, var(--theme-10) 8%, transparent);
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -71,7 +81,7 @@ a {
 }
 
 ::selection {
-  background: rgba(212, 175, 90, 0.35);
+  background: var(--selection-bg);
   color: var(--text);
 }
 
@@ -97,7 +107,7 @@ a {
   height: 520px;
   top: -12%;
   right: -8%;
-  background: radial-gradient(circle, rgba(212, 175, 90, 0.22) 0%, transparent 70%);
+  background: radial-gradient(circle, var(--orb-1) 0%, transparent 70%);
 }
 
 .orb-2 {
@@ -105,7 +115,7 @@ a {
   height: 440px;
   bottom: 5%;
   left: -10%;
-  background: radial-gradient(circle, rgba(184, 148, 63, 0.16) 0%, transparent 70%);
+  background: radial-gradient(circle, var(--orb-2) 0%, transparent 70%);
   animation-delay: -6s;
 }
 
@@ -114,7 +124,7 @@ a {
   height: 320px;
   top: 40%;
   left: 35%;
-  background: radial-gradient(circle, rgba(240, 215, 140, 0.1) 0%, transparent 70%);
+  background: radial-gradient(circle, var(--orb-3) 0%, transparent 70%);
   animation-delay: -12s;
 }
 
@@ -152,7 +162,11 @@ a {
   top: 0;
   height: 100vh;
   border-right: 1px solid var(--border);
-  background: linear-gradient(180deg, rgba(14, 13, 16, 0.92) 0%, rgba(10, 9, 11, 0.88) 100%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-30) 92%, transparent) 0%,
+    color-mix(in srgb, var(--theme-60) 88%, transparent) 100%
+  );
   backdrop-filter: blur(24px) saturate(1.2);
   -webkit-backdrop-filter: blur(24px) saturate(1.2);
 }
@@ -1156,6 +1170,82 @@ select.input:focus {
 .profile-setting-hint {
   display: inline;
   font-weight: 400;
+}
+
+.theme-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.theme-preset-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--theme-30) 70%, transparent);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.theme-preset-chip:hover {
+  border-color: var(--border-strong);
+}
+
+.theme-preset-chip.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.theme-preset-swatches {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.theme-preset-swatches i {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  display: block;
+}
+
+.theme-color-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.theme-color-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.theme-color-inputs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme-color-inputs input[type="color"] {
+  width: 42px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.theme-color-inputs .input {
+  flex: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.02em;
 }
 
 /* ─── Restock spreadsheet ─── */

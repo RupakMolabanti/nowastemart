@@ -11,4 +11,7 @@ public sealed record OwnerProfileDto(
     string? City,
     string? PostalCode,
     string? StorePhoneNumber,
-    bool RestockSaveToDatabaseEnabled);
+    bool RestockSaveToDatabaseEnabled,
+    string? UiThemeBackground = null,
+    string? UiThemeSurface = null,
+    string? UiThemeAccent = null);

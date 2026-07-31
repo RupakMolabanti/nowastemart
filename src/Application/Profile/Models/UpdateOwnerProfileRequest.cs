@@ -11,4 +11,13 @@ public sealed class UpdateOwnerProfileRequest
     public string? PostalCode { get; set; }
     public string? StorePhoneNumber { get; set; }
     public bool RestockSaveToDatabaseEnabled { get; set; }
+
+    /// <summary>Manager UI 60% background (#RRGGBB). Empty/null clears to default.</summary>
+    public string? UiThemeBackground { get; set; }
+
+    /// <summary>Manager UI 30% surface (#RRGGBB). Empty/null clears to default.</summary>
+    public string? UiThemeSurface { get; set; }
+
+    /// <summary>Manager UI 10% accent (#RRGGBB). Empty/null clears to default.</summary>
+    public string? UiThemeAccent { get; set; }
 }

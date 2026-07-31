@@ -85,6 +85,7 @@ export function AccountMenu() {
     clearTokens();
     setSignedIn(false);
     setProfile(null);
+    // ThemeProvider listens to AUTH_CHANGED_EVENT via clearTokens → reset defaults
     router.push("/login");
   }
 

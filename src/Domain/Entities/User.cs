@@ -15,6 +15,15 @@ public sealed class User : AuditableEntity
     /// <summary>When true, restock can be saved directly to the catalog DB; otherwise export-only for Idealpos.</summary>
     public bool RestockSaveToDatabaseEnabled { get; set; }
 
+    /// <summary>Manager UI 60% background (#RRGGBB). Null = product default.</summary>
+    public string? UiThemeBackground { get; set; }
+
+    /// <summary>Manager UI 30% surface (#RRGGBB). Null = product default.</summary>
+    public string? UiThemeSurface { get; set; }
+
+    /// <summary>Manager UI 10% accent (#RRGGBB). Null = product default.</summary>
+    public string? UiThemeAccent { get; set; }
+
     public ICollection<Store> Stores { get; set; } = [];
     public ICollection<Notification> Notifications { get; set; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];

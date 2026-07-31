@@ -1,6 +1,7 @@
 ﻿import type { Metadata, Viewport } from "next";
 import { DM_Sans, Instrument_Serif } from "next/font/google";
 import { AppShell } from "../components/layout/AppShell";
+import { ThemeProvider } from "../components/layout/ThemeProvider";
 import { PwaProvider } from "../components/PwaProvider";
 import { OWNER_APP_DESCRIPTION, OWNER_APP_NAME, OWNER_APP_SHORT_NAME } from "../lib/brand";
 import "./globals.css";
@@ -43,7 +44,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${dmSans.variable} ${instrumentSerif.variable}`}>
       <body>
         <PwaProvider />
-        <AppShell>{children}</AppShell>
+        <ThemeProvider>
+          <AppShell>{children}</AppShell>
+        </ThemeProvider>
       </body>
     </html>
   );

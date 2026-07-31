@@ -1,11 +1,16 @@
 :root {
-  --bg-deep: #060608;
+  /* 60-30-10 brand model (marketing site — no user picker) */
+  --theme-60: #060608; /* dominant canvas */
+  --theme-30: #f4f1ea; /* secondary: text / warm neutrals */
+  --theme-10: #d4af5a; /* accent: CTAs, links, highlights */
+
+  --bg-deep: var(--theme-60);
   --bg-mid: #0e0d12;
-  --gold: #d4af5a;
+  --gold: var(--theme-10);
   --gold-bright: #f0d78c;
   --gold-muted: #b8943f;
-  --text: #f4f1ea;
-  --text-muted: rgba(244, 241, 234, 0.72);
+  --text: var(--theme-30);
+  --text-muted: color-mix(in srgb, var(--theme-30) 72%, transparent);
   --font-display: "Instrument Serif", Georgia, serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
 }
@@ -39,9 +44,9 @@ a {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse 90% 70% at 70% 10%, rgba(212, 175, 90, 0.16), transparent 55%),
-    radial-gradient(ellipse 70% 50% at 10% 80%, rgba(184, 148, 63, 0.12), transparent 50%),
-    linear-gradient(165deg, #060608 0%, #0c0b10 45%, #121018 100%);
+    radial-gradient(ellipse 90% 70% at 70% 10%, color-mix(in srgb, var(--theme-10) 16%, transparent), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 10% 80%, color-mix(in srgb, var(--gold-muted) 12%, transparent), transparent 50%),
+    linear-gradient(165deg, var(--theme-60) 0%, #0c0b10 45%, #121018 100%);
 }
 
 .site-bg::after {
@@ -69,7 +74,7 @@ a {
   position: absolute;
   inset: auto -20% -30% 40%;
   height: 70%;
-  background: radial-gradient(ellipse at center, rgba(212, 175, 90, 0.2), transparent 65%);
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--theme-10) 20%, transparent), transparent 65%);
   animation: glowPulse 8s ease-in-out infinite alternate;
   pointer-events: none;
 }
@@ -167,18 +172,18 @@ a {
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 8px 28px rgba(212, 175, 90, 0.28);
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--theme-10) 28%, transparent);
 }
 
 .btn-ghost {
   background: transparent;
-  border-color: rgba(212, 175, 90, 0.45);
+  border-color: color-mix(in srgb, var(--theme-10) 45%, transparent);
   color: var(--gold-bright);
 }
 
 .btn-ghost:hover:not(.is-soon) {
   border-color: var(--gold-bright);
-  background: rgba(212, 175, 90, 0.08);
+  background: color-mix(in srgb, var(--theme-10) 8%, transparent);
   transform: translateY(-1px);
 }
 
@@ -190,7 +195,7 @@ a {
 
 .about {
   padding: clamp(3.5rem, 10vw, 6rem) clamp(1.25rem, 5vw, 4rem);
-  border-top: 1px solid rgba(212, 175, 90, 0.12);
+  border-top: 1px solid color-mix(in srgb, var(--theme-10) 12%, transparent);
 }
 
 .about-inner {
@@ -215,7 +220,7 @@ a {
 
 .join {
   padding: clamp(3.5rem, 10vw, 6rem) clamp(1.25rem, 5vw, 4rem);
-  border-top: 1px solid rgba(212, 175, 90, 0.12);
+  border-top: 1px solid color-mix(in srgb, var(--theme-10) 12%, transparent);
 }
 
 .join-inner {
@@ -295,8 +300,8 @@ a {
   min-height: 2.75rem;
   padding: 0.65rem 0.85rem;
   border-radius: 0.35rem;
-  border: 1px solid rgba(212, 175, 90, 0.35);
-  background: rgba(18, 16, 24, 0.85);
+  border: 1px solid color-mix(in srgb, var(--theme-10) 35%, transparent);
+  background: color-mix(in srgb, var(--bg-mid) 85%, transparent);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 1rem;
@@ -355,7 +360,7 @@ a {
 
 .site-footer {
   padding: 1.75rem clamp(1.25rem, 5vw, 4rem) 2.5rem;
-  border-top: 1px solid rgba(212, 175, 90, 0.12);
+  border-top: 1px solid color-mix(in srgb, var(--theme-10) 12%, transparent);
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem 1.5rem;
