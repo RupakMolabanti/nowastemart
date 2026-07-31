@@ -1758,26 +1758,43 @@ pre {
 
 .store-logo-link,
 .store-logo-upload {
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+/* Uploaded logo: no frame — image alone, no side letterbox fill */
+.store-logo-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  align-items: center;
+}
+
+.store-logo-link:hover {
+  opacity: 0.92;
+}
+
+.store-logo-upload {
   padding: 10px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--text) 4%, transparent);
-  transition: border-color 0.2s ease, background 0.2s ease;
 }
 
-.store-logo-link:hover,
 .store-logo-upload:hover {
   border-color: color-mix(in srgb, var(--theme-10) 45%, transparent);
   background: color-mix(in srgb, var(--theme-10) 10%, transparent);
 }
 
 .store-logo-img {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   max-height: 88px;
+  height: auto;
   object-fit: contain;
   display: block;
+  margin: 0 auto;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--theme-60) 35%, transparent);
+  background: transparent;
 }
 
 .store-logo-name {
