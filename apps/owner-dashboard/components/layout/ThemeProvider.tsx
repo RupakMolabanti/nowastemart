@@ -16,12 +16,17 @@ import {
 } from "../../lib/uiTheme";
 
 /**
- * Applies cached theme immediately, then syncs from profile when signed in.
+ * Applies cached theme immediately when signed in, then syncs from profile.
+ * Logged-out screens always use brand defaults (no leftover owner theme).
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    const cached = loadCachedUiTheme();
-    applyUiThemeToDocument(cached ?? DEFAULT_UI_THEME);
+    if (getAccessToken()) {
+      const cached = loadCachedUiTheme();
+      applyUiThemeToDocument(cached ?? DEFAULT_UI_THEME);
+    } else {
+      resetUiThemeToDefault();
+    }
 
     async function syncFromProfile() {
       if (!getAccessToken()) {

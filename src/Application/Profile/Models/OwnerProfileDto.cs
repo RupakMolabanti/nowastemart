@@ -14,4 +14,5 @@ public sealed record OwnerProfileDto(
     bool RestockSaveToDatabaseEnabled,
     string? UiThemeBackground = null,
     string? UiThemeSurface = null,
-    string? UiThemeAccent = null);
+    string? UiThemeAccent = null,
+    string? StoreLogoUrl = null);

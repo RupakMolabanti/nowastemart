@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BrandLogo } from "../../components/layout/BrandLogo";
 import { SUPPORT_EMAIL, OWNER_APP_TAGLINE } from "../../lib/brand";
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
@@ -50,9 +49,6 @@ export default function RegisterPage() {
   return (
     <section className="auth-shell">
       <form className="card auth-card" onSubmit={onSubmit}>
-        <div className="auth-brand">
-          <BrandLogo className="auth-brand-logo" priority />
-        </div>
         <span className="page-badge">Get started</span>
         <h1 className="page-title" style={{ marginBottom: 8 }}>
           Create owner account

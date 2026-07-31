@@ -45,6 +45,8 @@ type Profile = {
   UiThemeSurface?: string | null;
   uiThemeAccent?: string | null;
   UiThemeAccent?: string | null;
+  storeLogoUrl?: string | null;
+  StoreLogoUrl?: string | null;
 };
 
 function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -68,6 +70,8 @@ export default function ProfilePage() {
   const [storePhoneNumber, setStorePhoneNumber] = useState("");
   const [restockSaveToDatabaseEnabled, setRestockSaveToDatabaseEnabled] = useState(false);
   const [theme, setTheme] = useState<UiThemeColors>({ ...DEFAULT_UI_THEME });
+  const [storeLogoUrl, setStoreLogoUrl] = useState<string | null>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -131,8 +135,51 @@ export default function ProfilePage() {
       setTheme(loadedTheme);
       applyUiThemeToDocument(loadedTheme);
       cacheUiTheme(loadedTheme);
+      setStoreLogoUrl(
+        pick<string>(profile as Record<string, unknown>, "storeLogoUrl", "StoreLogoUrl") ?? null
+      );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function uploadStoreLogo(file: File) {
+    setLogoUploading(true);
+    setStatus("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await apiFetch("/api/profile/store-logo", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatus(data?.title ?? data?.message ?? `Logo upload failed (${res.status}).`);
+        return;
+      }
+      const url =
+        pick<string>(data as Record<string, unknown>, "storeLogoUrl", "StoreLogoUrl") ?? null;
+      setStoreLogoUrl(url);
+      window.dispatchEvent(new Event("owner-store-logo-changed"));
+      setStatus("Store logo updated.");
+    } finally {
+      setLogoUploading(false);
+    }
+  }
+
+  async function clearStoreLogo() {
+    setLogoUploading(true);
+    setStatus("");
+    try {
+      const res = await apiFetch("/api/profile/store-logo", { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatus(data?.title ?? data?.message ?? `Could not remove logo (${res.status}).`);
+        return;
+      }
+      setStoreLogoUrl(null);
+      window.dispatchEvent(new Event("owner-store-logo-changed"));
+      setStatus("Store logo removed.");
+    } finally {
+      setLogoUploading(false);
     }
   }
 
@@ -265,6 +312,48 @@ export default function ProfilePage() {
                 value={storePhoneNumber}
                 onChange={(e) => setStorePhoneNumber(e.target.value)}
               />
+            </div>
+
+            <div id="store-logo" className="store-logo-editor">
+              <h3 style={{ marginTop: 8 }}>Store logo</h3>
+              <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
+                Shown at the top of your Manager sidebar instead of the NoWasteMart mark.
+              </p>
+              <div className="store-logo-editor-row">
+                <div className="store-logo-preview">
+                  {storeLogoUrl ? (
+                    <img src={storeLogoUrl} alt="Store logo preview" />
+                  ) : (
+                    <span className="muted">No logo yet</span>
+                  )}
+                </div>
+                <div className="store-logo-editor-actions">
+                  <label className="btn-secondary store-logo-file-btn">
+                    {logoUploading ? "Uploading…" : "Upload logo"}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      hidden
+                      disabled={logoUploading}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) void uploadStoreLogo(file);
+                      }}
+                    />
+                  </label>
+                  {storeLogoUrl ? (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={logoUploading}
+                      onClick={() => void clearStoreLogo()}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
+              </div>
             </div>
 
             <h3 style={{ marginTop: 28 }}>Inventory</h3>

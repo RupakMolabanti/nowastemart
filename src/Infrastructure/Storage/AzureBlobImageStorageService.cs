@@ -22,6 +22,9 @@ public sealed class AzureBlobImageStorageService : IImageStorageService
     public Task<string> UploadPosterBackgroundAsync(Stream stream, string fileName, CancellationToken cancellationToken = default)
         => UploadAsync(GetPosterBackgroundsContainer(), stream, fileName, cancellationToken);
 
+    public Task<string> UploadStoreLogoAsync(Stream stream, string fileName, CancellationToken cancellationToken = default)
+        => UploadAsync(GetProductImagesContainer(), stream, fileName, cancellationToken);
+
     private BlobContainerClient GetProductImagesContainer()
         => _productImages ??= GetContainer(_options.ProductImagesContainer);
 

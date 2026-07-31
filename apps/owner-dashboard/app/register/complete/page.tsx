@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PasswordField } from "../../../components/auth/PasswordField";
-import { BrandLogo } from "../../../components/layout/BrandLogo";
 import { setTokens } from "../../../lib/api";
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
@@ -101,9 +100,6 @@ export default function CompleteRegistrationPage() {
   return (
     <section className="auth-shell">
       <form className="card auth-card" onSubmit={onSubmit}>
-        <div className="auth-brand">
-          <BrandLogo className="auth-brand-logo" priority />
-        </div>
         <span className="page-badge">Almost there</span>
         <h1 className="page-title" style={{ marginBottom: 8 }}>
           Finish registration

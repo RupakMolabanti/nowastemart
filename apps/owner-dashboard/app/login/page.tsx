@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BrandLogo } from "../../components/layout/BrandLogo";
 import { PasswordField } from "../../components/auth/PasswordField";
 import { setTokens } from "../../lib/api";
 import { OWNER_APP_TAGLINE, SUPPORT_EMAIL } from "../../lib/brand";
@@ -61,9 +60,6 @@ export default function LoginPage() {
   return (
     <section className="auth-shell">
       <form className="card auth-card" onSubmit={onSubmit}>
-        <div className="auth-brand">
-          <BrandLogo className="auth-brand-logo" priority />
-        </div>
         <span className="page-badge">Welcome back</span>
         <h1 className="page-title" style={{ marginBottom: 8 }}>
           Sign in

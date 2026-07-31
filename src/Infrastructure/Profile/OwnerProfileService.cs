@@ -16,11 +16,16 @@ public sealed class OwnerProfileService : IOwnerProfileService
 
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    private readonly IImageStorageService _imageStorage;
 
-    public OwnerProfileService(IApplicationDbContext db, ICurrentUser currentUser)
+    public OwnerProfileService(
+        IApplicationDbContext db,
+        ICurrentUser currentUser,
+        IImageStorageService imageStorage)
     {
         _db = db;
         _currentUser = currentUser;
+        _imageStorage = imageStorage;
     }
 
     public async Task<OwnerProfileDto> GetForCurrentUserAsync(CancellationToken cancellationToken = default)
@@ -91,10 +96,60 @@ public sealed class OwnerProfileService : IOwnerProfileService
             store.PhoneNumber = string.IsNullOrWhiteSpace(request.StorePhoneNumber)
                 ? null
                 : request.StorePhoneNumber.Trim();
+
+            if (request.StoreLogoUrl is not null)
+            {
+                var logo = request.StoreLogoUrl.Trim();
+                store.LogoUrl = string.IsNullOrWhiteSpace(logo) ? null : logo;
+            }
         }
 
         await _db.SaveChangesAsync(cancellationToken);
 
+        return ToDto(user, store);
+    }
+
+    public async Task<OwnerProfileDto> UploadStoreLogoAsync(
+        Stream stream,
+        string fileName,
+        CancellationToken cancellationToken = default)
+    {
+        if (_currentUser.Role != UserRole.Owner && _currentUser.Role != UserRole.Admin)
+            throw new UnauthorizedAccessException("Profile is only available for store owners.");
+
+        var user = await _db.Users
+            .FirstOrDefaultAsync(u => u.Id == _currentUser.UserId && u.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("User not found.");
+
+        var store = await _db.Stores
+            .Where(s => s.OwnerId == user.Id && s.IsActive)
+            .OrderBy(s => s.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException("Set up your store before uploading a logo.");
+
+        var url = await _imageStorage.UploadStoreLogoAsync(stream, fileName, cancellationToken);
+        store.LogoUrl = url;
+        await _db.SaveChangesAsync(cancellationToken);
+        return ToDto(user, store);
+    }
+
+    public async Task<OwnerProfileDto> ClearStoreLogoAsync(CancellationToken cancellationToken = default)
+    {
+        if (_currentUser.Role != UserRole.Owner && _currentUser.Role != UserRole.Admin)
+            throw new UnauthorizedAccessException("Profile is only available for store owners.");
+
+        var user = await _db.Users
+            .FirstOrDefaultAsync(u => u.Id == _currentUser.UserId && u.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("User not found.");
+
+        var store = await _db.Stores
+            .Where(s => s.OwnerId == user.Id && s.IsActive)
+            .OrderBy(s => s.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException("Store not found.");
+
+        store.LogoUrl = null;
+        await _db.SaveChangesAsync(cancellationToken);
         return ToDto(user, store);
     }
 
@@ -125,5 +180,6 @@ public sealed class OwnerProfileService : IOwnerProfileService
             user.RestockSaveToDatabaseEnabled,
             user.UiThemeBackground,
             user.UiThemeSurface,
-            user.UiThemeAccent);
+            user.UiThemeAccent,
+            store?.LogoUrl);
 }

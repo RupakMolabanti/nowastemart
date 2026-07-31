@@ -1697,8 +1697,22 @@ pre {
 }
 
 /* ─── Auth pages ─── */
+.auth-app-shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+.auth-main {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
 .auth-shell {
-  min-height: calc(100vh - 120px);
+  width: 100%;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -1710,18 +1724,139 @@ pre {
   animation: card-rise 0.6s var(--ease-out-expo) both;
 }
 
-.auth-brand {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 20px;
+/* Titles inside auth cards sit on Surface — use on-surface text */
+.auth-card .page-badge {
+  color: var(--text);
+  background: color-mix(in srgb, var(--theme-10) 18%, transparent);
+  border-color: color-mix(in srgb, var(--theme-10) 45%, transparent);
 }
 
-.auth-brand-logo {
+.auth-card .page-title {
+  background: linear-gradient(135deg, var(--text) 20%, var(--text-soft) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.auth-card .page-sub {
+  color: var(--muted);
+}
+
+.auth-card .btn {
+  color: var(--text-on-accent);
+}
+
+/* ─── Store logo (sidebar + profile) ─── */
+.store-logo-block {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.store-logo-link,
+.store-logo-upload {
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.store-logo-link:hover,
+.store-logo-upload:hover {
+  border-color: color-mix(in srgb, var(--theme-10) 45%, transparent);
+  background: color-mix(in srgb, var(--theme-10) 10%, transparent);
+}
+
+.store-logo-img {
   width: 100%;
-  max-width: 300px;
-  height: auto;
+  max-height: 88px;
+  object-fit: contain;
   display: block;
-  border-radius: 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--theme-60) 35%, transparent);
+}
+
+.store-logo-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+}
+
+.store-logo-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.store-logo-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.store-logo-upload {
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  min-height: 96px;
+  justify-content: center;
+}
+
+.store-logo-upload-mark {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--text-on-accent);
+  background: linear-gradient(145deg, var(--gold-bright), var(--gold));
+}
+
+.store-logo-editor {
+  margin-top: 20px;
+  padding-top: 4px;
+}
+
+.store-logo-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.store-logo-preview {
+  width: 160px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  overflow: hidden;
+}
+
+.store-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.store-logo-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.store-logo-file-btn {
+  cursor: pointer;
 }
 
 .status-pill {

@@ -20,4 +20,7 @@ public sealed class UpdateOwnerProfileRequest
 
     /// <summary>Manager UI 10% accent (#RRGGBB). Empty/null clears to default.</summary>
     public string? UiThemeAccent { get; set; }
+
+    /// <summary>Public URL for the store logo shown in Manager sidebar. Empty clears.</summary>
+    public string? StoreLogoUrl { get; set; }
 }

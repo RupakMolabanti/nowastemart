@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SubscriptionGate } from "../billing/SubscriptionGate";
 import { AccountMenu } from "./AccountMenu";
-import { BrandLogo } from "./BrandLogo";
+import { StoreLogo } from "./StoreLogo";
+
 const NAV_MAIN = [
   { href: "/", label: "Overview", icon: "◆" },
   { href: "/products", label: "Products", icon: "▦" },
@@ -22,13 +23,33 @@ const NAV_MAIN = [
   { href: "/store/setup", label: "My Store", icon: "⌂" },
 ];
 
+const AUTH_PREFIXES = ["/login", "/register", "/forgot-password", "/reset-password"];
+
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function isAuthRoute(pathname: string) {
+  return AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  if (isAuthRoute(pathname)) {
+    return (
+      <div className="auth-app-shell">
+        <div className="ambient-bg" aria-hidden>
+          <div className="orb orb-1" />
+          <div className="orb orb-2" />
+          <div className="orb orb-3" />
+          <div className="noise-overlay" />
+        </div>
+        <main className="auth-main page-enter">{children}</main>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -43,7 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="sidebar">
         <div className="sidebar-inner">
           <div className="brand-block brand-block-wide">
-            <BrandLogo priority />
+            <StoreLogo />
           </div>
           <nav className="nav-main">
             <span className="nav-section-label">Workspace</span>
