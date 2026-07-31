@@ -1,4 +1,12 @@
-export type InvoiceColumnRole = "ignore" | "name" | "qty" | "unitCost" | "lineTotal" | "tax" | "taxAmount";
+export type InvoiceColumnRole =
+  | "ignore"
+  | "name"
+  | "qty"
+  | "unitCost"
+  | "lineTotal"
+  | "tax"
+  | "taxAmount"
+  | "expiry";
 
 export type SavedInvoiceColumnMapping = {
   headerRowIndex: number;
@@ -54,6 +62,8 @@ export function rolesFromGuess(colCount: number, guess?: {
   TaxCol?: number | null;
   taxAmountCol?: number | null;
   TaxAmountCol?: number | null;
+  expiryCol?: number | null;
+  ExpiryCol?: number | null;
   headerRowIndex?: number;
   HeaderRowIndex?: number;
 } | null): { headerRowIndex: number; roles: InvoiceColumnRole[] } {
@@ -66,6 +76,7 @@ export function rolesFromGuess(colCount: number, guess?: {
   const lineTotalCol = guess.lineTotalCol ?? guess.LineTotalCol ?? null;
   const taxCol = guess.taxCol ?? guess.TaxCol ?? null;
   const taxAmountCol = guess.taxAmountCol ?? guess.TaxAmountCol ?? null;
+  const expiryCol = guess.expiryCol ?? guess.ExpiryCol ?? null;
   const headerRowIndex = guess.headerRowIndex ?? guess.HeaderRowIndex ?? 0;
 
   if (nameCol >= 0 && nameCol < colCount) roles[nameCol] = "name";
@@ -78,6 +89,7 @@ export function rolesFromGuess(colCount: number, guess?: {
   if (taxAmountCol != null && taxAmountCol >= 0 && taxAmountCol < colCount) {
     roles[taxAmountCol] = "taxAmount";
   }
+  if (expiryCol != null && expiryCol >= 0 && expiryCol < colCount) roles[expiryCol] = "expiry";
 
   return { headerRowIndex, roles };
 }
@@ -89,6 +101,7 @@ export function mappingIndexes(roles: InvoiceColumnRole[]) {
   const lineTotalCol = roles.indexOf("lineTotal");
   const taxCol = roles.indexOf("tax");
   const taxAmountCol = roles.indexOf("taxAmount");
+  const expiryCol = roles.indexOf("expiry");
   return {
     nameCol,
     qtyCol,
@@ -96,5 +109,6 @@ export function mappingIndexes(roles: InvoiceColumnRole[]) {
     lineTotalCol: lineTotalCol >= 0 ? lineTotalCol : null,
     taxCol: taxCol >= 0 ? taxCol : null,
     taxAmountCol: taxAmountCol >= 0 ? taxAmountCol : null,
+    expiryCol: expiryCol >= 0 ? expiryCol : null,
   };
 }

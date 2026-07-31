@@ -221,7 +221,8 @@ public sealed class InvoiceParseService : IInvoiceParseService
             request.UnitCostCol,
             request.LineTotalCol,
             request.TaxCol,
-            request.TaxAmountCol);
+            request.TaxAmountCol,
+            request.ExpiryCol);
 
         if (rawLines.Count == 0)
             throw new InvalidOperationException(
@@ -348,7 +349,8 @@ public sealed class InvoiceParseService : IInvoiceParseService
             MatchedUnitPrice: match?.UnitPrice,
             MatchedStockOnHand: match?.StockOnHand,
             TaxType: line.TaxType,
-            TaxAmount: line.TaxAmount);
+            TaxAmount: line.TaxAmount,
+            ExpiryDate: line.ExpiryDate);
     }
 
     private static List<string> TokenizeName(string value)

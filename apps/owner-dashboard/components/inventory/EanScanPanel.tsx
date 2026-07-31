@@ -477,9 +477,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     SupplierCode?: string;
     taxType?: string | null;
     TaxType?: string | null;
-    taxAmount?: number | string | null;
-    TaxAmount?: number | string | null;
-  };
+  taxAmount?: number | string | null;
+  TaxAmount?: number | string | null;
+  expiryDate?: string | null;
+  ExpiryDate?: string | null;
+};
 
   function taxTypeFromInvoiceLine(line: InvoiceParseLine): RestockTaxType {
     const raw = (line.taxType ?? line.TaxType ?? "").trim();
@@ -499,6 +501,22 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     const n = typeof raw === "number" ? raw : Number(String(raw).replace(/[$,\s]/g, ""));
     if (!Number.isFinite(n) || n < 0) return "";
     return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "");
+  }
+
+  /** HTML date input value (yyyy-MM-dd) from invoice expiry / BBD. */
+  function expiryDateFromInvoiceLine(line: InvoiceParseLine): string {
+    const raw = (line.expiryDate ?? line.ExpiryDate ?? "").toString().trim();
+    if (!raw) return "";
+    // Already ISO date or date-time from API DateOnly.
+    const iso = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (iso) return iso[1];
+    const dmy = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    if (dmy) {
+      const dd = dmy[1].padStart(2, "0");
+      const mm = dmy[2].padStart(2, "0");
+      return `${dmy[3]}-${mm}-${dd}`;
+    }
+    return "";
   }
 
   type InvoiceParseResponse = {
@@ -540,6 +558,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       matchedBarcode: (line.matchedBarcode ?? line.MatchedBarcode ?? null) || null,
       matchedName: (line.matchedProductName ?? line.MatchedProductName ?? null) || null,
       supplierCode: (line.supplierCode ?? line.SupplierCode ?? null) || null,
+      expiryDate: expiryDateFromInvoiceLine(line) || null,
       used: false,
     };
   }
@@ -578,6 +597,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       taxType: taxTypeFromInvoiceLine(line),
       taxAmount: taxAmountFromInvoiceLine(line),
       quantityToAdd: Number.isFinite(qty) && qty > 0 ? String(qty) : "",
+      expiryDate: expiryDateFromInvoiceLine(line),
       catalogProductId: productId || null,
       currentStock: Number.isFinite(stockOnHand) ? stockOnHand : 0,
     });
@@ -598,6 +618,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         taxType: line.taxType ?? "GstFree",
         taxAmount: line.taxAmount == null ? "" : String(line.taxAmount),
         quantityToAdd: String(line.quantity ?? 0),
+        expiryDate: line.expiryDate ?? "",
         catalogProductId: line.matchedProductId,
       });
     });
@@ -677,6 +698,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       unitCostPrice: String(line.unitCost),
       taxType: line.taxType ?? "GstFree",
       taxAmount: line.taxAmount == null ? "" : String(line.taxAmount),
+      expiryDate: line.expiryDate ?? "",
     };
   }
 
@@ -853,7 +875,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   async function applyLayoutMapping() {
     if (!storeId || !layoutMapper) return;
-    const { nameCol, qtyCol, unitCostCol, lineTotalCol, taxCol, taxAmountCol } = mappingIndexes(layoutMapper.roles);
+    const { nameCol, qtyCol, unitCostCol, lineTotalCol, taxCol, taxAmountCol, expiryCol } = mappingIndexes(layoutMapper.roles);
     if (nameCol < 0 || qtyCol < 0) {
       setError("Map both Name and Qty columns.");
       return;
@@ -878,6 +900,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           lineTotalCol,
           taxCol,
           taxAmountCol,
+          expiryCol,
           supplierName: globalSupplierName.trim() || null,
         }),
       });
@@ -1479,6 +1502,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                             <option value="lineTotal">Line total</option>
                             <option value="tax">Tax type</option>
                             <option value="taxAmount">GST amount</option>
+                            <option value="expiry">Expiry / BBD</option>
                           </select>
                         </th>
                       ))}

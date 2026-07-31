@@ -6,14 +6,19 @@ namespace Supermarket.Infrastructure.Inventory.Invoices;
 
 /// <summary>
 /// Parses Sabrini Foods invoices.
-/// Row: category code | item code | description | qty | Ctn Of N / Each | $list $net $unit $amount
+/// Row: category (1–3 letters) | item code | description | qty | Ctn Of N / Each | money columns
+/// Money: $list [$disc] $net $unit $amount  (4 without discount, 5 with DISC./UOM)
 /// Received units = qty × pack (or qty when pack is Each).
 /// </summary>
 public sealed class SabriniInvoiceParser : IInvoiceLineParser
 {
     private static readonly Regex LineRegex = new(
-        @"^(?<cat>[A-Z])\s+(?<code>[A-Z0-9]+)\s+(?<name>.+?)\s+(?<qty>\d+)\s+(?:Ctn Of (?<pack>\d+)|Each)\s+\$(?<list>[\d,]+\.\d{2})\s+\$(?<net>[\d,]+\.\d{2})\s+\$(?<unit>[\d,]+\.\d{2})\s+\$(?<amount>[\d,]+\.\d{2})\s*$",
+        @"^(?<cat>[A-Z]{1,3})\s+(?<code>[A-Z0-9]+)\s+(?<name>.+?)\s+(?<qty>\d+)\s+(?:Ctn Of (?<pack>\d+)|Each)\s+(?<money>(?:\$[\d,]+\.\d{2}\s*){4,5})(?:\s+(?<expiry>\d{1,2}[/-]\d{1,2}[/-]\d{4}))?\s*$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    private static readonly Regex MoneyTokenRegex = new(
+        @"\$([\d,]+\.\d{2})",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InvoiceNumberRegex = new(
         @"\b(?<num>IS\d+)\b",
@@ -22,6 +27,10 @@ public sealed class SabriniInvoiceParser : IInvoiceLineParser
     private static readonly Regex InvoiceDateRegex = new(
         @"\bIS\d+\s+(?<date>\d{1,2}/\d{1,2}/\d{4})\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex ProductDiscountLineRegex = new(
+        @"^Discount\s*-",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public string Name => "Sabrini";
 
@@ -58,7 +67,8 @@ public sealed class SabriniInvoiceParser : IInvoiceLineParser
             if (line.Length == 0)
                 continue;
 
-            if (line.StartsWith("Discount", StringComparison.OrdinalIgnoreCase))
+            // Product-level discount rows (not the footer "DISCOUNT $… AUD").
+            if (ProductDiscountLineRegex.IsMatch(line))
             {
                 skippedDiscount++;
                 continue;
@@ -73,12 +83,24 @@ public sealed class SabriniInvoiceParser : IInvoiceLineParser
                 line.StartsWith("TOTAL WEIGHT", StringComparison.OrdinalIgnoreCase) ||
                 line.StartsWith("Returns Policy", StringComparison.OrdinalIgnoreCase) ||
                 line.StartsWith("Page No", StringComparison.OrdinalIgnoreCase) ||
-                line.StartsWith("Notes:", StringComparison.OrdinalIgnoreCase))
+                line.StartsWith("Notes:", StringComparison.OrdinalIgnoreCase) ||
+                line.StartsWith("DISCOUNT", StringComparison.OrdinalIgnoreCase) ||
+                line.StartsWith("Banking Details", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var match = LineRegex.Match(line);
             if (!match.Success)
                 continue;
+
+            var moneyTokens = MoneyTokenRegex.Matches(match.Groups["money"].Value);
+            if (moneyTokens.Count is not (4 or 5))
+                continue;
+
+            // 4: list, net, unit, amount
+            // 5: list, disc, net, unit, amount
+            var netIx = moneyTokens.Count == 5 ? 2 : 1;
+            var unitIx = moneyTokens.Count == 5 ? 3 : 2;
+            var amountIx = moneyTokens.Count - 1;
 
             var code = match.Groups["code"].Value.Trim();
             var name = NormalizeSpacedWords(match.Groups["name"].Value.Trim());
@@ -87,8 +109,20 @@ public sealed class SabriniInvoiceParser : IInvoiceLineParser
             var unitsPerCarton = packGroup.Success
                 ? int.Parse(packGroup.Value, CultureInfo.InvariantCulture)
                 : 1;
-            var unitCost = decimal.Parse(match.Groups["unit"].Value.Replace(",", ""), CultureInfo.InvariantCulture);
-            var amount = decimal.Parse(match.Groups["amount"].Value.Replace(",", ""), CultureInfo.InvariantCulture);
+            var net = ParseMoney(moneyTokens[netIx].Groups[1].Value);
+            var unitCost = ParseMoney(moneyTokens[unitIx].Groups[1].Value);
+            var amount = ParseMoney(moneyTokens[amountIx].Groups[1].Value);
+            DateOnly? expiry = null;
+            if (match.Groups["expiry"].Success
+                && DateOnly.TryParseExact(
+                    match.Groups["expiry"].Value.Replace('-', '/'),
+                    ["d/M/yyyy", "dd/MM/yyyy", "d/MM/yyyy", "dd/M/yyyy"],
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var parsedExpiry))
+            {
+                expiry = parsedExpiry;
+            }
 
             if (qty <= 0)
                 continue;
@@ -105,12 +139,11 @@ public sealed class SabriniInvoiceParser : IInvoiceLineParser
                 CartonsOrdered: qty,
                 CartonsReceived: qty,
                 ReceivedUnits: receivedUnits,
-                CartonPrice: packGroup.Success
-                    ? decimal.Parse(match.Groups["net"].Value.Replace(",", ""), CultureInfo.InvariantCulture)
-                    : unitCost,
+                CartonPrice: packGroup.Success ? net : unitCost,
                 UnitCost: isFree ? 0m : unitCost,
                 LineTotal: amount,
-                IsFree: isFree));
+                IsFree: isFree,
+                ExpiryDate: expiry));
         }
 
         if (skippedDiscount > 0)
@@ -127,15 +160,26 @@ public sealed class SabriniInvoiceParser : IInvoiceLineParser
     }
 
     /// <summary>
-    /// PdfPig sometimes splits words ("Ur id", "Dar k", "Masur i"). Rejoin letter fragments.
+    /// PdfPig sometimes splits words ("Ur id", "Dar k", "Cr ushed", "Cor iander"). Rejoin letter fragments.
     /// </summary>
     internal static string NormalizeSpacedWords(string value)
     {
         var cleaned = value;
         // Join letter-only mid-word splits (avoid turning "20 kg" into "20kg").
-        cleaned = Regex.Replace(cleaned, @"(?<=[A-Za-z])\s+([a-z]{1,3})\b", "$1");
+        // Up to 6 letters covers fragments like "ushed" / "iander".
+        // Use (?![a-z]) instead of \b so "Sabr ini340gm" → "Sabrini340gm" (digit is a word char).
+        string previous;
+        do
+        {
+            previous = cleaned;
+            cleaned = Regex.Replace(cleaned, @"(?<=[A-Za-z]{2,})\s+([a-z]{1,6})(?![a-z])", "$1");
+        } while (cleaned != previous);
+
         return Regex.Replace(cleaned, @"\s{2,}", " ").Trim();
     }
+
+    private static decimal ParseMoney(string raw)
+        => decimal.Parse(raw.Replace(",", ""), CultureInfo.InvariantCulture);
 
     private static IEnumerable<string> SplitLines(string fullText)
         => fullText.Replace("\r\n", "\n").Replace('\r', '\n')

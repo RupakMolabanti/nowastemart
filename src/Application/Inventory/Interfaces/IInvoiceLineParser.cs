@@ -32,4 +32,6 @@ public sealed record InvoiceParseRawLine(
     /// <summary>Restock tax: "Gst" or "GstFree". Null when the invoice did not state tax.</summary>
     string? TaxType = null,
     /// <summary>Line GST/tax dollars when printed on the invoice. Null when not stated.</summary>
-    decimal? TaxAmount = null);
+    decimal? TaxAmount = null,
+    /// <summary>Best-before / expiry when printed on the invoice or pack slip merge.</summary>
+    DateOnly? ExpiryDate = null);

@@ -119,5 +119,82 @@ public sealed class TajFreshcoSabriniInvoiceParserTests
     {
         Assert.Equal("Urid Whole Black", SabriniInvoiceParser.NormalizeSpacedWords("Ur id Whole Black"));
         Assert.Equal("Red Kidney Beans Dark", SabriniInvoiceParser.NormalizeSpacedWords("Red Kidney Beans Dar k"));
+        Assert.Equal("Garlic Crushed /Pattu", SabriniInvoiceParser.NormalizeSpacedWords("Gar lic Cr ushed /Pattu"));
+        Assert.Equal("Coriander Powder", SabriniInvoiceParser.NormalizeSpacedWords("Cor iander Powder"));
+        Assert.Equal("Bhelpuri Chutney /Sabrini340gm", SabriniInvoiceParser.NormalizeSpacedWords("Bhelpur i Chutney /Sabr ini340gm"));
+        Assert.Equal("Mint Chutney 930g x 12 / Sabrini", SabriniInvoiceParser.NormalizeSpacedWords("Mint Chutney 930g x 12 / Sabr ini"));
+    }
+
+    [Fact]
+    public void Sabrini_ParsesMultiLetterCategoriesAndDiscountMoneyColumns()
+    {
+        // Representative rows from SABRINI30-07-2026 (IS145458) as PdfPig extracts them.
+        const string text = """
+            Sabrini Foods Pty Ltd
+            ITEM CODE DESCRIPTION QTY PACK
+            IS145458 30/07/2026 ASH003
+            EC KWK Kewda Water /Pattu 180ml 1 Ctn Of 12 $22.20 $22.20 $1.85 $22.20
+            GG GA350C Gar lic Cr ushed /Pattu 350gm 1 Ctn Of 12 $30.00 $30.00 $2.50 $30.00
+            L BE02 Black Eye Bean 2kg / Pattu 1 Ctn Of 8 $66.40 $5.98 $60.42 $7.55 $60.42
+            L CPK1001 Chickpea Kabuli (10mm) 1kg / Pattu 2 Ctn Of 15 $73.50 $73.50 $4.90 $147.00
+            L CPK901 Chickpea Kabuli (9mm) 1kg / Pattu 2 Ctn Of 15 $36.00 $3.24 $32.76 $2.18 $65.52 4/05/2028
+            PT 2BB Bombay Sandwich Spread /Pattu 280gm 1 Ctn Of 24 $69.30 $69.30 $2.89 $69.30 31/07/2027
+            S AJW01 Ajwain Seed 1kg / Pattu 1 Ctn Of 10 $79.50 $5.57 $73.93 $7.39 $73.93 21/05/2028
+            SB 2MC1 Mint Chutney 930g x 12 / Sabr ini 1 Ctn Of 12 $83.40 $5.40 $78.00 $6.50 $78.00 31/08/2027
+            DISCOUNT $180.39 AUD
+            AMOUNT DUE $5,361.39 AUD
+            """;
+
+        var parser = new SabriniInvoiceParser();
+        Assert.True(parser.CanParse(text, null));
+        var result = parser.Parse(text);
+
+        Assert.Equal("IS145458", result.InvoiceNumber);
+        Assert.Equal("30/07/2026", result.InvoiceDate);
+        Assert.Equal(8, result.Lines.Count);
+        Assert.DoesNotContain(result.Warnings, w => w.Contains("discount", StringComparison.OrdinalIgnoreCase));
+
+        Assert.Equal("KWK", result.Lines[0].SupplierCode);
+        Assert.Equal(12, result.Lines[0].ReceivedUnits);
+        Assert.Equal(1.85m, result.Lines[0].UnitCost);
+        Assert.Equal(22.20m, result.Lines[0].LineTotal);
+
+        Assert.Equal("GA350C", result.Lines[1].SupplierCode);
+        Assert.Equal("Garlic Crushed /Pattu 350gm", result.Lines[1].CleanedName);
+        Assert.Equal(2.50m, result.Lines[1].UnitCost);
+
+        // 5 money cols: list, disc, net, unit, amount
+        Assert.Equal("BE02", result.Lines[2].SupplierCode);
+        Assert.Equal(8, result.Lines[2].ReceivedUnits);
+        Assert.Equal(7.55m, result.Lines[2].UnitCost);
+        Assert.Equal(60.42m, result.Lines[2].CartonPrice);
+        Assert.Equal(60.42m, result.Lines[2].LineTotal);
+
+        Assert.Equal("CPK1001", result.Lines[3].SupplierCode);
+        Assert.Equal(30, result.Lines[3].ReceivedUnits);
+        Assert.Equal(147.00m, result.Lines[3].LineTotal);
+
+        Assert.Equal("CPK901", result.Lines[4].SupplierCode);
+        Assert.Equal(30, result.Lines[4].ReceivedUnits);
+        Assert.Equal(2.18m, result.Lines[4].UnitCost);
+        Assert.Equal(32.76m, result.Lines[4].CartonPrice);
+        Assert.Equal(65.52m, result.Lines[4].LineTotal);
+        Assert.Equal(new DateOnly(2028, 5, 4), result.Lines[4].ExpiryDate);
+
+        Assert.Equal("2BB", result.Lines[5].SupplierCode);
+        Assert.Equal(24, result.Lines[5].ReceivedUnits);
+        Assert.Equal(new DateOnly(2027, 7, 31), result.Lines[5].ExpiryDate);
+
+        Assert.Equal("AJW01", result.Lines[6].SupplierCode);
+        Assert.Equal(7.39m, result.Lines[6].UnitCost);
+        Assert.Equal(73.93m, result.Lines[6].CartonPrice);
+
+        Assert.Equal("2MC1", result.Lines[7].SupplierCode);
+        Assert.Equal(12, result.Lines[7].ReceivedUnits);
+        Assert.Equal(6.50m, result.Lines[7].UnitCost);
+        Assert.Equal(78.00m, result.Lines[7].CartonPrice);
+        Assert.Equal(78.00m, result.Lines[7].LineTotal);
+        Assert.Contains("Sabrini", result.Lines[7].CleanedName, StringComparison.Ordinal);
+        Assert.Equal(new DateOnly(2027, 8, 31), result.Lines[7].ExpiryDate);
     }
 }

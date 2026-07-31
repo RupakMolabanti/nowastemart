@@ -19,6 +19,8 @@ export type StagedInvoiceLine = {
   matchedBarcode: string | null;
   matchedName: string | null;
   supplierCode: string | null;
+  /** yyyy-MM-dd when present on the invoice / pack-slip merge. */
+  expiryDate?: string | null;
   used: boolean;
 };
 

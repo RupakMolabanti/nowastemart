@@ -17,6 +17,7 @@ public static class InvoiceLayoutColumnMapper
     public const string RoleLineTotal = "lineTotal";
     public const string RoleTax = "tax";
     public const string RoleTaxAmount = "taxAmount";
+    public const string RoleExpiry = "expiry";
 
     public static InvoiceLayoutColumnGuess? GuessMapping(IReadOnlyList<IReadOnlyList<string>> cells)
     {
@@ -49,6 +50,7 @@ public static class InvoiceLayoutColumnMapper
         var lineTotalCol = FindCol(header, "amount", "line total", "line amount", "extended", "total");
         var taxCol = FindTaxCol(header);
         var taxAmountCol = FindTaxAmountCol(header);
+        var expiryCol = FindCol(header, "expiry", "bbd", "best before", "best-before", "use by", "use-by", "exp");
 
         if (nameCol < 0 || qtyCol < 0)
             return null;
@@ -61,7 +63,8 @@ public static class InvoiceLayoutColumnMapper
             UnitCostCol: unitCostCol >= 0 ? unitCostCol : null,
             LineTotalCol: lineTotalCol >= 0 ? lineTotalCol : null,
             TaxCol: taxCol >= 0 ? taxCol : null,
-            TaxAmountCol: taxAmountCol >= 0 ? taxAmountCol : null);
+            TaxAmountCol: taxAmountCol >= 0 ? taxAmountCol : null,
+            ExpiryCol: expiryCol >= 0 ? expiryCol : null);
     }
 
     public static IReadOnlyList<InvoiceParseRawLine> Apply(
@@ -72,7 +75,8 @@ public static class InvoiceLayoutColumnMapper
         int? unitCostCol,
         int? lineTotalCol,
         int? taxCol = null,
-        int? taxAmountCol = null)
+        int? taxAmountCol = null,
+        int? expiryCol = null)
     {
         if (cells.Count == 0)
             return Array.Empty<InvoiceParseRawLine>();
@@ -122,6 +126,10 @@ public static class InvoiceLayoutColumnMapper
                 taxAmount = parsedTax;
             }
 
+            DateOnly? expiry = null;
+            if (expiryCol is int expIdx && expIdx >= 0 && expIdx < colCount)
+                expiry = TryParseExpiry(row[expIdx]);
+
             var isFree = lineTotal == 0m && unitCost == 0m;
             var cartons = qty;
             var unitsPerCarton = 1;
@@ -155,7 +163,8 @@ public static class InvoiceLayoutColumnMapper
                 LineTotal: lineTotal,
                 IsFree: isFree,
                 TaxType: taxType,
-                TaxAmount: taxAmount));
+                TaxAmount: taxAmount,
+                ExpiryDate: expiry));
         }
 
         return lines;
@@ -203,6 +212,8 @@ public static class InvoiceLayoutColumnMapper
             if (IsTaxHeader(n))
                 score++;
             if (IsTaxAmountHeader(n))
+                score++;
+            if (ContainsAny(n, "expiry", "bbd", "best before", "use by", "exp"))
                 score++;
         }
 
@@ -308,5 +319,24 @@ public static class InvoiceLayoutColumnMapper
             .Replace("AUD", "", StringComparison.OrdinalIgnoreCase)
             .Trim();
         return decimal.TryParse(cleaned, NumberStyles.Number, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static DateOnly? TryParseExpiry(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var cleaned = raw.Trim();
+        string[] formats =
+        [
+            "d/M/yyyy", "dd/MM/yyyy", "d/MM/yyyy", "dd/M/yyyy",
+            "yyyy-MM-dd", "d-M-yyyy", "dd-MM-yyyy",
+            "d/M/yy", "dd/MM/yy",
+        ];
+        if (DateOnly.TryParseExact(cleaned, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var exact))
+            return exact;
+        if (DateOnly.TryParse(cleaned, CultureInfo.InvariantCulture, DateTimeStyles.None, out var any))
+            return any;
+        return null;
     }
 }

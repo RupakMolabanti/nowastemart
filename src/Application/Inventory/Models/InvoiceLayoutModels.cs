@@ -27,7 +27,8 @@ public sealed record InvoiceLayoutColumnGuess(
     int? UnitCostCol,
     int? LineTotalCol,
     int? TaxCol = null,
-    int? TaxAmountCol = null);
+    int? TaxAmountCol = null,
+    int? ExpiryCol = null);
 
 public sealed record InvoiceLayoutApplyRequest(
     IReadOnlyList<IReadOnlyList<string>> Cells,
@@ -38,4 +39,5 @@ public sealed record InvoiceLayoutApplyRequest(
     int? LineTotalCol,
     string? SupplierName,
     int? TaxCol = null,
-    int? TaxAmountCol = null);
+    int? TaxAmountCol = null,
+    int? ExpiryCol = null);
