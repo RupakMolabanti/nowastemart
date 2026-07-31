@@ -815,7 +815,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         await parseInvoiceWithParser(file);
         return;
       }
-      setError("OCR found no product table. Try a clearer photo of the line-item grid.");
+      setError(
+        "OCR found text but no product table, and no known invoice format matched. Try the original supplier text PDF, or a clearer photo of the line-item grid."
+      );
       setLayoutMapper(null);
       return;
     }

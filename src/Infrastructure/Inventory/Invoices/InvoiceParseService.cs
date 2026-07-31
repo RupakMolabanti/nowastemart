@@ -141,14 +141,23 @@ public sealed class InvoiceParseService : IInvoiceParseService
             ? previewSource
             : previewSource[..400] + "…";
 
-        var warnings = new List<string>
+        var warnings = new List<string>();
+        if (tables.Count > 0)
         {
-            "Review the table and confirm column labels before applying. OCR may misread blurry photos."
-        };
+            warnings.Add(
+                "Review the table and confirm column labels before applying. OCR may misread blurry photos.");
+        }
+        else
+        {
+            warnings.Add("OCR found no table grid — using text parser when available.");
+        }
+
         if (!string.IsNullOrWhiteSpace(detectedParser) && parserLineCount is int n && n > 0)
         {
             warnings.Add(
-                $"{detectedParser} also recognized this invoice ({n} line{(n == 1 ? "" : "s")}). Confirm OCR columns — mapped lines are what get loaded.");
+                tables.Count > 0
+                    ? $"{detectedParser} also recognized this invoice ({n} line{(n == 1 ? "" : "s")}). Confirm OCR columns — mapped lines are what get loaded."
+                    : $"{detectedParser} recognized {n} line{(n == 1 ? "" : "s")} from text.");
         }
 
         return new InvoiceLayoutExtractResult(

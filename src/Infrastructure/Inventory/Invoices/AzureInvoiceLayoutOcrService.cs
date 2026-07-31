@@ -91,14 +91,9 @@ public sealed class AzureInvoiceLayoutOcrService : IInvoiceLayoutOcrService
             .ThenByDescending(t => t.RowCount)
             .ToList();
 
-        if (tables.Count == 0 && !string.IsNullOrWhiteSpace(rawText))
-        {
-            // Fallback: one faux "table" with a single text column so owner can still abort clearly.
-            throw new InvalidOperationException(
-                "OCR found text but no table. Try a clearer photo of the product grid, or upload a text PDF.");
-        }
-
-        if (tables.Count == 0)
+        // No table is OK — callers can fall back to PdfPig + dedicated parsers (e.g. Sabrini text PDFs).
+        // Only fail hard when OCR produced nothing useful at all.
+        if (tables.Count == 0 && string.IsNullOrWhiteSpace(rawText))
             throw new InvalidOperationException("OCR could not find a product table on this invoice.");
 
         return new InvoiceLayoutOcrRawResult(rawText, tables);
