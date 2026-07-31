@@ -142,25 +142,25 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function deriveTextColors(background: string) {
-  const light = luminance(background) > 0.45;
+function deriveTextColors(base: string) {
+  const light = luminance(base) > 0.45;
   if (light) {
     return {
       text: "#1A1814",
       textSoft: "#3D3830",
-      muted: "#6B645A",
-      border: "rgba(26, 24, 20, 0.12)",
-      borderStrong: "rgba(26, 24, 20, 0.2)",
+      muted: "#5C564C",
+      border: "rgba(26, 24, 20, 0.14)",
+      borderStrong: "rgba(26, 24, 20, 0.24)",
       selectionFg: "#1A1814",
     };
   }
   return {
-    text: "#F4F1EA",
-    textSoft: "#C8C2B6",
-    muted: "#8A8378",
-    border: "rgba(255, 255, 255, 0.07)",
-    borderStrong: "rgba(255, 255, 255, 0.12)",
-    selectionFg: "#F4F1EA",
+    text: "#F7F4EE",
+    textSoft: "#D4CFC4",
+    muted: "#B0A99C",
+    border: "rgba(255, 255, 255, 0.1)",
+    borderStrong: "rgba(255, 255, 255, 0.18)",
+    selectionFg: "#F7F4EE",
   };
 }
 
@@ -171,7 +171,11 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
   const background = normalizeHex(theme.background) ?? DEFAULT_UI_THEME.background;
   const surface = normalizeHex(theme.surface) ?? DEFAULT_UI_THEME.surface;
   const accent = normalizeHex(theme.accent) ?? DEFAULT_UI_THEME.accent;
-  const textColors = deriveTextColors(background);
+  // Cards/sidebar/forms sit on Surface — primary text must contrast with that.
+  const onSurface = deriveTextColors(surface);
+  // Page titles/lede sit on Background.
+  const onBg = deriveTextColors(background);
+  const onAccent = deriveTextColors(accent);
   const accentBright = mix(accent, "#FFFFFF", 0.28);
   const accentMuted = mix(accent, background, 0.35);
   const root = document.documentElement;
@@ -182,15 +186,20 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
 
   root.style.setProperty("--bg-deep", background);
   root.style.setProperty("--bg-surface-solid", surface);
-  root.style.setProperty("--bg-surface", withAlpha(surface, 0.65));
-  root.style.setProperty("--bg-elevated", withAlpha(mix(surface, accent, 0.08), 0.85));
+  root.style.setProperty("--bg-surface", withAlpha(surface, 0.72));
+  root.style.setProperty("--bg-elevated", withAlpha(mix(surface, accent, 0.1), 0.92));
 
-  root.style.setProperty("--text", textColors.text);
-  root.style.setProperty("--text-soft", textColors.textSoft);
-  root.style.setProperty("--muted", textColors.muted);
-  root.style.setProperty("--border", textColors.border);
-  root.style.setProperty("--border-strong", textColors.borderStrong);
+  root.style.setProperty("--text", onSurface.text);
+  root.style.setProperty("--text-soft", onSurface.textSoft);
+  root.style.setProperty("--muted", onSurface.muted);
+  root.style.setProperty("--border", onSurface.border);
+  root.style.setProperty("--border-strong", onSurface.borderStrong);
   root.style.setProperty("--border-glow", withAlpha(accent, 0.4));
+
+  root.style.setProperty("--text-on-bg", onBg.text);
+  root.style.setProperty("--text-on-bg-soft", onBg.textSoft);
+  root.style.setProperty("--muted-on-bg", onBg.muted);
+  root.style.setProperty("--text-on-accent", onAccent.text);
 
   root.style.setProperty("--gold", accent);
   root.style.setProperty("--gold-bright", accentBright);

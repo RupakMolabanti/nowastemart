@@ -12,9 +12,13 @@
   --border-strong: rgba(255, 255, 255, 0.12);
   --border-glow: color-mix(in srgb, var(--theme-10) 40%, transparent);
 
-  --text: #f4f1ea;
-  --text-soft: #c8c2b6;
-  --muted: #8a8378;
+  --text: #f7f4ee;
+  --text-soft: #d4cfc4;
+  --muted: #b0a99c;
+  --text-on-bg: #f7f4ee;
+  --text-on-bg-soft: #d4cfc4;
+  --muted-on-bg: #b0a99c;
+  --text-on-accent: #1a1814;
 
   --gold: var(--theme-10);
   --gold-bright: color-mix(in srgb, var(--theme-10) 72%, white);
@@ -64,7 +68,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  color: var(--text);
+  color: var(--text-on-bg);
   font-family: var(--font-sans);
   background: var(--bg-deep);
   -webkit-font-smoothing: antialiased;
@@ -161,6 +165,7 @@ a {
   position: sticky;
   top: 0;
   height: 100vh;
+  color: var(--text);
   border-right: 1px solid var(--border);
   background: linear-gradient(
     180deg,
@@ -301,8 +306,12 @@ a {
 
 .nav-link.active {
   color: var(--text);
-  background: linear-gradient(135deg, var(--gold-dim), var(--gold-dim-strong));
-  border-color: rgba(212, 175, 90, 0.25);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--theme-10) 22%, var(--theme-30)),
+    color-mix(in srgb, var(--theme-10) 14%, var(--theme-30))
+  );
+  border-color: color-mix(in srgb, var(--theme-10) 35%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
@@ -347,7 +356,11 @@ a {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: linear-gradient(180deg, rgba(6, 6, 8, 0.92) 70%, rgba(6, 6, 8, 0));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-60) 92%, transparent) 70%,
+    transparent
+  );
   backdrop-filter: blur(12px);
 }
 
@@ -610,14 +623,14 @@ a {
   letter-spacing: -0.03em;
   line-height: 1.15;
   margin: 0 0 10px;
-  background: linear-gradient(135deg, var(--text) 20%, var(--text-soft) 100%);
+  background: linear-gradient(135deg, var(--text-on-bg) 20%, var(--text-on-bg-soft) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .page-sub {
-  color: var(--muted);
+  color: var(--muted-on-bg);
   font-size: 15px;
   line-height: 1.55;
   margin: 0;
@@ -646,10 +659,7 @@ a {
   gap: 1rem 1.5rem;
   margin-bottom: 22px;
   padding: 1.25rem 1.4rem;
-  background:
-    linear-gradient(135deg, rgba(46, 125, 50, 0.12), rgba(255, 255, 255, 0.92) 55%),
-    var(--surface, #fff);
-  border: 1px solid rgba(46, 125, 50, 0.22);
+  border-color: color-mix(in srgb, #2e7d32 35%, var(--border));
 }
 
 .overview-savings-eyebrow {
@@ -658,7 +668,7 @@ a {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #2e7d32;
+  color: #81c784;
 }
 
 .overview-savings-title {
@@ -667,7 +677,7 @@ a {
   font-weight: 500;
   font-size: clamp(1.5rem, 3vw, 2rem);
   line-height: 1.15;
-  color: #1b5e20;
+  color: #a5d6a7;
 }
 
 .overview-savings-detail {
@@ -725,8 +735,9 @@ a {
   gap: 2px;
   padding: 10px 12px;
   border-radius: var(--radius-md);
-  background: rgba(0, 0, 0, 0.22);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
   border: 1px solid var(--border);
+  color: var(--text);
 }
 
 .overview-preview-list strong {
@@ -782,7 +793,12 @@ a {
 
 .card {
   position: relative;
-  background: linear-gradient(165deg, rgba(32, 30, 36, 0.55) 0%, rgba(16, 15, 18, 0.75) 100%);
+  color: var(--text);
+  background: linear-gradient(
+    165deg,
+    var(--bg-elevated) 0%,
+    color-mix(in srgb, var(--bg-surface-solid) 88%, transparent) 100%
+  );
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 22px 24px;
@@ -975,8 +991,8 @@ select.input:focus {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold) 50%, #b8943f 100%);
-  color: #1a1510;
+  background: linear-gradient(135deg, var(--gold-bright) 0%, var(--gold) 50%, var(--gold-muted) 100%);
+  color: var(--text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   padding: 11px 18px;
@@ -1041,18 +1057,23 @@ select.input:focus {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(6, 6, 8, 0.78);
+  background: color-mix(in srgb, var(--theme-60) 78%, transparent);
   backdrop-filter: blur(4px);
 }
 
 .modal-card {
   width: min(480px, 100%);
   max-height: min(85vh, 640px);
+  color: var(--text);
   overflow: auto;
   padding: 24px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
-  background: linear-gradient(165deg, rgba(28, 26, 24, 0.98), rgba(10, 9, 8, 0.98));
+  background: linear-gradient(
+    165deg,
+    var(--bg-elevated) 0%,
+    var(--bg-surface-solid) 100%
+  );
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
 }
 
@@ -1454,7 +1475,7 @@ select.input:focus {
 
 .restock-sheet-table select.cell-input option {
   color: var(--text);
-  background: #141418;
+  background: var(--bg-surface-solid);
 }
 
 .restock-sheet-table input.cell-input[type="date"] {
@@ -1556,7 +1577,12 @@ select.input:focus {
 }
 
 .product-card {
-  background: linear-gradient(165deg, rgba(32, 30, 36, 0.55), rgba(16, 15, 18, 0.75));
+  color: var(--text);
+  background: linear-gradient(
+    165deg,
+    var(--bg-elevated),
+    color-mix(in srgb, var(--bg-surface-solid) 88%, transparent)
+  );
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -1737,9 +1763,14 @@ pre {
   padding: 20px 22px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-strong);
-  background: linear-gradient(165deg, rgba(32, 30, 36, 0.95), rgba(16, 15, 18, 0.98));
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--bg-surface-solid) 95%, transparent),
+    var(--bg-surface-solid)
+  );
   backdrop-filter: blur(20px);
   box-shadow: var(--shadow-card);
+  color: var(--text);
   animation: card-rise 0.5s var(--ease-out-expo) both;
 }
 
