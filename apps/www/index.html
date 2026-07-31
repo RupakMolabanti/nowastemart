@@ -12,16 +12,26 @@
     <link rel="icon" href="brand/logo.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+        }
+      }
+    </script>
   </head>
   <body>
     <div class="site-bg" aria-hidden="true"></div>
 
     <header class="hero">
+      <div id="hero-3d" class="hero-3d" aria-hidden="true"></div>
+      <div class="hero-fade" aria-hidden="true"></div>
       <div class="hero-inner">
         <div class="brand">
           <img src="brand/logo.png" width="68" height="68" alt="" />
@@ -125,5 +135,9 @@
 
     <script src="config.js"></script>
     <script src="main.js"></script>
+    <script type="module">
+      import { initHero3d } from "./hero-3d.js";
+      initHero3d();
+    </script>
   </body>
 </html>
