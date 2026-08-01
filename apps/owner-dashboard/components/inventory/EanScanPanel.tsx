@@ -645,23 +645,48 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   function handleSupplierChange(next: string) {
     const prev = globalSupplierName.trim().toLowerCase();
     const nextNorm = next.trim().toLowerCase();
+    const assigningFirstSupplier = !prev && Boolean(nextNorm);
+    const switchingNamedSuppliers = Boolean(prev) && Boolean(nextNorm) && prev !== nextNorm;
 
     if (invoiceImport) {
       const bound = invoiceImport.supplierName.trim().toLowerCase();
-      if (bound !== nextNorm) {
+      // First supplier pick (or unbound import): keep the staged scan and attach the supplier.
+      if (assigningFirstSupplier || !bound) {
+        if (nextNorm && bound !== nextNorm) {
+          const updated = { ...invoiceImport, supplierName: next.trim() };
+          saveInvoiceImport(storeId, updated);
+          setInvoiceImport(updated);
+        }
+      } else if (bound !== nextNorm) {
         clearStagedInvoice("Invoice import cleared because the supplier changed.");
       }
     }
 
-    // Switching between suppliers must not carry sheet lines into the next draft.
-    if (prev && nextNorm && prev !== nextNorm) {
+    // Only wipe the sheet when moving from one named supplier to a different one.
+    // Empty → supplier (or supplier → empty) must keep scanned lines.
+    if (switchingNamedSuppliers) {
       const hadLines = sheetLines.length > 0;
+      if (hadLines && storeId) {
+        // Preserve work under the previous supplier before clearing.
+        saveRestockDraft(
+          storeId,
+          {
+            sheetLines,
+            globalSupplierName,
+            globalInvoiceNumber,
+          },
+          activeDraftId
+        );
+        refreshSavedDrafts();
+      }
       setSheetLines([]);
       setGlobalInvoiceNumber("");
       setActiveDraftId(null);
       setDraftSaved(false);
       if (hadLines) {
-        setHint("Sheet cleared for the new supplier. Previous drafts remain under Saved drafts.");
+        setHint(
+          "Sheet cleared for the new supplier. Your previous lines were saved under Saved drafts."
+        );
       }
     } else {
       const activeDraft = activeDraftId ? savedDrafts.find((draft) => draft.id === activeDraftId) : null;
@@ -671,6 +696,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       ) {
         setActiveDraftId(null);
         setDraftSaved(false);
+      }
+      if (assigningFirstSupplier && sheetLines.length > 0) {
+        setHint(`Supplier set to ${next.trim()}. Your scanned lines were kept.`);
       }
     }
 
