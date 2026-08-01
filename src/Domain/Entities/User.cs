@@ -24,6 +24,9 @@ public sealed class User : AuditableEntity
     /// <summary>Manager UI 10% accent (#RRGGBB). Null = product default.</summary>
     public string? UiThemeAccent { get; set; }
 
+    /// <summary>When true, all of this owner's stores skip the Manager subscription gate (testing / comps).</summary>
+    public bool BillingExempt { get; set; }
+
     public ICollection<Store> Stores { get; set; } = [];
     public ICollection<Notification> Notifications { get; set; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];

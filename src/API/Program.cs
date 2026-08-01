@@ -165,6 +165,7 @@ if (app.Environment.IsDevelopment())
 }
 
 await SeedMasterAdminsAsync(app);
+await SeedBillingExemptOwnersAsync(app);
 await BootstrapWooCommerceAsync(app);
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -274,6 +275,74 @@ static async Task SeedMasterAdminsAsync(WebApplication app)
     await db.SaveChangesAsync();
 }
 
+static async Task SeedBillingExemptOwnersAsync(WebApplication app)
+{
+    var seeds = app.Configuration
+        .GetSection("BillingExemptOwnerSeeds")
+        .Get<List<BillingExemptOwnerSeedAccount>>()
+        ?? [];
+
+    if (seeds.Count == 0)
+        return;
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+
+    await db.Database.MigrateAsync();
+
+    foreach (var seed in seeds
+        .Where(a => !string.IsNullOrWhiteSpace(a.Email) && !string.IsNullOrWhiteSpace(a.Password))
+        .Select(a => new
+        {
+            Email = a.Email.Trim().ToLowerInvariant(),
+            Password = a.Password,
+            FullName = string.IsNullOrWhiteSpace(a.FullName) ? "QA Tester" : a.FullName.Trim(),
+            StoreName = string.IsNullOrWhiteSpace(a.StoreName) ? "Test Store" : a.StoreName.Trim(),
+        })
+        .DistinctBy(a => a.Email))
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == seed.Email);
+        if (user is null)
+        {
+            user = new User
+            {
+                Email = seed.Email,
+                PasswordHash = hasher.HashPassword(seed.Password),
+                FullName = seed.FullName,
+                Role = UserRole.Owner,
+                IsActive = true,
+                BillingExempt = true,
+            };
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+        }
+        else
+        {
+            user.PasswordHash = hasher.HashPassword(seed.Password);
+            user.FullName = seed.FullName;
+            user.IsActive = true;
+            user.BillingExempt = true;
+            if (user.Role != UserRole.Admin)
+                user.Role = UserRole.Owner;
+        }
+
+        var hasStore = await db.Stores.AnyAsync(s => s.OwnerId == user.Id && s.IsActive);
+        if (!hasStore)
+        {
+            db.Stores.Add(new Store
+            {
+                OwnerId = user.Id,
+                Name = seed.StoreName,
+                City = "Melbourne",
+                IsActive = true,
+            });
+        }
+
+        await db.SaveChangesAsync();
+    }
+}
+
 static async Task BootstrapWooCommerceAsync(WebApplication app)
 {
     using var scope = app.Services.CreateScope();
@@ -286,4 +355,12 @@ file sealed class AdminSeedAccount
     public string Email { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
+}
+
+file sealed class BillingExemptOwnerSeedAccount
+{
+    public string Email { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public string StoreName { get; set; } = string.Empty;
 }

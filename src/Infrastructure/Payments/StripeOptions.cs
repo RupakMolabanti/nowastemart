@@ -25,4 +25,10 @@ public sealed class StripeOptions
 
     public string ManagerBillingPortalReturnUrl { get; set; } =
         "https://manager.nowastemart.com/billing?storeId={STORE_ID}";
+
+    /// <summary>
+    /// Comma/semicolon-separated owner emails that skip Manager subscription (testing).
+    /// Also honored when User.BillingExempt is true.
+    /// </summary>
+    public string BillingExemptEmails { get; set; } = "";
 }

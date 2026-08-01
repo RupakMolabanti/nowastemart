@@ -115,6 +115,7 @@ public static class DependencyInjection
             o.ManagerBillingSuccessUrl = s["ManagerBillingSuccessUrl"] ?? o.ManagerBillingSuccessUrl;
             o.ManagerBillingCancelUrl = s["ManagerBillingCancelUrl"] ?? o.ManagerBillingCancelUrl;
             o.ManagerBillingPortalReturnUrl = s["ManagerBillingPortalReturnUrl"] ?? o.ManagerBillingPortalReturnUrl;
+            o.BillingExemptEmails = s["BillingExemptEmails"] ?? o.BillingExemptEmails;
         });
         services.AddScoped<IPaymentService, StripePaymentService>();
         services.AddScoped<IOwnerBillingService, OwnerBillingService>();

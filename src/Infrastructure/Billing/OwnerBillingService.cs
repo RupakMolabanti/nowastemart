@@ -39,8 +39,23 @@ public sealed class OwnerBillingService : IOwnerBillingService
     {
         await EnsureCanAccessStoreAsync(storeId, cancellationToken);
         var store = await _db.Stores.AsNoTracking()
+            .Include(s => s.Owner)
             .FirstOrDefaultAsync(s => s.Id == storeId, cancellationToken)
             ?? throw new InvalidOperationException("Store not found.");
+
+        var exempt = IsOwnerBillingExempt(store.Owner);
+        if (exempt)
+        {
+            return new StoreBillingStatusDto(
+                store.Id,
+                store.Name,
+                "Exempt",
+                IsEntitled: true,
+                CurrentPeriodEndUtc: null,
+                _options.ManagerPriceAud,
+                string.IsNullOrWhiteSpace(_options.ManagerPriceId) ? null : _options.ManagerPriceId,
+                IsBillingExempt: true);
+        }
 
         var sub = await _db.StoreSubscriptions.AsNoTracking()
             .FirstOrDefaultAsync(s => s.StoreId == storeId, cancellationToken);
@@ -53,11 +68,23 @@ public sealed class OwnerBillingService : IOwnerBillingService
             StoreSubscription.IsEntitled(status),
             sub?.CurrentPeriodEndUtc,
             _options.ManagerPriceAud,
-            string.IsNullOrWhiteSpace(_options.ManagerPriceId) ? null : _options.ManagerPriceId);
+            string.IsNullOrWhiteSpace(_options.ManagerPriceId) ? null : _options.ManagerPriceId,
+            IsBillingExempt: false);
     }
 
     public async Task<bool> IsStoreEntitledAsync(Guid storeId, CancellationToken cancellationToken = default)
     {
+        var owner = await _db.Stores.AsNoTracking()
+            .Where(s => s.Id == storeId)
+            .Select(s => new { s.Owner.BillingExempt, s.Owner.Email })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (owner is null)
+            return false;
+
+        if (owner.BillingExempt || IsEmailBillingExempt(owner.Email))
+            return true;
+
         var status = await _db.StoreSubscriptions.AsNoTracking()
             .Where(s => s.StoreId == storeId)
             .Select(s => (StoreSubscriptionStatus?)s.Status)
@@ -73,13 +100,16 @@ public sealed class OwnerBillingService : IOwnerBillingService
         EnsureStripeConfigured();
         await EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
 
-        if (string.IsNullOrWhiteSpace(_options.ManagerPriceId))
-            throw new InvalidOperationException("Manager subscription price is not configured.");
-
         var store = await _db.Stores
             .Include(s => s.Owner)
             .FirstOrDefaultAsync(s => s.Id == request.StoreId, cancellationToken)
             ?? throw new InvalidOperationException("Store not found.");
+
+        if (IsOwnerBillingExempt(store.Owner))
+            throw new InvalidOperationException("This account is billing-exempt and does not need a subscription.");
+
+        if (string.IsNullOrWhiteSpace(_options.ManagerPriceId))
+            throw new InvalidOperationException("Manager subscription price is not configured.");
 
         var existing = await _db.StoreSubscriptions
             .FirstOrDefaultAsync(s => s.StoreId == request.StoreId, cancellationToken);
@@ -320,6 +350,20 @@ public sealed class OwnerBillingService : IOwnerBillingService
             throw new InvalidOperationException("Online payments are not enabled.");
         if (string.IsNullOrWhiteSpace(_options.SecretKey))
             throw new InvalidOperationException("Stripe secret key is not configured.");
+    }
+
+    private bool IsOwnerBillingExempt(User owner)
+        => owner.BillingExempt || IsEmailBillingExempt(owner.Email);
+
+    private bool IsEmailBillingExempt(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(_options.BillingExemptEmails))
+            return false;
+
+        var needle = email.Trim().ToLowerInvariant();
+        return _options.BillingExemptEmails
+            .Split([',', ';', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(e => e.Equals(needle, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string ReplaceStoreToken(string url, Guid storeId)

@@ -16,6 +16,8 @@ type BillingStatus = {
   Status?: string;
   isEntitled?: boolean;
   IsEntitled?: boolean;
+  isBillingExempt?: boolean;
+  IsBillingExempt?: boolean;
   currentPeriodEndUtc?: string;
   CurrentPeriodEndUtc?: string;
   priceAud?: number;
@@ -40,6 +42,8 @@ function statusLabel(status: string) {
       return "Canceled";
     case "incomplete":
       return "Incomplete";
+    case "exempt":
+      return "Exempt (no payment)";
     default:
       return "Inactive";
   }
@@ -182,6 +186,9 @@ export default function BillingPageContent() {
   const rawStatus = String(
     pick<string>((status ?? {}) as Record<string, unknown>, "status", "Status") ?? "Inactive"
   );
+  const isExempt =
+    (status?.isBillingExempt ?? status?.IsBillingExempt ?? false) ||
+    rawStatus.toLowerCase() === "exempt";
   const price = status?.priceAud ?? status?.PriceAud ?? 35;
   const periodEnd = status?.currentPeriodEndUtc ?? status?.CurrentPeriodEndUtc;
   const storeName =
@@ -194,8 +201,12 @@ export default function BillingPageContent() {
     <div className="stack-lg">
       <PageHeader
         title="Billing"
-        subtitle="NoWasteMart Manager is A$35 per store each month. Subscribe to unlock inventory, orders, and analytics for that store."
-        badge="Subscription"
+        subtitle={
+          isExempt
+            ? "This account is excluded from the Manager payment plan for testing."
+            : "NoWasteMart Manager is A$35 per store each month. Subscribe to unlock inventory, orders, and analytics for that store."
+        }
+        badge={isExempt ? "Exempt" : "Subscription"}
       />
 
       {stores.length === 0 ? (
@@ -236,7 +247,11 @@ export default function BillingPageContent() {
                   : null}
               </p>
 
-              {entitled ? (
+              {isExempt ? (
+                <p className="muted">
+                  No subscription required. You have full Manager access for this store.
+                </p>
+              ) : entitled ? (
                 <p className="muted">
                   This store is active. Manage payment method or cancel anytime in the Stripe portal.
                 </p>
@@ -247,20 +262,22 @@ export default function BillingPageContent() {
               )}
 
               <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-                {!entitled ? (
+                {!entitled && !isExempt ? (
                   <button className="btn" type="button" disabled={actionLoading} onClick={() => void startCheckout()}>
                     {actionLoading ? "Starting…" : `Subscribe A$${price}/mo`}
                   </button>
                 ) : null}
-                <button
-                  className="btn-secondary"
-                  type="button"
-                  disabled={actionLoading}
-                  onClick={() => void openPortal()}
-                >
-                  Manage billing
-                </button>
-                {entitled ? (
+                {!isExempt ? (
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => void openPortal()}
+                  >
+                    Manage billing
+                  </button>
+                ) : null}
+                {entitled || isExempt ? (
                   <a className="btn-secondary" href="/">
                     Back to overview
                   </a>

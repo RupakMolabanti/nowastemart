@@ -7,7 +7,8 @@ public sealed record StoreBillingStatusDto(
     bool IsEntitled,
     DateTime? CurrentPeriodEndUtc,
     decimal PriceAud,
-    string? PriceId);
+    string? PriceId,
+    bool IsBillingExempt = false);
 
 public sealed record CreateSubscriptionCheckoutRequest(
     Guid StoreId,
