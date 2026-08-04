@@ -21,6 +21,7 @@ public sealed record InvoiceParseLineDto(
     decimal UnitCost,
     decimal LineTotal,
     bool IsFree,
+    /// <summary>exact | best_match | unmatched (legacy "matched" treated as exact by clients).</summary>
     string MatchStatus,
     Guid? MatchedProductId,
     string? MatchedProductName,

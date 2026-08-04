@@ -164,10 +164,26 @@ function scoreName(a: string, b: string): number {
   return tokens.reduce((sum, t) => sum + (hay.includes(t) ? 1 : 0), 0);
 }
 
+/** Prefer short invoice phrases contained in the scanned product name (e.g. "rice" → "Basmati Rice 5kg"). */
+function containmentScore(productName: string, invoiceName: string): number {
+  const product = normalizeProductName(productName);
+  const invoice = normalizeProductName(invoiceName);
+  if (!product || !invoice) return 0;
+  if (product === invoice) return 100;
+  if (invoice.length >= 3 && product.includes(invoice)) return 50 + Math.min(invoice.length, 20);
+  if (product.length >= 3 && invoice.includes(product)) return 40;
+  return 0;
+}
+
 export type ProductMatchHint = {
   productId?: string;
   name?: string;
   barcode?: string;
+};
+
+export type StagedLineMatch = {
+  line: StagedInvoiceLine;
+  quality: "exact" | "best_match";
 };
 
 /** Find the best unused staged invoice line for a scanned/catalog product. */
@@ -175,13 +191,24 @@ export function findStagedLineForProduct(
   staging: StagedInvoiceImport,
   product: ProductMatchHint
 ): StagedInvoiceLine | null {
+  return findStagedLineMatchForProduct(staging, product)?.line ?? null;
+}
+
+/**
+ * Same as findStagedLineForProduct, but reports whether the name match was exact or closest.
+ * Used when scanning barcodes after staging an invoice (one-by-one map).
+ */
+export function findStagedLineMatchForProduct(
+  staging: StagedInvoiceImport,
+  product: ProductMatchHint
+): StagedLineMatch | null {
   const unused = staging.lines.filter((l) => !l.used);
   if (unused.length === 0) return null;
 
   const productId = (product.productId ?? "").trim();
   if (productId) {
     const byId = unused.find((l) => l.matchedProductId === productId);
-    if (byId) return byId;
+    if (byId) return { line: byId, quality: "exact" };
   }
 
   const barcode = (product.barcode ?? "").trim();
@@ -189,7 +216,7 @@ export function findStagedLineForProduct(
     const byBarcode = unused.find(
       (l) => l.matchedBarcode && l.matchedBarcode.toLowerCase() === barcode.toLowerCase()
     );
-    if (byBarcode) return byBarcode;
+    if (byBarcode) return { line: byBarcode, quality: "exact" };
   }
 
   const productName = (product.name ?? "").trim();
@@ -201,27 +228,39 @@ export function findStagedLineForProduct(
       normalizeProductName(l.cleanedName) === normalized ||
       (l.matchedName && normalizeProductName(l.matchedName) === normalized)
   );
-  if (exact) return exact;
-
-  const tokens = tokenize(productName);
-  if (tokens.length === 0) return null;
-  const minScore = Math.min(2, tokens.length);
+  if (exact) return { line: exact, quality: "exact" };
 
   let best: StagedInvoiceLine | null = null;
   let bestScore = 0;
   for (const line of unused) {
-    const score = Math.max(
+    const tokenScore = Math.max(
       scoreName(productName, line.cleanedName),
       line.matchedName ? scoreName(productName, line.matchedName) : 0,
-      scoreName(line.cleanedName, productName)
+      scoreName(line.cleanedName, productName),
+      line.matchedName ? scoreName(line.matchedName, productName) : 0
     );
+    const containScore = Math.max(
+      containmentScore(productName, line.cleanedName),
+      line.matchedName ? containmentScore(productName, line.matchedName) : 0
+    );
+    const score = Math.max(tokenScore, containScore);
     if (score > bestScore) {
       bestScore = score;
       best = line;
     }
   }
 
-  return bestScore >= minScore ? best : null;
+  if (!best) return null;
+
+  // Accept: strong containment (invoice phrase in product name), or enough token overlap.
+  const invoiceLen = normalizeProductName(best.cleanedName).length;
+  const minTokenScore = Math.min(2, Math.max(1, tokenize(productName).length));
+  const accepted =
+    bestScore >= 40 || // containment hit
+    (bestScore >= minTokenScore && bestScore > 0) ||
+    (invoiceLen >= 3 && invoiceLen <= 12 && bestScore >= 1);
+
+  return accepted ? { line: best, quality: "best_match" } : null;
 }
 
 export function markStagedLineUsed(

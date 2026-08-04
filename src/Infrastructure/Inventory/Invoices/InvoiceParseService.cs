@@ -260,7 +260,7 @@ public sealed class InvoiceParseService : IInvoiceParseService
         foreach (var line in raw.Lines)
         {
             var match = MatchCatalog(line.CleanedName, catalog);
-            lines.Add(ToDto(line, match));
+            lines.Add(ToDto(line, match.Product, match.IsExact));
         }
 
         var supplierHint = string.IsNullOrWhiteSpace(supplierName)
@@ -307,22 +307,22 @@ public sealed class InvoiceParseService : IInvoiceParseService
             .ToList();
     }
 
-    private static CatalogCandidate? MatchCatalog(string cleanedName, IReadOnlyList<CatalogCandidate> catalog)
+    private static CatalogMatchResult MatchCatalog(string cleanedName, IReadOnlyList<CatalogCandidate> catalog)
     {
         var normalized = ProductNameNormalizer.Normalize(cleanedName);
         if (normalized.Length == 0 || catalog.Count == 0)
-            return null;
+            return CatalogMatchResult.None;
 
         var exact = catalog.FirstOrDefault(p => p.NormalizedName == normalized);
         if (exact is not null)
-            return exact;
+            return new CatalogMatchResult(exact, IsExact: true);
 
         var tokens = TokenizeName(cleanedName);
         if (tokens.Count == 0)
-            return null;
+            return CatalogMatchResult.None;
 
         var minScore = Math.Min(2, tokens.Count);
-        return catalog
+        var best = catalog
             .Select(p => new { Product = p, Score = ScoreNameSimilarity(p.Name, tokens) })
             .Where(x => x.Score >= minScore)
             .OrderByDescending(x => x.Score)
@@ -330,11 +330,17 @@ public sealed class InvoiceParseService : IInvoiceParseService
             .ThenBy(x => x.Product.Name)
             .Select(x => x.Product)
             .FirstOrDefault();
+
+        return best is null
+            ? CatalogMatchResult.None
+            : new CatalogMatchResult(best, IsExact: false);
     }
 
-    private static InvoiceParseLineDto ToDto(InvoiceParseRawLine line, CatalogCandidate? match)
+    private static InvoiceParseLineDto ToDto(InvoiceParseRawLine line, CatalogCandidate? match, bool isExact)
     {
-        var status = match is null ? "unmatched" : "matched";
+        var status = match is null
+            ? "unmatched"
+            : isExact ? "exact" : "best_match";
         return new InvoiceParseLineDto(
             RawName: line.RawName,
             CleanedName: line.CleanedName,
@@ -391,4 +397,9 @@ public sealed class InvoiceParseService : IInvoiceParseService
         string Category,
         decimal UnitPrice,
         int StockOnHand);
+
+    private readonly record struct CatalogMatchResult(CatalogCandidate? Product, bool IsExact)
+    {
+        public static CatalogMatchResult None => new(null, false);
+    }
 }

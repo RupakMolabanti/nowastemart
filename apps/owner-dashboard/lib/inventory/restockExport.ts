@@ -38,6 +38,13 @@ export type RestockSheetDraftRow = {
   catalogProductId: string | null;
   currentStock: number;
   similarBypassed?: boolean;
+  /**
+   * Full-invoice load only: catalog name was a fuzzy best match (not exact).
+   * Used for row highlighting — not set for scan-map / one-by-one flow.
+   */
+  invoiceNameMatch?: "exact" | "best_match";
+  /** Invoice line description when a best_match was used (for the warning note). */
+  invoiceLineName?: string;
 };
 
 export function draftRowTotalCost(row: RestockSheetDraftRow): number | null {

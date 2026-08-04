@@ -19,7 +19,7 @@ import {
 } from "../../lib/inventory/restockDraftStorage";
 import {
   clearInvoiceImport,
-  findStagedLineForProduct,
+  findStagedLineMatchForProduct,
   formatImportRemaining,
   loadInvoiceImport,
   markStagedLineUsed,
@@ -432,6 +432,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       catalogProductId: fields.catalogProductId ?? null,
       currentStock: fields.currentStock ?? 0,
       similarBypassed: fields.similarBypassed,
+      invoiceNameMatch: fields.invoiceNameMatch,
+      invoiceLineName: fields.invoiceLineName,
     };
   }
 
@@ -565,15 +567,15 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   function sheetRowFromInvoiceLine(line: InvoiceParseLine): RestockSheetDraftRow {
     const barcode = (line.matchedBarcode ?? line.MatchedBarcode ?? "").trim();
-    const name = (
-      line.matchedProductName ??
-      line.MatchedProductName ??
+    const invoiceName = (
       line.cleanedName ??
       line.CleanedName ??
       line.rawName ??
       line.RawName ??
       ""
     ).trim();
+    const matchedName = (line.matchedProductName ?? line.MatchedProductName ?? "").trim();
+    const name = matchedName || invoiceName;
     const qty = Number(line.receivedUnits ?? line.ReceivedUnits ?? 0);
     const unitCost = Number(line.unitCost ?? line.UnitCost ?? 0);
     const unitPrice = Number(line.matchedUnitPrice ?? line.MatchedUnitPrice ?? 0);
@@ -585,6 +587,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     const productId = (line.matchedProductId ?? line.MatchedProductId ?? "").trim();
     const isMatched = Boolean(productId);
     const stockCode = matchedStockCode || (!isMatched ? supplierCode : "");
+    const rawStatus = (line.matchStatus ?? line.MatchStatus ?? "").toLowerCase();
+    const invoiceNameMatch: RestockSheetDraftRow["invoiceNameMatch"] =
+      !isMatched
+        ? undefined
+        : rawStatus === "best_match"
+          ? "best_match"
+          : "exact";
 
     // Unmatched invoice items are new catalog products — owner must enter barcode/stock code.
     return createDraftRow(isMatched ? "receive" : "new", barcode, {
@@ -600,6 +609,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       expiryDate: expiryDateFromInvoiceLine(line),
       catalogProductId: productId || null,
       currentStock: Number.isFinite(stockOnHand) ? stockOnHand : 0,
+      ...(invoiceNameMatch === "best_match"
+        ? { invoiceNameMatch, invoiceLineName: invoiceName || undefined }
+        : invoiceNameMatch === "exact"
+          ? { invoiceNameMatch }
+          : {}),
     });
   }
 
@@ -712,21 +726,32 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setInvoiceImport(updated);
   }
 
-  function invoiceFieldsForProduct(product: ProductFields, scannedBarcode: string): Partial<RestockSheetDraftRow> | null {
+  function invoiceFieldsForProduct(
+    product: ProductFields,
+    scannedBarcode: string
+  ): (Partial<RestockSheetDraftRow> & { _invoiceHint?: string }) | null {
     if (!invoiceImport) return null;
-    const line = findStagedLineForProduct(invoiceImport, {
+    const match = findStagedLineMatchForProduct(invoiceImport, {
       productId: productIdOf(product),
       name: product.name ?? product.Name ?? "",
       barcode: scannedBarcode || product.barcode || product.Barcode || "",
     });
-    if (!line || line.quantity <= 0) return null;
+    if (!match || match.line.quantity <= 0) return null;
+    const line = match.line;
     consumeInvoiceLine(line);
+    const invoiceLabel = (line.cleanedName || line.rawName || "invoice line").trim();
+    const productLabel = (product.name ?? product.Name ?? "product").trim();
+    const hint =
+      match.quality === "exact"
+        ? `Mapped to invoice “${invoiceLabel}” — qty ${line.quantity}, cost ${line.unitCost}.`
+        : `Closest invoice line “${invoiceLabel}” mapped to scanned “${productLabel}” — qty ${line.quantity}, cost ${line.unitCost}.`;
     return {
       quantityToAdd: String(line.quantity),
       unitCostPrice: String(line.unitCost),
       taxType: line.taxType ?? "GstFree",
       taxAmount: line.taxAmount == null ? "" : String(line.taxAmount),
       expiryDate: line.expiryDate ?? "",
+      _invoiceHint: hint,
     };
   }
 
@@ -747,9 +772,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }
 
     const parser = body.parserUsed ?? body.ParserUsed ?? "invoice";
-    const matchedCount = parsedLines.filter(
-      (l) => (l.matchStatus ?? l.MatchStatus ?? "").toLowerCase() === "matched"
-    ).length;
+    const statusOf = (l: InvoiceParseLine) => (l.matchStatus ?? l.MatchStatus ?? "").toLowerCase();
+    const exactCount = parsedLines.filter((l) => {
+      const s = statusOf(l);
+      return s === "exact" || s === "matched";
+    }).length;
+    const bestMatchCount = parsedLines.filter((l) => statusOf(l) === "best_match").length;
+    const matchedCount = exactCount + bestMatchCount;
     const warnings = body.warnings ?? body.Warnings ?? [];
 
     if (invoiceImportMode === "loadSheet") {
@@ -759,12 +788,14 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       setInvoiceImport(null);
       setSuccess(
         `Loaded full invoice into sheet: ${rows.length} line${rows.length === 1 ? "" : "s"} from ${parser}` +
-          ` (${matchedCount} catalog-matched). Review and set expiry before saving.`
+          ` (${exactCount} exact, ${bestMatchCount} best-match, ${rows.length - matchedCount} unmatched). Review before saving.`
       );
       setHint(
-        warnings.length > 0
-          ? warnings.join(" ")
-          : "Full invoice load — unmatched lines need a barcode and stock code, then set expiry and save."
+        bestMatchCount > 0
+          ? `${bestMatchCount} line${bestMatchCount === 1 ? "" : "s"} highlighted — exact product name not found, so the closest catalog match was used. Check those rows carefully.`
+          : warnings.length > 0
+            ? warnings.join(" ")
+            : "Full invoice load — unmatched lines need a barcode and stock code, then set expiry and save."
       );
       return;
     }
@@ -790,7 +821,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setHint(
       warnings.length > 0
         ? warnings.join(" ")
-        : "Scan each product barcode. Matching invoice qty and cost will fill in automatically."
+        : "Scan each product barcode. We load the catalog name from the barcode, map it to the closest unused invoice line, and fill qty/cost/tax/expiry from that line."
     );
   }
 
@@ -980,6 +1011,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
 
   function appendCatalogRow(product: ProductFields, scannedBarcode: string) {
     const fromInvoice = invoiceFieldsForProduct(product, scannedBarcode);
+    const invoiceHint = fromInvoice?._invoiceHint;
+    const { _invoiceHint: _, ...invoiceFields } = fromInvoice ?? {};
     const row = createDraftRow("receive", scannedBarcode, {
       name: product.name ?? product.Name ?? "",
       stockCode: product.stockCode ?? product.StockCode ?? "",
@@ -987,13 +1020,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       unitPrice: String(product.unitPrice ?? product.UnitPrice ?? ""),
       catalogProductId: productIdOf(product) || null,
       currentStock: product.stockOnHand ?? product.StockOnHand ?? 0,
-      ...(fromInvoice ?? {}),
+      ...invoiceFields,
     });
     appendRow(row);
     if (fromInvoice) {
-      setHint(
-        `Added "${row.name}" with invoice qty ${fromInvoice.quantityToAdd} and cost ${fromInvoice.unitCostPrice}. Scan the next item.`
-      );
+      setHint(`${invoiceHint ?? `Added "${row.name}" with invoice qty/cost.`} Scan the next item.`);
     } else {
       setHint(`Added "${row.name}" — enter qty, cost, and expiry in the sheet, then scan the next item.`);
     }
@@ -1005,10 +1036,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     productCategory: string,
     similarBypassed?: boolean
   ) {
-    const fromInvoice =
+    const match =
       invoiceImport &&
-      findStagedLineForProduct(invoiceImport, { name: productName, barcode: scannedBarcode });
-    if (fromInvoice && fromInvoice.quantity > 0) {
+      findStagedLineMatchForProduct(invoiceImport, { name: productName, barcode: scannedBarcode });
+    const fromInvoice = match?.line && match.line.quantity > 0 ? match.line : null;
+    if (fromInvoice) {
       consumeInvoiceLine(fromInvoice);
     }
     const row = createDraftRow("new", scannedBarcode, {
@@ -1021,15 +1053,21 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             unitCostPrice: String(fromInvoice.unitCost),
             taxType: fromInvoice.taxType ?? "GstFree",
             taxAmount: fromInvoice.taxAmount == null ? "" : String(fromInvoice.taxAmount),
+            expiryDate: fromInvoice.expiryDate ?? "",
           }
         : {}),
     });
     appendRow(row);
-    setHint(
-      fromInvoice
-        ? `Added "${row.name}" with invoice qty/cost. Fill remaining fields, then scan the next item.`
-        : `Added "${row.name}" as new product — fill in prices and qty in the sheet.`
-    );
+    if (fromInvoice) {
+      const invoiceLabel = (fromInvoice.cleanedName || fromInvoice.rawName || "invoice line").trim();
+      setHint(
+        match?.quality === "exact"
+          ? `Added "${row.name}" with invoice “${invoiceLabel}” qty/cost. Fill remaining fields, then scan the next item.`
+          : `Added "${row.name}" — closest invoice line “${invoiceLabel}” (qty/cost filled). Fill remaining fields, then scan the next item.`
+      );
+    } else {
+      setHint(`Added "${row.name}" as new product — fill in prices and qty in the sheet.`);
+    }
   }
 
   function appendManualRow(scannedBarcode: string, similarBypassed?: boolean) {
@@ -1718,8 +1756,17 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                     row.mode === "receive" && Number.isFinite(qtyNum) && qtyNum > 0
                       ? row.currentStock + qtyNum
                       : null;
+                  const isBestMatch = row.invoiceNameMatch === "best_match";
                   return (
-                    <tr key={row.id}>
+                    <tr
+                      key={row.id}
+                      className={isBestMatch ? "restock-row-best-match" : undefined}
+                      title={
+                        isBestMatch
+                          ? `Exact name match not found. Closest catalog match used for invoice “${row.invoiceLineName ?? "line"}”.`
+                          : undefined
+                      }
+                    >
                       <td className="cell-readonly">{index + 1}</td>
                       <td>
                         <input
@@ -1775,6 +1822,12 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                           placeholder="Product name"
                           aria-label={`Row ${index + 1} name`}
                         />
+                        {isBestMatch ? (
+                          <p className="restock-best-match-note">
+                            Exact name match not found — using best match
+                            {row.invoiceLineName ? ` for “${row.invoiceLineName}”` : ""}.
+                          </p>
+                        ) : null}
                       </td>
                       <td className="cell-readonly">
                         {row.mode === "receive" ? (
