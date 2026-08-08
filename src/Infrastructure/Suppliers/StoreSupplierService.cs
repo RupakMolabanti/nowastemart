@@ -30,7 +30,7 @@ public sealed class StoreSupplierService : IStoreSupplierService
         return await _db.StoreSuppliers.AsNoTracking()
             .Where(s => s.StoreId == storeId && s.IsActive)
             .OrderBy(s => s.Name)
-            .Select(s => new StoreSupplierDto(s.Id, s.Name))
+            .Select(s => new StoreSupplierDto(s.Id, s.Name, s.InvoiceReadPrompt))
             .ToListAsync(cancellationToken);
     }
 
@@ -55,7 +55,7 @@ public sealed class StoreSupplierService : IStoreSupplierService
                 await _db.SaveChangesAsync(cancellationToken);
             }
 
-            return new StoreSupplierDto(existing.Id, existing.Name);
+            return new StoreSupplierDto(existing.Id, existing.Name, existing.InvoiceReadPrompt);
         }
 
         var supplier = new StoreSupplier
@@ -66,7 +66,41 @@ public sealed class StoreSupplierService : IStoreSupplierService
         };
         _db.StoreSuppliers.Add(supplier);
         await _db.SaveChangesAsync(cancellationToken);
-        return new StoreSupplierDto(supplier.Id, supplier.Name);
+        return new StoreSupplierDto(supplier.Id, supplier.Name, supplier.InvoiceReadPrompt);
+    }
+
+    public async Task<StoreSupplierDto> UpdateInvoiceReadPromptAsync(
+        Guid storeId,
+        Guid supplierId,
+        string? invoiceReadPrompt,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var supplier = await _db.StoreSuppliers
+            .FirstOrDefaultAsync(s => s.Id == supplierId && s.StoreId == storeId, cancellationToken)
+            ?? throw new InvalidOperationException("Supplier was not found.");
+
+        var trimmed = NormalizePrompt(invoiceReadPrompt);
+        supplier.InvoiceReadPrompt = trimmed;
+        supplier.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+        return new StoreSupplierDto(supplier.Id, supplier.Name, supplier.InvoiceReadPrompt);
+    }
+
+    public async Task<string?> GetInvoiceReadPromptByNameAsync(
+        Guid storeId,
+        string? supplierName,
+        CancellationToken cancellationToken = default)
+    {
+        var trimmed = NormalizeName(supplierName);
+        if (trimmed is null)
+            return null;
+
+        return await _db.StoreSuppliers.AsNoTracking()
+            .Where(s => s.StoreId == storeId && s.IsActive && s.Name.ToLower() == trimmed.ToLower())
+            .Select(s => s.InvoiceReadPrompt)
+            .FirstOrDefaultAsync(cancellationToken);
     }
 
     private async Task EnsureSeededAsync(Guid storeId, CancellationToken cancellationToken)
@@ -99,6 +133,14 @@ public sealed class StoreSupplierService : IStoreSupplierService
             return null;
         var trimmed = value.Trim();
         return trimmed.Length > 200 ? trimmed[..200] : trimmed;
+    }
+
+    private static string? NormalizePrompt(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        var trimmed = value.Trim();
+        return trimmed.Length > 8000 ? trimmed[..8000] : trimmed;
     }
 
     private static IReadOnlyList<string> LoadSeedNames()

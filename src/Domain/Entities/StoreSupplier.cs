@@ -9,5 +9,11 @@ public sealed class StoreSupplier : AuditableEntity
     public required string Name { get; set; }
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Owner rules for AI invoice reading (e.g. qty = cartons, pack size in name).
+    /// Null/empty = use the platform default conversion instructions.
+    /// </summary>
+    public string? InvoiceReadPrompt { get; set; }
+
     public Store Store { get; set; } = null!;
 }

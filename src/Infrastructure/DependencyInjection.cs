@@ -185,6 +185,11 @@ public static class DependencyInjection
 
         services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddHttpClient("product-image-fetch", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
+        services.AddScoped<IProductImageAutoFillService, ProductImageAutoFillService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IOwnerProductCatalogService, OwnerProductCatalogService>();
         services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
@@ -212,13 +217,15 @@ public static class DependencyInjection
             o.ApiKey = s["ApiKey"] ?? string.Empty;
         });
         services.AddScoped<IInvoiceLayoutOcrService, AzureInvoiceLayoutOcrService>();
-        services.AddScoped<IInvoiceLineParser, ChetakInvoiceParser>();
-        services.AddScoped<IInvoiceLineParser, TajInvoiceParser>();
-        services.AddScoped<IInvoiceLineParser, FreshcoInvoiceParser>();
-        services.AddScoped<IInvoiceLineParser, SabriniInvoiceParser>();
-        services.AddScoped<IInvoiceLineParser, ChmFoodsInvoiceParser>();
-        services.AddScoped<IInvoiceLineParser, AahaFoodInvoiceParser>();
-        services.AddScoped<IInvoiceLineParser, GenericInvoiceParser>();
+        services.AddHttpClient<IInvoiceAiConvertService, OpenAiInvoiceConvertService>((sp, client) =>
+        {
+            var ai = sp.GetRequiredService<AiProviderOptions>();
+            var baseUrl = string.IsNullOrWhiteSpace(ai.OpenAiBaseUrl)
+                ? "https://api.openai.com/v1/"
+                : ai.OpenAiBaseUrl.TrimEnd('/') + "/";
+            client.BaseAddress = new Uri(baseUrl);
+            client.Timeout = TimeSpan.FromMinutes(3);
+        });
         services.AddScoped<IInvoiceParseService, InvoiceParseService>();
         services.AddScoped<IWooCommerceIntegrationService, WooCommerceIntegrationService>();
         services.AddScoped<IPosterBackgroundService, PosterBackgroundService>();
@@ -246,7 +253,8 @@ public static class DependencyInjection
         return new AiProviderOptions
         {
             OpenAiApiKey = section["OpenAiApiKey"] ?? string.Empty,
-            OpenAiBaseUrl = section["OpenAiBaseUrl"] ?? "https://api.openai.com/v1"
+            OpenAiBaseUrl = section["OpenAiBaseUrl"] ?? "https://api.openai.com/v1",
+            InvoiceModel = section["InvoiceModel"] ?? "gpt-4.1"
         };
     }
 

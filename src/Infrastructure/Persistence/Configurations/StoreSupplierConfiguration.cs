@@ -13,6 +13,7 @@ public sealed class StoreSupplierConfiguration : IEntityTypeConfiguration<StoreS
         builder.HasKey(s => s.Id);
 
         builder.Property(s => s.Name).HasMaxLength(200).IsRequired();
+        builder.Property(s => s.InvoiceReadPrompt).HasMaxLength(8000);
 
         builder.HasIndex(s => new { s.StoreId, s.Name }).IsUnique();
         builder.HasIndex(s => new { s.StoreId, s.IsActive });

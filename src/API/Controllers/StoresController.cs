@@ -153,6 +153,27 @@ public sealed class StoresController : ControllerBase
         }
     }
 
+    [HttpPut("{storeId:guid}/suppliers/{supplierId:guid}/invoice-prompt")]
+    public async Task<ActionResult<StoreSupplierDto>> UpdateSupplierInvoicePrompt(
+        Guid storeId,
+        Guid supplierId,
+        [FromBody] UpdateStoreSupplierInvoicePromptRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _suppliers.UpdateInvoiceReadPromptAsync(
+                storeId,
+                supplierId,
+                request.InvoiceReadPrompt,
+                cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+    }
+
     private static StoreFulfillmentSettingsDto ToFulfillmentDto(Store store) =>
         new(
             store.Id,

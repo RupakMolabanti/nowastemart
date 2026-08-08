@@ -1,0 +1,285 @@
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+using Supermarket.Application.Inventory.Interfaces;
+using Supermarket.Infrastructure.AI;
+
+namespace Supermarket.Infrastructure.Inventory.Invoices;
+
+public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    private readonly HttpClient _http;
+    private readonly AiProviderOptions _ai;
+    private readonly ILogger<OpenAiInvoiceConvertService> _logger;
+
+    public OpenAiInvoiceConvertService(
+        HttpClient http,
+        AiProviderOptions ai,
+        ILogger<OpenAiInvoiceConvertService> logger)
+    {
+        _http = http;
+        _ai = ai;
+        _logger = logger;
+    }
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(_ai.OpenAiApiKey);
+
+    public async Task<InvoiceParseRawResult> ConvertAsync(
+        string documentText,
+        string? tablesJson,
+        string? supplierName,
+        string? ownerPrompt,
+        CancellationToken cancellationToken = default)
+    {
+        if (!IsConfigured)
+            throw new InvalidOperationException("OpenAI is not configured. Set Ai:OpenAiApiKey.");
+
+        var trimmedText = (documentText ?? string.Empty).Trim();
+        if (trimmedText.Length == 0 && string.IsNullOrWhiteSpace(tablesJson))
+            throw new InvalidOperationException("No invoice text was available for AI conversion.");
+
+        // Cap payload size to keep cost predictable.
+        if (trimmedText.Length > 60_000)
+            trimmedText = trimmedText[..60_000] + "\n…[truncated]";
+
+        var model = string.IsNullOrWhiteSpace(_ai.InvoiceModel) ? "gpt-4.1" : _ai.InvoiceModel.Trim();
+        var system = BuildSystemPrompt();
+        var user = BuildUserPrompt(trimmedText, tablesJson, supplierName, ownerPrompt);
+
+        var payload = new
+        {
+            model,
+            temperature = 0.1,
+            response_format = new { type = "json_object" },
+            messages = new object[]
+            {
+                new { role = "system", content = system },
+                new { role = "user", content = user }
+            }
+        };
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _ai.OpenAiApiKey);
+        request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+        using var response = await _http.SendAsync(request, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("OpenAI invoice convert failed ({Status}): {Body}", (int)response.StatusCode, Truncate(body, 500));
+            throw new InvalidOperationException(
+                $"AI invoice conversion failed ({(int)response.StatusCode}). Check Ai:OpenAiApiKey / model access.");
+        }
+
+        using var doc = JsonDocument.Parse(body);
+        var content = doc.RootElement
+            .GetProperty("choices")[0]
+            .GetProperty("message")
+            .GetProperty("content")
+            .GetString();
+
+        if (string.IsNullOrWhiteSpace(content))
+            throw new InvalidOperationException("AI returned an empty invoice conversion.");
+
+        MotherInvoice? mother;
+        try
+        {
+            mother = JsonSerializer.Deserialize<MotherInvoice>(content, JsonOptions);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to deserialize AI invoice JSON: {Content}", Truncate(content, 800));
+            throw new InvalidOperationException("AI returned invoice JSON that could not be read. Try again.");
+        }
+
+        if (mother?.Lines is null || mother.Lines.Count == 0)
+            throw new InvalidOperationException("AI found no receivable product lines on this invoice.");
+
+        var lines = new List<InvoiceParseRawLine>();
+        foreach (var line in mother.Lines)
+        {
+            var rawName = (line.RawName ?? line.CleanedName ?? "").Trim();
+            var cleaned = (line.CleanedName ?? line.RawName ?? "").Trim();
+            if (rawName.Length == 0 && cleaned.Length == 0)
+                continue;
+
+            var unitsPerCarton = Math.Max(1, line.UnitsPerCarton ?? 1);
+            var cartons = Math.Max(0, line.CartonsReceived ?? line.CartonsOrdered ?? 0);
+            var receivedUnits = line.ReceivedUnits ?? 0;
+            if (receivedUnits <= 0 && cartons > 0)
+                receivedUnits = checked(cartons * unitsPerCarton);
+            if (receivedUnits <= 0)
+                continue;
+
+            var unitCost = line.UnitCost ?? 0m;
+            var lineTotal = line.LineTotal ?? 0m;
+            if (lineTotal <= 0 && unitCost > 0)
+                lineTotal = unitCost * receivedUnits;
+            if (unitCost <= 0 && lineTotal > 0 && receivedUnits > 0)
+                unitCost = decimal.Round(lineTotal / receivedUnits, 4);
+
+            var isFree = line.IsFree == true || (unitCost == 0m && lineTotal == 0m);
+            DateOnly? expiry = null;
+            if (!string.IsNullOrWhiteSpace(line.ExpiryDate) &&
+                DateOnly.TryParse(line.ExpiryDate.Trim(), out var parsedExpiry))
+            {
+                expiry = parsedExpiry;
+            }
+
+            lines.Add(new InvoiceParseRawLine(
+                RawName: rawName.Length > 0 ? rawName : cleaned,
+                CleanedName: cleaned.Length > 0 ? cleaned : rawName,
+                SupplierCode: string.IsNullOrWhiteSpace(line.SupplierCode) ? null : line.SupplierCode.Trim(),
+                UnitType: string.IsNullOrWhiteSpace(line.UnitType) ? (unitsPerCarton > 1 ? "CTN" : "EACH") : line.UnitType.Trim(),
+                UnitsPerCarton: unitsPerCarton,
+                CartonsOrdered: Math.Max(0, line.CartonsOrdered ?? cartons),
+                CartonsReceived: cartons > 0 ? cartons : (unitsPerCarton > 1 ? Math.Max(1, receivedUnits / unitsPerCarton) : receivedUnits),
+                ReceivedUnits: receivedUnits,
+                CartonPrice: line.CartonPrice ?? (unitsPerCarton > 1 ? unitCost * unitsPerCarton : unitCost),
+                UnitCost: isFree ? 0m : unitCost,
+                LineTotal: isFree ? 0m : lineTotal,
+                IsFree: isFree,
+                TaxType: NormalizeTax(line.TaxType),
+                TaxAmount: line.TaxAmount,
+                ExpiryDate: expiry));
+        }
+
+        if (lines.Count == 0)
+            throw new InvalidOperationException("AI returned lines but none had a usable quantity.");
+
+        var warnings = mother.Warnings?
+            .Where(w => !string.IsNullOrWhiteSpace(w))
+            .Select(w => w.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? [];
+
+        warnings.Insert(0, "Converted with AI — review qty, cost, and pack size before saving.");
+
+        return new InvoiceParseRawResult(
+            SupplierHint: string.IsNullOrWhiteSpace(mother.SupplierHint)
+                ? (supplierName?.Trim() ?? "")
+                : mother.SupplierHint.Trim(),
+            InvoiceNumber: string.IsNullOrWhiteSpace(mother.InvoiceNumber) ? null : mother.InvoiceNumber.Trim(),
+            InvoiceDate: string.IsNullOrWhiteSpace(mother.InvoiceDate) ? null : mother.InvoiceDate.Trim(),
+            Lines: lines,
+            Warnings: warnings);
+    }
+
+    private static string BuildSystemPrompt() =>
+        """
+        You convert supermarket supplier invoices into a fixed JSON mother format for restocking software.
+        Use only the invoice text/tables and the owner's rules. Do not invent products.
+        Return JSON only (no markdown) with this shape:
+        {
+          "supplierHint": "string",
+          "invoiceNumber": "string or null",
+          "invoiceDate": "string or null",
+          "warnings": ["string"],
+          "lines": [
+            {
+              "rawName": "exact invoice description",
+              "cleanedName": "product name without pack size noise when possible",
+              "supplierCode": "string or null",
+              "unitType": "EACH or CTN",
+              "unitsPerCarton": 12,
+              "cartonsOrdered": 2,
+              "cartonsReceived": 2,
+              "receivedUnits": 24,
+              "cartonPrice": 0,
+              "unitCost": 1.5,
+              "lineTotal": 36,
+              "isFree": false,
+              "taxType": "Gst or GstFree or null",
+              "taxAmount": null,
+              "expiryDate": "yyyy-MM-dd or null"
+            }
+          ]
+        }
+        Rules:
+        - receivedUnits is total sellable units (after pack × carton math).
+        - If owner says qty is cartons and name contains pack size (e.g. "x 12 pc"), receivedUnits = cartons × pack.
+        - Skip totals, GST summary, freight, and discount-only rows unless they are free stock lines.
+        - Prefer invoice numbers/costs as printed. If unit cost missing, derive from lineTotal / receivedUnits.
+        - expiryDate only when clearly printed on the invoice.
+        """;
+
+    private static string BuildUserPrompt(
+        string documentText,
+        string? tablesJson,
+        string? supplierName,
+        string? ownerPrompt)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"Supplier selected in app: {(string.IsNullOrWhiteSpace(supplierName) ? "(none)" : supplierName.Trim())}");
+        sb.AppendLine();
+        sb.AppendLine("Owner reading rules:");
+        sb.AppendLine(string.IsNullOrWhiteSpace(ownerPrompt)
+            ? "(none — use best judgment from the invoice layout)"
+            : ownerPrompt.Trim());
+        sb.AppendLine();
+        if (!string.IsNullOrWhiteSpace(tablesJson))
+        {
+            sb.AppendLine("OCR tables (JSON):");
+            sb.AppendLine(tablesJson.Length > 40_000 ? tablesJson[..40_000] + "…[truncated]" : tablesJson);
+            sb.AppendLine();
+        }
+        sb.AppendLine("Invoice text:");
+        sb.AppendLine(documentText);
+        return sb.ToString();
+    }
+
+    private static string? NormalizeTax(string? tax)
+    {
+        if (string.IsNullOrWhiteSpace(tax))
+            return null;
+        var n = tax.Trim().ToLowerInvariant().Replace(" ", "").Replace("_", "").Replace("-", "");
+        if (n is "gst" or "taxable" or "tax")
+            return "Gst";
+        if (n.Contains("free") || n.Contains("exempt") || n is "gstfree")
+            return "GstFree";
+        if (tax.Equals("Gst", StringComparison.OrdinalIgnoreCase))
+            return "Gst";
+        if (tax.Equals("GstFree", StringComparison.OrdinalIgnoreCase))
+            return "GstFree";
+        return null;
+    }
+
+    private static string Truncate(string value, int max)
+        => value.Length <= max ? value : value[..max] + "…";
+
+    private sealed class MotherInvoice
+    {
+        public string? SupplierHint { get; set; }
+        public string? InvoiceNumber { get; set; }
+        public string? InvoiceDate { get; set; }
+        public List<string>? Warnings { get; set; }
+        public List<MotherLine>? Lines { get; set; }
+    }
+
+    private sealed class MotherLine
+    {
+        public string? RawName { get; set; }
+        public string? CleanedName { get; set; }
+        public string? SupplierCode { get; set; }
+        public string? UnitType { get; set; }
+        public int? UnitsPerCarton { get; set; }
+        public int? CartonsOrdered { get; set; }
+        public int? CartonsReceived { get; set; }
+        public int? ReceivedUnits { get; set; }
+        public decimal? CartonPrice { get; set; }
+        public decimal? UnitCost { get; set; }
+        public decimal? LineTotal { get; set; }
+        public bool? IsFree { get; set; }
+        public string? TaxType { get; set; }
+        public decimal? TaxAmount { get; set; }
+        public string? ExpiryDate { get; set; }
+    }
+}

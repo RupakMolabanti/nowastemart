@@ -1,14 +1,6 @@
 namespace Supermarket.Application.Inventory.Interfaces;
 
-public interface IInvoiceLineParser
-{
-    string Name { get; }
-
-    bool CanParse(string fullText, string? supplierName);
-
-    InvoiceParseRawResult Parse(string fullText);
-}
-
+/// <summary>Raw invoice lines before catalog matching (mother format intermediate).</summary>
 public sealed record InvoiceParseRawResult(
     string SupplierHint,
     string? InvoiceNumber,

@@ -40,19 +40,22 @@ public sealed class ProductsController : ControllerBase
     private readonly IStoreScopeService _storeScope;
     private readonly IImageStorageService _imageStorage;
     private readonly IWooCommerceIntegrationService _wooCommerce;
+    private readonly IProductImageAutoFillService _productImageAutoFill;
 
     public ProductsController(
         IOwnerProductCatalogService products,
         IBarcodeScanService barcodeScan,
         IStoreScopeService storeScope,
         IImageStorageService imageStorage,
-        IWooCommerceIntegrationService wooCommerce)
+        IWooCommerceIntegrationService wooCommerce,
+        IProductImageAutoFillService productImageAutoFill)
     {
         _products = products;
         _barcodeScan = barcodeScan;
         _storeScope = storeScope;
         _imageStorage = imageStorage;
         _wooCommerce = wooCommerce;
+        _productImageAutoFill = productImageAutoFill;
     }
 
     [HttpGet]
@@ -128,6 +131,16 @@ public sealed class ProductsController : ControllerBase
                 expiry,
                 body.LinkToProductId),
             cancellationToken);
+
+        try
+        {
+            await _productImageAutoFill.TryFillMissingImageAsync(storeId, product.ProductId, cancellationToken);
+            product = await _products.GetProductAsync(storeId, product.ProductId, cancellationToken) ?? product;
+        }
+        catch
+        {
+            // Product create succeeded — image fill is best-effort.
+        }
 
         return Ok(product);
     }

@@ -1,5 +1,4 @@
 using Supermarket.Application.Inventory;
-using Supermarket.Infrastructure.Inventory.Invoices;
 
 namespace Supermarket.Tests;
 
@@ -65,30 +64,6 @@ public sealed class InvoiceDescriptionPackTests
         Assert.Equal(20, pack);
         Assert.Equal(20, received);
         Assert.Equal(2.80m, unitCost);
-    }
-
-    [Fact]
-    public void GenericParser_ExpandsPackFromDescription()
-    {
-        const string text = """
-            Random Wholesale Pty Ltd
-            Invoice No: RW-100
-            Item ID Description UoM Qty Unit price Amount
-            ATS09 Pipe Masala 140g x 20pc Box 1 56.00 56.00
-            XYZ1 Curry Powder 50g *10pc Box 3 30.00 90.00
-            """;
-
-        var result = new GenericInvoiceParser().Parse(text);
-        Assert.Equal(2, result.Lines.Count);
-
-        Assert.Equal(20, result.Lines[0].ReceivedUnits);
-        Assert.Equal(20, result.Lines[0].UnitsPerCarton);
-        Assert.Equal(2.80m, result.Lines[0].UnitCost);
-        Assert.Equal(56.00m, result.Lines[0].CartonPrice);
-
-        Assert.Equal(30, result.Lines[1].ReceivedUnits);
-        Assert.Equal(10, result.Lines[1].UnitsPerCarton);
-        Assert.Equal(3.00m, result.Lines[1].UnitCost);
     }
 
     [Fact]

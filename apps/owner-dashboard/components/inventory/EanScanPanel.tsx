@@ -30,14 +30,13 @@ import {
   type StagedInvoiceLine,
   INVOICE_IMPORT_TTL_MS,
 } from "../../lib/inventory/invoiceImportStaging";
-import {
-  loadInvoiceColumnMapping,
-  mappingIndexes,
-  rolesFromGuess,
-  saveInvoiceColumnMapping,
-  type InvoiceColumnRole,
-} from "../../lib/inventory/invoiceColumnMapping";
 import { dedupeProductsByName, displayRestockCode } from "../../lib/inventory/productSearchDisplay";
+
+type SupplierOption = {
+  id: string;
+  name: string;
+  invoiceReadPrompt: string;
+};
 
 type ScanResponse = {
   source?: string;
@@ -105,6 +104,7 @@ function catalogScanCode(p: ProductFields) {
 export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const invoiceFileRef = useRef<HTMLInputElement>(null);
+  const firstSheetRowRef = useRef<HTMLTableRowElement>(null);
   const qtyFocusRef = useRef<string | null>(null);
   const qtyInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const skipDraftDirtyRef = useRef(false);
@@ -114,19 +114,15 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   /** Default: stage invoice for barcode scan fill. Optional: dump all lines into the sheet. */
   const [invoiceImportMode, setInvoiceImportMode] = useState<"scanMap" | "loadSheet">("scanMap");
-  const [layoutMapper, setLayoutMapper] = useState<{
-    cells: string[][];
-    headerRowIndex: number;
-    roles: InvoiceColumnRole[];
-    fileName: string;
-  } | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [hint, setHint] = useState("");
 
   const [globalSupplierName, setGlobalSupplierName] = useState("");
   const [globalInvoiceNumber, setGlobalInvoiceNumber] = useState("");
-  const [suppliers, setSuppliers] = useState<string[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
+  const [invoicePromptDraft, setInvoicePromptDraft] = useState("");
+  const [savingInvoicePrompt, setSavingInvoicePrompt] = useState(false);
   const [newSupplierName, setNewSupplierName] = useState("");
   const [savingSupplier, setSavingSupplier] = useState(false);
   const [nameSearch, setNameSearch] = useState("");
@@ -171,13 +167,24 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     void apiFetch(`/api/stores/${storeId}/suppliers`)
       .then(async (res) => {
         if (!res.ok || cancelled) return;
-        const body = (await res.json().catch(() => [])) as Array<{ name?: string; Name?: string }>;
+        const body = (await res.json().catch(() => [])) as Array<{
+          supplierId?: string;
+          SupplierId?: string;
+          name?: string;
+          Name?: string;
+          invoiceReadPrompt?: string | null;
+          InvoiceReadPrompt?: string | null;
+        }>;
         if (cancelled || !Array.isArray(body)) return;
-        const names = body
-          .map((row) => (row.name ?? row.Name ?? "").trim())
-          .filter(Boolean)
-          .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
-        setSuppliers(names);
+        const rows = body
+          .map((row) => ({
+            id: String(row.supplierId ?? row.SupplierId ?? "").trim(),
+            name: (row.name ?? row.Name ?? "").trim(),
+            invoiceReadPrompt: String(row.invoiceReadPrompt ?? row.InvoiceReadPrompt ?? "").trim(),
+          }))
+          .filter((row) => row.id && row.name)
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+        setSuppliers(rows);
       })
       .catch(() => undefined);
 
@@ -185,6 +192,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       cancelled = true;
     };
   }, [storeId]);
+
+  useEffect(() => {
+    const match = suppliers.find(
+      (s) => s.name.toLowerCase() === globalSupplierName.trim().toLowerCase()
+    );
+    if (match) setInvoicePromptDraft(match.invoiceReadPrompt);
+  }, [suppliers, globalSupplierName]);
 
   useEffect(() => {
     let cancelled = false;
@@ -367,9 +381,12 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       }
 
       const savedName = String(body.name ?? body.Name ?? name).trim();
+      const savedId = String(body.supplierId ?? body.SupplierId ?? "").trim();
+      const savedPrompt = String(body.invoiceReadPrompt ?? body.InvoiceReadPrompt ?? "").trim();
       setSuppliers((prev) => {
-        if (prev.some((s) => s.toLowerCase() === savedName.toLowerCase())) return prev;
-        return [...prev, savedName].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+        if (prev.some((s) => s.name.toLowerCase() === savedName.toLowerCase())) return prev;
+        const next = [...prev, { id: savedId || crypto.randomUUID(), name: savedName, invoiceReadPrompt: savedPrompt }];
+        return next.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
       });
       handleSupplierChange(savedName);
       setNewSupplierName("");
@@ -717,6 +734,41 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }
 
     setGlobalSupplierName(next);
+    const match = suppliers.find((s) => s.name.toLowerCase() === nextNorm);
+    setInvoicePromptDraft(match?.invoiceReadPrompt ?? "");
+  }
+
+  async function saveInvoiceReadPrompt() {
+    if (!storeId) return;
+    const selected = suppliers.find((s) => s.name.toLowerCase() === globalSupplierName.trim().toLowerCase());
+    if (!selected?.id) {
+      setError("Select a saved supplier before saving invoice reading rules.");
+      return;
+    }
+    setSavingInvoicePrompt(true);
+    setError("");
+    try {
+      const res = await apiFetch(`/api/stores/${storeId}/suppliers/${selected.id}/invoice-prompt`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invoiceReadPrompt: invoicePromptDraft }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setError(formatApiError(body, "Could not save invoice reading rules."));
+        return;
+      }
+      const savedPrompt = String(body.invoiceReadPrompt ?? body.InvoiceReadPrompt ?? invoicePromptDraft).trim();
+      setSuppliers((prev) =>
+        prev.map((s) => (s.id === selected.id ? { ...s, invoiceReadPrompt: savedPrompt } : s))
+      );
+      setInvoicePromptDraft(savedPrompt);
+      setSuccess(`Invoice reading rules saved for “${selected.name}”.`);
+    } catch {
+      setError("Could not save invoice reading rules.");
+    } finally {
+      setSavingInvoicePrompt(false);
+    }
   }
 
   function consumeInvoiceLine(line: StagedInvoiceLine) {
@@ -836,154 +888,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     );
   }
 
-  async function extractInvoiceLayout(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    const supplier = encodeURIComponent(globalSupplierName.trim());
-    const res = await apiFetch(
-      `/api/inventory/invoice/layout-extract?storeId=${storeId}${supplier ? `&supplierName=${supplier}` : ""}`,
-      {
-        method: "POST",
-        body: form,
-      }
-    );
-    const body = (await res.json().catch(() => ({}))) as Record<string, unknown> & {
-      tables?: Array<{ cells?: string[][]; Cells?: string[][]; columnCount?: number; ColumnCount?: number }>;
-      Tables?: Array<{ cells?: string[][]; Cells?: string[][]; columnCount?: number; ColumnCount?: number }>;
-      suggestedMapping?: Parameters<typeof rolesFromGuess>[1];
-      SuggestedMapping?: Parameters<typeof rolesFromGuess>[1];
-      detectedParserName?: string | null;
-      DetectedParserName?: string | null;
-      parserLineCount?: number | null;
-      ParserLineCount?: number | null;
-    };
-    if (!res.ok) {
-      setError(formatApiError(body, "Could not OCR this invoice."));
-      setLayoutMapper(null);
-      return;
-    }
-
-    const tables = body.tables ?? body.Tables ?? [];
-    const detectedParser = (body.detectedParserName ?? body.DetectedParserName ?? "").trim();
-    const parserLines = Number(body.parserLineCount ?? body.ParserLineCount ?? 0);
-
-    if (tables.length === 0) {
-      // OCR found no grid — fall back to dedicated parser when it matched the text.
-      if (detectedParser && Number.isFinite(parserLines) && parserLines > 0) {
-        setHint(`${detectedParser} matched after OCR (no table grid). Loading parser lines…`);
-        await parseInvoiceWithParser(file);
-        return;
-      }
-      setError(
-        "OCR found text but no product table, and no known invoice format matched. Try the original supplier text PDF, or a clearer photo of the line-item grid."
-      );
-      setLayoutMapper(null);
-      return;
-    }
-
-    const table = tables[0];
-    const cells = (table.cells ?? table.Cells ?? []).map((row) => [...row]);
-    if (cells.length === 0) {
-      setError("OCR table was empty.");
-      return;
-    }
-
-    const colCount = Math.max(...cells.map((r) => r.length), table.columnCount ?? table.ColumnCount ?? 0);
-    const saved = loadInvoiceColumnMapping(storeId, globalSupplierName);
-    const guess = body.suggestedMapping ?? body.SuggestedMapping;
-    const fromGuess = rolesFromGuess(colCount, guess);
-    const roles =
-      saved && saved.roles.length === colCount
-        ? saved.roles
-        : fromGuess.roles;
-    const headerRowIndex =
-      saved && saved.roles.length === colCount
-        ? saved.headerRowIndex
-        : fromGuess.headerRowIndex;
-
-    setLayoutMapper({
-      cells,
-      headerRowIndex,
-      roles,
-      fileName: file.name,
-    });
-    setSuccess("");
-    if (detectedParser && Number.isFinite(parserLines) && parserLines > 0) {
-      setHint(
-        `OCR ready. ${detectedParser} also recognized ~${parserLines} line${parserLines === 1 ? "" : "s"} — confirm columns, then apply.`
-      );
-    } else {
-      setHint("Confirm which columns are Name, Qty, costs, Tax type, and GST amount (optional), then apply.");
-    }
-    setError("");
-  }
-
-  async function parseInvoiceWithParser(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    const supplier = encodeURIComponent(globalSupplierName.trim());
-    const res = await apiFetch(
-      `/api/inventory/invoice/parse?storeId=${storeId}${supplier ? `&supplierName=${supplier}` : ""}`,
-      { method: "POST", body: form }
-    );
-    const body = (await res.json().catch(() => ({}))) as InvoiceParseResponse & Record<string, unknown>;
-    if (!res.ok) {
-      setError(formatApiError(body, "Could not read invoice with parser after OCR."));
-      return;
-    }
-    await applyParsedInvoice(body);
-  }
-
-  async function applyLayoutMapping() {
-    if (!storeId || !layoutMapper) return;
-    const { nameCol, qtyCol, unitCostCol, lineTotalCol, taxCol, taxAmountCol, expiryCol } = mappingIndexes(layoutMapper.roles);
-    if (nameCol < 0 || qtyCol < 0) {
-      setError("Map both Name and Qty columns.");
-      return;
-    }
-    if (unitCostCol == null && lineTotalCol == null) {
-      setError("Map at least Unit cost or Line total.");
-      return;
-    }
-
-    setInvoiceLoading(true);
-    setError("");
-    try {
-      const res = await apiFetch(`/api/inventory/invoice/layout-apply?storeId=${storeId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cells: layoutMapper.cells,
-          headerRowIndex: layoutMapper.headerRowIndex,
-          nameCol,
-          qtyCol,
-          unitCostCol,
-          lineTotalCol,
-          taxCol,
-          taxAmountCol,
-          expiryCol,
-          supplierName: globalSupplierName.trim() || null,
-        }),
-      });
-      const body = (await res.json().catch(() => ({}))) as InvoiceParseResponse & Record<string, unknown>;
-      if (!res.ok) {
-        setError(formatApiError(body, "Could not apply column mapping."));
-        return;
-      }
-
-      saveInvoiceColumnMapping(storeId, globalSupplierName, {
-        headerRowIndex: layoutMapper.headerRowIndex,
-        roles: layoutMapper.roles,
-      });
-      setLayoutMapper(null);
-      await applyParsedInvoice(body);
-    } catch {
-      setError("Could not apply column mapping.");
-    } finally {
-      setInvoiceLoading(false);
-    }
-  }
-
   async function uploadInvoice(file: File) {
     if (!storeId) return;
     const lower = file.name.toLowerCase();
@@ -996,17 +900,31 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     setInvoiceLoading(true);
     setError("");
     setSuccess("");
-    setHint("OCR first…");
-    setLayoutMapper(null);
+    setHint("Reading invoice with OCR + AI…");
     try {
-      // Always OCR → (optional parser hint) → column mapping. Parser-only path only if OCR has no table.
-      await extractInvoiceLayout(file);
+      const form = new FormData();
+      form.append("file", file);
+      const supplier = encodeURIComponent(globalSupplierName.trim());
+      const res = await apiFetch(
+        `/api/inventory/invoice/parse?storeId=${storeId}${supplier ? `&supplierName=${supplier}` : ""}`,
+        { method: "POST", body: form }
+      );
+      const body = (await res.json().catch(() => ({}))) as InvoiceParseResponse & Record<string, unknown>;
+      if (!res.ok) {
+        setError(formatApiError(body, "Could not convert this invoice with AI."));
+        return;
+      }
+      await applyParsedInvoice(body);
     } catch {
       setError("Could not upload or read the invoice.");
     } finally {
       setInvoiceLoading(false);
       if (invoiceFileRef.current) invoiceFileRef.current.value = "";
     }
+  }
+
+  function scrollToFirstSheetRow() {
+    firstSheetRowRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function appendCatalogRow(product: ProductFields, scannedBarcode: string) {
@@ -1272,14 +1190,34 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       return;
     }
 
+    const exportedCount = parsed.lines.length;
+    const hadSavedDraft = Boolean(activeDraftId);
     downloadPosRestockCsv(parsed.lines, includeExpiry, storeId);
-    setSheetLines([]);
-    removeActiveDraftAfterFinish();
-    setError("");
-    setSuccess(
-      `Exported ${parsed.lines.length} line(s) for Idealpos. Upload the CSV to your POS, then sync WooCommerce from Integrations.`
+
+    const removeDraft = window.confirm(
+      hadSavedDraft
+        ? `Exported ${exportedCount} line(s) for Idealpos.\n\nRemove the saved draft and clear the sheet?`
+        : `Exported ${exportedCount} line(s) for Idealpos.\n\nClear the restock sheet?`
     );
-    focusScanInput();
+
+    setError("");
+    if (removeDraft) {
+      setSheetLines([]);
+      removeActiveDraftAfterFinish();
+      setSuccess(
+        `Exported ${exportedCount} line(s) for Idealpos. Sheet cleared` +
+          (hadSavedDraft ? " and draft removed" : "") +
+          ". Upload the CSV to your POS, then sync WooCommerce from Integrations."
+      );
+      focusScanInput();
+      return;
+    }
+
+    setSuccess(
+      `Exported ${exportedCount} line(s) for Idealpos. Sheet` +
+        (hadSavedDraft ? " and draft were" : " was") +
+        " kept. Upload the CSV to your POS, then sync WooCommerce from Integrations."
+    );
   }
 
   async function saveRestockToCatalog() {
@@ -1379,12 +1317,12 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               >
                 <option value="">Select supplier (optional)</option>
                 {globalSupplierName &&
-                !suppliers.some((s) => s.toLowerCase() === globalSupplierName.toLowerCase()) ? (
+                !suppliers.some((s) => s.name.toLowerCase() === globalSupplierName.toLowerCase()) ? (
                   <option value={globalSupplierName}>{globalSupplierName}</option>
                 ) : null}
-                {suppliers.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
+                {suppliers.map((s) => (
+                  <option key={s.id} value={s.name}>
+                    {s.name}
                   </option>
                 ))}
               </select>
@@ -1419,6 +1357,41 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               {savingSupplier ? "Saving…" : "Save supplier"}
             </button>
           </div>
+
+          {globalSupplierName.trim() ? (
+            <div className="restock-invoice-prompt">
+              <label className="promo-label" style={{ margin: 0, display: "block" }}>
+                Invoice reading rules for {globalSupplierName}
+                <textarea
+                  className="input"
+                  rows={4}
+                  value={invoicePromptDraft}
+                  onChange={(e) => setInvoicePromptDraft(e.target.value)}
+                  disabled={!storeId || savingInvoicePrompt}
+                  placeholder={
+                    'Example: Qty column is cartons. Pack size is in the name like "x 12 pc". Total units = cartons × pack. Cost is unit cost. GST free unless Tax says GST.'
+                  }
+                  style={{ width: "100%", marginTop: 6, resize: "vertical" }}
+                />
+              </label>
+              <button
+                className="btn-secondary"
+                type="button"
+                style={{ marginTop: 8 }}
+                disabled={
+                  !storeId ||
+                  savingInvoicePrompt ||
+                  !suppliers.some((s) => s.name.toLowerCase() === globalSupplierName.trim().toLowerCase())
+                }
+                onClick={() => void saveInvoiceReadPrompt()}
+              >
+                {savingInvoicePrompt ? "Saving rules…" : "Save reading rules"}
+              </button>
+              <p className="muted" style={{ marginTop: 6, marginBottom: 0 }}>
+                Saved once per supplier. Uploads use OCR + AI with these rules — no column mapping.
+              </p>
+            </div>
+          ) : null}
 
           {savedDrafts.length > 0 ? (
             <div className="restock-draft-list">
@@ -1500,120 +1473,17 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               onClick={() => invoiceFileRef.current?.click()}
             >
               {invoiceLoading
-                ? "Reading invoice…"
+                ? "AI reading invoice…"
                 : invoiceImportMode === "loadSheet"
                   ? "Upload invoice → load sheet"
                   : "Upload invoice (PDF or photo)"}
             </button>
             <span className="muted restock-invoice-hint">
               {invoiceImportMode === "loadSheet"
-                ? "Text PDFs parse automatically. Photos/scans use OCR — you map Name/Qty/Cost columns. Changing supplier clears a staged scan-map import."
-                : "Text PDFs stage qty/cost for barcode scans (3 hours). Photos/scans open column mapping first."}
+                ? "OCR + AI fills the sheet using this supplier’s reading rules. Review lines and set expiry if missing."
+                : "OCR + AI stages qty/cost for barcode scans (3 hours). Uses this supplier’s reading rules."}
             </span>
           </div>
-
-          {layoutMapper ? (
-            <div className="restock-invoice-banner" role="region" aria-label="Invoice column mapping">
-              <div className="restock-invoice-banner-text" style={{ flex: "1 1 100%" }}>
-                <strong>Map invoice columns</strong>
-                {" — "}
-                {layoutMapper.fileName}. Label each column, set the header row, then apply.
-              </div>
-              <label className="promo-label" style={{ margin: 0 }}>
-                Header row
-                <select
-                  className="input"
-                  value={layoutMapper.headerRowIndex}
-                  onChange={(e) =>
-                    setLayoutMapper((prev) =>
-                      prev ? { ...prev, headerRowIndex: Number(e.target.value) } : prev
-                    )
-                  }
-                >
-                  {layoutMapper.cells.map((_, idx) => (
-                    <option key={idx} value={idx}>
-                      Row {idx + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="table-wrap" style={{ flex: "1 1 100%", marginTop: 8 }}>
-                <table className="data-table restock-layout-map-table">
-                  <thead>
-                    <tr>
-                      {layoutMapper.roles.map((role, col) => (
-                        <th key={col}>
-                          <select
-                            className="cell-input"
-                            value={role}
-                            aria-label={`Column ${col + 1} role`}
-                            onChange={(e) => {
-                              const nextRole = e.target.value as InvoiceColumnRole;
-                              setLayoutMapper((prev) => {
-                                if (!prev) return prev;
-                                const roles = [...prev.roles];
-                                // Only one column per role (except ignore).
-                                if (nextRole !== "ignore") {
-                                  for (let i = 0; i < roles.length; i++) {
-                                    if (roles[i] === nextRole) roles[i] = "ignore";
-                                  }
-                                }
-                                roles[col] = nextRole;
-                                return { ...prev, roles };
-                              });
-                            }}
-                          >
-                            <option value="ignore">Ignore</option>
-                            <option value="name">Name</option>
-                            <option value="qty">Qty</option>
-                            <option value="unitCost">Unit cost</option>
-                            <option value="lineTotal">Line total</option>
-                            <option value="tax">Tax type</option>
-                            <option value="taxAmount">GST amount</option>
-                            <option value="expiry">Expiry / BBD</option>
-                          </select>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {layoutMapper.cells.slice(0, 6).map((row, rIdx) => (
-                      <tr
-                        key={rIdx}
-                        style={
-                          rIdx === layoutMapper.headerRowIndex
-                            ? { fontWeight: 600, background: "color-mix(in srgb, var(--accent, #2563eb) 8%, transparent)" }
-                            : undefined
-                        }
-                      >
-                        {layoutMapper.roles.map((_, cIdx) => (
-                          <td key={cIdx}>{row[cIdx] ?? ""}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="restock-invoice-banner-actions">
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={invoiceLoading}
-                  onClick={() => void applyLayoutMapping()}
-                >
-                  {invoiceLoading ? "Applying…" : "Apply column mapping"}
-                </button>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={invoiceLoading}
-                  onClick={() => setLayoutMapper(null)}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : null}
 
           {invoiceImport ? (
             <div className="restock-invoice-banner" role="status">
@@ -1730,6 +1600,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               , or upload an invoice PDF to stage costs for scanning.
             </p>
           ) : (
+            <>
             <table className="restock-sheet-table">
               <thead>
                 <tr>
@@ -1760,6 +1631,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   return (
                     <tr
                       key={row.id}
+                      ref={index === 0 ? firstSheetRowRef : undefined}
                       className={isBestMatch ? "restock-row-best-match" : undefined}
                       title={
                         isBestMatch
@@ -1946,6 +1818,18 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                 })}
               </tbody>
             </table>
+            {sheetLines.length > 1 ? (
+              <button
+                type="button"
+                className="restock-sheet-scroll-top"
+                onClick={scrollToFirstSheetRow}
+                aria-label="Scroll to first restock line"
+                title="Go to first line"
+              >
+                ↑ Top
+              </button>
+            ) : null}
+            </>
           )}
         </div>
 

@@ -1413,10 +1413,40 @@ select.input:focus {
   min-width: 0;
 }
 .restock-sheet-wrap {
+  position: relative;
   margin-top: 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow-x: auto;
+}
+.restock-sheet-scroll-top {
+  position: sticky;
+  bottom: 12px;
+  left: calc(100% - 88px);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  height: 36px;
+  margin: 0 12px 12px 0;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface, #141414);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+}
+.restock-sheet-scroll-top:hover {
+  background: color-mix(in srgb, var(--accent, #2563eb) 16%, var(--surface, #141414));
+}
+.restock-sheet-scroll-top:focus-visible {
+  outline: 2px solid var(--accent, #2563eb);
+  outline-offset: 2px;
 }
 .restock-sheet-table {
   width: 100%;

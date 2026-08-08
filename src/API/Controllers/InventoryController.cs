@@ -16,6 +16,7 @@ public sealed class InventoryController : ControllerBase
 {
     private readonly IInventoryService _inventory;
     private readonly IInvoiceParseService _invoiceParse;
+    private readonly IProductImageAutoFillService _productImageAutoFill;
     private readonly IStoreScopeService _storeScope;
     private readonly ICurrentUser _currentUser;
     private readonly IWebHostEnvironment _env;
@@ -23,12 +24,14 @@ public sealed class InventoryController : ControllerBase
     public InventoryController(
         IInventoryService inventory,
         IInvoiceParseService invoiceParse,
+        IProductImageAutoFillService productImageAutoFill,
         IStoreScopeService storeScope,
         ICurrentUser currentUser,
         IWebHostEnvironment env)
     {
         _inventory = inventory;
         _invoiceParse = invoiceParse;
+        _productImageAutoFill = productImageAutoFill;
         _storeScope = storeScope;
         _currentUser = currentUser;
         _env = env;
@@ -45,7 +48,22 @@ public sealed class InventoryController : ControllerBase
     public async Task<IActionResult> ReceiveByBarcode(
         [FromBody] ReceiveStockByBarcodeRequest request,
         CancellationToken cancellationToken = default)
-        => Ok(await _inventory.ReceiveStockByBarcodeAsync(request, cancellationToken));
+    {
+        var result = await _inventory.ReceiveStockByBarcodeAsync(request, cancellationToken);
+        try
+        {
+            await _productImageAutoFill.TryFillMissingImageAsync(
+                request.StoreId,
+                result.ProductId,
+                cancellationToken);
+        }
+        catch
+        {
+            // Restock succeeded — image fill is best-effort.
+        }
+
+        return Ok(result);
+    }
 
     /// <summary>
     /// Confirm a restock sheet. Saves all lines to DB only (does not push to WooCommerce).
@@ -64,8 +82,8 @@ public sealed class InventoryController : ControllerBase
     }
 
     /// <summary>
-    /// Parse a supplier invoice PDF into editable restock lines (preview only — does not save stock).
-    /// Prefer layout-extract for uploads (OCR-first). This endpoint remains for text-PDF / parser fallback.
+    /// OCR + AI convert a supplier invoice into editable restock lines (preview only — does not save stock).
+    /// Uses the selected supplier's InvoiceReadPrompt when set.
     /// </summary>
     [HttpPost("invoice/parse")]
     [RequestSizeLimit(20_000_000)]
@@ -76,7 +94,7 @@ public sealed class InventoryController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         if (file is null || file.Length == 0)
-            return BadRequest(new { title = "A PDF invoice file is required." });
+            return BadRequest(new { title = "An invoice PDF or image file is required." });
 
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
 
@@ -98,8 +116,7 @@ public sealed class InventoryController : ControllerBase
     }
 
     /// <summary>
-    /// OCR layout extract (Azure Document Intelligence prebuilt-layout) for all invoices.
-    /// Always runs OCR first; then tries dedicated parsers on OCR/PDF text to hint the column mapper.
+    /// OCR layout extract only (debug / preview). Prefer invoice/parse for restock import.
     /// </summary>
     [HttpPost("invoice/layout-extract")]
     [RequestSizeLimit(20_000_000)]
@@ -133,9 +150,7 @@ public sealed class InventoryController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Apply owner column mapping to an OCR table and return the same shape as invoice/parse.
-    /// </summary>
+    /// <summary>Deprecated — column mapping removed in favour of AI conversion.</summary>
     [HttpPost("invoice/layout-apply")]
     public async Task<IActionResult> ApplyInvoiceLayout(
         [FromQuery] Guid storeId,

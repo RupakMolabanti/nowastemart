@@ -1425,6 +1425,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("InvoiceReadPrompt")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 

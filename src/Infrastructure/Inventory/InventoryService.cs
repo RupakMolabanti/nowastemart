@@ -30,6 +30,7 @@ public sealed class InventoryService : IInventoryService
     private readonly IValidator<ReceiveStockBatchRequest> _receiveStockBatchValidator;
     private readonly IOwnerProductCatalogService _catalog;
     private readonly IWooCommerceIntegrationService _wooCommerce;
+    private readonly IProductImageAutoFillService _productImageAutoFill;
     private readonly IEmailSender _emailSender;
     private readonly IStockWatchService _stockWatches;
     private readonly ILogger<InventoryService> _logger;
@@ -44,6 +45,7 @@ public sealed class InventoryService : IInventoryService
         IValidator<ReceiveStockBatchRequest> receiveStockBatchValidator,
         IOwnerProductCatalogService catalog,
         IWooCommerceIntegrationService wooCommerce,
+        IProductImageAutoFillService productImageAutoFill,
         IEmailSender emailSender,
         IStockWatchService stockWatches,
         ILogger<InventoryService> logger)
@@ -57,6 +59,7 @@ public sealed class InventoryService : IInventoryService
         _receiveStockBatchValidator = receiveStockBatchValidator;
         _catalog = catalog;
         _wooCommerce = wooCommerce;
+        _productImageAutoFill = productImageAutoFill;
         _emailSender = emailSender;
         _stockWatches = stockWatches;
         _logger = logger;
@@ -1402,6 +1405,7 @@ public sealed class InventoryService : IInventoryService
             : null;
         var results = new List<ReceiveStockResult>();
         var errors = new List<string>();
+        var imageFillProductIds = new HashSet<Guid>();
 
         try
         {
@@ -1413,7 +1417,7 @@ public sealed class InventoryService : IInventoryService
                 {
                     if (line.CreateIfMissing)
                     {
-                        await _catalog.CreateProductFromBarcodeAsync(
+                        var created = await _catalog.CreateProductFromBarcodeAsync(
                             new CreateProductFromBarcodeRequest(
                                 request.StoreId,
                                 line.Barcode,
@@ -1430,6 +1434,7 @@ public sealed class InventoryService : IInventoryService
                                 invoiceNumber,
                                 line.StockCode),
                             cancellationToken);
+                        imageFillProductIds.Add(created.ProductId);
                     }
                     else
                     {
@@ -1451,6 +1456,7 @@ public sealed class InventoryService : IInventoryService
                                 StockCode: line.StockCode),
                             cancellationToken);
                         results.Add(result);
+                        imageFillProductIds.Add(result.ProductId);
                     }
                 }
                 catch (Exception ex)
@@ -1469,6 +1475,8 @@ public sealed class InventoryService : IInventoryService
             if (transaction is not null)
                 await transaction.CommitAsync(cancellationToken);
 
+            await TryAutoFillProductImagesAsync(request.StoreId, imageFillProductIds, cancellationToken);
+
             var syncPausedUntil = await _wooCommerce.PauseSyncForMinutesAsync(request.StoreId, 30, cancellationToken);
             return new ReceiveStockBatchResult(request.Lines.Count, results, errors, syncPausedUntil);
         }
@@ -1482,6 +1490,38 @@ public sealed class InventoryService : IInventoryService
         {
             if (transaction is not null)
                 await transaction.DisposeAsync();
+        }
+    }
+
+    private async Task TryAutoFillProductImagesAsync(
+        Guid storeId,
+        IEnumerable<Guid> productIds,
+        CancellationToken cancellationToken)
+    {
+        foreach (var productId in productIds.Distinct())
+        {
+            try
+            {
+                var result = await _productImageAutoFill.TryFillMissingImageAsync(
+                    storeId,
+                    productId,
+                    cancellationToken);
+                if (result.Filled)
+                {
+                    _logger.LogInformation(
+                        "Auto-filled product image for {ProductId}: {Message}",
+                        productId,
+                        result.Message);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Product image auto-fill failed for store {StoreId} product {ProductId}",
+                    storeId,
+                    productId);
+            }
         }
     }
 
