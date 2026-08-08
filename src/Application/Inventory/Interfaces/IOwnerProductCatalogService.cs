@@ -49,7 +49,7 @@ public interface IOwnerProductCatalogService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Import or update catalog items using barcode, name, and price only (no stock).
+    /// Import or update catalog items using barcode and name (price applied only for new products; stock unchanged).
     /// Supports Idealpos stock listing exports (.xls/.xlsx) and simple CSV files.
     /// </summary>
     Task<BarcodeCatalogImportResult> ImportBarcodeCatalogAsync(

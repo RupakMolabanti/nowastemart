@@ -324,12 +324,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     skipDraftDirtyRef.current = true;
     // Set supplier first without clearing sheet (handleSupplierChange would wipe lines).
     const supplier = draft.globalSupplierName.trim();
-    if (supplier) {
-      setSuppliers((prev) => {
-        if (prev.some((s) => s.toLowerCase() === supplier.toLowerCase())) return prev;
-        return [...prev, supplier].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
-      });
-    }
     setGlobalSupplierName(draft.globalSupplierName);
     setGlobalInvoiceNumber(draft.globalInvoiceNumber);
     setSheetLines(draft.sheetLines);

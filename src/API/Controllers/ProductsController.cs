@@ -206,7 +206,8 @@ public sealed class ProductsController : ControllerBase
     }
 
     /// <summary>
-    /// Import catalog rows (barcode, name, price only). Idealpos stock listing .xls/.xlsx or CSV with Barcode, Name, Price.
+    /// Import catalog rows (barcode, name, price). Idealpos stock listing .xls/.xlsx or CSV with Barcode, Name, Price.
+    /// Existing products keep their current price; price from the file is used only for newly created products.
     /// </summary>
     [HttpPost("stores/{storeId:guid}/barcode-catalog-import")]
     [RequestSizeLimit(20 * 1024 * 1024)]

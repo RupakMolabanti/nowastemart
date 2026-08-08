@@ -69,8 +69,8 @@ export function BarcodeCatalogImportPanel({ storeId, onImported }: Props) {
       <h3 style={{ marginTop: 0 }}>Import barcode catalog</h3>
       <p className="muted" style={{ marginTop: 0 }}>
         Upload an Idealpos <strong>Stock Items Listing</strong> (.xls) or a CSV with only{" "}
-        <code>Barcode</code>, <code>Name</code>, and <code>Price</code>. Existing products are matched by barcode and
-        updated; new barcodes are added with zero stock.
+        <code>Barcode</code>, <code>Name</code>, and <code>Price</code>. Existing products are matched by barcode
+        (name/stock code updated; price left as-is); new barcodes are added with the file price and zero stock.
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
         <input

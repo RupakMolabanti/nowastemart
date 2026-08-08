@@ -8,6 +8,23 @@ namespace Supermarket.Tests;
 
 public sealed class BarcodeCatalogImportTests
 {
+    private const string IdealposLatestPath = @"C:\Users\Rupak\Downloads\Stock Items Listing_LATEST (2).xls";
+
+    [Fact]
+    public void Parse_idealpos_listing_reads_scan_code_from_column_zero()
+    {
+        if (!File.Exists(IdealposLatestPath))
+            return;
+
+        using var stream = File.OpenRead(IdealposLatestPath);
+        var rows = BarcodeCatalogImportParser.Parse(stream, Path.GetFileName(IdealposLatestPath));
+
+        Assert.True(rows.Count > 100, $"Expected many rows, got {rows.Count}");
+        Assert.Equal("011433115667", rows[0].Barcode);
+        Assert.Equal("BANSI MURMURA 907G", rows[0].Name);
+        Assert.Equal(8.99m, rows[0].UnitPrice);
+    }
+
     [Fact]
     public void Parse_csv_reads_barcode_name_price_columns()
     {
@@ -70,7 +87,7 @@ public sealed class BarcodeCatalogImportTests
         Assert.Equal("Brand New", products[0].Name);
         Assert.Equal(2.25m, products[0].UnitPrice);
         Assert.Equal("Updated Name", products[1].Name);
-        Assert.Equal(5.50m, products[1].UnitPrice);
+        Assert.Equal(1m, products[1].UnitPrice);
         Assert.DoesNotContain(products, p => p.InventoryItems.Any());
     }
 }

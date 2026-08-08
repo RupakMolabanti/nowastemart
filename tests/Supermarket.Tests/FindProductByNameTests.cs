@@ -120,7 +120,7 @@ public sealed class FindProductByNameTests
         var updated = await db.Products.SingleAsync(p => p.StoreId == store.Id);
         Assert.Equal("9300123456789", updated.Barcode);
         Assert.Equal("SKU-99", updated.Sku);
-        Assert.Equal(4.50m, updated.UnitPrice);
+        Assert.Equal(1m, updated.UnitPrice);
     }
 
     private sealed class FakeExternalBarcodeProvider(string productName)

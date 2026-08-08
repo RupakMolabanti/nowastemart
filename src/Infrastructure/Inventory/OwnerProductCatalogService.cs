@@ -600,12 +600,6 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                     changed = true;
                 }
 
-                if (product.UnitPrice != row.UnitPrice)
-                {
-                    product.UnitPrice = row.UnitPrice;
-                    changed = true;
-                }
-
                 if (!string.Equals(product.Barcode, barcode, StringComparison.Ordinal))
                 {
                     product.Barcode = barcode;
@@ -636,12 +630,6 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 if (!string.Equals(matchedByName.Name, name, StringComparison.Ordinal))
                 {
                     matchedByName.Name = name;
-                    linked = true;
-                }
-
-                if (matchedByName.UnitPrice != row.UnitPrice)
-                {
-                    matchedByName.UnitPrice = row.UnitPrice;
                     linked = true;
                 }
 

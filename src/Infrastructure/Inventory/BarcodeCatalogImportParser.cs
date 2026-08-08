@@ -93,10 +93,19 @@ internal static class BarcodeCatalogImportParser
                     idealStockCodeIdx = FindColumn(cells, "stockcode", "stock code");
                     idealScanIdx = FindColumn(cells, "scan code", "scancode", "barcode", "ean", "upc");
                     idealDescIdx = FindColumn(cells, "description", "name", "productname", "product name");
-                    idealPriceIdx = FindColumn(cells, "price", "unitprice", "unit price", "selling price", "sell price");
+                    // Header may be "Selling Prices" (plural) — match that too.
+                    idealPriceIdx = FindColumn(cells, "price", "unitprice", "unit price", "selling price", "selling prices", "sell price");
                     if (idealScanIdx < 0) idealScanIdx = 0;
                     if (idealDescIdx < 0) idealDescIdx = 3;
                     if (idealPriceIdx < 0) idealPriceIdx = 12;
+                    // Idealpos prints "Scan Code" in column 1 but puts the barcode value in column 0.
+                    if (idealScanIdx > 0)
+                        idealScanIdx = 0;
+                    // "Selling Prices" header sits on the tier label column; the amount is the next cell.
+                    if (idealPriceIdx >= 0
+                        && cells[idealPriceIdx].Equals("Selling Prices", StringComparison.OrdinalIgnoreCase)
+                        && idealPriceIdx + 1 < cells.Count)
+                        idealPriceIdx++;
                     continue;
                 }
 
@@ -131,8 +140,11 @@ internal static class BarcodeCatalogImportParser
 
             var stockCode = idealStockCodeIdx >= 0 ? Get(idealStockCodeIdx) : "";
             var scan = Get(idealScanIdx);
+            // Same Idealpos quirk as stock-code import: value often sits in column 0.
+            if (string.IsNullOrWhiteSpace(scan))
+                scan = Get(0);
             var description = Get(idealDescIdx);
-            var tier = idealPriceIdx == 11 ? Get(11) : "";
+            var tier = Get(11);
             var priceValue = Get(idealPriceIdx);
 
             if (string.IsNullOrWhiteSpace(scan) && !string.IsNullOrWhiteSpace(tier) && tier.Contains(':'))
