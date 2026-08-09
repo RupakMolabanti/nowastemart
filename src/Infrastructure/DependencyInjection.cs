@@ -227,6 +227,7 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromMinutes(3);
         });
         services.AddScoped<IInvoiceParseService, InvoiceParseService>();
+        services.AddScoped<IInvoiceUsageService, InvoiceUsageService>();
         services.AddScoped<IWooCommerceIntegrationService, WooCommerceIntegrationService>();
         services.AddScoped<IPosterBackgroundService, PosterBackgroundService>();
         services.AddScoped<IPosterProductCutoutService, PosterProductCutoutService>();

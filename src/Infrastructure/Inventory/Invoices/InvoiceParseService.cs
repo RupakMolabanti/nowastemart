@@ -16,19 +16,22 @@ public sealed class InvoiceParseService : IInvoiceParseService
     private readonly IInvoiceLayoutOcrService _layoutOcr;
     private readonly IInvoiceAiConvertService _aiConvert;
     private readonly IStoreSupplierService _suppliers;
+    private readonly IInvoiceUsageService _invoiceUsage;
 
     public InvoiceParseService(
         IApplicationDbContext db,
         IStoreScopeService storeScope,
         IInvoiceLayoutOcrService layoutOcr,
         IInvoiceAiConvertService aiConvert,
-        IStoreSupplierService suppliers)
+        IStoreSupplierService suppliers,
+        IInvoiceUsageService invoiceUsage)
     {
         _db = db;
         _storeScope = storeScope;
         _layoutOcr = layoutOcr;
         _aiConvert = aiConvert;
         _suppliers = suppliers;
+        _invoiceUsage = invoiceUsage;
     }
 
     public async Task<InvoiceParseResult> ParseAsync(
@@ -131,6 +134,9 @@ public sealed class InvoiceParseService : IInvoiceParseService
         };
         if (!string.IsNullOrEmpty(extension) && !allowed.Contains(extension))
             throw new InvalidOperationException("Supported formats: PDF, JPG, PNG, WEBP.");
+
+        // Consume a monthly credit before OCR/AI spend.
+        await _invoiceUsage.TryConsumeAsync(storeId, cancellationToken);
 
         await using var buffer = new MemoryStream();
         await documentStream.CopyToAsync(buffer, cancellationToken);

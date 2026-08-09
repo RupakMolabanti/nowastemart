@@ -36,7 +36,12 @@ public sealed class Store : AuditableEntity
     /// <summary>Minimum hours between expected delivery and item expiry (short-dated rule).</summary>
     public int MinExpiryBufferHoursForDelivery { get; set; } = 24;
 
-    /// <summary>When false, restock sheet is export-only for Idealpos; stock updates via POS sync.</summary>
+    /// <summary>Invoice AI reads used in the current calendar month (UTC).</summary>
+    public int InvoiceReadsUsedThisMonth { get; set; }
+
+    /// <summary>UTC year-month (YYYYMM) the invoice read counter applies to.</summary>
+    public int InvoiceReadsPeriodYearMonth { get; set; }
+
     public User Owner { get; set; } = null!;
     public WooCommerceStoreConnection? WooCommerceConnection { get; set; }
     public ICollection<Product> Products { get; set; } = [];

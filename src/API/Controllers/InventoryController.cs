@@ -16,6 +16,7 @@ public sealed class InventoryController : ControllerBase
 {
     private readonly IInventoryService _inventory;
     private readonly IInvoiceParseService _invoiceParse;
+    private readonly IInvoiceUsageService _invoiceUsage;
     private readonly IProductImageAutoFillService _productImageAutoFill;
     private readonly IStoreScopeService _storeScope;
     private readonly ICurrentUser _currentUser;
@@ -24,6 +25,7 @@ public sealed class InventoryController : ControllerBase
     public InventoryController(
         IInventoryService inventory,
         IInvoiceParseService invoiceParse,
+        IInvoiceUsageService invoiceUsage,
         IProductImageAutoFillService productImageAutoFill,
         IStoreScopeService storeScope,
         ICurrentUser currentUser,
@@ -31,6 +33,7 @@ public sealed class InventoryController : ControllerBase
     {
         _inventory = inventory;
         _invoiceParse = invoiceParse;
+        _invoiceUsage = invoiceUsage;
         _productImageAutoFill = productImageAutoFill;
         _storeScope = storeScope;
         _currentUser = currentUser;
@@ -79,6 +82,22 @@ public sealed class InventoryController : ControllerBase
             return BadRequest(new { title = "Restock batch failed.", errors = result.Errors });
 
         return Ok(result);
+    }
+
+    /// <summary>Monthly invoice AI reading usage for the store (30 per calendar month UTC).</summary>
+    [HttpGet("invoice/usage")]
+    public async Task<IActionResult> GetInvoiceUsage(
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return Ok(await _invoiceUsage.GetUsageAsync(storeId, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
     }
 
     /// <summary>

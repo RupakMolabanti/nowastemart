@@ -11,9 +11,23 @@ public interface IProductImageAutoFillService
         Guid storeId,
         Guid productId,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Processes every active product in the store that has no ImageUrl (best-effort, sequential).
+    /// Intended for Hangfire / background use — large catalogs can take a long time.
+    /// </summary>
+    Task<ProductImageBackfillResult> BackfillMissingImagesForStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed record ProductImageAutoFillResult(
     bool Attempted,
     bool Filled,
+    string Message);
+
+public sealed record ProductImageBackfillResult(
+    int Considered,
+    int Filled,
+    int Skipped,
     string Message);

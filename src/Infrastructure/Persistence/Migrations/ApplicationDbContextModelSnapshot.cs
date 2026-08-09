@@ -1233,6 +1233,12 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int>("InvoiceReadsPeriodYearMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("InvoiceReadsUsedThisMonth")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 

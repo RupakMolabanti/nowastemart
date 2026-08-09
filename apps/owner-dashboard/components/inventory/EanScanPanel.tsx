@@ -139,6 +139,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [totalEdit, setTotalEdit] = useState<{ id: string; value: string } | null>(null);
   const [invoiceImport, setInvoiceImport] = useState<StagedInvoiceImport | null>(null);
   const [importRemainingLabel, setImportRemainingLabel] = useState("");
+  const [invoiceUsage, setInvoiceUsage] = useState<{ used: number; limit: number; remaining: number } | null>(
+    null
+  );
 
   const focusScanInput = useCallback(() => {
     window.setTimeout(() => {
@@ -160,6 +163,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   useEffect(() => {
     if (!storeId) {
       setSuppliers([]);
+      setInvoiceUsage(null);
       return;
     }
 
@@ -185,6 +189,17 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           .filter((row) => row.id && row.name)
           .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
         setSuppliers(rows);
+      })
+      .catch(() => undefined);
+
+    void apiFetch(`/api/inventory/invoice/usage?storeId=${storeId}`)
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        const used = Number(body.used ?? body.Used ?? 0);
+        const limit = Number(body.limit ?? body.Limit ?? 30);
+        const remaining = Number(body.remaining ?? body.Remaining ?? Math.max(0, limit - used));
+        if (!cancelled) setInvoiceUsage({ used, limit, remaining });
       })
       .catch(() => undefined);
 
@@ -909,6 +924,18 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         return;
       }
       await applyParsedInvoice(body);
+      void apiFetch(`/api/inventory/invoice/usage?storeId=${storeId}`)
+        .then(async (usageRes) => {
+          if (!usageRes.ok) return;
+          const usageBody = (await usageRes.json().catch(() => ({}))) as Record<string, unknown>;
+          const used = Number(usageBody.used ?? usageBody.Used ?? 0);
+          const limit = Number(usageBody.limit ?? usageBody.Limit ?? 30);
+          const remaining = Number(
+            usageBody.remaining ?? usageBody.Remaining ?? Math.max(0, limit - used)
+          );
+          setInvoiceUsage({ used, limit, remaining });
+        })
+        .catch(() => undefined);
     } catch {
       setError("Could not upload or read the invoice.");
     } finally {
@@ -1463,7 +1490,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             <button
               className="btn-secondary"
               type="button"
-              disabled={!storeId || invoiceLoading}
+              disabled={!storeId || invoiceLoading || (invoiceUsage?.remaining ?? 1) <= 0}
               onClick={() => invoiceFileRef.current?.click()}
             >
               {invoiceLoading
@@ -1473,6 +1500,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   : "Upload invoice (PDF or photo)"}
             </button>
             <span className="muted restock-invoice-hint">
+              {invoiceUsage
+                ? `${invoiceUsage.remaining} of ${invoiceUsage.limit} AI invoice reads left this month. `
+                : ""}
               {invoiceImportMode === "loadSheet"
                 ? "OCR + AI fills the sheet using this supplier’s reading rules. Review lines and set expiry if missing."
                 : "OCR + AI stages qty/cost for barcode scans (3 hours). Uses this supplier’s reading rules."}

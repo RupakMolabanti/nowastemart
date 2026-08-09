@@ -59,6 +59,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [hasStore, setHasStore] = useState(false);
+  const [storeId, setStoreId] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -72,6 +73,7 @@ export default function ProfilePage() {
   const [theme, setTheme] = useState<UiThemeColors>({ ...DEFAULT_UI_THEME });
   const [storeLogoUrl, setStoreLogoUrl] = useState<string | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
+  const [imageBackfillStarting, setImageBackfillStarting] = useState(false);
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -98,8 +100,9 @@ export default function ProfilePage() {
       }
 
       const profile = (await res.json()) as Profile;
-      const storeId = pick<string>(profile as Record<string, unknown>, "storeId", "StoreId");
-      setHasStore(!!storeId);
+      const loadedStoreId = pick<string>(profile as Record<string, unknown>, "storeId", "StoreId");
+      setStoreId(loadedStoreId ?? null);
+      setHasStore(!!loadedStoreId);
       setFullName(pick<string>(profile as Record<string, unknown>, "fullName", "FullName") ?? "");
       setEmail(pick<string>(profile as Record<string, unknown>, "email", "Email") ?? "");
       setPhoneNumber(pick<string>(profile as Record<string, unknown>, "phoneNumber", "PhoneNumber") ?? "");
@@ -180,6 +183,33 @@ export default function ProfilePage() {
       setStatus("Store logo removed.");
     } finally {
       setLogoUploading(false);
+    }
+  }
+
+  async function startImageBackfill() {
+    if (!storeId) return;
+    const ok = window.confirm(
+      "This looks up photos for every product that has no image. " +
+        "It can take a long time for a large catalog (products are checked one by one). " +
+        "Click OK only if you are fine waiting."
+    );
+    if (!ok) return;
+
+    setImageBackfillStarting(true);
+    setStatus("");
+    try {
+      const res = await apiFetch(`/api/products/stores/${storeId}/backfill-images`, { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { message?: string; title?: string };
+      if (!res.ok && res.status !== 202) {
+        setStatus(data.title ?? data.message ?? `Could not start image backfill (${res.status}).`);
+        return;
+      }
+      setStatus(
+        data.message ??
+          "Image backfill started. It runs in the background — large catalogs can take a long time."
+      );
+    } finally {
+      setImageBackfillStarting(false);
     }
   }
 
@@ -372,6 +402,22 @@ export default function ProfilePage() {
                 </span>
               </span>
             </label>
+
+            <div style={{ marginTop: 20 }}>
+              <strong>Fetch missing product photos</strong>
+              <p className="muted" style={{ marginTop: 6, marginBottom: 10 }}>
+                Looks up an image for every catalog product that has no photo (barcode databases + WooCommerce when
+                connected). This can take a long time on large catalogs — only start it when you are OK waiting.
+              </p>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={!storeId || imageBackfillStarting}
+                onClick={() => void startImageBackfill()}
+              >
+                {imageBackfillStarting ? "Starting…" : "Start photo backfill"}
+              </button>
+            </div>
           </>
         ) : (
           <p className="muted" style={{ marginTop: 24 }}>

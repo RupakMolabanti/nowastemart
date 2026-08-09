@@ -1,3 +1,4 @@
+using Hangfire;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.Auth.Interfaces;
@@ -231,6 +232,25 @@ public sealed class ProductsController : ControllerBase
         {
             return BadRequest(new { title = ex.Message });
         }
+    }
+
+    /// <summary>
+    /// Queue a background job that fetches images for every active product with no ImageUrl.
+    /// </summary>
+    [HttpPost("stores/{storeId:guid}/backfill-images")]
+    public async Task<IActionResult> BackfillMissingImages(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        BackgroundJob.Enqueue<IProductImageAutoFillService>(
+            s => s.BackfillMissingImagesForStoreAsync(storeId, default));
+        return Accepted(new
+        {
+            message =
+                "Image backfill started in the background. Every product without a photo is checked one-by-one " +
+                "(barcode lookup + optional WooCommerce push). Large catalogs can take a long time — leave this running."
+        });
     }
 
     [HttpPost("stores/{storeId:guid}/stock-code-mapping")]
