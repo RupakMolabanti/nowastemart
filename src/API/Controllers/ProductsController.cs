@@ -243,6 +243,16 @@ public sealed class ProductsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var started = await _productImageAutoFill.TryBeginImageBackfillAsync(storeId, cancellationToken);
+        if (!started)
+        {
+            return Conflict(new
+            {
+                title = "Image backfill is already running for this store. Wait for it to finish before starting again."
+            });
+        }
+
         BackgroundJob.Enqueue<IProductImageAutoFillService>(
             s => s.BackfillMissingImagesForStoreAsync(storeId, default));
         return Accepted(new

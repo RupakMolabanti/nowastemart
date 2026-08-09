@@ -1233,6 +1233,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<DateTime?>("ImageBackfillStartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("InvoiceReadsPeriodYearMonth")
                         .HasColumnType("integer");
 

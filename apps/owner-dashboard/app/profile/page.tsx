@@ -200,6 +200,10 @@ export default function ProfilePage() {
     try {
       const res = await apiFetch(`/api/products/stores/${storeId}/backfill-images`, { method: "POST" });
       const data = (await res.json().catch(() => ({}))) as { message?: string; title?: string };
+      if (res.status === 409) {
+        setStatus(data.title ?? "Image backfill is already running for this store.");
+        return;
+      }
       if (!res.ok && res.status !== 202) {
         setStatus(data.title ?? data.message ?? `Could not start image backfill (${res.status}).`);
         return;

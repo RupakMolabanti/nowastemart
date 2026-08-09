@@ -42,6 +42,9 @@ public sealed class Store : AuditableEntity
     /// <summary>UTC year-month (YYYYMM) the invoice read counter applies to.</summary>
     public int InvoiceReadsPeriodYearMonth { get; set; }
 
+    /// <summary>When set (and recent), an image backfill job is already running for this store.</summary>
+    public DateTime? ImageBackfillStartedAtUtc { get; set; }
+
     public User Owner { get; set; } = null!;
     public WooCommerceStoreConnection? WooCommerceConnection { get; set; }
     public ICollection<Product> Products { get; set; } = [];

@@ -13,6 +13,12 @@ public interface IProductImageAutoFillService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Atomically marks the store as having an image backfill in progress.
+    /// Returns false when another backfill is already running (or started within the last 3 hours).
+    /// </summary>
+    Task<bool> TryBeginImageBackfillAsync(Guid storeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Processes every active product in the store that has no ImageUrl (best-effort, sequential).
     /// Intended for Hangfire / background use — large catalogs can take a long time.
     /// </summary>
