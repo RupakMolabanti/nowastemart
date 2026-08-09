@@ -1379,41 +1379,6 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             </button>
           </div>
 
-          {globalSupplierName.trim() ? (
-            <div className="restock-invoice-prompt">
-              <label className="promo-label" style={{ margin: 0, display: "block" }}>
-                Invoice reading rules for {globalSupplierName}
-                <textarea
-                  className="input"
-                  rows={4}
-                  value={invoicePromptDraft}
-                  onChange={(e) => setInvoicePromptDraft(e.target.value)}
-                  disabled={!storeId || savingInvoicePrompt}
-                  placeholder={
-                    'Example: Qty column is cartons. Pack size is in the name like "x 12 pc". Total units = cartons × pack. Cost is unit cost. GST free unless Tax says GST.'
-                  }
-                  style={{ width: "100%", marginTop: 6, resize: "vertical" }}
-                />
-              </label>
-              <button
-                className="btn-secondary"
-                type="button"
-                style={{ marginTop: 8 }}
-                disabled={
-                  !storeId ||
-                  savingInvoicePrompt ||
-                  !suppliers.some((s) => s.name.toLowerCase() === globalSupplierName.trim().toLowerCase())
-                }
-                onClick={() => void saveInvoiceReadPrompt()}
-              >
-                {savingInvoicePrompt ? "Saving rules…" : "Save reading rules"}
-              </button>
-              <p className="muted" style={{ marginTop: 6, marginBottom: 0 }}>
-                Saved once per supplier. Uploads use OCR + AI with these rules — no column mapping.
-              </p>
-            </div>
-          ) : null}
-
           {savedDrafts.length > 0 ? (
             <div className="restock-draft-list">
               <div className="restock-draft-list-label">Saved drafts</div>
@@ -1449,6 +1414,51 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               </div>
             </div>
           ) : null}
+
+          <div className="restock-invoice-prompt">
+            <div className="restock-invoice-prompt-title">AI invoice reading rules</div>
+            <p className="muted restock-invoice-prompt-help">
+              Tell AI how this supplier’s invoices look (columns, pack sizes, GST). Set this{" "}
+              <strong>before</strong> uploading — saved once per supplier and reused every time.
+            </p>
+            {!globalSupplierName.trim() ? (
+              <p className="restock-invoice-prompt-hint">
+                Select a supplier above (or add &amp; save a new one) to edit reading rules.
+              </p>
+            ) : !suppliers.some(
+                (s) => s.name.toLowerCase() === globalSupplierName.trim().toLowerCase()
+              ) ? (
+              <p className="restock-invoice-prompt-hint">
+                “{globalSupplierName.trim()}” isn’t saved yet. Use <strong>Save supplier</strong> above,
+                then you can save reading rules here.
+              </p>
+            ) : (
+              <>
+                <label className="promo-label" style={{ margin: 0, display: "block" }}>
+                  Rules for {globalSupplierName}
+                  <textarea
+                    className="input"
+                    rows={5}
+                    value={invoicePromptDraft}
+                    onChange={(e) => setInvoicePromptDraft(e.target.value)}
+                    disabled={!storeId || savingInvoicePrompt}
+                    placeholder={
+                      'Example: Qty column is cartons. Pack size is in the name like "x 12 pc". Total units = cartons × pack. Cost is unit cost. GST free unless Tax says GST.'
+                    }
+                  />
+                </label>
+                <button
+                  className="btn-secondary"
+                  type="button"
+                  style={{ marginTop: 8 }}
+                  disabled={!storeId || savingInvoicePrompt}
+                  onClick={() => void saveInvoiceReadPrompt()}
+                >
+                  {savingInvoicePrompt ? "Saving rules…" : "Save reading rules"}
+                </button>
+              </>
+            )}
+          </div>
 
           <div className="restock-invoice-upload">
             <input

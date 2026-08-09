@@ -1358,6 +1358,37 @@ select.input:focus {
   gap: 10px;
   align-items: center;
 }
+.restock-invoice-prompt {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent, #2563eb) 6%, var(--surface, #fff));
+}
+.restock-invoice-prompt-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.restock-invoice-prompt-help {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.restock-invoice-prompt-hint {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--muted, #64748b) 10%, transparent);
+}
+.restock-invoice-prompt textarea.input {
+  width: 100%;
+  margin-top: 6px;
+  resize: vertical;
+  min-height: 110px;
+}
 .restock-invoice-modes {
   flex: 1 1 100%;
   display: flex;
