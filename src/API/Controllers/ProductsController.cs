@@ -66,10 +66,18 @@ public sealed class ProductsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 24,
         [FromQuery] bool clearanceOnly = false,
+        [FromQuery] bool outOfStockOnly = false,
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
-        return Ok(await _products.ListProductsAsync(storeId, search, page, pageSize, clearanceOnly, cancellationToken));
+        return Ok(await _products.ListProductsAsync(
+            storeId,
+            search,
+            page,
+            pageSize,
+            clearanceOnly,
+            outOfStockOnly,
+            cancellationToken));
     }
 
     [HttpGet("by-barcode")]

@@ -13,15 +13,34 @@ public sealed class PostersController : ControllerBase
     private readonly IPosterBackgroundService _backgrounds;
     private readonly IPosterProductCutoutService _cutouts;
     private readonly IPosterGenerationService _posters;
+    private readonly IPosterUsageService _posterUsage;
 
     public PostersController(
         IPosterBackgroundService backgrounds,
         IPosterProductCutoutService cutouts,
-        IPosterGenerationService posters)
+        IPosterGenerationService posters,
+        IPosterUsageService posterUsage)
     {
         _backgrounds = backgrounds;
         _cutouts = cutouts;
         _posters = posters;
+        _posterUsage = posterUsage;
+    }
+
+    /// <summary>Monthly AI poster usage for the store (90 per calendar month UTC).</summary>
+    [HttpGet("usage")]
+    public async Task<IActionResult> GetUsage(
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return Ok(await _posterUsage.GetUsageAsync(storeId, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
     }
 
     [HttpPost("background")]
@@ -35,7 +54,8 @@ public sealed class PostersController : ControllerBase
 
     [HttpPost("generate")]
     [RequestSizeLimit(20 * 1024 * 1024)]
-    public async Task<ActionResult<PosterGenerationResponse>> GeneratePoster(
+    public async Task<IActionResult> GeneratePoster(
+        [FromQuery] Guid storeId,
         [FromForm] string productName,
         [FromForm] decimal originalPrice,
         [FromForm] decimal? salePrice,
@@ -51,6 +71,18 @@ public sealed class PostersController : ControllerBase
         IFormFile? image,
         CancellationToken cancellationToken)
     {
+        if (storeId == Guid.Empty)
+            return BadRequest(new { title = "storeId is required." });
+
+        try
+        {
+            await _posterUsage.TryConsumeAsync(storeId, cancellationToken);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+
         Stream? imageStream = null;
         string? contentType = null;
         if (image is { Length: > 0 })
@@ -76,7 +108,16 @@ public sealed class PostersController : ControllerBase
         };
 
         var result = await _posters.GenerateAsync(request, imageStream, contentType, cancellationToken);
-        return Ok(result);
+        var usage = await _posterUsage.GetUsageAsync(storeId, cancellationToken);
+        return Ok(new
+        {
+            result.ImageBase64,
+            result.AiEnabled,
+            result.Message,
+            postersRemaining = usage.Remaining,
+            postersLimit = usage.Limit,
+            postersUsed = usage.Used,
+        });
     }
 
     [HttpPost("product-cutout")]

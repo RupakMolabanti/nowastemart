@@ -42,6 +42,12 @@ public sealed class Store : AuditableEntity
     /// <summary>UTC year-month (YYYYMM) the invoice read counter applies to.</summary>
     public int InvoiceReadsPeriodYearMonth { get; set; }
 
+    /// <summary>AI posters generated in the current calendar month (UTC).</summary>
+    public int PostersUsedThisMonth { get; set; }
+
+    /// <summary>UTC year-month (YYYYMM) the poster counter applies to.</summary>
+    public int PostersPeriodYearMonth { get; set; }
+
     /// <summary>When set (and recent), an image backfill job is already running for this store.</summary>
     public DateTime? ImageBackfillStartedAtUtc { get; set; }
 

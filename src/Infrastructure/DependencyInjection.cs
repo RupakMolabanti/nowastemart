@@ -232,6 +232,7 @@ public static class DependencyInjection
         services.AddScoped<IPosterBackgroundService, PosterBackgroundService>();
         services.AddScoped<IPosterProductCutoutService, PosterProductCutoutService>();
         services.AddScoped<IPosterGenerationService, PosterGenerationService>();
+        services.AddScoped<IPosterUsageService, PosterUsageService>();
 
         services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
         services.AddScoped<IValidator<RequestRegistrationInviteRequest>, RequestRegistrationInviteRequestValidator>();

@@ -10,6 +10,7 @@ public interface IOwnerProductCatalogService
         int page,
         int pageSize,
         bool clearanceOnly = false,
+        bool outOfStockOnly = false,
         CancellationToken cancellationToken = default);
 
     Task<OwnerProductDto?> GetProductAsync(

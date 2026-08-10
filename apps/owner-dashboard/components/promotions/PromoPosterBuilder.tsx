@@ -71,11 +71,32 @@ export function PromoPosterBuilder({
   const [status, setStatus] = useState("");
   const [generating, setGenerating] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(false);
+  const [posterUsage, setPosterUsage] = useState<{ used: number; limit: number; remaining: number } | null>(
+    null
+  );
 
   const currentStore = useMemo(
     () => stores.find((s) => storeId(s) === selectedStoreId) ?? null,
     [stores, selectedStoreId]
   );
+
+  const loadPosterUsage = useCallback(async (sid: string) => {
+    if (!sid) {
+      setPosterUsage(null);
+      return;
+    }
+    try {
+      const res = await apiFetch(`/api/posters/usage?storeId=${encodeURIComponent(sid)}`);
+      if (!res.ok) return;
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      const used = Number(body.used ?? body.Used ?? 0);
+      const limit = Number(body.limit ?? body.Limit ?? 90);
+      const remaining = Number(body.remaining ?? body.Remaining ?? Math.max(0, limit - used));
+      setPosterUsage({ used, limit, remaining });
+    } catch {
+      // ignore
+    }
+  }, []);
 
   useEffect(() => {
     apiFetch("/api/stores").then(async (res) => {
@@ -87,6 +108,13 @@ export function PromoPosterBuilder({
     });
   }, [token]);
 
+  useEffect(() => {
+    if (!selectedStoreId) {
+      setPosterUsage(null);
+      return;
+    }
+    void loadPosterUsage(selectedStoreId);
+  }, [selectedStoreId, loadPosterUsage]);
   const loadProducts = useCallback(async () => {
     if (!selectedStoreId) return;
     setLoadingProducts(true);
@@ -185,6 +213,7 @@ export function PromoPosterBuilder({
     try {
       const result = await fetchAiPoster(
         {
+          storeId: selectedStoreId,
           productName: productName.trim(),
           originalPrice: original,
           salePrice: previewSale,
@@ -201,6 +230,20 @@ export function PromoPosterBuilder({
         },
         uploadedImageBlob ? null : imageUrl.trim() || null
       );
+
+      if (
+        result.postersRemaining != null &&
+        result.postersLimit != null &&
+        result.postersUsed != null
+      ) {
+        setPosterUsage({
+          used: result.postersUsed,
+          limit: result.postersLimit,
+          remaining: result.postersRemaining,
+        });
+      } else {
+        void loadPosterUsage(selectedStoreId);
+      }
 
       if (!result.blob) {
         setStatus(result.message ?? "Failed to generate poster.");
@@ -512,9 +555,17 @@ export function PromoPosterBuilder({
         <p className="muted promo-hint" style={{ marginTop: 16 }}>
           OpenAI (gpt-image-2) designs the full poster — layout, colours, and styling. Your product name, prices,
           and store details are passed in exactly. Upload or select a product photo for best results.
+          {posterUsage
+            ? ` ${posterUsage.remaining} of ${posterUsage.limit} AI posters left this month.`
+            : ""}
         </p>
 
-        <button type="button" className="btn promo-generate-btn" onClick={() => void generatePoster()} disabled={generating}>
+        <button
+          type="button"
+          className="btn promo-generate-btn"
+          onClick={() => void generatePoster()}
+          disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
+        >
           {generating ? "Generating poster…" : "Generate poster"}
         </button>
 
@@ -542,7 +593,7 @@ export function PromoPosterBuilder({
                 <button
                   type="button"
                   className="btn-secondary"
-                  disabled={generating}
+                  disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
                   onClick={() => void generatePoster(true)}
                 >
                   Regenerate poster

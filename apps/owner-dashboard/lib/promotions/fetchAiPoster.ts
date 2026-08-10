@@ -2,6 +2,7 @@ import { apiFetch } from "../api";
 import type { OfferType } from "./types";
 
 export type AiPosterInput = {
+  storeId: string;
   productName: string;
   originalPrice: number;
   salePrice: number | null;
@@ -21,6 +22,9 @@ export type AiPosterResult = {
   blob: Blob | null;
   message: string | null;
   aiEnabled: boolean;
+  postersRemaining?: number | null;
+  postersLimit?: number | null;
+  postersUsed?: number | null;
 };
 
 async function resolveProductImageBlob(blob?: Blob | null, imageUrl?: string | null): Promise<Blob | null> {
@@ -54,7 +58,7 @@ export async function fetchAiPoster(
   form.append("regenerate", String(input.regenerate ?? false));
   if (imageBlob) form.append("image", imageBlob, "product.jpg");
 
-  const res = await apiFetch("/api/posters/generate", {
+  const res = await apiFetch(`/api/posters/generate?storeId=${encodeURIComponent(input.storeId)}`, {
     method: "POST",
     body: form,
   });
@@ -64,15 +68,22 @@ export async function fetchAiPoster(
     ImageBase64?: string | null;
     message?: string | null;
     Message?: string | null;
+    title?: string | null;
     aiEnabled?: boolean;
     AiEnabled?: boolean;
+    postersRemaining?: number;
+    PostersRemaining?: number;
+    postersLimit?: number;
+    PostersLimit?: number;
+    postersUsed?: number;
+    PostersUsed?: number;
   };
 
   if (!res.ok) {
     return {
       blob: null,
       aiEnabled: false,
-      message: json.message ?? json.Message ?? "Could not generate AI poster.",
+      message: json.title ?? json.message ?? json.Message ?? "Could not generate AI poster.",
     };
   }
 
@@ -82,6 +93,9 @@ export async function fetchAiPoster(
       blob: null,
       aiEnabled: json.aiEnabled ?? json.AiEnabled ?? false,
       message: json.message ?? json.Message ?? "AI poster generation failed.",
+      postersRemaining: json.postersRemaining ?? json.PostersRemaining ?? null,
+      postersLimit: json.postersLimit ?? json.PostersLimit ?? null,
+      postersUsed: json.postersUsed ?? json.PostersUsed ?? null,
     };
   }
 
@@ -93,5 +107,8 @@ export async function fetchAiPoster(
     blob: new Blob([bytes], { type: "image/png" }),
     aiEnabled: json.aiEnabled ?? json.AiEnabled ?? true,
     message: json.message ?? json.Message ?? null,
+    postersRemaining: json.postersRemaining ?? json.PostersRemaining ?? null,
+    postersLimit: json.postersLimit ?? json.PostersLimit ?? null,
+    postersUsed: json.postersUsed ?? json.PostersUsed ?? null,
   };
 }

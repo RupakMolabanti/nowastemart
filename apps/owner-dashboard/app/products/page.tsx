@@ -61,6 +61,7 @@ export default function ProductsPage() {
   const [storeId, setStoreId] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [outOfStockOnly, setOutOfStockOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -97,6 +98,7 @@ export default function ProductsPage() {
         pageSize: String(pageSize),
       });
       if (query) params.set("search", query);
+      if (outOfStockOnly) params.set("outOfStockOnly", "true");
 
       const res = await apiFetch(`/api/products?${params.toString()}`);
       const body = (await res.json().catch(() => ({}))) as ProductListResponse;
@@ -114,7 +116,7 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, storeId, page, pageSize, query]);
+  }, [token, storeId, page, pageSize, query, outOfStockOnly]);
 
   useEffect(() => {
     loadProducts();
@@ -229,9 +231,24 @@ export default function ProductsPage() {
             <button className="btn" type="submit">Search</button>
           </form>
         </div>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={outOfStockOnly}
+            onChange={(e) => {
+              setOutOfStockOnly(e.target.checked);
+              setPage(1);
+            }}
+          />
+          <span>
+            <strong>Out of stock only</strong>
+            <span className="muted"> — show products with 0 or negative stock</span>
+          </span>
+        </label>
         <p className="muted" style={{ margin: 0 }}>
           {loading ? "Loading…" : `${totalCount.toLocaleString()} product(s)`}
           {query ? ` matching “${query}”` : ""}
+          {outOfStockOnly ? " · out of stock" : ""}
           {" · "}
           Click <strong>Upload photo</strong> / <strong>Change photo</strong>, then browse or drag an image
           (from your computer or a webpage).
@@ -245,10 +262,16 @@ export default function ProductsPage() {
 
       {!loading && products.length === 0 && !error ? (
         <div className="card">
-          <p className="muted">No products yet. Connect WooCommerce and run a sync first.</p>
-          <Link className="btn" href="/integrations" style={{ display: "inline-block", marginTop: 12 }}>
-            Go to WooCommerce
-          </Link>
+          <p className="muted">
+            {outOfStockOnly
+              ? "No products with 0 or negative stock match this view."
+              : "No products yet. Connect WooCommerce and run a sync first."}
+          </p>
+          {!outOfStockOnly ? (
+            <Link className="btn" href="/integrations" style={{ display: "inline-block", marginTop: 12 }}>
+              Go to WooCommerce
+            </Link>
+          ) : null}
         </div>
       ) : (
         <div className="product-grid">

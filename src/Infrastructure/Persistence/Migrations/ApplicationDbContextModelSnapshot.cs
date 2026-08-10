@@ -1283,6 +1283,12 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int>("PostersPeriodYearMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PostersUsedThisMonth")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("StoreDeliveryEnabled")
                         .HasColumnType("boolean");
 
