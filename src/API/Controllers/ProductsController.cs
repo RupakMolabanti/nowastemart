@@ -259,7 +259,8 @@ public sealed class ProductsController : ControllerBase
         {
             message =
                 "Image backfill started in the background. Every product without a photo is checked one-by-one " +
-                "(barcode lookup + optional WooCommerce push). Large catalogs can take a long time — leave this running."
+                "(barcode lookup + optional WooCommerce push). Large catalogs can take a long time — leave this running. " +
+                "Only barcodes found in public databases (e.g. Open Food Facts) will get photos."
         });
     }
 

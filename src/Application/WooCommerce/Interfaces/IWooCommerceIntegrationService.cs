@@ -30,6 +30,7 @@ public interface IWooCommerceIntegrationService
     /// <summary>
     /// Push a product image URL to the matching WooCommerce product (matched by SKU, then barcode).
     /// No-ops with a message when WooCommerce is not connected or the product cannot be found.
+    /// Does not require an HTTP user context (safe for Hangfire / background jobs).
     /// </summary>
     Task<WooCommerceProductImagePushResult> PushProductImageAsync(
         Guid storeId,

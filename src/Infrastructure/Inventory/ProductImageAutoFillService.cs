@@ -47,7 +47,100 @@ public sealed class ProductImageAutoFillService : IProductImageAutoFillService
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return await FillMissingImageCoreAsync(storeId, productId, cancellationToken);
+    }
 
+    public async Task<bool> TryBeginImageBackfillAsync(Guid storeId, CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var staleBefore = DateTime.UtcNow.AddHours(-3);
+        var started = DateTime.UtcNow;
+        var rows = await _db.Stores
+            .Where(s => s.Id == storeId
+                && (s.ImageBackfillStartedAtUtc == null || s.ImageBackfillStartedAtUtc < staleBefore))
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(s => s.ImageBackfillStartedAtUtc, started)
+                    .SetProperty(s => s.UpdatedAtUtc, started),
+                cancellationToken);
+
+        return rows > 0;
+    }
+
+    public async Task<ProductImageBackfillResult> BackfillMissingImagesForStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        // Hangfire has no JWT/user context — do not call EnsureCanAccessStoreAsync here
+        // (same pattern as WooCommerce SyncCatalogBackgroundAsync).
+        try
+        {
+            var productIds = await _db.Products.AsNoTracking()
+                .Where(p => p.StoreId == storeId && p.IsActive
+                    && (p.ImageUrl == null || p.ImageUrl == ""))
+                .Select(p => p.Id)
+                .ToListAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Image backfill starting for store {StoreId}: {Count} products without images",
+                storeId,
+                productIds.Count);
+
+            var filled = 0;
+            var skipped = 0;
+
+            foreach (var productId in productIds)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    var result = await FillMissingImageCoreAsync(storeId, productId, cancellationToken);
+                    if (result.Filled)
+                        filled++;
+                    else
+                        skipped++;
+                }
+                catch (Exception ex)
+                {
+                    skipped++;
+                    _logger.LogWarning(
+                        ex,
+                        "Product image backfill failed for store {StoreId} product {ProductId}",
+                        storeId,
+                        productId);
+                }
+            }
+
+            var message =
+                $"Image backfill finished: {filled} filled, {skipped} skipped of {productIds.Count} products without images.";
+            _logger.LogInformation("Store {StoreId}: {Message}", storeId, message);
+            return new ProductImageBackfillResult(productIds.Count, filled, skipped, message);
+        }
+        finally
+        {
+            try
+            {
+                await _db.Stores
+                    .Where(s => s.Id == storeId)
+                    .ExecuteUpdateAsync(
+                        setters => setters
+                            .SetProperty(s => s.ImageBackfillStartedAtUtc, (DateTime?)null)
+                            .SetProperty(s => s.UpdatedAtUtc, DateTime.UtcNow),
+                        CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not clear image backfill flag for store {StoreId}", storeId);
+            }
+        }
+    }
+
+    private async Task<ProductImageAutoFillResult> FillMissingImageCoreAsync(
+        Guid storeId,
+        Guid productId,
+        CancellationToken cancellationToken)
+    {
         var product = await _db.Products
             .FirstOrDefaultAsync(p => p.Id == productId && p.StoreId == storeId && p.IsActive, cancellationToken);
 
@@ -176,87 +269,6 @@ public sealed class ProductImageAutoFillService : IProductImageAutoFillService
             pushResult.Updated
                 ? "Fetched product image and updated WooCommerce."
                 : $"Saved product image in NoWasteMart. {pushResult.Message}");
-    }
-
-    public async Task<bool> TryBeginImageBackfillAsync(Guid storeId, CancellationToken cancellationToken = default)
-    {
-        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
-
-        var staleBefore = DateTime.UtcNow.AddHours(-3);
-        var started = DateTime.UtcNow;
-        var rows = await _db.Stores
-            .Where(s => s.Id == storeId
-                && (s.ImageBackfillStartedAtUtc == null || s.ImageBackfillStartedAtUtc < staleBefore))
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(s => s.ImageBackfillStartedAtUtc, started)
-                    .SetProperty(s => s.UpdatedAtUtc, started),
-                cancellationToken);
-
-        return rows > 0;
-    }
-
-    public async Task<ProductImageBackfillResult> BackfillMissingImagesForStoreAsync(
-        Guid storeId,
-        CancellationToken cancellationToken = default)
-    {
-        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
-
-        try
-        {
-            var productIds = await _db.Products.AsNoTracking()
-                .Where(p => p.StoreId == storeId && p.IsActive
-                    && (p.ImageUrl == null || p.ImageUrl == ""))
-                .Select(p => p.Id)
-                .ToListAsync(cancellationToken);
-
-            var filled = 0;
-            var skipped = 0;
-
-            foreach (var productId in productIds)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                try
-                {
-                    var result = await TryFillMissingImageAsync(storeId, productId, cancellationToken);
-                    if (result.Filled)
-                        filled++;
-                    else
-                        skipped++;
-                }
-                catch (Exception ex)
-                {
-                    skipped++;
-                    _logger.LogWarning(
-                        ex,
-                        "Product image backfill failed for store {StoreId} product {ProductId}",
-                        storeId,
-                        productId);
-                }
-            }
-
-            var message =
-                $"Image backfill finished: {filled} filled, {skipped} skipped of {productIds.Count} products without images.";
-            _logger.LogInformation("Store {StoreId}: {Message}", storeId, message);
-            return new ProductImageBackfillResult(productIds.Count, filled, skipped, message);
-        }
-        finally
-        {
-            try
-            {
-                await _db.Stores
-                    .Where(s => s.Id == storeId)
-                    .ExecuteUpdateAsync(
-                        setters => setters
-                            .SetProperty(s => s.ImageBackfillStartedAtUtc, (DateTime?)null)
-                            .SetProperty(s => s.UpdatedAtUtc, DateTime.UtcNow),
-                        cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not clear image backfill flag for store {StoreId}", storeId);
-            }
-        }
     }
 
     private async Task<WooCommerceProduct?> FindWooProductAsync(

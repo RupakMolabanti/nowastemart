@@ -859,8 +859,6 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         string imageUrl,
         CancellationToken cancellationToken = default)
     {
-        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
-
         if (string.IsNullOrWhiteSpace(imageUrl))
             return new WooCommerceProductImagePushResult(false, false, "Image URL is required.");
 

@@ -191,6 +191,7 @@ export default function ProfilePage() {
     const ok = window.confirm(
       "This looks up photos for every product that has no image. " +
         "It can take a long time for a large catalog (products are checked one by one). " +
+        "Only barcodes found in public databases will get a photo. " +
         "Click OK only if you are fine waiting."
     );
     if (!ok) return;
@@ -412,6 +413,7 @@ export default function ProfilePage() {
               <p className="muted" style={{ marginTop: 6, marginBottom: 10 }}>
                 Looks up an image for every catalog product that has no photo (barcode databases + WooCommerce when
                 connected). This can take a long time on large catalogs — only start it when you are OK waiting.
+                Products whose barcodes are not in public databases will stay without a photo.
               </p>
               <button
                 type="button"
