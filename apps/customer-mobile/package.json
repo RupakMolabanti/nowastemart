@@ -7,7 +7,13 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web --port 19006"
+    "web": "expo start --web --port 19006",
+    "eas:build:preview": "npx eas-cli build --profile preview --platform all",
+    "eas:build:preview:ios": "npx eas-cli build --profile preview --platform ios",
+    "eas:build:preview:android": "npx eas-cli build --profile preview --platform android",
+    "eas:build:production": "npx eas-cli build --profile production --platform all",
+    "eas:submit:preview": "npx eas-cli submit --profile preview --platform all",
+    "eas:submit:production": "npx eas-cli submit --profile production --platform all"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.2.3",

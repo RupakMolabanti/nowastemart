@@ -1,0 +1,114 @@
+# Shipping NoWasteMart customer app (internal testing)
+
+Prep for **TestFlight** (iOS) and **Play Internal testing** (Android) via Expo EAS.
+
+## Prerequisites (you create these)
+
+1. **Expo account** — https://expo.dev/signup
+2. **Apple Developer Program** ($99/yr) — https://developer.apple.com/programs/
+3. **Google Play Console** ($25 one-time) — https://play.google.com/console/signup
+
+Legal URLs (after www deploys):
+
+- Privacy: https://nowastemart.com/privacy.html
+- Terms: https://nowastemart.com/terms.html
+
+App IDs (already set in `app.config.js`):
+
+- iOS bundle ID: `com.nowastemart.customer`
+- Android package: `com.nowastemart.customer`
+- Deep link scheme: `nowastemart` (Stripe return URLs)
+
+## One-time EAS setup (after accounts exist)
+
+From this folder:
+
+```bash
+cd apps/customer-mobile
+npx eas-cli login
+npx eas-cli init
+```
+
+`eas init` writes `extra.eas.projectId` into the Expo project. Commit that change.
+
+Confirm production API is baked into builds (already in `eas.json`):
+
+- `EXPO_PUBLIC_API_BASE_URL=https://api.nowastemart.com`
+
+Local Expo Go still defaults to `http://localhost:5080` via `.env` / `.env.example`.
+
+## Build for internal testing
+
+```bash
+# Both platforms (recommended)
+npm run eas:build:preview
+
+# Or one at a time
+npm run eas:build:preview:ios
+npm run eas:build:preview:android
+```
+
+Profiles:
+
+| Profile       | Use                                    |
+|---------------|----------------------------------------|
+| `preview`     | TestFlight + Play Internal (store AAB) |
+| `production`  | Public store release later             |
+| `development` | Dev client + localhost API             |
+
+## iOS to TestFlight
+
+1. In App Store Connect (https://appstoreconnect.apple.com), create app **NoWasteMart** with bundle ID `com.nowastemart.customer`.
+2. Set Privacy Policy URL: `https://nowastemart.com/privacy.html`.
+3. Submit the EAS iOS build:
+
+```bash
+npx eas-cli submit --profile preview --platform ios
+```
+
+4. In TestFlight, add internal testers (App Store Connect users) and share the invite.
+5. First submit may need export compliance answers (usually no encryption beyond HTTPS).
+
+## Android to Play Internal testing
+
+1. In Play Console (https://play.google.com/console), create app **NoWasteMart** with package `com.nowastemart.customer`.
+2. Complete required store listing basics (short description, icon, privacy policy URL).
+3. Open **Testing → Internal testing**, create a release, upload the AAB from EAS (or):
+
+```bash
+npx eas-cli submit --profile preview --platform android
+```
+
+4. Add tester emails / Google Group and share the opt-in link.
+
+## Before inviting testers — API checklist
+
+- [ ] `https://api.nowastemart.com` is healthy
+- [ ] Stripe `SecretKey` + `WebhookSecret` set in Azure
+- [ ] Stripe webhook receives events; mobile return scheme is `nowastemart`
+- [ ] Privacy + Terms pages load on nowastemart.com
+
+## Version bumps
+
+- Marketing version: `version` in `app.config.js` (e.g. `1.0.0` to `1.0.1`)
+- iOS: increment `ios.buildNumber` (string) every upload
+- Android: increment `android.versionCode` (integer) every upload
+
+Or rely on EAS `appVersionSource: "remote"` once the project is linked and remote versions are configured.
+
+## After public launch (later)
+
+Set in `apps/www/config.js`:
+
+```js
+appStoreUrl: "https://apps.apple.com/...",
+playStoreUrl: "https://play.google.com/store/apps/...",
+```
+
+Leave empty until listings are live (site shows Coming soon).
+
+## Out of scope for first internal build
+
+- Public App Store / Play review screenshots polish
+- GitHub Actions EAS CI
+- Production push credential deep-dive beyond EAS prompts (APNs / FCM)

@@ -437,6 +437,13 @@ a {
   color: var(--text-muted);
 }
 
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: baseline;
+}
+
 .site-footer a {
   color: var(--gold-bright);
   text-decoration: underline;
@@ -444,6 +451,80 @@ a {
 }
 
 .site-footer a:hover {
+  color: var(--text);
+}
+
+.legal-top {
+  padding: 1.25rem clamp(1.25rem, 5vw, 4rem) 0;
+}
+
+.legal-top .brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.legal-top .brand-name {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: 0.01em;
+}
+
+.legal-page {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 2rem clamp(1.25rem, 5vw, 4rem) 4rem;
+}
+
+.legal-page h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  margin: 0 0 0.5rem;
+  color: var(--text);
+}
+
+.legal-meta {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin: 0 0 1.75rem;
+}
+
+.legal-page h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.35rem;
+  margin: 2rem 0 0.75rem;
+  color: var(--gold-bright);
+}
+
+.legal-page p,
+.legal-page li {
+  line-height: 1.65;
+  color: var(--text-muted);
+}
+
+.legal-page ul {
+  padding-left: 1.25rem;
+  margin: 0.5rem 0 1rem;
+}
+
+.legal-page li + li {
+  margin-top: 0.5rem;
+}
+
+.legal-page strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.legal-page a {
+  color: var(--gold-bright);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.legal-page a:hover {
   color: var(--text);
 }
 
