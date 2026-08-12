@@ -234,6 +234,8 @@ export function OfferCard({
   onNotifyMe?: () => void;
 }) {
   const outOfStock = quantity <= 0;
+  const hasDeal = discountPercent > 0;
+  const expiryLabel = expiryDate && !expiryDate.startsWith("0001") ? expiryDate.slice(0, 10) : null;
   return (
     <View style={[styles.offerCard, outOfStock && styles.offerCardOos]}>
       <View style={styles.offerHeaderRow}>
@@ -244,11 +246,11 @@ export function OfferCard({
               <View style={styles.oosPill}>
                 <Text style={styles.oosPillText}>Out of stock</Text>
               </View>
-            ) : (
+            ) : hasDeal ? (
               <View style={styles.discountPill}>
                 <Text style={styles.discountPillText}>{discountPercent}% OFF</Text>
               </View>
-            )}
+            ) : null}
             {isDamaged ? (
               <View style={styles.damagedPill}>
                 <Text style={styles.damagedPillText}>Imperfect Sale</Text>
@@ -261,11 +263,15 @@ export function OfferCard({
         </View>
       </View>
       <View style={styles.priceRow}>
-        <Text style={styles.priceNow}>{formatAud(discountedPrice)}</Text>
-        <Text style={styles.priceWas}>{formatAud(originalPrice)}</Text>
+        <Text style={styles.priceNow}>{formatAud(hasDeal ? discountedPrice : originalPrice)}</Text>
+        {hasDeal ? <Text style={styles.priceWas}>{formatAud(originalPrice)}</Text> : null}
       </View>
       <Text style={styles.offerFoot}>
-        {outOfStock ? "Currently unavailable" : `${quantity} left · Exp ${expiryDate?.slice(0, 10) ?? "—"}`}
+        {outOfStock
+          ? "Currently unavailable"
+          : expiryLabel
+            ? `${quantity} left · Exp ${expiryLabel}`
+            : `${quantity} left`}
       </Text>
       <ButtonRow>
         <PrimaryButton label="View" onPress={onDetails} />
@@ -609,12 +615,13 @@ export function AiResponseCard({
       ) : null}
       {offers.length > 0 ? (
         <>
-          <Text style={typography.label}>Suggested deals</Text>
+          <Text style={typography.label}>Suggested products</Text>
           {offers.map((offer) => (
             <Pressable key={offer.productId} onPress={() => onOpenProduct(offer.productId)} style={styles.aiOffer}>
               <Text style={styles.lineItemName}>{offer.productName}</Text>
               <Text style={typography.caption}>
-                {offer.storeName} · {offer.discountPercent}% off · {formatAud(offer.discountedPrice)}
+                {offer.storeName}
+                {offer.discountPercent > 0 ? ` · ${offer.discountPercent}% off` : ""} · {formatAud(offer.discountedPrice)}
               </Text>
             </Pressable>
           ))}

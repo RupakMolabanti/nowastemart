@@ -27,12 +27,10 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var skip = Math.Max(0, (Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100));
         var take = Math.Clamp(pageSize, 1, 100);
 
-        var query = _db.Inventory
-            .AsNoTracking()
-            .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => !i.NeedsOwnerExpiry && i.Quantity > i.ReservedQuantity && i.DiscountPercent > 0 && !i.IsDamaged)
+        var query = InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: false)
             .OrderByDescending(i => i.DiscountPercent)
             .ThenBy(i => i.ExpiryDate)
+            .ThenBy(i => i.Product.Name)
             .Select(MapOffer());
 
         var total = await query.CountAsync(cancellationToken);
@@ -45,10 +43,8 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var skip = Math.Max(0, (Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100));
         var take = Math.Clamp(pageSize, 1, 100);
 
-        var query = _db.Inventory
-            .AsNoTracking()
-            .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => !i.NeedsOwnerExpiry && i.Quantity > i.ReservedQuantity && i.IsDamaged)
+        var query = InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: true)
+            .Where(i => i.IsDamaged)
             .OrderByDescending(i => i.DiscountPercent)
             .ThenBy(i => i.ExpiryDate)
             .Select(MapOffer());
@@ -71,15 +67,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var categoryFilter = (category ?? string.Empty).Trim();
         var browsingCategory = !string.IsNullOrWhiteSpace(categoryFilter);
 
-        // Category browse includes out-of-stock discounted/imperfect lines so shoppers see availability.
-        // Text/barcode search stays in-stock-first unless browsing a category.
-        IQueryable<Domain.Entities.InventoryItem> offersQuery = _db.Inventory
-            .AsNoTracking()
-            .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => !i.NeedsOwnerExpiry && (i.DiscountPercent > 0 || i.IsDamaged));
-
-        if (!browsingCategory)
-            offersQuery = offersQuery.Where(i => i.Quantity > i.ReservedQuantity);
+        IQueryable<Domain.Entities.InventoryItem> offersQuery = InStockForCustomers(
+            _db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store),
+            includeDamaged: true);
 
         if (browsingCategory)
         {
@@ -133,14 +123,8 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
     public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Inventory
-            .AsNoTracking()
-            .Include(i => i.Product)
-            .Where(i =>
-                !i.NeedsOwnerExpiry
-                && i.Quantity > i.ReservedQuantity
-                && (i.DiscountPercent > 0 || i.IsDamaged)
-                && i.Product.Category != "")
+        return await InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: true)
+            .Where(i => i.Product.Category != "")
             .GroupBy(i => i.Product.Category)
             .Select(g => new CategoryDto(g.Key, g.Count()))
             .OrderBy(c => c.Name)
@@ -156,7 +140,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var offers = await _db.Inventory
             .AsNoTracking()
             .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => !i.NeedsOwnerExpiry && i.ProductId == productId && (i.DiscountPercent > 0 || i.IsDamaged || i.Quantity > i.ReservedQuantity))
+            .Where(i => i.ProductId == productId)
             .OrderByDescending(i => i.Quantity > i.ReservedQuantity)
             .ThenByDescending(i => i.IsDamaged)
             .ThenByDescending(i => i.DiscountPercent)
@@ -231,10 +215,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var normalized = (message ?? string.Empty).Trim();
         var searchTerm = ExtractSearchTerm(normalized);
 
-        var candidates = await _db.Inventory
-            .AsNoTracking()
-            .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => !i.NeedsOwnerExpiry && i.Quantity > i.ReservedQuantity && (i.DiscountPercent > 0 || i.IsDamaged))
+        var candidates = await InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: true)
             .Where(i => string.IsNullOrWhiteSpace(searchTerm) || i.Product.Name.ToLower().Contains(searchTerm.ToLower()) || i.Product.Category.ToLower().Contains(searchTerm.ToLower()))
             .OrderByDescending(i => i.IsDamaged)
             .ThenByDescending(i => i.DiscountPercent)
@@ -264,6 +245,19 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var reply = await _ai.GenerateReplyAsync(context, cancellationToken);
 
         return new AiChatResponse(reply, topOffers, nutritionNote);
+    }
+
+    private static IQueryable<Domain.Entities.InventoryItem> InStockForCustomers(
+        IQueryable<Domain.Entities.InventoryItem> query,
+        bool includeDamaged)
+    {
+        query = query.Where(i =>
+            i.Product.IsActive
+            && i.Product.Store.IsActive
+            && i.Quantity > i.ReservedQuantity);
+        if (!includeDamaged)
+            query = query.Where(i => !i.IsDamaged);
+        return query;
     }
 
     private static System.Linq.Expressions.Expression<Func<Domain.Entities.InventoryItem, DiscountProductDto>> MapOffer() =>

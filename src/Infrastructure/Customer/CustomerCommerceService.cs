@@ -193,13 +193,17 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             .ToDictionaryAsync(p => p.Id, cancellationToken);
 
         var inventoryRows = await _db.Inventory.AsNoTracking()
-            .Where(i => productIds.Contains(i.ProductId) && i.DiscountPercent > 0)
-            .Select(i => new { i.ProductId, i.DiscountedUnitPrice })
+            .Where(i => productIds.Contains(i.ProductId) && i.Quantity > i.ReservedQuantity)
+            .Select(i => new
+            {
+                i.ProductId,
+                Price = i.DiscountPercent > 0 ? i.DiscountedUnitPrice : i.Product.UnitPrice
+            })
             .ToListAsync(cancellationToken);
 
         var discountedByProduct = inventoryRows
             .GroupBy(i => i.ProductId)
-            .ToDictionary(g => g.Key, g => (decimal?)g.Min(x => x.DiscountedUnitPrice));
+            .ToDictionary(g => g.Key, g => (decimal?)g.Min(x => x.Price));
 
         var items = cart.Items
             .Select(i =>

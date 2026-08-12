@@ -1,13 +1,14 @@
 /**
- * Expo config for NoWasteMart customer app.
+ * Expo config for Inficart customer app.
  * After `eas init`, set extra.eas.projectId (or let EAS write it).
  */
 const IS_EAS_BUILD = process.env.EAS_BUILD === "true";
 
 module.exports = {
   expo: {
-    name: "NoWasteMart",
-    slug: "nowastemart-customer",
+    name: "Inficart",
+    slug: "inficart",
+    owner: "nowastemart",
     version: "1.0.0",
     orientation: "portrait",
     userInterfaceStyle: "light",
@@ -37,6 +38,7 @@ module.exports = {
       buildNumber: "1",
       supportsTablet: false,
       infoPlist: {
+        ITSAppUsesNonExemptEncryption: false,
         NSCameraUsageDescription:
           "Scan product barcodes to find near-expiry deals.",
         NSLocationWhenInUseUsageDescription:
@@ -49,22 +51,22 @@ module.exports = {
       [
         "expo-camera",
         {
-          cameraPermission: "Allow NoWasteMart to scan product barcodes.",
+          cameraPermission: "Allow Inficart to scan product barcodes.",
         },
       ],
       [
         "expo-location",
         {
           locationWhenInUsePermission:
-            "Allow NoWasteMart to find stores near you and confirm delivery to your address.",
+            "Allow Inficart to find stores near you and confirm delivery to your address.",
         },
       ],
       "expo-notifications",
     ],
     extra: {
       eas: {
-        // Set by `eas init` / EAS dashboard — leave empty until linked.
-        projectId: process.env.EAS_PROJECT_ID || undefined,
+        projectId:
+          process.env.EAS_PROJECT_ID || "55974703-483c-42c5-b764-7c57ed0901f3",
       },
       apiBaseUrl:
         process.env.EXPO_PUBLIC_API_BASE_URL ||

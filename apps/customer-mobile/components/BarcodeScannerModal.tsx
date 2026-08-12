@@ -43,7 +43,7 @@ export function BarcodeScannerModal({ visible, onClose, onScanned }: BarcodeScan
             <Text style={typography.section}>Camera access</Text>
             <Text style={typography.body}>
               {permission?.canAskAgain === false
-                ? "Camera permission is blocked. Open Settings and allow camera for NoWasteMart."
+                ? "Camera permission is blocked. Open Settings and allow camera for Inficart."
                 : "Allow camera access to scan product barcodes."}
             </Text>
             <PrimaryButton

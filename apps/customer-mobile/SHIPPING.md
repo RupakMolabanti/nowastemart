@@ -1,4 +1,4 @@
-# Shipping NoWasteMart customer app (internal testing)
+# Shipping Inficart customer app (internal testing)
 
 Prep for **TestFlight** (iOS) and **Play Internal testing** (Android) via Expo EAS.
 
@@ -58,7 +58,7 @@ Profiles:
 
 ## iOS to TestFlight
 
-1. In App Store Connect (https://appstoreconnect.apple.com), create app **NoWasteMart** with bundle ID `com.nowastemart.customer`.
+1. In App Store Connect (https://appstoreconnect.apple.com), create app **Inficart** with bundle ID `com.nowastemart.customer`.
 2. Set Privacy Policy URL: `https://nowastemart.com/privacy.html`.
 3. Submit the EAS iOS build:
 
@@ -71,7 +71,7 @@ npx eas-cli submit --profile preview --platform ios
 
 ## Android to Play Internal testing
 
-1. In Play Console (https://play.google.com/console), create app **NoWasteMart** with package `com.nowastemart.customer`.
+1. In Play Console (https://play.google.com/console), create app **Inficart** with package `com.nowastemart.customer`.
 2. Complete required store listing basics (short description, icon, privacy policy URL).
 3. Open **Testing → Internal testing**, create a release, upload the AAB from EAS (or):
 

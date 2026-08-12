@@ -34,6 +34,15 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "apk": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.nowastemart.com"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

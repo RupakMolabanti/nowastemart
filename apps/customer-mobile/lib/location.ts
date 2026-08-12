@@ -33,7 +33,7 @@ export async function getLocationFix(options?: {
         reason: "permission_denied",
         message: permission.canAskAgain
           ? "Location permission is needed to find nearby stores and confirm delivery."
-          : "Location permission is blocked. Open Settings and allow location for NoWasteMart.",
+          : "Location permission is blocked. Open Settings and allow location for Inficart.",
       };
     }
 

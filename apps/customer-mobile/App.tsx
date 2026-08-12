@@ -131,7 +131,7 @@ function authTitle(screen: Screen): string {
 function screenTitle(screen: Screen): string {
   switch (screen) {
     case "home":
-      return "Today's deals";
+      return "In stock";
     case "imperfectSale":
       return "Imperfect sale";
     case "search":
@@ -157,14 +157,14 @@ function screenTitle(screen: Screen): string {
     case "storeDetails":
       return "Store details";
     default:
-      return "NoWasteMart";
+      return "Inficart";
   }
 }
 
 function screenSubtitle(screen: Screen): string | undefined {
   switch (screen) {
     case "home":
-      return "Near-expiry savings from local stores";
+      return "All in-stock products from local stores";
     case "imperfectSale":
       return "Clearance and marked-down stock";
     case "search":
@@ -731,7 +731,7 @@ export default function App() {
       await saveTokens(body as AuthResponse);
       setPassword("");
       setScreen("home");
-      setNotice("Account created. Welcome to NoWasteMart.");
+      setNotice("Account created. Welcome to Inficart.");
       void refreshSavedState();
     } finally {
       setLoading(false);
@@ -830,7 +830,7 @@ export default function App() {
       setHomeItems(parsed.items);
       setHomePage(parsed.page || page);
       setHomeHasMore(parsed.hasNext);
-      if (!append) setNotice(`${parsed.total || parsed.items.length} deal${parsed.total === 1 ? "" : "s"} near you`);
+      if (!append) setNotice(`${parsed.total || parsed.items.length} product${parsed.total === 1 ? "" : "s"} in stock`);
     } finally {
       setLoading(false);
     }
@@ -1669,7 +1669,7 @@ export default function App() {
             screen === "home"
               ? loading
                 ? "Loading deals…"
-                : "No discounted deals right now. Check back soon."
+                : "No products in stock right now. Check back soon."
               : screen === "imperfectSale"
                 ? "No imperfect-sale items right now."
                 : "Search by name, category, or EAN barcode."
@@ -1724,7 +1724,7 @@ export default function App() {
         <AmbientBackground />
         <View style={shared.center}>
           <LoadingSpinner />
-          <Text style={typography.caption}>Starting NoWasteMart…</Text>
+          <Text style={typography.caption}>Starting Inficart…</Text>
         </View>
       </SafeAreaView>
     );
@@ -1796,7 +1796,7 @@ export default function App() {
               <Card>
                 <SectionTitle>Your account</SectionTitle>
                 <Text style={typography.body}>
-                  Sign out on this device, or permanently delete your NoWasteMart customer account (required for App Store).
+                  Sign out on this device, or permanently delete your Inficart customer account (required for App Store).
                 </Text>
                 <ButtonRow>
                   <PrimaryButton
@@ -1829,7 +1829,7 @@ export default function App() {
                     void loadNearbyStores();
                   }}
                 />
-                <FeedHeader label="Today" title="Featured deals" />
+                <FeedHeader label="Today" title="In stock now" />
                 {offerList}
               </>
             ) : null}
@@ -1871,9 +1871,9 @@ export default function App() {
                 </Card>
                 <Card>
                   <SectionTitle>Browse categories</SectionTitle>
-                  <Text style={typography.body}>Tap a category to see deals in that aisle.</Text>
+                  <Text style={typography.body}>Tap a category to browse that aisle.</Text>
                   {categories.length === 0 ? (
-                    <EmptyState message="No categories with deals yet." />
+                    <EmptyState message="No in-stock categories yet." />
                   ) : (
                     <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 8 }}>
                       {categories.map((cat) => (
@@ -1930,7 +1930,7 @@ export default function App() {
                 </Card>
                 {searchItems.length > 0 || loading ? (
                   <>
-                    <FeedHeader label="Results" title="Matching offers" />
+                    <FeedHeader label="Results" title="Matching products" />
                     {offerList}
                   </>
                 ) : null}
@@ -2005,7 +2005,7 @@ export default function App() {
             {screen === "ai" ? (
               <Card>
                 <PremiumInput value={query} onChangeText={setQuery} placeholder="e.g. budget high-protein breakfast" multiline />
-                <PrimaryButton label="Ask NoWasteMart AI" onPress={() => void askAi()} disabled={loading} />
+                <PrimaryButton label="Ask Inficart AI" onPress={() => void askAi()} disabled={loading} />
                 {aiResponse ? (
                   <AiResponseCard
                     reply={aiResponse.reply}
@@ -2050,11 +2050,13 @@ export default function App() {
                           </Text>
                         </View>
                       ) : bestOffer ? (
-                        <Text style={{ color: colors.deal, fontSize: 24, fontWeight: "700" }}>
-                          {formatAud(bestOffer.discountedPrice)}{" "}
+                        <Text style={{ color: bestOffer.discountPercent > 0 ? colors.deal : colors.primary, fontSize: 24, fontWeight: "700" }}>
+                          {formatAud(bestOffer.discountPercent > 0 ? bestOffer.discountedPrice : bestOffer.originalPrice || productDetails.unitPrice)}{" "}
+                          {bestOffer.discountPercent > 0 ? (
                           <Text style={{ fontSize: 14, color: colors.muted, textDecorationLine: "line-through" }}>
                             {formatAud(productDetails.unitPrice)}
                           </Text>
+                          ) : null}
                         </Text>
                       ) : (
                         <Text style={{ color: colors.primary, fontSize: 24, fontWeight: "700" }}>{formatAud(productDetails.unitPrice)}</Text>
@@ -2070,10 +2072,13 @@ export default function App() {
                           <Text style={typography.label}>Available at</Text>
                           {productDetails.offers.map((offer) => (
                             <Text key={`${offer.storeId}-${offer.expiryDate}`} style={typography.body}>
-                              {offer.storeName}: {formatAud(offer.discountedPrice)} · {offer.discountPercent}% off ·{" "}
+                              {offer.storeName}: {formatAud(offer.discountPercent > 0 ? offer.discountedPrice : offer.originalPrice)}
+                              {offer.discountPercent > 0 ? ` · ${offer.discountPercent}% off` : ""}
                               {offer.availableQuantity > 0
-                                ? `exp ${offer.expiryDate.slice(0, 10)} · ${offer.availableQuantity} left`
-                                : "Out of stock"}
+                                ? offer.expiryDate && !offer.expiryDate.startsWith("0001")
+                                  ? ` · exp ${offer.expiryDate.slice(0, 10)} · ${offer.availableQuantity} left`
+                                  : ` · ${offer.availableQuantity} left`
+                                : " · Out of stock"}
                             </Text>
                           ))}
                         </>
