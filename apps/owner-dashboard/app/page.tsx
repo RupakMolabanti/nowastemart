@@ -4,9 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "../components/layout/PageHeader";
 import { KpiLink } from "../components/overview/KpiLink";
+import { OverviewCustomizePanel } from "../components/overview/OverviewCustomizePanel";
 import { OverviewPreviewCard } from "../components/overview/OverviewPreviewCard";
 import { WindowsStartupPanel } from "../components/WindowsStartupPanel";
 import { apiFetch, getAccessToken } from "../lib/api";
+import {
+  DEFAULT_OVERVIEW_LAYOUT,
+  loadOverviewLayout,
+  toggleOverviewWidget,
+  type OverviewLayout,
+  type OverviewWidgetId,
+} from "../lib/overviewLayout";
 
 type LowStockRestockSuggestion = {
   productId?: string;
@@ -134,8 +142,39 @@ export default function HomePage() {
   const [activeOrderTotal, setActiveOrderTotal] = useState(0);
   const [suggestions, setSuggestions] = useState<OrderSuggestionLine[]>([]);
   const [suggestionTotal, setSuggestionTotal] = useState(0);
+  const [layout, setLayout] = useState<OverviewLayout>(DEFAULT_OVERVIEW_LAYOUT);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+
+  function onToggleWidget(id: OverviewWidgetId) {
+    setLayout((current) => toggleOverviewWidget(current, id));
+  }
 
   useEffect(() => {
+    if (!layout.todos || !token || todos.length > 0) return;
+    void (async () => {
+      try {
+        const storesRes = await apiFetch("/api/stores");
+        if (!storesRes.ok) return;
+        const stores = (await storesRes.json()) as { storeId?: string; StoreId?: string }[];
+        const storeId = stores[0]?.storeId ?? stores[0]?.StoreId;
+        if (!storeId) return;
+        const tasksRes = await apiFetch(`/api/owner-tasks?storeId=${storeId}&includeCompleted=false`);
+        if (!tasksRes.ok) return;
+        const body = (await tasksRes.json()) as OwnerTask[];
+        setTodos(
+          (Array.isArray(body) ? body : [])
+            .filter((task) => !(task.isCompleted ?? task.IsCompleted))
+            .slice(0, PREVIEW_LIMIT)
+        );
+      } catch {
+        /* keep empty preview */
+      }
+    })();
+  }, [layout.todos, token, todos.length]);
+
+  useEffect(() => {
+    const nextLayout = loadOverviewLayout();
+    setLayout(nextLayout);
     const t = getAccessToken();
     setToken(t);
     if (!t) return;
@@ -162,13 +201,15 @@ export default function HomePage() {
         });
 
         const [tasksRes, expiryRes, ordersRes, suggestionsRes] = await Promise.all([
-          apiFetch(`/api/owner-tasks?storeId=${storeId}&includeCompleted=false`),
+          nextLayout.todos
+            ? apiFetch(`/api/owner-tasks?storeId=${storeId}&includeCompleted=false`)
+            : Promise.resolve(null),
           apiFetch("/api/notifications?type=0&limit=8"),
           apiFetch(`/api/orders?storeId=${storeId}`),
           apiFetch(`/api/analytics/stores/${storeId}/order-suggestions?${suggestionParams}`),
         ]);
 
-        if (tasksRes.ok) {
+        if (tasksRes?.ok) {
           const body = (await tasksRes.json()) as OwnerTask[];
           setTodos(
             (Array.isArray(body) ? body : [])
@@ -233,9 +274,25 @@ export default function HomePage() {
         badge="Live operations"
         title="Operations overview"
         subtitle="Start with what needs action today. Scroll for the rest of your store metrics."
+        actions={
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setCustomizeOpen((open) => !open)}
+          >
+            {customizeOpen ? "Close layout" : "Customize overview"}
+          </button>
+        }
       />
 
-      {token ? (
+      <OverviewCustomizePanel
+        open={customizeOpen}
+        layout={layout}
+        onToggle={onToggleWidget}
+        onClose={() => setCustomizeOpen(false)}
+      />
+
+      {token && layout.savings ? (
         <div className="card overview-savings-banner" role="region" aria-label="Expiry alert savings">
           <div className="overview-savings-copy">
             <p className="overview-savings-eyebrow">Expiry alerts · last 30 days</p>
@@ -255,7 +312,9 @@ export default function HomePage() {
         </div>
       ) : null}
 
+      {layout.todos || layout.expiry || layout.restock || layout.orders || layout.suggestions ? (
       <div className="overview-spotlight">
+        {layout.todos ? (
         <OverviewPreviewCard
           title="To-do list"
           countLabel={token ? `${openTodos} open task${openTodos === 1 ? "" : "s"}` : "Login required"}
@@ -277,7 +336,9 @@ export default function HomePage() {
               })
             : null}
         </OverviewPreviewCard>
+        ) : null}
 
+        {layout.expiry ? (
         <OverviewPreviewCard
           title="Expiry alerts"
           countLabel={
@@ -302,7 +363,9 @@ export default function HomePage() {
               })
             : null}
         </OverviewPreviewCard>
+        ) : null}
 
+        {layout.restock ? (
         <OverviewPreviewCard
           title="Low stock restock"
           countLabel={
@@ -340,7 +403,9 @@ export default function HomePage() {
               })
             : null}
         </OverviewPreviewCard>
+        ) : null}
 
+        {layout.orders ? (
         <OverviewPreviewCard
           title="Customer orders"
           countLabel={
@@ -373,7 +438,9 @@ export default function HomePage() {
               })
             : null}
         </OverviewPreviewCard>
+        ) : null}
 
+        {layout.suggestions ? (
         <OverviewPreviewCard
           title="Stock suggestions"
           countLabel={
@@ -404,8 +471,11 @@ export default function HomePage() {
               })
             : null}
         </OverviewPreviewCard>
+        ) : null}
       </div>
+      ) : null}
 
+      {layout.metrics ? (
       <div className="overview-more-section">
         <h2 className="overview-more-heading">More metrics</h2>
         <p className="muted overview-more-sub">Everything else at a glance — tap through for details.</p>
@@ -515,6 +585,7 @@ export default function HomePage() {
           <WindowsStartupPanel />
         </div>
       </div>
+      ) : null}
     </section>
   );
 }
