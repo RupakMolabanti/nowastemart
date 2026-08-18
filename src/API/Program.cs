@@ -91,7 +91,11 @@ builder.Services.AddCors(options =>
                 "https://nowastemart.com",
                 "https://www.nowastemart.com",
                 "https://manager.nowastemart.com",
-                "https://gentle-pond-07e796200.7.azurestaticapps.net"
+                "https://gentle-pond-07e796200.7.azurestaticapps.net",
+                "http://localhost:8081",
+                "http://127.0.0.1:8081",
+                "http://localhost:19006",
+                "http://127.0.0.1:19006",
             ];
             var origins = configured
                 .Concat(required)

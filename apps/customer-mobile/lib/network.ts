@@ -1,4 +1,5 @@
 import NetInfo from "@react-native-community/netinfo";
+import { Platform } from "react-native";
 
 export class NetworkError extends Error {
   constructor(
@@ -11,8 +12,18 @@ export class NetworkError extends Error {
 }
 
 export async function isOnline(): Promise<boolean> {
-  const state = await NetInfo.fetch();
-  return state.isConnected !== false && state.isInternetReachable !== false;
+  if (Platform.OS === "web") {
+    return typeof navigator === "undefined" || navigator.onLine !== false;
+  }
+  try {
+    const state = await NetInfo.fetch();
+    if (state.isConnected === false) return false;
+    // null/undefined means unknown — do not treat as offline
+    if (state.isInternetReachable === false) return false;
+    return true;
+  } catch {
+    return true;
+  }
 }
 
 export function describeHttpError(status: number, fallback?: string): string {
@@ -28,7 +39,7 @@ export function describeCaughtError(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err ?? "");
   const lower = message.toLowerCase();
   if (lower.includes("network request failed") || lower.includes("failed to fetch")) {
-    return "No internet connection. Check Wi‑Fi or mobile data.";
+    return "Could not reach the server. If you are on the web, this is often a CORS block — use Expo Go on a phone, or wait for localhost to be allowed on the API.";
   }
   if (lower.includes("aborted") || lower.includes("timeout")) {
     return "The request timed out. Try again on a stronger connection.";
