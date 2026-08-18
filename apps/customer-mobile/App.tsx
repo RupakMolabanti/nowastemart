@@ -927,7 +927,6 @@ export default function App() {
       setHomeItems(parsed.items);
       setHomePage(parsed.page || page);
       setHomeHasMore(parsed.hasNext);
-      if (!append) setNotice(`${parsed.total || parsed.items.length} product${parsed.total === 1 ? "" : "s"} in stock`);
     } finally {
       setLoading(false);
     }

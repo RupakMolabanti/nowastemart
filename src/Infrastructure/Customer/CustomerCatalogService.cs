@@ -52,14 +52,13 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var categoryFilter = (category ?? string.Empty).Trim();
         var browsingCategory = !string.IsNullOrWhiteSpace(categoryFilter);
 
-        IQueryable<Domain.Entities.InventoryItem> offersQuery = InStockForCustomers(
-            _db.Inventory.AsNoTracking(),
-            includeDamaged: true);
+        IQueryable<Domain.Entities.Product> products = _db.Products.AsNoTracking()
+            .Where(p => p.IsActive && p.Store.IsActive);
 
         if (browsingCategory)
         {
             var catLower = categoryFilter.ToLowerInvariant();
-            offersQuery = offersQuery.Where(i => i.Product.Category.ToLower() == catLower);
+            products = products.Where(p => p.Category.ToLower() == catLower);
         }
 
         if (!string.IsNullOrWhiteSpace(trimmed))
@@ -81,12 +80,11 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 if (matchedIds.Count == 0)
                     return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
 
-                offersQuery = offersQuery.Where(i => matchedIds.Contains(i.ProductId));
+                products = products.Where(p => matchedIds.Contains(p.Id));
             }
             else
             {
-                var productIds = _db.Products.AsNoTracking().Where(p => p.IsActive).WhereMatchesSearch(trimmed).Select(p => p.Id);
-                offersQuery = offersQuery.Where(i => productIds.Contains(i.ProductId));
+                products = products.WhereMatchesSearch(trimmed);
             }
         }
         else if (!browsingCategory)
@@ -94,7 +92,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
         }
 
-        return await PageGroupedOffersAsync(offersQuery, page, pageSize, cancellationToken);
+        return await PageProductOffersAsync(products, page, pageSize, cancellationToken);
     }
 
     public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
@@ -234,6 +232,79 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         if (!includeDamaged)
             query = query.Where(i => !i.IsDamaged);
         return query;
+    }
+
+    private async Task<PagedResult<DiscountProductDto>> PageProductOffersAsync(
+        IQueryable<Domain.Entities.Product> products,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken)
+    {
+        var skip = Math.Max(0, (Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100));
+        var take = Math.Clamp(pageSize, 1, 100);
+
+        var aggregated = products.Select(p => new
+        {
+            ProductId = p.Id,
+            DiscountPercent = p.InventoryItems.Max(i => (decimal?)i.DiscountPercent) ?? 0,
+            DiscountedPrice = p.InventoryItems.Min(i => (decimal?)i.DiscountedUnitPrice),
+            ExpiryDate = p.InventoryItems.Min(i => (DateOnly?)i.ExpiryDate),
+            LatestExpiryDate = p.InventoryItems.Max(i => (DateOnly?)i.ExpiryDate),
+            AvailableQuantity = p.InventoryItems.Sum(i => (int?)(i.Quantity - i.ReservedQuantity)) ?? 0,
+        });
+
+        var total = await aggregated.CountAsync(cancellationToken);
+        var pageRows = await aggregated
+            .OrderByDescending(x => x.AvailableQuantity > 0)
+            .ThenByDescending(x => x.DiscountPercent)
+            .ThenBy(x => x.ExpiryDate ?? DateOnly.MaxValue)
+            .Skip(skip)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+        if (pageRows.Count == 0)
+            return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, total);
+
+        var ids = pageRows.Select(x => x.ProductId).ToList();
+        var productRows = await _db.Products.AsNoTracking()
+            .Include(p => p.Store)
+            .Where(p => ids.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, cancellationToken);
+
+        var damagedIds = (await _db.Inventory.AsNoTracking()
+                .Where(i => ids.Contains(i.ProductId) && i.IsDamaged && i.Quantity > i.ReservedQuantity)
+                .Select(i => i.ProductId)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
+        var items = new List<DiscountProductDto>(pageRows.Count);
+        foreach (var row in pageRows)
+        {
+            if (!productRows.TryGetValue(row.ProductId, out var product))
+                continue;
+
+            var quantity = Math.Max(0, row.AvailableQuantity);
+            items.Add(new DiscountProductDto(
+                product.Id,
+                product.Name,
+                product.Category,
+                product.StoreId,
+                product.Store.Name,
+                product.UnitPrice,
+                quantity > 0 ? row.DiscountPercent : 0,
+                row.DiscountedPrice ?? product.UnitPrice,
+                row.ExpiryDate ?? default,
+                quantity,
+                damagedIds.Contains(product.Id),
+                null,
+                product.Barcode,
+                product.Sku,
+                product.ImageUrl,
+                row.LatestExpiryDate));
+        }
+
+        return PagedResult<DiscountProductDto>.Create(items, Math.Max(1, page), take, total);
     }
 
     private async Task<PagedResult<DiscountProductDto>> PageGroupedOffersAsync(
