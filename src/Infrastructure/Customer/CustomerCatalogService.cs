@@ -27,11 +27,11 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var skip = Math.Max(0, (Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100));
         var take = Math.Clamp(pageSize, 1, 100);
 
-        var query = InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: false)
-            .OrderByDescending(i => i.DiscountPercent)
-            .ThenBy(i => i.ExpiryDate)
-            .ThenBy(i => i.Product.Name)
-            .Select(MapOffer());
+        var query = GroupOffersByProductStore(
+                InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: false))
+            .OrderByDescending(o => o.DiscountPercent)
+            .ThenBy(o => o.ExpiryDate)
+            .ThenBy(o => o.ProductName);
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query.Skip(skip).Take(take).ToListAsync(cancellationToken);
@@ -43,11 +43,11 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var skip = Math.Max(0, (Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100));
         var take = Math.Clamp(pageSize, 1, 100);
 
-        var query = InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: true)
-            .Where(i => i.IsDamaged)
-            .OrderByDescending(i => i.DiscountPercent)
-            .ThenBy(i => i.ExpiryDate)
-            .Select(MapOffer());
+        var query = GroupOffersByProductStore(
+                InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: true)
+                    .Where(i => i.IsDamaged))
+            .OrderByDescending(o => o.DiscountPercent)
+            .ThenBy(o => o.ExpiryDate);
 
         var total = await query.CountAsync(cancellationToken);
         var items = await query.Skip(skip).Take(take).ToListAsync(cancellationToken);
@@ -109,12 +109,11 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
         }
 
-        var offers = offersQuery
-            .OrderByDescending(i => i.Quantity > i.ReservedQuantity)
-            .ThenByDescending(i => i.IsDamaged)
-            .ThenByDescending(i => i.DiscountPercent)
-            .ThenBy(i => i.ExpiryDate)
-            .Select(MapOffer());
+        var offers = GroupOffersByProductStore(offersQuery)
+            .OrderByDescending(o => o.AvailableQuantity)
+            .ThenByDescending(o => o.IsDamaged)
+            .ThenByDescending(o => o.DiscountPercent)
+            .ThenBy(o => o.ExpiryDate);
 
         var total = await offers.CountAsync(cancellationToken);
         var items = await offers.Skip(skip).Take(take).ToListAsync(cancellationToken);
@@ -260,6 +259,28 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         return query;
     }
 
+    private static IQueryable<DiscountProductDto> GroupOffersByProductStore(
+        IQueryable<Domain.Entities.InventoryItem> query) =>
+        query
+            .GroupBy(i => new { i.ProductId, StoreId = i.Product.StoreId })
+            .Select(g => new DiscountProductDto(
+                g.Key.ProductId,
+                g.Max(i => i.Product.Name)!,
+                g.Max(i => i.Product.Category)!,
+                g.Key.StoreId,
+                g.Max(i => i.Product.Store.Name)!,
+                g.Max(i => i.Product.UnitPrice),
+                g.Max(i => i.DiscountPercent),
+                g.Min(i => i.DiscountedUnitPrice),
+                g.Min(i => i.ExpiryDate),
+                g.Sum(i => i.Quantity - i.ReservedQuantity),
+                g.Max(i => i.IsDamaged ? 1 : 0) > 0,
+                g.Max(i => i.DamageNotes),
+                g.Max(i => i.Product.Barcode),
+                g.Max(i => i.Product.Sku),
+                g.Max(i => i.Product.ImageUrl),
+                g.Max(i => i.ExpiryDate)));
+
     private static System.Linq.Expressions.Expression<Func<Domain.Entities.InventoryItem, DiscountProductDto>> MapOffer() =>
         i => new DiscountProductDto(
             i.ProductId,
@@ -276,7 +297,8 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             i.DamageNotes,
             i.Product.Barcode,
             i.Product.Sku,
-            i.Product.ImageUrl);
+            i.Product.ImageUrl,
+            i.ExpiryDate);
 
     private static StoreDto MapStore(Domain.Entities.Store s, double? distanceKm)
     {

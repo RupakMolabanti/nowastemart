@@ -34,6 +34,7 @@ export type NormalizedOffer = {
   discountPercent: number;
   discountedPrice: number;
   expiryDate: string;
+  latestExpiryDate?: string;
   availableQuantity: number;
   isDamaged: boolean;
   damageNotes?: string;
@@ -53,6 +54,7 @@ export function normalizeOffer(raw: unknown): NormalizedOffer {
     discountPercent: num(raw, "discountPercent", "DiscountPercent"),
     discountedPrice: num(raw, "discountedPrice", "DiscountedPrice"),
     expiryDate: str(raw, "expiryDate", "ExpiryDate"),
+    latestExpiryDate: str(raw, "latestExpiryDate", "LatestExpiryDate") || undefined,
     availableQuantity: num(raw, "availableQuantity", "AvailableQuantity"),
     isDamaged: Boolean(pick(raw, "isDamaged", "IsDamaged")),
     damageNotes: str(raw, "damageNotes", "DamageNotes") || undefined,

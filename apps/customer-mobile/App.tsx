@@ -5,9 +5,8 @@ import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, AppState, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
-import { AppTopBar, AuthHero, FeedHeader, QuickActionGrid, ScreenBody } from "./components/layout";
+import { AppTopBar, AuthHero, CatalogSearchBar, FeedHeader, ScreenBody, type CatalogSearchMode } from "./components/layout";
 import {
-  AiResponseCard,
   AmbientBackground,
   BottomNav,
   ButtonRow,
@@ -18,6 +17,7 @@ import {
   EmptyState,
   HelpSupport,
   LoadMoreButton,
+  CartQtyControls,
   OfferCard,
   PremiumInput,
   PrimaryButton,
@@ -28,7 +28,6 @@ import {
   StatusBanner,
   StoreCard,
   VisitCard,
-  WishlistItemRow,
   LoadingSpinner,
 } from "./components/ui";
 import { formatAud } from "./lib/currency";
@@ -43,7 +42,6 @@ import {
   normalizeOrder,
   normalizeFulfillmentOption,
   normalizeStore,
-  normalizeWishlistItem,
   FULFILLMENT_LABELS,
   PAYMENT_LABELS,
   PAYMENT_STATUS_LABELS,
@@ -55,7 +53,6 @@ import {
   str,
   type NormalizedOffer,
   type NormalizedStore,
-  type NormalizedWishlistItem,
 } from "./lib/normalize";
 import { phoneValidationMessage } from "./lib/phone";
 import { ensureNotificationPermission, registerForPushNotifications } from "./lib/push";
@@ -76,9 +73,7 @@ type Screen =
   | "imperfectSale"
   | "search"
   | "product"
-  | "ai"
   | "shoppingList"
-  | "wishlist"
   | "enquiries"
   | "pickupVisits"
   | "orderDetails"
@@ -101,12 +96,6 @@ type CartState = {
   subtotal: number;
 };
 
-type AiState = {
-  reply: string;
-  nutritionNote?: string;
-  offers: NormalizedOffer[];
-};
-
 type ProductDetailsState = {
   productId: string;
   productName: string;
@@ -120,7 +109,7 @@ type ProductDetailsState = {
   offers: NormalizedOffer[];
 };
 
-const NAV_SCREENS: Screen[] = ["home", "imperfectSale", "search", "ai", "shoppingList", "wishlist", "enquiries"];
+const NAV_SCREENS: Screen[] = ["home", "imperfectSale", "search", "shoppingList", "enquiries"];
 
 function authTitle(screen: Screen): string {
   if (screen === "login") return "Sign in";
@@ -131,17 +120,13 @@ function authTitle(screen: Screen): string {
 function screenTitle(screen: Screen): string {
   switch (screen) {
     case "home":
-      return "In stock";
+      return "Home";
     case "imperfectSale":
       return "Imperfect sale";
     case "search":
       return "Search";
-    case "ai":
-      return "AI shopping guide";
     case "shoppingList":
       return "Checkout";
-    case "wishlist":
-      return "Saved items";
     case "enquiries":
       return "Ask a store";
     case "product":
@@ -169,12 +154,8 @@ function screenSubtitle(screen: Screen): string | undefined {
       return "Clearance and marked-down stock";
     case "search":
       return "Search by name, category, or barcode";
-    case "ai":
-      return "Diet tips and deal ideas";
     case "shoppingList":
-      return "Pickup or delivery from one store";
-    case "wishlist":
-      return "Products you want to buy later";
+      return "Your cart and checkout";
     case "enquiries":
       return "Message a supermarket — they reply here";
     case "account":
@@ -186,17 +167,15 @@ function screenSubtitle(screen: Screen): string | undefined {
   }
 }
 
-function bottomNavTab(screen: Screen): "home" | "search" | "list" | "wishlist" | "enquiries" {
-  if (screen === "search") return "search";
+function bottomNavTab(screen: Screen): "home" | "list" | "enquiries" {
   if (screen === "shoppingList") return "list";
-  if (screen === "wishlist") return "wishlist";
   if (screen === "enquiries") return "enquiries";
   return "home";
 }
 
 function canGoBack(screen: Screen): boolean {
   return screen === "product" || screen === "pickupVisits" || screen === "orderDetails" || screen === "scheduleConfirm"
-    || screen === "imperfectSale" || screen === "ai" || screen === "account" || screen === "storeDetails";
+    || screen === "imperfectSale" || screen === "account" || screen === "storeDetails";
 }
 
 function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
@@ -213,6 +192,83 @@ function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
   };
 }
 
+function expiryDay(value: string): string | null {
+  if (!value || value.startsWith("0001")) return null;
+  return value.slice(0, 10);
+}
+
+function expiryRangeLabel(dates: string[]): string | null {
+  const unique = [...new Set(dates.map(expiryDay).filter((d): d is string => Boolean(d)))].sort();
+  if (unique.length === 0) return null;
+  if (unique.length === 1) return `exp ${unique[0]}`;
+  return `exp ${unique[0]} – ${unique[unique.length - 1]}`;
+}
+
+function offerUnitPrice(offer: NormalizedOffer) {
+  return offer.discountPercent > 0 ? offer.discountedPrice : offer.originalPrice;
+}
+
+function bestPricedLot(lots: NormalizedOffer[]) {
+  const inStock = lots.filter((o) => o.availableQuantity > 0);
+  const pool = (inStock.length > 0 ? inStock : lots).slice();
+  pool.sort((a, b) => offerUnitPrice(a) - offerUnitPrice(b));
+  return pool[0];
+}
+
+function groupOffersByStore(offers: NormalizedOffer[]) {
+  const byStore = new Map<string, NormalizedOffer[]>();
+  for (const offer of offers) {
+    const list = byStore.get(offer.storeId) ?? [];
+    list.push(offer);
+    byStore.set(offer.storeId, list);
+  }
+
+  return [...byStore.values()].map((lots) => {
+    const first = lots[0];
+    const best = bestPricedLot(lots);
+    const quantity = lots.reduce((sum, o) => sum + Math.max(0, o.availableQuantity), 0);
+    return {
+      storeId: first.storeId,
+      storeName: first.storeName,
+      price: offerUnitPrice(best),
+      discountPercent: best.discountPercent,
+      quantity,
+      expiryLabel: expiryRangeLabel(lots.map((o) => o.expiryDate)),
+    };
+  });
+}
+
+type CatalogCardOffer = NormalizedOffer & { expiryLabel: string | null };
+
+function catalogGroupKey(offer: NormalizedOffer) {
+  const barcode = (offer.barcode ?? "").replace(/\s/g, "");
+  return `${barcode || offer.productId}:${offer.storeId}`;
+}
+
+function lotExpiryDates(offer: NormalizedOffer) {
+  return [offer.expiryDate, offer.latestExpiryDate ?? ""];
+}
+
+function groupCatalogOffers(offers: NormalizedOffer[]): CatalogCardOffer[] {
+  const byKey = new Map<string, NormalizedOffer[]>();
+  for (const offer of offers) {
+    const key = catalogGroupKey(offer);
+    const list = byKey.get(key) ?? [];
+    list.push(offer);
+    byKey.set(key, list);
+  }
+
+  return [...byKey.values()].map((lots) => {
+    const best = bestPricedLot(lots);
+    return {
+      ...best,
+      availableQuantity: lots.reduce((sum, o) => sum + Math.max(0, o.availableQuantity), 0),
+      isDamaged: lots.some((o) => o.isDamaged),
+      expiryLabel: expiryRangeLabel(lots.flatMap(lotExpiryDates)),
+    };
+  });
+}
+
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [screen, setScreen] = useState<Screen>("login");
@@ -223,8 +279,8 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [query, setQuery] = useState("high protein low sugar snacks");
   const [search, setSearch] = useState("");
+  const [searchMode, setSearchMode] = useState<CatalogSearchMode>("products");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [categories, setCategories] = useState<{ name: string; offerCount: number }[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -249,10 +305,8 @@ export default function App() {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [productDetails, setProductDetails] = useState<ProductDetailsState | null>(null);
 
-  const [aiResponse, setAiResponse] = useState<AiState | null>(null);
   const [cartStoreId, setCartStoreId] = useState("");
   const [cart, setCart] = useState<CartState | null>(null);
-  const [wishlistItems, setWishlistItems] = useState<NormalizedWishlistItem[]>([]);
   const [stockWatchProductIds, setStockWatchProductIds] = useState<Set<string>>(new Set());
   const [myEnquiries, setMyEnquiries] = useState<
     {
@@ -270,6 +324,15 @@ export default function App() {
   const [enquirySubject, setEnquirySubject] = useState("");
   const [enquiryMessage, setEnquiryMessage] = useState("");
   const [enquiryStores, setEnquiryStores] = useState<NormalizedStore[]>([]);
+  const [enquiryProduct, setEnquiryProduct] = useState<{
+    productId: string;
+    productName: string;
+    category: string;
+    barcode?: string;
+    sku?: string;
+    storeId?: string;
+    storeName?: string;
+  } | null>(null);
 
   const [lastOrder, setLastOrder] = useState<NormalizedOrder | null>(null);
   const [myOrders, setMyOrders] = useState<NormalizedOrder[]>([]);
@@ -403,15 +466,11 @@ export default function App() {
     if (screen === "search") void loadCategories();
   }, [screen, accessToken]);
 
-  const cartProductIds = useMemo(
-    () => new Set((cart?.items ?? []).map((item) => item.productId)),
-    [cart]
-  );
-
-  const wishlistProductIds = useMemo(
-    () => new Set(wishlistItems.map((item) => item.productId)),
-    [wishlistItems]
-  );
+  const cartQtyByProduct = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of cart?.items ?? []) map.set(item.productId, item.quantity);
+    return map;
+  }, [cart]);
 
   async function saveTokens(auth: AuthResponse) {
     const nextAccess = auth.accessToken ?? auth.AccessToken ?? null;
@@ -430,7 +489,6 @@ export default function App() {
     await AsyncStorage.removeItem("cartStoreId");
     setCart(null);
     setCartStoreId("");
-    setWishlistItems([]);
   }
 
   async function authedFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
@@ -481,13 +539,6 @@ export default function App() {
 
   async function refreshSavedState() {
     try {
-      const wishRes = await authedFetch(`/api/customer/wishlist`, { method: "GET" });
-      if (wishRes.ok) {
-        const body = await wishRes.json().catch(() => ({}));
-        const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
-        setWishlistItems(itemsRaw.map(normalizeWishlistItem));
-      }
-
       await loadStockWatches();
 
       const storeId = (await AsyncStorage.getItem("cartStoreId")) ?? cartStoreId;
@@ -601,7 +652,12 @@ export default function App() {
     };
   }
 
-  async function loadEnquiriesScreen(prefillStoreId?: string) {
+  async function loadEnquiriesScreen(prefillStoreId?: string, keepProductContext = false) {
+    if (!keepProductContext) {
+      setEnquiryProduct(null);
+      setEnquirySubject("");
+      setEnquiryMessage("");
+    }
     setLoading(true);
     setError(null);
     try {
@@ -633,15 +689,55 @@ export default function App() {
     }
   }
 
+  async function enquireAboutProduct() {
+    if (!productDetails) return;
+    const offer =
+      productDetails.offers.find((o) => o.availableQuantity > 0) ?? productDetails.offers[0];
+    setEnquiryProduct({
+      productId: productDetails.productId,
+      productName: productDetails.productName,
+      category: productDetails.category,
+      barcode: productDetails.barcode,
+      sku: productDetails.sku,
+      storeId: offer?.storeId,
+      storeName: offer?.storeName,
+    });
+    setEnquirySubject(`About ${productDetails.productName}`);
+    setEnquiryMessage("");
+    await loadEnquiriesScreen(offer?.storeId, true);
+  }
+
   async function submitEnquiry() {
     if (!enquiryStoreId) {
       setError("Choose a store.");
       return;
     }
-    if (!enquirySubject.trim() || !enquiryMessage.trim()) {
+    if (!enquiryMessage.trim()) {
+      setError(enquiryProduct ? "Type your question about this product." : "Enter a subject and message.");
+      return;
+    }
+    if (!enquiryProduct && !enquirySubject.trim()) {
       setError("Enter a subject and message.");
       return;
     }
+    const productBlock = enquiryProduct
+      ? [
+          `Product: ${enquiryProduct.productName}`,
+          enquiryProduct.category ? `Category: ${enquiryProduct.category}` : "",
+          enquiryProduct.barcode ? `Barcode: ${enquiryProduct.barcode}` : "",
+          enquiryProduct.sku ? `SKU: ${enquiryProduct.sku}` : "",
+          enquiryProduct.storeName ? `Store: ${enquiryProduct.storeName}` : "",
+          "",
+        ]
+          .filter((line) => line !== "")
+          .join("\n")
+      : "";
+    const message = productBlock
+      ? `${productBlock}\n${enquiryMessage.trim()}`
+      : enquiryMessage.trim();
+    const subject = enquiryProduct
+      ? `About ${enquiryProduct.productName}`
+      : enquirySubject.trim();
     setLoading(true);
     setError(null);
     try {
@@ -649,8 +745,8 @@ export default function App() {
         method: "POST",
         body: JSON.stringify({
           storeId: enquiryStoreId,
-          subject: enquirySubject.trim(),
-          message: enquiryMessage.trim(),
+          subject,
+          message,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -660,6 +756,7 @@ export default function App() {
       }
       setEnquirySubject("");
       setEnquiryMessage("");
+      setEnquiryProduct(null);
       setNotice("Enquiry sent — the store will reply here.");
       const listRes = await authedFetch(`/api/customer/enquiries`, { method: "GET" });
       if (listRes.ok) {
@@ -789,7 +886,7 @@ export default function App() {
   function confirmDeleteAccount() {
     Alert.alert(
       "Delete account?",
-      "This permanently removes your login, cart, and wishlist. Past orders are kept for stores. This cannot be undone.",
+      "This permanently removes your login and cart. Past orders are kept for stores. This cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         { text: "Delete account", style: "destructive", onPress: () => void deleteAccount() },
@@ -919,6 +1016,7 @@ export default function App() {
 
   async function browseCategory(category: string) {
     const next = selectedCategory === category ? null : category;
+    setSearchMode("products");
     setSelectedCategory(next);
     setScreen("search");
     if (next) {
@@ -1048,30 +1146,6 @@ export default function App() {
     } catch (err) {
       reportCrash(err, { screen: "product" });
       setError(describeCaughtError(err));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function askAi() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await authedFetch(`/api/customer/ai-chat`, {
-        method: "POST",
-        body: JSON.stringify({ message: query }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(`AI chat failed (${res.status})`);
-        return;
-      }
-      const offersRaw = pick<unknown[]>(body, "suggestedOffers", "SuggestedOffers") ?? [];
-      setAiResponse({
-        reply: str(body, "reply", "Reply"),
-        nutritionNote: str(body, "nutritionNote", "NutritionNote") || undefined,
-        offers: offersRaw.map(normalizeOffer),
-      });
     } finally {
       setLoading(false);
     }
@@ -1286,66 +1360,6 @@ export default function App() {
       }
       setNotice("Address deleted.");
       await loadAddresses();
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function addToWishlist(productId: string) {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await authedFetch(`/api/customer/wishlist/items`, {
-        method: "POST",
-        body: JSON.stringify({ productId }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (res.status === 403) {
-          setError("Wishlist requires a customer account. Register or sign in as a customer (not store owner).");
-          return;
-        }
-        setError(body?.message ?? `Add to wishlist failed (${res.status})`);
-        return;
-      }
-      const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
-      setWishlistItems(itemsRaw.map(normalizeWishlistItem));
-      setNotice("Saved to wishlist");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function removeFromWishlist(productId: string) {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await authedFetch(`/api/customer/wishlist/items/${productId}`, { method: "DELETE" });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(body?.message ?? `Remove failed (${res.status})`);
-        return;
-      }
-      const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
-      setWishlistItems(itemsRaw.map(normalizeWishlistItem));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function openWishlist() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await authedFetch(`/api/customer/wishlist`, { method: "GET" });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(`Wishlist load failed (${res.status})`);
-        return;
-      }
-      const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
-      setWishlistItems(itemsRaw.map(normalizeWishlistItem));
-      setScreen("wishlist");
     } finally {
       setLoading(false);
     }
@@ -1628,19 +1642,26 @@ export default function App() {
 
   function onBarcodeScanned(value: string) {
     const code = value.replace(/\D/g, "");
+    setSearchMode("products");
     setSearch(code);
     setScreen("search");
-    void (async () => {
-      await runSearch(1, false, code);
-      // runSearch sets notice; reinforce invalid product UX if empty
-    })();
+    void runSearch(1, false, code);
+  }
+
+  function submitCatalogSearch() {
+    setScreen("search");
+    if (searchMode === "stores") {
+      void searchStores(storeSearch);
+      return;
+    }
+    setSelectedCategory(null);
+    void runSearch(1, false, search, null);
   }
 
   const currentList = useMemo(() => {
-    if (screen === "home") return homeItems;
-    if (screen === "imperfectSale") return imperfectSaleItems;
-    if (screen === "search") return searchItems;
-    return [];
+    const items =
+      screen === "home" ? homeItems : screen === "imperfectSale" ? imperfectSaleItems : screen === "search" ? searchItems : [];
+    return groupCatalogOffers(items);
   }, [screen, homeItems, imperfectSaleItems, searchItems]);
 
   const listHasMore = screen === "home" ? homeHasMore : screen === "imperfectSale" ? imperfectHasMore : searchHasMore;
@@ -1678,24 +1699,31 @@ export default function App() {
       ) : null}
       {currentList.map((offer) => (
         <OfferCard
-          key={`${offer.productId}-${offer.storeId}-${offer.expiryDate}`}
+          key={`${offer.productId}-${offer.storeId}`}
           name={offer.productName}
           storeName={offer.storeName}
           discountPercent={offer.discountPercent}
           originalPrice={offer.originalPrice}
           discountedPrice={offer.discountedPrice}
           quantity={offer.availableQuantity}
-          expiryDate={offer.expiryDate}
+          expiryLabel={offer.expiryLabel}
           isDamaged={offer.isDamaged}
           barcode={offer.barcode}
           sku={offer.sku}
           imageUrl={offer.imageUrl}
-          inList={cartProductIds.has(offer.productId)}
-          saved={wishlistProductIds.has(offer.productId)}
+          cartQty={cartQtyByProduct.get(offer.productId) ?? 0}
           watching={stockWatchProductIds.has(offer.productId)}
           onDetails={() => void loadProduct(offer.productId)}
           onAddCart={() => void addToCart(offer.productId, 1)}
-          onWishlist={() => void addToWishlist(offer.productId)}
+          onIncrease={() => {
+            const qty = cartQtyByProduct.get(offer.productId) ?? 0;
+            if (qty >= offer.availableQuantity) return;
+            void updateCartQuantity(offer.productId, qty + 1);
+          }}
+          onDecrease={() =>
+            void updateCartQuantity(offer.productId, (cartQtyByProduct.get(offer.productId) ?? 1) - 1)
+          }
+          onRemove={() => void removeFromCart(offer.productId)}
           onNotifyMe={() =>
             void (stockWatchProductIds.has(offer.productId)
               ? unwatchStock(offer.productId)
@@ -1819,14 +1847,15 @@ export default function App() {
 
             {screen === "home" ? (
               <>
-                <QuickActionGrid
-                  onSearch={() => setScreen("search")}
-                  onScan={() => setScannerOpen(true)}
-                  onImperfect={() => setScreen("imperfectSale")}
-                  onAi={() => setScreen("ai")}
-                  onNearby={() => {
-                    setScreen("search");
-                    void loadNearbyStores();
+                <CatalogSearchBar
+                  mode={searchMode}
+                  onModeChange={setSearchMode}
+                  value={searchMode === "stores" ? storeSearch : search}
+                  onChangeText={searchMode === "stores" ? setStoreSearch : setSearch}
+                  onSubmit={submitCatalogSearch}
+                  onScan={() => {
+                    setSearchMode("products");
+                    setScannerOpen(true);
                   }}
                 />
                 <FeedHeader label="Today" title="In stock now" />
@@ -1847,93 +1876,71 @@ export default function App() {
 
             {screen === "search" ? (
               <>
-                <Card>
-                  <PremiumInput
-                    value={search}
-                    onChangeText={setSearch}
-                    placeholder="Product name, category, or EAN…"
-                    onSubmitEditing={() => {
-                      setSelectedCategory(null);
-                      void runSearch(1, false, search, null);
-                    }}
-                  />
-                  <ButtonRow>
-                    <PrimaryButton
-                      label="Search"
-                      onPress={() => {
-                        setSelectedCategory(null);
-                        void runSearch(1, false, search, null);
-                      }}
-                      disabled={loading}
-                    />
-                    <SecondaryButton label="Scan barcode" onPress={() => setScannerOpen(true)} />
-                  </ButtonRow>
-                </Card>
-                <Card>
-                  <SectionTitle>Browse categories</SectionTitle>
-                  <Text style={typography.body}>Tap a category to browse that aisle.</Text>
-                  {categories.length === 0 ? (
-                    <EmptyState message="No in-stock categories yet." />
-                  ) : (
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 8 }}>
-                      {categories.map((cat) => (
-                        <CategoryChip
-                          key={cat.name}
-                          label={cat.name}
-                          count={cat.offerCount}
-                          active={selectedCategory === cat.name}
-                          onPress={() => void browseCategory(cat.name)}
-                        />
-                      ))}
-                    </View>
-                  )}
-                  {selectedCategory ? (
-                    <SecondaryButton
-                      label={`Clear “${selectedCategory}”`}
-                      onPress={() => {
-                        setSelectedCategory(null);
-                        setSearchItems([]);
-                        setNotice(null);
-                      }}
-                    />
-                  ) : null}
-                </Card>
-                <Card>
-                  <SectionTitle>Find a supermarket</SectionTitle>
-                  <Text style={typography.body}>Search by store name, suburb, or address — or use your location.</Text>
-                  <PremiumInput
-                    value={storeSearch}
-                    onChangeText={setStoreSearch}
-                    placeholder="e.g. Ashok, Blackburn, Whitehorse…"
-                    onSubmitEditing={() => void searchStores()}
-                  />
-                  <ButtonRow>
-                    <PrimaryButton label="Search stores" onPress={() => void searchStores()} disabled={loading} />
-                    <SecondaryButton label="Near me" onPress={() => void loadNearbyStores()} disabled={loading} />
-                  </ButtonRow>
-                  {(storeSearchResults.length > 0 ? storeSearchResults : nearbyStores).length === 0 ? (
-                    <EmptyState message="Search for a supermarket or tap Near me." />
-                  ) : (
-                    (storeSearchResults.length > 0 ? storeSearchResults : nearbyStores).map((store) => (
-                      <StoreCard
-                        key={store.storeId}
-                        name={store.name}
-                        city={store.city}
-                        address={store.addressLine1}
-                        distanceKm={store.distanceKm}
-                        openStatus={store.openStatus}
-                        todayHours={store.todayHours}
-                        onPress={() => void openStoreDetails(store.storeId)}
-                      />
-                    ))
-                  )}
-                </Card>
-                {searchItems.length > 0 || loading ? (
+                <CatalogSearchBar
+                  mode={searchMode}
+                  onModeChange={setSearchMode}
+                  value={searchMode === "stores" ? storeSearch : search}
+                  onChangeText={searchMode === "stores" ? setStoreSearch : setSearch}
+                  onSubmit={submitCatalogSearch}
+                  onScan={() => {
+                    setSearchMode("products");
+                    setScannerOpen(true);
+                  }}
+                />
+                {searchMode === "products" ? (
                   <>
-                    <FeedHeader label="Results" title="Matching products" />
-                    {offerList}
+                    {categories.length > 0 ? (
+                      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                        {categories.map((cat) => (
+                          <CategoryChip
+                            key={cat.name}
+                            label={cat.name}
+                            count={cat.offerCount}
+                            active={selectedCategory === cat.name}
+                            onPress={() => void browseCategory(cat.name)}
+                          />
+                        ))}
+                      </View>
+                    ) : null}
+                    {selectedCategory ? (
+                      <SecondaryButton
+                        label={`Clear “${selectedCategory}”`}
+                        onPress={() => {
+                          setSelectedCategory(null);
+                          setSearchItems([]);
+                          setNotice(null);
+                        }}
+                      />
+                    ) : null}
+                    {searchItems.length > 0 || loading || selectedCategory ? (
+                      <>
+                        <FeedHeader label="Results" title="Matching products" />
+                        {offerList}
+                      </>
+                    ) : (
+                      <EmptyState message="Search products by name, or tap Scan." />
+                    )}
                   </>
-                ) : null}
+                ) : (
+                  <>
+                    {(storeSearchResults.length > 0 ? storeSearchResults : nearbyStores).length === 0 ? (
+                      <EmptyState message="Search stores by name or suburb." />
+                    ) : (
+                      (storeSearchResults.length > 0 ? storeSearchResults : nearbyStores).map((store) => (
+                        <StoreCard
+                          key={store.storeId}
+                          name={store.name}
+                          city={store.city}
+                          address={store.addressLine1}
+                          distanceKm={store.distanceKm}
+                          openStatus={store.openStatus}
+                          todayHours={store.todayHours}
+                          onPress={() => void openStoreDetails(store.storeId)}
+                        />
+                      ))
+                    )}
+                  </>
+                )}
               </>
             ) : null}
 
@@ -2002,29 +2009,6 @@ export default function App() {
               </Card>
             ) : null}
 
-            {screen === "ai" ? (
-              <Card>
-                <PremiumInput value={query} onChangeText={setQuery} placeholder="e.g. budget high-protein breakfast" multiline />
-                <PrimaryButton label="Ask Inficart AI" onPress={() => void askAi()} disabled={loading} />
-                {aiResponse ? (
-                  <AiResponseCard
-                    reply={aiResponse.reply}
-                    nutritionNote={aiResponse.nutritionNote}
-                    offers={aiResponse.offers.map((o) => ({
-                      productId: o.productId,
-                      productName: o.productName,
-                      storeName: o.storeName,
-                      discountedPrice: o.discountedPrice,
-                      discountPercent: o.discountPercent,
-                    }))}
-                    onOpenProduct={(id) => void loadProduct(id)}
-                  />
-                ) : (
-                  <EmptyState message="Ask about diet goals, near-expiry deals, or product ideas." />
-                )}
-              </Card>
-            ) : null}
-
             {screen === "product" && productDetails ? (
               <Card>
                 <Text style={typography.label}>Product</Text>
@@ -2040,6 +2024,9 @@ export default function App() {
                 {(() => {
                   const inStockOffers = productDetails.offers.filter((o) => o.availableQuantity > 0);
                   const outOfStock = inStockOffers.length === 0;
+                  const productCartQty = selectedProductId
+                    ? cartQtyByProduct.get(selectedProductId) ?? 0
+                    : 0;
                   return (
                     <>
                       {outOfStock ? (
@@ -2070,14 +2057,12 @@ export default function App() {
                       {productDetails.offers.length > 0 ? (
                         <>
                           <Text style={typography.label}>Available at</Text>
-                          {productDetails.offers.map((offer) => (
-                            <Text key={`${offer.storeId}-${offer.expiryDate}`} style={typography.body}>
-                              {offer.storeName}: {formatAud(offer.discountPercent > 0 ? offer.discountedPrice : offer.originalPrice)}
-                              {offer.discountPercent > 0 ? ` · ${offer.discountPercent}% off` : ""}
-                              {offer.availableQuantity > 0
-                                ? offer.expiryDate && !offer.expiryDate.startsWith("0001")
-                                  ? ` · exp ${offer.expiryDate.slice(0, 10)} · ${offer.availableQuantity} left`
-                                  : ` · ${offer.availableQuantity} left`
+                          {groupOffersByStore(productDetails.offers).map((store) => (
+                            <Text key={store.storeId} style={typography.body}>
+                              {store.storeName}: {formatAud(store.price)}
+                              {store.discountPercent > 0 ? ` · ${store.discountPercent}% off` : ""}
+                              {store.quantity > 0
+                                ? ` · ${store.quantity} left${store.expiryLabel ? ` · ${store.expiryLabel}` : ""}`
                                 : " · Out of stock"}
                             </Text>
                           ))}
@@ -2097,22 +2082,32 @@ export default function App() {
                               }
                               disabled={loading}
                             />
-                          ) : (
+                          ) : productCartQty > 0 ? null : (
                             <PrimaryButton
-                              label={
-                                cartProductIds.has(selectedProductId) ? "✓ On your list" : "Add to list"
-                              }
+                              label="Add to cart"
                               onPress={() => void addToCart(selectedProductId, 1)}
                               disabled={loading}
                             />
                           )}
-                          <SecondaryButton
-                            label={wishlistProductIds.has(selectedProductId) ? "♥ Saved" : "Save"}
-                            onPress={() => void addToWishlist(selectedProductId)}
-                            active={wishlistProductIds.has(selectedProductId)}
-                          />
                         </ButtonRow>
                       ) : null}
+                      {selectedProductId && !outOfStock && productCartQty > 0 ? (
+                        <CartQtyControls
+                          quantity={productCartQty}
+                          maxQuantity={bestOffer?.availableQuantity}
+                          onIncrease={() => {
+                            if (productCartQty >= (bestOffer?.availableQuantity ?? productCartQty)) return;
+                            void updateCartQuantity(selectedProductId, productCartQty + 1);
+                          }}
+                          onDecrease={() => void updateCartQuantity(selectedProductId, productCartQty - 1)}
+                          onRemove={() => void removeFromCart(selectedProductId)}
+                        />
+                      ) : null}
+                      <SecondaryButton
+                        label="Enquire about this product"
+                        onPress={() => void enquireAboutProduct()}
+                        disabled={loading}
+                      />
                     </>
                   );
                 })()}
@@ -2319,57 +2314,57 @@ export default function App() {
               </Card>
             ) : null}
 
-            {screen === "wishlist" ? (
-              <Card>
-                <Text style={typography.label}>Saved</Text>
-                <SectionTitle>Wishlist</SectionTitle>
-                {wishlistItems.length === 0 ? (
-                  <EmptyState message="Save products you might buy later." />
-                ) : (
-                  wishlistItems.map((item) => (
-                    <WishlistItemRow
-                      key={item.productId}
-                      name={item.productName}
-                      storeName={item.storeName}
-                      category={item.category}
-                      unitPrice={item.unitPrice}
-                      barcode={item.barcode}
-                      sku={item.sku}
-                      imageUrl={item.imageUrl}
-                      onOpen={() => void loadProduct(item.productId)}
-                      onAddCart={() => void addToCart(item.productId, 1)}
-                      onRemove={() => void removeFromWishlist(item.productId)}
-                    />
-                  ))
-                )}
-              </Card>
-            ) : null}
-
             {screen === "enquiries" ? (
               <Card>
                 <Text style={typography.label}>Ask</Text>
-                <SectionTitle>Message a store</SectionTitle>
-                <Text style={typography.body}>
-                  Ask about stock, hours, or your order. The supermarket replies in their owner dashboard — you’ll get a notification.
-                </Text>
-                <Text style={typography.label}>Store</Text>
-                {enquiryStores.length === 0 ? (
-                  <EmptyState message="No stores loaded. Try Search → Near me first." />
+                <SectionTitle>
+                  {enquiryProduct ? `Ask about ${enquiryProduct.productName}` : "Message a store"}
+                </SectionTitle>
+                {enquiryProduct ? (
+                  <Text style={typography.body}>
+                    Product details will be sent automatically. Type only your question.
+                  </Text>
                 ) : (
-                  enquiryStores.slice(0, 12).map((store) => (
-                    <SecondaryButton
-                      key={store.storeId}
-                      label={store.name}
-                      onPress={() => setEnquiryStoreId(store.storeId)}
-                      active={enquiryStoreId === store.storeId}
-                    />
-                  ))
+                  <Text style={typography.body}>
+                    Ask about stock, hours, or your order. The supermarket replies in their owner dashboard — you’ll get a notification.
+                  </Text>
                 )}
-                <PremiumInput value={enquirySubject} onChangeText={setEnquirySubject} placeholder="Subject" />
+                {enquiryProduct ? (
+                  <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim }}>
+                    <Text style={{ color: colors.text, fontWeight: "700" }}>{enquiryProduct.productName}</Text>
+                    <Text style={typography.caption}>
+                      {[enquiryProduct.storeName, enquiryProduct.category, enquiryProduct.barcode, enquiryProduct.sku]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  </View>
+                ) : null}
+                {!enquiryProduct || !enquiryProduct.storeId ? (
+                  <>
+                    <Text style={typography.label}>Store</Text>
+                    {enquiryStores.length === 0 ? (
+                      <EmptyState message="No stores loaded." />
+                    ) : (
+                      enquiryStores.slice(0, 12).map((store) => (
+                        <SecondaryButton
+                          key={store.storeId}
+                          label={store.name}
+                          onPress={() => setEnquiryStoreId(store.storeId)}
+                          active={enquiryStoreId === store.storeId}
+                        />
+                      ))
+                    )}
+                  </>
+                ) : (
+                  <Text style={typography.caption}>To {enquiryProduct.storeName ?? "the store"}</Text>
+                )}
+                {!enquiryProduct ? (
+                  <PremiumInput value={enquirySubject} onChangeText={setEnquirySubject} placeholder="Subject" />
+                ) : null}
                 <PremiumInput
                   value={enquiryMessage}
                   onChangeText={setEnquiryMessage}
-                  placeholder="Your question…"
+                  placeholder={enquiryProduct ? "Your question about this product…" : "Your question…"}
                   multiline
                 />
                 <PrimaryButton label="Send enquiry" onPress={() => void submitEnquiry()} disabled={loading} />
@@ -2582,9 +2577,7 @@ export default function App() {
         <BottomNav
           active={bottomNavTab(screen)}
           onHome={() => setScreen("home")}
-          onSearch={() => setScreen("search")}
           onList={() => void openCart()}
-          onWishlist={() => void openWishlist()}
           onEnquiries={() => void loadEnquiriesScreen()}
         />
       ) : null}

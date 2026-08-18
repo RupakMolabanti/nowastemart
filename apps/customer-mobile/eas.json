@@ -40,6 +40,10 @@
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://api.nowastemart.com"
       },
+      "ios": {
+        "resourceClass": "m-medium",
+        "simulator": false
+      },
       "android": {
         "buildType": "apk"
       }

@@ -1,45 +1,45 @@
 import { StyleSheet } from "react-native";
 
-/** Consumer app — light palette with navy blue (distinct from owner dashboard dark/gold). */
+/** Consumer app — light palette with brand gold. */
 export const colors = {
   bg: "#FFFFFF",
-  bgSoft: "#F8FAFC",
-  bgMuted: "#F1F5F9",
+  bgSoft: "#FBF8F1",
+  bgMuted: "#F4F0E6",
   bgDeep: "#FFFFFF",
   bgSurface: "#FFFFFF",
-  bgElevated: "#F8FAFC",
-  bgInput: "#F1F5F9",
+  bgElevated: "#FBF8F1",
+  bgInput: "#F4F0E6",
 
-  border: "#E2E8F0",
-  borderStrong: "#CBD5E1",
-  borderAccent: "rgba(30, 58, 138, 0.28)",
+  border: "#E8E0D0",
+  borderStrong: "#D4C9B4",
+  borderAccent: "rgba(212, 175, 90, 0.45)",
 
-  text: "#0F172A",
-  textSoft: "#475569",
-  muted: "#64748B",
+  text: "#1A1814",
+  textSoft: "#5C564C",
+  muted: "#8A8376",
 
-  primary: "#1E3A8A",
-  primaryBright: "#3B82F6",
-  primaryMuted: "#1E40AF",
-  primaryDim: "rgba(30, 58, 138, 0.1)",
-  primaryDimStrong: "rgba(30, 58, 138, 0.18)",
+  primary: "#D4AF5A",
+  primaryBright: "#F0D78C",
+  primaryMuted: "#B8943F",
+  primaryDim: "rgba(212, 175, 90, 0.16)",
+  primaryDimStrong: "rgba(212, 175, 90, 0.28)",
 
   deal: "#EA580C",
   dealBright: "#F97316",
   dealDim: "rgba(234, 88, 12, 0.12)",
   dealBorder: "rgba(234, 88, 12, 0.28)",
 
-  teal: "#4F6B9A",
-  tealDim: "rgba(79, 107, 154, 0.12)",
+  teal: "#B8943F",
+  tealDim: "rgba(184, 148, 63, 0.14)",
 
-  onPrimary: "#FFFFFF",
+  onPrimary: "#1A1814",
 
-  success: "#1E3A8A",
-  successDim: "rgba(30, 58, 138, 0.1)",
+  success: "#B8943F",
+  successDim: "rgba(184, 148, 63, 0.14)",
   error: "#DC2626",
   errorDim: "rgba(220, 38, 38, 0.08)",
 
-  shadow: "#0F172A",
+  shadow: "#1A1814",
 };
 
 export const spacing = {

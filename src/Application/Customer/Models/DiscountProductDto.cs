@@ -15,4 +15,5 @@ public sealed record DiscountProductDto(
     string? DamageNotes,
     string? Barcode = null,
     string? Sku = null,
-    string? ImageUrl = null);
+    string? ImageUrl = null,
+    DateOnly? LatestExpiryDate = null);

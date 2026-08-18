@@ -194,6 +194,30 @@ export function ProductCodeRow({ barcode, sku }: { barcode?: string; sku?: strin
   );
 }
 
+export function CartQtyControls({
+  quantity,
+  maxQuantity,
+  onIncrease,
+  onDecrease,
+  onRemove,
+}: {
+  quantity: number;
+  maxQuantity?: number;
+  onIncrease: () => void;
+  onDecrease: () => void;
+  onRemove: () => void;
+}) {
+  const atMax = maxQuantity != null && quantity >= maxQuantity;
+  return (
+    <ButtonRow>
+      <SecondaryButton label="−" onPress={onDecrease} compact />
+      <Text style={styles.qtyLabel}>{quantity}</Text>
+      <SecondaryButton label="+" onPress={onIncrease} compact disabled={atMax} />
+      <SecondaryButton label="Remove" onPress={onRemove} compact />
+    </ButtonRow>
+  );
+}
+
 export function OfferCard({
   name,
   storeName,
@@ -201,17 +225,18 @@ export function OfferCard({
   originalPrice,
   discountedPrice,
   quantity,
-  expiryDate,
+  expiryLabel,
   isDamaged,
   barcode,
   sku,
   imageUrl,
-  inList,
-  saved,
+  cartQty = 0,
   watching,
   onDetails,
   onAddCart,
-  onWishlist,
+  onIncrease,
+  onDecrease,
+  onRemove,
   onNotifyMe,
 }: {
   name: string;
@@ -220,22 +245,24 @@ export function OfferCard({
   originalPrice: number;
   discountedPrice: number;
   quantity: number;
-  expiryDate: string;
+  expiryLabel?: string | null;
   isDamaged: boolean;
   barcode?: string;
   sku?: string;
   imageUrl?: string;
-  inList?: boolean;
-  saved?: boolean;
+  cartQty?: number;
   watching?: boolean;
   onDetails: () => void;
   onAddCart: () => void;
-  onWishlist: () => void;
+  onIncrease?: () => void;
+  onDecrease?: () => void;
+  onRemove?: () => void;
   onNotifyMe?: () => void;
 }) {
   const outOfStock = quantity <= 0;
   const hasDeal = discountPercent > 0;
-  const expiryLabel = expiryDate && !expiryDate.startsWith("0001") ? expiryDate.slice(0, 10) : null;
+  const inCart = cartQty > 0;
+  const price = hasDeal ? discountedPrice : originalPrice;
   return (
     <View style={[styles.offerCard, outOfStock && styles.offerCardOos]}>
       <View style={styles.offerHeaderRow}>
@@ -258,40 +285,39 @@ export function OfferCard({
             ) : null}
           </View>
           <Text style={styles.offerName}>{name}</Text>
-          <Text style={styles.offerMeta}>{storeName}</Text>
           <ProductCodeRow barcode={barcode} sku={sku} />
         </View>
       </View>
-      <View style={styles.priceRow}>
-        <Text style={styles.priceNow}>{formatAud(hasDeal ? discountedPrice : originalPrice)}</Text>
-        {hasDeal ? <Text style={styles.priceWas}>{formatAud(originalPrice)}</Text> : null}
-      </View>
-      <Text style={styles.offerFoot}>
-        {outOfStock
-          ? "Currently unavailable"
-          : expiryLabel
-            ? `${quantity} left · Exp ${expiryLabel}`
-            : `${quantity} left`}
+      <Text style={styles.offerUnified}>
+        {`${storeName}: `}
+        <Text style={styles.offerUnifiedPrice}>{formatAud(price)}</Text>
+        {hasDeal && !outOfStock ? <Text style={styles.priceWas}> {formatAud(originalPrice)}</Text> : null}
+        {hasDeal && !outOfStock ? ` · ${discountPercent}% off` : ""}
+        {outOfStock ? " · currently unavailable" : ` · ${quantity} left`}
+        {!outOfStock && expiryLabel ? ` · ${expiryLabel}` : ""}
       </Text>
       <ButtonRow>
         <PrimaryButton label="View" onPress={onDetails} />
         {outOfStock ? (
           <SecondaryButton
             label={watching ? "Watching" : "Notify me"}
-            onPress={onNotifyMe ?? onWishlist}
+            onPress={onNotifyMe}
             compact
             active={watching}
           />
-        ) : (
-          <SecondaryButton
-            label={inList ? "✓ Listed" : "+ List"}
-            onPress={onAddCart}
-            compact
-            active={inList}
-          />
+        ) : inCart ? null : (
+          <SecondaryButton label="+ Cart" onPress={onAddCart} compact />
         )}
-        <SecondaryButton label={saved ? "♥ Saved" : "♡ Save"} onPress={onWishlist} compact active={saved} />
       </ButtonRow>
+      {!outOfStock && inCart && onIncrease && onDecrease && onRemove ? (
+        <CartQtyControls
+          quantity={cartQty}
+          maxQuantity={quantity}
+          onIncrease={onIncrease}
+          onDecrease={onDecrease}
+          onRemove={onRemove}
+        />
+      ) : null}
     </View>
   );
 }
@@ -320,23 +346,17 @@ export function CategoryChip({
 export function BottomNav({
   active,
   onHome,
-  onSearch,
   onList,
-  onWishlist,
   onEnquiries,
 }: {
-  active: "home" | "search" | "list" | "wishlist" | "enquiries";
+  active: "home" | "list" | "enquiries";
   onHome: () => void;
-  onSearch: () => void;
   onList: () => void;
-  onWishlist: () => void;
   onEnquiries: () => void;
 }) {
   const items = [
-    { key: "home" as const, label: "Deals", onPress: onHome },
-    { key: "search" as const, label: "Search", onPress: onSearch },
-    { key: "list" as const, label: "List", onPress: onList },
-    { key: "wishlist" as const, label: "Saved", onPress: onWishlist },
+    { key: "home" as const, label: "Home", onPress: onHome },
+    { key: "list" as const, label: "Cart", onPress: onList },
     { key: "enquiries" as const, label: "Ask", onPress: onEnquiries },
   ];
 
@@ -461,49 +481,6 @@ export function CartItemRow({
         <SecondaryButton label="−" onPress={onDecrease} compact />
         <Text style={styles.qtyLabel}>{quantity}</Text>
         <SecondaryButton label="+" onPress={onIncrease} compact />
-        <SecondaryButton label="Remove" onPress={onRemove} compact />
-      </ButtonRow>
-    </View>
-  );
-}
-
-export function WishlistItemRow({
-  name,
-  storeName,
-  category,
-  unitPrice,
-  barcode,
-  sku,
-  imageUrl,
-  onOpen,
-  onRemove,
-  onAddCart,
-}: {
-  name: string;
-  storeName: string;
-  category: string;
-  unitPrice: number;
-  barcode?: string;
-  sku?: string;
-  imageUrl?: string;
-  onOpen: () => void;
-  onRemove: () => void;
-  onAddCart: () => void;
-}) {
-  return (
-    <View style={styles.lineItem}>
-      <View style={styles.lineItemTop}>
-        <ProductImage uri={imageUrl} size={56} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.lineItemName}>{name}</Text>
-          <Text style={styles.offerMeta}>{storeName} · {category}</Text>
-          <ProductCodeRow barcode={barcode} sku={sku} />
-          <Text style={styles.lineItemPrice}>{formatAud(unitPrice)}</Text>
-        </View>
-      </View>
-      <ButtonRow>
-        <PrimaryButton label="View" onPress={onOpen} />
-        <SecondaryButton label="+ List" onPress={onAddCart} compact />
         <SecondaryButton label="Remove" onPress={onRemove} compact />
       </ButtonRow>
     </View>
@@ -938,28 +915,19 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     lineHeight: 22,
   },
-  offerMeta: {
-    color: colors.muted,
-    fontSize: 13,
+  offerUnified: {
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 20,
   },
-  priceRow: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    gap: 10,
-  },
-  priceNow: {
+  offerUnifiedPrice: {
     color: colors.deal,
-    fontSize: 22,
     fontWeight: "700",
   },
   priceWas: {
     color: colors.muted,
-    fontSize: 14,
+    fontSize: 13,
     textDecorationLine: "line-through",
-  },
-  offerFoot: {
-    color: colors.muted,
-    fontSize: 12,
   },
   bottomNav: {
     position: "absolute",

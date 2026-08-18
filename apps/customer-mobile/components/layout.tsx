@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { CUSTOMER_APP_NAME, CUSTOMER_BRAND_MARK } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
@@ -60,40 +60,54 @@ export function AuthHero() {
   );
 }
 
-export function QuickActionGrid({
-  onSearch,
-  onScan,
-  onImperfect,
-  onAi,
-  onNearby,
-}: {
-  onSearch: () => void;
-  onScan: () => void;
-  onImperfect: () => void;
-  onAi: () => void;
-  onNearby: () => void;
-}) {
-  const actions = [
-    { label: "Search", hint: "Find deals", onPress: onSearch },
-    { label: "Scan", hint: "Barcode", onPress: onScan },
-    { label: "Imperfect", hint: "Clearance", onPress: onImperfect },
-    { label: "AI guide", hint: "Ask", onPress: onAi },
-    { label: "Near me", hint: "Stores", onPress: onNearby },
-  ];
+export type CatalogSearchMode = "products" | "stores";
 
+export function CatalogSearchBar({
+  mode,
+  onModeChange,
+  value,
+  onChangeText,
+  onSubmit,
+  onScan,
+}: {
+  mode: CatalogSearchMode;
+  onModeChange: (mode: CatalogSearchMode) => void;
+  value: string;
+  onChangeText: (text: string) => void;
+  onSubmit: () => void;
+  onScan: () => void;
+}) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickRow}>
-      {actions.map((action) => (
+    <View style={styles.searchWrap}>
+      <View style={styles.searchModeRow}>
         <Pressable
-          key={action.label}
-          onPress={action.onPress}
-          style={({ pressed }) => [styles.quickTile, pressed && styles.quickTilePressed]}
+          onPress={() => onModeChange("products")}
+          style={[styles.searchModeChip, mode === "products" && styles.searchModeChipActive]}
         >
-          <Text style={styles.quickLabel}>{action.label}</Text>
-          <Text style={styles.quickHint}>{action.hint}</Text>
+          <Text style={[styles.searchModeText, mode === "products" && styles.searchModeTextActive]}>Products</Text>
         </Pressable>
-      ))}
-    </ScrollView>
+        <Pressable
+          onPress={() => onModeChange("stores")}
+          style={[styles.searchModeChip, mode === "stores" && styles.searchModeChipActive]}
+        >
+          <Text style={[styles.searchModeText, mode === "stores" && styles.searchModeTextActive]}>Stores</Text>
+        </Pressable>
+      </View>
+      <View style={styles.searchInputRow}>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={mode === "stores" ? "Store name or suburb" : "Search products"}
+          placeholderTextColor={colors.muted}
+          returnKeyType="search"
+          onSubmitEditing={onSubmit}
+          style={styles.searchInput}
+        />
+        <Pressable onPress={onScan} style={({ pressed }) => [styles.scanBtn, pressed && styles.scanBtnPressed]}>
+          <Text style={styles.scanBtnText}>Scan</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -219,33 +233,64 @@ const styles = StyleSheet.create({
     maxWidth: 280,
     lineHeight: 20,
   },
-  quickRow: {
+  searchWrap: {
     gap: spacing.sm,
-    paddingVertical: 2,
   },
-  quickTile: {
-    minWidth: 104,
-    backgroundColor: colors.bgSurface,
-    borderRadius: radii.md,
+  searchModeRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  searchModeChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bgMuted,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    ...shadows.card,
   },
-  quickTilePressed: {
+  searchModeChipActive: {
     backgroundColor: colors.primaryDim,
     borderColor: colors.borderAccent,
   },
-  quickLabel: {
-    color: colors.primary,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  quickHint: {
+  searchModeText: {
     color: colors.muted,
-    fontSize: 11,
-    marginTop: 2,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  searchModeTextActive: {
+    color: colors.primary,
+  },
+  searchInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    backgroundColor: colors.bgInput,
+    color: colors.text,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+  },
+  scanBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minWidth: 64,
+    alignItems: "center",
+  },
+  scanBtnPressed: {
+    opacity: 0.88,
+  },
+  scanBtnText: {
+    color: colors.onPrimary,
+    fontWeight: "700",
+    fontSize: 14,
   },
   feedHeader: {
     gap: 4,
