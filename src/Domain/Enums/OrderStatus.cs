@@ -1,4 +1,4 @@
-﻿namespace Supermarket.Domain.Enums;
+namespace Supermarket.Domain.Enums;
 
 public enum OrderStatus
 {
@@ -8,5 +8,6 @@ public enum OrderStatus
     OutForDelivery = 3,
     Delivered = 4,
     Cancelled = 5,
-    Confirmed = 6
+    Confirmed = 6,
+    Returned = 7
 }

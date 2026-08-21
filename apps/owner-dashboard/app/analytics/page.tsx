@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import { BarChart } from "../../components/BarChart";
+import { RequireFullManager } from "../../components/billing/RequireFullManager";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -187,6 +188,7 @@ function SuggestionTable({
 
 export default function AnalyticsPage() {
   return (
+    <RequireFullManager feature="Analytics">
     <Suspense
       fallback={
         <section>
@@ -197,6 +199,7 @@ export default function AnalyticsPage() {
     >
       <AnalyticsPageContent />
     </Suspense>
+    </RequireFullManager>
   );
 }
 

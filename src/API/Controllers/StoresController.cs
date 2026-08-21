@@ -117,8 +117,11 @@ public sealed class StoresController : ControllerBase
             return NotFound();
 
         store.PickupEnabled = request.PickupEnabled;
-        store.StoreDeliveryEnabled = request.StoreDeliveryEnabled;
-        store.ThirdPartyDeliveryEnabled = request.ThirdPartyDeliveryEnabled;
+        // Offering delivery turns on both store-run and courier options so customers can order
+        // even before a courier partner API is connected.
+        var offerDelivery = request.StoreDeliveryEnabled || request.ThirdPartyDeliveryEnabled;
+        store.StoreDeliveryEnabled = offerDelivery;
+        store.ThirdPartyDeliveryEnabled = offerDelivery;
         store.DeliveryRadiusKm = request.DeliveryRadiusKm;
         store.StoreDeliveryFee = request.StoreDeliveryFee;
         store.StoreDeliveryMinOrder = request.StoreDeliveryMinOrder;

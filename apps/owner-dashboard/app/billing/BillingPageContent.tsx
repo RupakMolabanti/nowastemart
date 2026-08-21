@@ -7,6 +7,17 @@ import { apiFetch, getAccessToken } from "../../lib/api";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
+type PlanOption = {
+  plan?: string;
+  Plan?: string;
+  name?: string;
+  Name?: string;
+  priceAud?: number;
+  PriceAud?: number;
+  priceConfigured?: boolean;
+  PriceConfigured?: boolean;
+};
+
 type BillingStatus = {
   storeId?: string;
   StoreId?: string;
@@ -22,6 +33,16 @@ type BillingStatus = {
   CurrentPeriodEndUtc?: string;
   priceAud?: number;
   PriceAud?: number;
+  plan?: string;
+  Plan?: string;
+  planName?: string;
+  PlanName?: string;
+  presencePriceAud?: number;
+  PresencePriceAud?: number;
+  managerPriceAud?: number;
+  ManagerPriceAud?: number;
+  availablePlans?: PlanOption[];
+  AvailablePlans?: PlanOption[];
 };
 
 function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -47,6 +68,10 @@ function statusLabel(status: string) {
     default:
       return "Inactive";
   }
+}
+
+function planKey(option: PlanOption) {
+  return (option.plan ?? option.Plan ?? "").toLowerCase();
 }
 
 export default function BillingPageContent() {
@@ -103,7 +128,8 @@ export default function BillingPageContent() {
       setStatus(body);
       const entitled = body.isEntitled ?? body.IsEntitled ?? false;
       if (entitled && searchParams.get("checkout") === "success") {
-        setMessage("Subscription is active. You can use Manager for this store.");
+        const name = body.planName ?? body.PlanName ?? "your plan";
+        setMessage(`Subscription is active (${name}).`);
       }
     } finally {
       setLoading(false);
@@ -127,7 +153,7 @@ export default function BillingPageContent() {
     return () => window.clearInterval(timer);
   }, [token, storeId, searchParams, status, loadStatus]);
 
-  async function startCheckout() {
+  async function startCheckout(plan: "presence" | "manager") {
     if (!storeId) return;
     setActionLoading(true);
     setMessage("");
@@ -137,7 +163,7 @@ export default function BillingPageContent() {
       const res = await apiFetch("/api/billing/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeId, successUrl, cancelUrl }),
+        body: JSON.stringify({ storeId, plan, successUrl, cancelUrl }),
       });
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (!res.ok) {
@@ -189,13 +215,23 @@ export default function BillingPageContent() {
   const isExempt =
     (status?.isBillingExempt ?? status?.IsBillingExempt ?? false) ||
     rawStatus.toLowerCase() === "exempt";
-  const price = status?.priceAud ?? status?.PriceAud ?? 35;
+  const currentPlan = String(status?.plan ?? status?.Plan ?? "None");
+  const currentPlanName = String(status?.planName ?? status?.PlanName ?? "None");
+  const presencePrice = status?.presencePriceAud ?? status?.PresencePriceAud ?? 15;
+  const managerPrice = status?.managerPriceAud ?? status?.ManagerPriceAud ?? 35;
   const periodEnd = status?.currentPeriodEndUtc ?? status?.CurrentPeriodEndUtc;
   const storeName =
     pick<string>((status ?? {}) as Record<string, unknown>, "storeName", "StoreName") ??
     stores.find((s) => (s.storeId ?? s.StoreId) === storeId)?.name ??
     stores.find((s) => (s.storeId ?? s.StoreId) === storeId)?.Name ??
     "Store";
+  const availablePlans = status?.availablePlans ?? status?.AvailablePlans ?? [];
+  const presenceOption = availablePlans.find((p) => planKey(p) === "presence");
+  const managerOption = availablePlans.find((p) => planKey(p) === "manager");
+  const presenceConfigured = presenceOption?.priceConfigured ?? presenceOption?.PriceConfigured ?? false;
+  const managerConfigured = managerOption?.priceConfigured ?? managerOption?.PriceConfigured ?? true;
+  const isPresence = currentPlan.toLowerCase() === "presence";
+  const isFullManager = currentPlan.toLowerCase() === "fullmanager";
 
   return (
     <div className="stack-lg">
@@ -203,8 +239,8 @@ export default function BillingPageContent() {
         title="Billing"
         subtitle={
           isExempt
-            ? "This account is excluded from the Manager payment plan for testing."
-            : "NoWasteMart Manager is A$35 per store each month. Subscribe to unlock inventory, orders, and analytics for that store."
+            ? "This account is excluded from payment plans for testing."
+            : "Choose Presence (listing) or Full Manager per store. Change or cancel anytime in the Stripe portal."
         }
         badge={isExempt ? "Exempt" : "Subscription"}
       />
@@ -237,11 +273,12 @@ export default function BillingPageContent() {
           {loading ? (
             <p className="muted">Loading subscription…</p>
           ) : (
-            <div className="stack-md" style={{ maxWidth: 520 }}>
+            <div className="stack-md">
               <p>
                 <strong>{storeName}</strong>
                 {" · "}
                 {statusLabel(rawStatus)}
+                {entitled || isExempt ? ` · ${currentPlanName}` : null}
                 {periodEnd
                   ? ` · renews ${new Date(periodEnd).toLocaleDateString()}`
                   : null}
@@ -249,24 +286,81 @@ export default function BillingPageContent() {
 
               {isExempt ? (
                 <p className="muted">
-                  No subscription required. You have full Manager access for this store.
+                  No subscription required. You have Full Manager access for this store.
                 </p>
               ) : entitled ? (
                 <p className="muted">
-                  This store is active. Manage payment method or cancel anytime in the Stripe portal.
+                  {isPresence
+                    ? "Presence is active — catalog, orders, and enquiries are unlocked. Upgrade to Full Manager in the billing portal for analytics, promotions, and integrations."
+                    : "This store is on Full Manager. Manage payment method or change plan anytime in the Stripe portal."}
                 </p>
               ) : (
-                <p className="muted">
-                  Subscribe for A${price}/month to unlock Manager for this store. Billing is per store.
-                </p>
+                <p className="muted">Pick a plan below. Billing is per store.</p>
               )}
 
+              {!entitled && !isExempt ? (
+                <div
+                  className="row"
+                  style={{ gap: 16, flexWrap: "wrap", alignItems: "stretch" }}
+                >
+                  <div className="card" style={{ flex: "1 1 240px", maxWidth: 320, padding: 16 }}>
+                    <h3 style={{ marginTop: 0 }}>Presence</h3>
+                    <p style={{ fontSize: 22, fontWeight: 700, margin: "8px 0" }}>
+                      A${presencePrice}
+                      <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>
+                        /mo
+                      </span>
+                    </p>
+                    <p className="muted" style={{ fontSize: 14 }}>
+                      List your store in the customer app. Products, stock, orders, and enquiries.
+                    </p>
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={actionLoading || !presenceConfigured}
+                      onClick={() => void startCheckout("presence")}
+                    >
+                      {actionLoading
+                        ? "Starting…"
+                        : presenceConfigured
+                          ? `Subscribe A$${presencePrice}/mo`
+                          : "Price not configured"}
+                    </button>
+                    {!presenceConfigured ? (
+                      <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
+                        Create the Presence price in Stripe and set PresencePriceId.
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="card" style={{ flex: "1 1 240px", maxWidth: 320, padding: 16 }}>
+                    <h3 style={{ marginTop: 0 }}>Full Manager</h3>
+                    <p style={{ fontSize: 22, fontWeight: 700, margin: "8px 0" }}>
+                      A${managerPrice}
+                      <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>
+                        /mo
+                      </span>
+                    </p>
+                    <p className="muted" style={{ fontSize: 14 }}>
+                      Everything in Presence, plus analytics, promotions, WooCommerce, alerts, and invoice tools.
+                    </p>
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={actionLoading || !managerConfigured}
+                      onClick={() => void startCheckout("manager")}
+                    >
+                      {actionLoading
+                        ? "Starting…"
+                        : managerConfigured
+                          ? `Subscribe A$${managerPrice}/mo`
+                          : "Price not configured"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-                {!entitled && !isExempt ? (
-                  <button className="btn" type="button" disabled={actionLoading} onClick={() => void startCheckout()}>
-                    {actionLoading ? "Starting…" : `Subscribe A$${price}/mo`}
-                  </button>
-                ) : null}
                 {!isExempt ? (
                   <button
                     className="btn-secondary"
@@ -274,7 +368,7 @@ export default function BillingPageContent() {
                     disabled={actionLoading}
                     onClick={() => void openPortal()}
                   >
-                    Manage billing
+                    {isPresence ? "Upgrade / manage billing" : "Manage billing"}
                   </button>
                 ) : null}
                 {entitled || isExempt ? (

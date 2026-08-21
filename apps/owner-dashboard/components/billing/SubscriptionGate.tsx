@@ -3,25 +3,24 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { apiFetch, getAccessToken } from "../../lib/api";
+import { isPresenceAllowedPath, normalizePlan } from "../../lib/billing/plans";
 
-const ALLOWED_PREFIXES = [
-  "/billing",
-  "/login",
-  "/register",
-  "/profile",
-  "/store/setup",
-];
+const ALWAYS_ALLOWED = ["/billing", "/login", "/register", "/profile", "/store/setup"];
 
 type StoreRow = { storeId?: string; StoreId?: string };
 
 type BillingStatus = {
   isEntitled?: boolean;
   IsEntitled?: boolean;
+  plan?: string;
+  Plan?: string;
+  isBillingExempt?: boolean;
+  IsBillingExempt?: boolean;
 };
 
 /**
- * Hard-redirects owners to /billing when no store has an active subscription.
- * Billing, auth, profile, and store setup remain reachable.
+ * Redirects to billing when no store has Presence or Full Manager.
+ * Presence users may use Presence routes; Full-only pages show an upgrade panel instead.
  */
 export function SubscriptionGate() {
   const pathname = usePathname();
@@ -30,7 +29,7 @@ export function SubscriptionGate() {
 
   useEffect(() => {
     if (!getAccessToken()) return;
-    if (ALLOWED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return;
+    if (ALWAYS_ALLOWED.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return;
 
     if (checking.current) return;
     checking.current = true;
@@ -47,6 +46,7 @@ export function SubscriptionGate() {
 
         let anyEntitled = false;
         let firstStoreId = "";
+        let bestPlan = "None";
         for (const store of stores) {
           const id = store.storeId ?? store.StoreId ?? "";
           if (!id) continue;
@@ -54,14 +54,27 @@ export function SubscriptionGate() {
           const statusRes = await apiFetch(`/api/billing/status?storeId=${encodeURIComponent(id)}`);
           if (!statusRes.ok) continue;
           const status = (await statusRes.json()) as BillingStatus;
-          if (status.isEntitled ?? status.IsEntitled) {
+          const entitled = status.isEntitled ?? status.IsEntitled ?? false;
+          const exempt = status.isBillingExempt ?? status.IsBillingExempt ?? false;
+          if (entitled || exempt) {
             anyEntitled = true;
+            bestPlan = exempt ? "FullManager" : normalizePlan(status.plan ?? status.Plan);
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem("ownerStorePlan", bestPlan);
+              sessionStorage.setItem("ownerBillingStoreId", id);
+            }
             break;
           }
         }
 
         if (!anyEntitled && firstStoreId) {
           router.replace(`/billing?storeId=${encodeURIComponent(firstStoreId)}`);
+          return;
+        }
+
+        // Presence users on Full-only paths: leave page mounted; RequireFullManager shows upgrade.
+        if (bestPlan === "Presence" && !isPresenceAllowedPath(pathname)) {
+          return;
         }
       } finally {
         checking.current = false;

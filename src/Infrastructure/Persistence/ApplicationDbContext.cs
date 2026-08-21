@@ -34,6 +34,9 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
 
+    public DbSet<CustomerWallet> CustomerWallets => Set<CustomerWallet>();
+    public DbSet<WalletLedgerEntry> WalletLedgerEntries => Set<WalletLedgerEntry>();
+
     public DbSet<SaleEvent> SaleEvents => Set<SaleEvent>();
     public DbSet<PosSyncLog> PosSyncLogs => Set<PosSyncLog>();
     public DbSet<PosApiCredential> PosApiCredentials => Set<PosApiCredential>();

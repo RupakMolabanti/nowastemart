@@ -31,6 +31,9 @@ public interface IApplicationDbContext
     DbSet<OrderItem> OrderItems { get; }
     DbSet<OrderStatusHistory> OrderStatusHistories { get; }
 
+    DbSet<CustomerWallet> CustomerWallets { get; }
+    DbSet<WalletLedgerEntry> WalletLedgerEntries { get; }
+
     DbSet<SaleEvent> SaleEvents { get; }
     DbSet<PosSyncLog> PosSyncLogs { get; }
     DbSet<PosApiCredential> PosApiCredentials { get; }

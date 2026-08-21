@@ -43,6 +43,7 @@ public sealed class OwnerBillingService : IOwnerBillingService
             .FirstOrDefaultAsync(s => s.Id == storeId, cancellationToken)
             ?? throw new InvalidOperationException("Store not found.");
 
+        var availablePlans = BuildAvailablePlans();
         var exempt = IsOwnerBillingExempt(store.Owner);
         if (exempt)
         {
@@ -54,43 +55,82 @@ public sealed class OwnerBillingService : IOwnerBillingService
                 CurrentPeriodEndUtc: null,
                 _options.ManagerPriceAud,
                 string.IsNullOrWhiteSpace(_options.ManagerPriceId) ? null : _options.ManagerPriceId,
-                IsBillingExempt: true);
+                IsBillingExempt: true,
+                Plan: StorePlan.FullManager.ToString(),
+                PlanName: PlanDisplayName(StorePlan.FullManager),
+                PresencePriceAud: _options.PresencePriceAud,
+                ManagerPriceAud: _options.ManagerPriceAud,
+                AvailablePlans: availablePlans);
         }
 
         var sub = await _db.StoreSubscriptions.AsNoTracking()
             .FirstOrDefaultAsync(s => s.StoreId == storeId, cancellationToken);
 
         var status = sub?.Status ?? StoreSubscriptionStatus.Inactive;
+        var entitled = StoreSubscription.IsEntitled(status);
+        var plan = entitled
+            ? ResolvePlanFromPriceId(sub?.StripePriceId)
+            : StorePlan.None;
+        var priceAud = plan switch
+        {
+            StorePlan.Presence => _options.PresencePriceAud,
+            StorePlan.FullManager => _options.ManagerPriceAud,
+            _ => _options.ManagerPriceAud,
+        };
+
         return new StoreBillingStatusDto(
             store.Id,
             store.Name,
             status.ToString(),
-            StoreSubscription.IsEntitled(status),
+            entitled,
             sub?.CurrentPeriodEndUtc,
-            _options.ManagerPriceAud,
-            string.IsNullOrWhiteSpace(_options.ManagerPriceId) ? null : _options.ManagerPriceId,
-            IsBillingExempt: false);
+            priceAud,
+            sub?.StripePriceId ?? (string.IsNullOrWhiteSpace(_options.ManagerPriceId) ? null : _options.ManagerPriceId),
+            IsBillingExempt: false,
+            Plan: plan.ToString(),
+            PlanName: PlanDisplayName(plan),
+            PresencePriceAud: _options.PresencePriceAud,
+            ManagerPriceAud: _options.ManagerPriceAud,
+            AvailablePlans: availablePlans);
     }
 
     public async Task<bool> IsStoreEntitledAsync(Guid storeId, CancellationToken cancellationToken = default)
+        => await HasMinimumPlanAsync(storeId, StorePlan.Presence, cancellationToken);
+
+    public async Task<StorePlan> GetStorePlanAsync(Guid storeId, CancellationToken cancellationToken = default)
     {
-        var owner = await _db.Stores.AsNoTracking()
+        var storeOwner = await _db.Stores.AsNoTracking()
             .Where(s => s.Id == storeId)
             .Select(s => new { s.Owner.BillingExempt, s.Owner.Email })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (owner is null)
-            return false;
+        if (storeOwner is null)
+            return StorePlan.None;
 
-        if (owner.BillingExempt || IsEmailBillingExempt(owner.Email))
-            return true;
+        if (storeOwner.BillingExempt || IsEmailBillingExempt(storeOwner.Email))
+            return StorePlan.FullManager;
 
-        var status = await _db.StoreSubscriptions.AsNoTracking()
+        var sub = await _db.StoreSubscriptions.AsNoTracking()
             .Where(s => s.StoreId == storeId)
-            .Select(s => (StoreSubscriptionStatus?)s.Status)
+            .Select(s => new { s.Status, s.StripePriceId })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return StoreSubscription.IsEntitled(status ?? StoreSubscriptionStatus.Inactive);
+        if (sub is null || !StoreSubscription.IsEntitled(sub.Status))
+            return StorePlan.None;
+
+        return ResolvePlanFromPriceId(sub.StripePriceId);
+    }
+
+    public async Task<bool> HasMinimumPlanAsync(
+        Guid storeId,
+        StorePlan minimum,
+        CancellationToken cancellationToken = default)
+    {
+        if (minimum == StorePlan.None)
+            return true;
+
+        var plan = await GetStorePlanAsync(storeId, cancellationToken);
+        return plan >= minimum;
     }
 
     public async Task<CreateSubscriptionCheckoutResponse> CreateCheckoutAsync(
@@ -108,14 +148,15 @@ public sealed class OwnerBillingService : IOwnerBillingService
         if (IsOwnerBillingExempt(store.Owner))
             throw new InvalidOperationException("This account is billing-exempt and does not need a subscription.");
 
-        if (string.IsNullOrWhiteSpace(_options.ManagerPriceId))
-            throw new InvalidOperationException("Manager subscription price is not configured.");
+        var requestedPlan = ParseCheckoutPlan(request.Plan);
+        var (priceId, purpose, planKey) = ResolveCheckoutPrice(requestedPlan);
 
         var existing = await _db.StoreSubscriptions
             .FirstOrDefaultAsync(s => s.StoreId == request.StoreId, cancellationToken);
 
         if (existing is not null && StoreSubscription.IsEntitled(existing.Status))
-            throw new InvalidOperationException("This store already has an active subscription.");
+            throw new InvalidOperationException(
+                "This store already has an active subscription. Use Manage billing to change or cancel the plan.");
 
         StripeConfiguration.ApiKey = _options.SecretKey;
         var customerId = existing?.StripeCustomerId;
@@ -171,7 +212,8 @@ public sealed class OwnerBillingService : IOwnerBillingService
             {
                 ["store_id"] = store.Id.ToString(),
                 ["owner_id"] = store.OwnerId.ToString(),
-                ["purpose"] = "manager_subscription",
+                ["purpose"] = purpose,
+                ["plan"] = planKey,
             },
             SubscriptionData = new SessionSubscriptionDataOptions
             {
@@ -179,14 +221,15 @@ public sealed class OwnerBillingService : IOwnerBillingService
                 {
                     ["store_id"] = store.Id.ToString(),
                     ["owner_id"] = store.OwnerId.ToString(),
-                    ["purpose"] = "manager_subscription",
+                    ["purpose"] = purpose,
+                    ["plan"] = planKey,
                 },
             },
             LineItems =
             [
                 new SessionLineItemOptions
                 {
-                    Price = _options.ManagerPriceId,
+                    Price = priceId,
                     Quantity = 1,
                 },
             ],
@@ -313,7 +356,8 @@ public sealed class OwnerBillingService : IOwnerBillingService
         entity.StripeSubscriptionId = subscription.Id;
         if (!string.IsNullOrWhiteSpace(customerId))
             entity.StripeCustomerId = customerId;
-        entity.StripePriceId = subscription.Items?.Data?.FirstOrDefault()?.Price?.Id ?? _options.ManagerPriceId;
+        entity.StripePriceId = subscription.Items?.Data?.FirstOrDefault()?.Price?.Id
+            ?? _options.ManagerPriceId;
         entity.Status = MapStatus(subscription.Status);
         entity.CurrentPeriodEndUtc = StripeSubscriptionHelpers.GetCurrentPeriodEndUtc(subscription);
         await _db.SaveChangesAsync(cancellationToken);
@@ -333,6 +377,72 @@ public sealed class OwnerBillingService : IOwnerBillingService
         _db.StoreSubscriptions.Add(entity);
         return entity;
     }
+
+    private StorePlan ResolvePlanFromPriceId(string? priceId)
+    {
+        if (string.IsNullOrWhiteSpace(priceId))
+            return StorePlan.FullManager; // legacy entitled rows without price → Full Manager
+
+        if (!string.IsNullOrWhiteSpace(_options.PresencePriceId)
+            && priceId.Equals(_options.PresencePriceId, StringComparison.Ordinal))
+            return StorePlan.Presence;
+
+        if (!string.IsNullOrWhiteSpace(_options.ManagerPriceId)
+            && priceId.Equals(_options.ManagerPriceId, StringComparison.Ordinal))
+            return StorePlan.FullManager;
+
+        // Unknown active price (e.g. legacy / portal swap) → treat as Full Manager
+        return StorePlan.FullManager;
+    }
+
+    private (string PriceId, string Purpose, string PlanKey) ResolveCheckoutPrice(StorePlan plan)
+    {
+        if (plan == StorePlan.Presence)
+        {
+            if (string.IsNullOrWhiteSpace(_options.PresencePriceId))
+                throw new InvalidOperationException(
+                    "Presence plan price is not configured yet. Create the Presence product in Stripe and set Stripe:PresencePriceId.");
+
+            return (_options.PresencePriceId, "store_subscription", "presence");
+        }
+
+        if (string.IsNullOrWhiteSpace(_options.ManagerPriceId))
+            throw new InvalidOperationException("Full Manager subscription price is not configured.");
+
+        return (_options.ManagerPriceId, "store_subscription", "manager");
+    }
+
+    private static StorePlan ParseCheckoutPlan(string? plan)
+    {
+        var key = (plan ?? "manager").Trim().ToLowerInvariant();
+        return key switch
+        {
+            "presence" or "listing" => StorePlan.Presence,
+            "manager" or "fullmanager" or "full_manager" or "full-manager" => StorePlan.FullManager,
+            _ => throw new InvalidOperationException("Plan must be 'presence' or 'manager'."),
+        };
+    }
+
+    private IReadOnlyList<StoreBillingPlanOptionDto> BuildAvailablePlans() =>
+    [
+        new StoreBillingPlanOptionDto(
+            "presence",
+            PlanDisplayName(StorePlan.Presence),
+            _options.PresencePriceAud,
+            !string.IsNullOrWhiteSpace(_options.PresencePriceId)),
+        new StoreBillingPlanOptionDto(
+            "manager",
+            PlanDisplayName(StorePlan.FullManager),
+            _options.ManagerPriceAud,
+            !string.IsNullOrWhiteSpace(_options.ManagerPriceId)),
+    ];
+
+    private static string PlanDisplayName(StorePlan plan) => plan switch
+    {
+        StorePlan.Presence => "Presence",
+        StorePlan.FullManager => "Full Manager",
+        _ => "None",
+    };
 
     private async Task EnsureCanAccessStoreAsync(Guid storeId, CancellationToken cancellationToken)
     {

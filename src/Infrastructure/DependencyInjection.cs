@@ -27,7 +27,9 @@ using Supermarket.Application.Profile.Interfaces;
 using Supermarket.Application.Suppliers.Interfaces;
 using Supermarket.Application.WooCommerce.Interfaces;
 using Supermarket.Application.Billing.Interfaces;
+using Supermarket.Application.Wallet.Interfaces;
 using Supermarket.Infrastructure.Billing;
+using Supermarket.Infrastructure.Wallet;
 using Supermarket.Infrastructure.AI;
 using Supermarket.Infrastructure.Analytics;
 using Supermarket.Infrastructure.Auth;
@@ -199,6 +201,7 @@ public static class DependencyInjection
         services.AddScoped<IStoreEnquiryService, StoreEnquiryService>();
         services.AddScoped<IOwnerJoinLeadService, OwnerJoinLeadService>();
         services.AddScoped<IOrderService, OrderService>();
+        services.AddScoped<ICustomerWalletService, CustomerWalletService>();
         services.AddScoped<IPickupVisitService, PickupVisitService>();
         services.AddScoped<IPosIntegrationService, PosIntegrationService>();
         services.AddScoped<IPosCredentialService, PosCredentialService>();

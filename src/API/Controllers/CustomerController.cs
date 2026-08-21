@@ -10,6 +10,8 @@ using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Application.Payments.Interfaces;
 using Supermarket.Application.Payments.Models;
+using Supermarket.Application.Wallet.Interfaces;
+using Supermarket.Application.Wallet.Models;
 using Supermarket.Domain.Enums;
 
 namespace Supermarket.Api.Controllers;
@@ -33,6 +35,7 @@ public sealed class CustomerController : ControllerBase
     private readonly IOrderService _orders;
     private readonly IPaymentService _payments;
     private readonly ICustomerPushService _customerPush;
+    private readonly ICustomerWalletService _wallet;
     private readonly ICurrentUser _currentUser;
 
     public CustomerController(
@@ -44,6 +47,7 @@ public sealed class CustomerController : ControllerBase
         IOrderService orders,
         IPaymentService payments,
         ICustomerPushService customerPush,
+        ICustomerWalletService wallet,
         ICurrentUser currentUser)
     {
         _service = service;
@@ -54,6 +58,7 @@ public sealed class CustomerController : ControllerBase
         _orders = orders;
         _payments = payments;
         _customerPush = customerPush;
+        _wallet = wallet;
         _currentUser = currentUser;
     }
 
@@ -252,6 +257,28 @@ public sealed class CustomerController : ControllerBase
     [HttpPost("orders/{orderId:guid}/cancel")]
     public async Task<ActionResult<CustomerOrderDto>> CancelOrder(Guid orderId, CancellationToken cancellationToken)
         => Ok(await _orders.CancelMyOrderAsync(orderId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("orders/{orderId:guid}/return")]
+    public async Task<ActionResult<CustomerOrderDto>> RequestReturn(
+        Guid orderId,
+        [FromBody] RequestOrderReturnRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _orders.RequestReturnAsync(orderId, request, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("wallet")]
+    public async Task<ActionResult<CustomerWalletDto>> GetWallet(CancellationToken cancellationToken)
+        => Ok(await _wallet.GetMineAsync(cancellationToken));
 
     [Authorize(Roles = "Customer")]
     [HttpPost("push-token")]

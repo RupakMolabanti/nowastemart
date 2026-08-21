@@ -22,6 +22,15 @@ public sealed class Order : AuditableEntity
     public decimal DeliveryFee { get; set; }
     public decimal TotalAmount { get; set; }
 
+    /// <summary>Wallet credit applied at checkout (AUD).</summary>
+    public decimal WalletAmountApplied { get; set; }
+
+    /// <summary>Amount still owed after wallet (card / cash). Equals TotalAmount - WalletAmountApplied.</summary>
+    public decimal AmountDue { get; set; }
+
+    /// <summary>When true, a return refund was credited to the customer wallet.</summary>
+    public bool RefundedToWallet { get; set; }
+
     public DateTime? PlacedAtUtc { get; set; }
     public DateTime? PlannedPickupAtUtc { get; set; }
     public DateTime? DeliveryEtaUtc { get; set; }

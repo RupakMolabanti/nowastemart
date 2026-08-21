@@ -184,6 +184,33 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.ToTable("CustomerDeviceTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.CustomerWallet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Balance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique();
+
+                    b.ToTable("CustomerWallets", (string)null);
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.InventoryItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -309,6 +336,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("AmountDue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -376,6 +407,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("PlannedPickupAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("RefundedToWallet")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -412,6 +446,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("WalletAmountApplied")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.HasKey("Id");
 
@@ -1535,6 +1573,51 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.WalletLedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WalletId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("WalletId", "CreatedAtUtc");
+
+                    b.ToTable("WalletLedgerEntries", (string)null);
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.WishlistItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1685,6 +1768,17 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.CustomerDeviceToken", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.User", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.CustomerWallet", b =>
                 {
                     b.HasOne("Supermarket.Domain.Entities.User", "Customer")
                         .WithMany()
@@ -1984,6 +2078,17 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Navigation("Store");
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.WalletLedgerEntry", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.CustomerWallet", "Wallet")
+                        .WithMany("Entries")
+                        .HasForeignKey("WalletId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Wallet");
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.WishlistItem", b =>
                 {
                     b.HasOne("Supermarket.Domain.Entities.User", "Customer")
@@ -2017,6 +2122,11 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Supermarket.Domain.Entities.Cart", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.CustomerWallet", b =>
+                {
+                    b.Navigation("Entries");
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.Order", b =>

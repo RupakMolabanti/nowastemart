@@ -92,11 +92,19 @@ export async function apiFetch(path: string, init: RequestInit = {}, retry = tru
     const body = await res
       .clone()
       .json()
-      .catch(() => null) as { code?: string; storeId?: string } | null;
+      .catch(() => null) as {
+      code?: string;
+      storeId?: string;
+      requiredPlan?: string;
+      currentPlan?: string;
+    } | null;
     if (body?.code === "subscription_required") {
-      const storeId = body.storeId ? `?storeId=${encodeURIComponent(body.storeId)}` : "";
+      const params = new URLSearchParams();
+      if (body.storeId) params.set("storeId", body.storeId);
+      if (body.requiredPlan) params.set("requiredPlan", body.requiredPlan);
+      const qs = params.toString() ? `?${params}` : "";
       if (!window.location.pathname.startsWith("/billing")) {
-        window.location.assign(`/billing${storeId}`);
+        window.location.assign(`/billing${qs}`);
       }
     }
   }

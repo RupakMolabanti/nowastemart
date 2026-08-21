@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { getAccessToken } from "../../lib/api";
+import { RequireFullManager } from "../../components/billing/RequireFullManager";
 
 const PromoPosterBuilder = dynamic(
   () =>
@@ -40,6 +41,7 @@ export default function ClearancePage() {
   }
 
   return (
+    <RequireFullManager feature="Imperfect Sale">
     <section>
       <PageHeader
         badge="Imperfect goods"
@@ -48,5 +50,6 @@ export default function ClearancePage() {
       />
       <PromoPosterBuilder token={token} variant="clearance" />
     </section>
+    </RequireFullManager>
   );
 }

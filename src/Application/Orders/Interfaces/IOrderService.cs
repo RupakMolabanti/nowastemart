@@ -24,6 +24,11 @@ public interface IOrderService
         Guid orderId,
         CancellationToken cancellationToken = default);
 
+    Task<CustomerOrderDto> RequestReturnAsync(
+        Guid orderId,
+        RequestOrderReturnRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<OwnerOrderDto>> ListForStoreAsync(
         Guid storeId,
         FulfillmentType? fulfillmentType = null,

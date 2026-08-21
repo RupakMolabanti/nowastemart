@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../lib/api";
+import { RequireFullManager } from "../../components/billing/RequireFullManager";
 
 const PromoPosterBuilder = dynamic(
   () =>
@@ -89,6 +90,7 @@ export default function CampaignsPage() {
   }
 
   return (
+    <RequireFullManager feature="Promotions">
     <section>
       <PageHeader
         badge="Marketing"
@@ -159,5 +161,6 @@ export default function CampaignsPage() {
         </div>
       )}
     </section>
+    </RequireFullManager>
   );
 }

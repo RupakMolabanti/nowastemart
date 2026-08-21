@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../lib/api";
+import { RequireFullManager } from "../../components/billing/RequireFullManager";
 import { PRESET_TODOS } from "../../lib/todos/presetTasks";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
@@ -201,6 +202,7 @@ export default function TodosPage() {
   }
 
   return (
+    <RequireFullManager feature="To-do">
     <section>
       <PageHeader
         badge="Store operations"
@@ -349,5 +351,6 @@ export default function TodosPage() {
         </div>
       </div>
     </section>
+    </RequireFullManager>
   );
 }

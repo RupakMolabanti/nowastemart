@@ -213,6 +213,10 @@ export type NormalizedOrder = {
   discountAmount: number;
   totalAmount: number;
   deliveryFee: number;
+  walletAmountApplied: number;
+  amountDue: number;
+  canRequestReturn: boolean;
+  refundedToWallet: boolean;
   placedAtUtc: string;
   plannedPickupAtUtc?: string;
   deliveryEtaUtc?: string;
@@ -244,6 +248,7 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   OutForDelivery: "Out for delivery",
   Delivered: "Delivered",
   Cancelled: "Cancelled",
+  Returned: "Returned",
   "0": "Placed",
   "1": "Preparing",
   "2": "Ready for pickup",
@@ -251,6 +256,7 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   "4": "Delivered",
   "5": "Cancelled",
   "6": "Accepted",
+  "7": "Returned",
 };
 
 export function orderStatusLabel(status: string | number): string {
@@ -281,6 +287,10 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     discountAmount: num(raw, "discountAmount", "DiscountAmount"),
     totalAmount: num(raw, "totalAmount", "TotalAmount"),
     deliveryFee: num(raw, "deliveryFee", "DeliveryFee"),
+    walletAmountApplied: num(raw, "walletAmountApplied", "WalletAmountApplied"),
+    amountDue: num(raw, "amountDue", "AmountDue"),
+    canRequestReturn: Boolean(pick(raw, "canRequestReturn", "CanRequestReturn")),
+    refundedToWallet: Boolean(pick(raw, "refundedToWallet", "RefundedToWallet")),
     placedAtUtc: str(raw, "placedAtUtc", "PlacedAtUtc"),
     plannedPickupAtUtc: str(raw, "plannedPickupAtUtc", "PlannedPickupAtUtc") || undefined,
     deliveryEtaUtc: str(raw, "deliveryEtaUtc", "DeliveryEtaUtc") || undefined,

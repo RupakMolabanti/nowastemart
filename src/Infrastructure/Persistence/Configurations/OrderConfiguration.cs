@@ -21,6 +21,8 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(x => x.DiscountAmount).HasPrecision(18, 2);
         builder.Property(x => x.DeliveryFee).HasPrecision(18, 2);
         builder.Property(x => x.TotalAmount).HasPrecision(18, 2);
+        builder.Property(x => x.WalletAmountApplied).HasPrecision(18, 2);
+        builder.Property(x => x.AmountDue).HasPrecision(18, 2);
         builder.Property(x => x.CustomerNotes).HasMaxLength(2000);
         builder.Property(x => x.DeliveryAddressLine1).HasMaxLength(300);
         builder.Property(x => x.DeliveryAddressLine2).HasMaxLength(300);

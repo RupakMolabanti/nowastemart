@@ -347,6 +347,8 @@ export default function App() {
 
   const [fulfillmentType, setFulfillmentType] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState(0);
+  const [useWalletCredit, setUseWalletCredit] = useState(true);
+  const [walletBalance, setWalletBalance] = useState(0);
   const [fulfillmentOptions, setFulfillmentOptions] = useState<FulfillmentOption[]>([]);
   const [deliveryLine1, setDeliveryLine1] = useState("");
   const [deliveryLine2, setDeliveryLine2] = useState("");
@@ -1235,6 +1237,7 @@ export default function App() {
       applyCartBody(body);
       await loadFulfillmentOptions(cartStoreId);
       await loadAddresses();
+      await loadWallet();
       setScreen("shoppingList");
     } finally {
       setLoading(false);
@@ -1484,6 +1487,7 @@ export default function App() {
                   longitude: deliveryLng,
                 },
           customerNotes: pickupNotes.trim() || null,
+          useWalletCredit,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -1496,6 +1500,7 @@ export default function App() {
       setCart(null);
       setCartStoreId("");
       void AsyncStorage.removeItem("cartStoreId");
+      void loadWallet();
       if (order.paymentRequired) {
         setNotice("Order placed — pay online now to confirm your delivery.");
       } else if (fulfillmentType === 0) {
@@ -1602,6 +1607,47 @@ export default function App() {
       setLastOrder(order);
       setMyOrders((prev) => prev.map((o) => (o.orderId === order.orderId ? order : o)));
       setNotice("Order cancelled.");
+      setScreen("orderDetails");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadWallet() {
+    try {
+      const res = await authedFetch("/api/customer/wallet", { method: "GET" });
+      if (!res.ok) return;
+      const body = await res.json().catch(() => ({}));
+      setWalletBalance(num(body, "balance", "Balance"));
+    } catch {
+      /* non-blocking */
+    }
+  }
+
+  async function requestReturn(orderId: string, refundToWallet: boolean) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/orders/${orderId}/return`, {
+        method: "POST",
+        body: JSON.stringify({ refundToWallet }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.message ?? body?.title ?? describeHttpError(res.status, `Return failed (${res.status})`));
+        return;
+      }
+      const order = normalizeOrder(body);
+      setLastOrder(order);
+      setMyOrders((prev) => prev.map((o) => (o.orderId === order.orderId ? order : o)));
+      await loadWallet();
+      setNotice(
+        refundToWallet
+          ? "Return complete — credit was added to your wallet."
+          : "Return requested — the store will process a bank/card refund."
+      );
       setScreen("orderDetails");
     } catch (err) {
       setError(describeCaughtError(err));
@@ -1767,7 +1813,14 @@ export default function App() {
           title={screenTitle(screen)}
           subtitle={screenSubtitle(screen)}
           onBack={canGoBack(screen) ? goBack : undefined}
-          onAccount={screen !== "account" ? () => setScreen("account") : undefined}
+          onAccount={
+            screen !== "account"
+              ? () => {
+                  void loadWallet();
+                  setScreen("account");
+                }
+              : undefined
+          }
         />
       ) : null}
 
@@ -1825,6 +1878,13 @@ export default function App() {
                 <Text style={typography.body}>
                   Sign out on this device, or permanently delete your Inficart customer account (required for App Store).
                 </Text>
+                <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim, marginBottom: 8 }}>
+                  <Text style={typography.label}>Wallet balance</Text>
+                  <Text style={{ ...typography.label, fontSize: 22 }}>{formatAud(walletBalance)}</Text>
+                  <Text style={typography.caption}>
+                    Return credit stays here and can be applied on your next order.
+                  </Text>
+                </View>
                 <ButtonRow>
                   <PrimaryButton
                     label="Ask a store"
@@ -2277,7 +2337,25 @@ export default function App() {
                       />
                     ))}
                     {fulfillmentType === 2 ? (
-                      <Text style={typography.body}>Courier delivery requires online prepayment.</Text>
+                      <Text style={typography.body}>
+                        Courier delivery — the store will arrange drop-off. Partner booking is coming soon; you can still place the order now.
+                      </Text>
+                    ) : null}
+                    {fulfillmentType === 1 ? (
+                      <Text style={typography.body}>Store delivery — the supermarket delivers to your address.</Text>
+                    ) : null}
+                    {walletBalance > 0 ? (
+                      <>
+                        <Text style={typography.label}>Wallet</Text>
+                        <Text style={typography.body}>
+                          Available credit: {formatAud(walletBalance)}. Apply it to reduce what you pay now.
+                        </Text>
+                        <SecondaryButton
+                          label={useWalletCredit ? `Using wallet (${formatAud(walletBalance)})` : "Don't use wallet"}
+                          onPress={() => setUseWalletCredit((v) => !v)}
+                          active={useWalletCredit}
+                        />
+                      </>
                     ) : null}
                   </>
                 )}
@@ -2490,6 +2568,12 @@ export default function App() {
                   }
                   itemCount={lastOrder.items.reduce((sum, item) => sum + item.quantity, 0)}
                 />
+                {lastOrder.walletAmountApplied > 0 ? (
+                  <Text style={typography.body}>Wallet used: {formatAud(lastOrder.walletAmountApplied)}</Text>
+                ) : null}
+                {lastOrder.refundedToWallet ? (
+                  <Text style={typography.body}>Refund credited to your wallet.</Text>
+                ) : null}
                 {lastOrder.paymentRequired ? (
                   <Text style={typography.body}>
                     {PAYMENT_STATUS_LABELS[lastOrder.paymentStatus] ?? "Payment pending"} · Updates refresh automatically
@@ -2510,6 +2594,29 @@ export default function App() {
                           { text: "Cancel order", style: "destructive", onPress: () => void cancelOrder(lastOrder.orderId) },
                         ])
                       }
+                    />
+                  ) : null}
+                  {lastOrder.canRequestReturn ? (
+                    <PrimaryButton
+                      label="Return order"
+                      onPress={() =>
+                        Alert.alert(
+                          "Return this order?",
+                          "Choose how you want your refund. Wallet credit can be used on your next order.",
+                          [
+                            { text: "Keep order", style: "cancel" },
+                            {
+                              text: "Refund to wallet",
+                              onPress: () => void requestReturn(lastOrder.orderId, true),
+                            },
+                            {
+                              text: "Refund to bank/card",
+                              onPress: () => void requestReturn(lastOrder.orderId, false),
+                            },
+                          ]
+                        )
+                      }
+                      disabled={loading}
                     />
                   ) : null}
                   <SecondaryButton label="All orders" onPress={() => void loadMyOrders()} />

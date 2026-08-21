@@ -6,6 +6,7 @@ using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
+using Supermarket.Application.Wallet.Interfaces;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
 using Supermarket.Infrastructure.Customer;
@@ -20,6 +21,7 @@ public sealed class OrderService : IOrderService
     private readonly IStoreScopeService _storeScope;
     private readonly IEmailSender _emailSender;
     private readonly ICustomerPushService _customerPush;
+    private readonly ICustomerWalletService _wallet;
     private readonly ILogger<OrderService> _logger;
 
     public OrderService(
@@ -28,6 +30,7 @@ public sealed class OrderService : IOrderService
         IStoreScopeService storeScope,
         IEmailSender emailSender,
         ICustomerPushService customerPush,
+        ICustomerWalletService wallet,
         ILogger<OrderService> logger)
     {
         _db = db;
@@ -35,6 +38,7 @@ public sealed class OrderService : IOrderService
         _storeScope = storeScope;
         _emailSender = emailSender;
         _customerPush = customerPush;
+        _wallet = wallet;
         _logger = logger;
     }
 
@@ -85,9 +89,15 @@ public sealed class OrderService : IOrderService
 
         if (store.ThirdPartyDeliveryEnabled)
         {
+            // Courier partner APIs are not wired yet — still let customers place the order;
+            // the store arranges delivery manually (same payment choices as store delivery).
             var blockReason = expiryCheck.BlockReason;
             if (cart.Items.Count == 0)
                 blockReason = "Add products to your list first.";
+
+            var payments = new List<PaymentMethod> { PaymentMethod.OnlineCard };
+            if (store.AllowCashOnDelivery)
+                payments.Add(PaymentMethod.CashOnDelivery);
 
             options.Add(new FulfillmentOptionDto(
                 FulfillmentType.ThirdPartyDelivery,
@@ -95,7 +105,7 @@ public sealed class OrderService : IOrderService
                 blockReason,
                 store.StoreDeliveryFee,
                 store.ThirdPartyDeliveryEtaHours,
-                [PaymentMethod.OnlineCard]));
+                payments));
         }
 
         return new FulfillmentOptionsDto(store.Id, store.Name, options);
@@ -192,14 +202,6 @@ public sealed class OrderService : IOrderService
         var total = discountedTotal + deliveryFee;
         var now = DateTime.UtcNow;
 
-        var paymentStatus = request.PaymentMethod switch
-        {
-            PaymentMethod.PayInStore => PaymentStatus.NotRequired,
-            PaymentMethod.CashOnDelivery => PaymentStatus.NotRequired,
-            PaymentMethod.OnlineCard => PaymentStatus.Pending,
-            _ => PaymentStatus.NotRequired
-        };
-
         var order = new Order
         {
             CustomerId = customerId,
@@ -207,11 +209,12 @@ public sealed class OrderService : IOrderService
             Status = OrderStatus.Placed,
             FulfillmentType = request.FulfillmentType,
             PaymentMethod = request.PaymentMethod,
-            PaymentStatus = paymentStatus,
             SubtotalAmount = subtotal,
             DiscountAmount = discountAmount,
             DeliveryFee = deliveryFee,
             TotalAmount = total,
+            WalletAmountApplied = 0m,
+            AmountDue = total,
             PlacedAtUtc = now,
             PlannedPickupAtUtc = request.FulfillmentType == FulfillmentType.StorePickup
                 ? request.PlannedPickupAtUtc!.Value.ToUniversalTime()
@@ -220,8 +223,29 @@ public sealed class OrderService : IOrderService
                 ? now.AddHours(etaHours)
                 : null,
             CustomerNotes = string.IsNullOrWhiteSpace(request.CustomerNotes) ? null : request.CustomerNotes.Trim(),
-            ThirdPartyProvider = request.FulfillmentType == FulfillmentType.ThirdPartyDelivery ? "uber" : null
+            ThirdPartyProvider = request.FulfillmentType == FulfillmentType.ThirdPartyDelivery ? "manual" : null
         };
+
+        if (request.UseWalletCredit && total > 0)
+        {
+            var applied = await _wallet.DebitAsync(
+                customerId,
+                total,
+                $"Applied to order at {store.Name}",
+                order.Id,
+                cancellationToken);
+            order.WalletAmountApplied = applied;
+            order.AmountDue = Math.Round(total - applied, 2, MidpointRounding.AwayFromZero);
+        }
+
+        var paymentStatus = request.PaymentMethod switch
+        {
+            PaymentMethod.PayInStore => PaymentStatus.NotRequired,
+            PaymentMethod.CashOnDelivery => PaymentStatus.NotRequired,
+            PaymentMethod.OnlineCard => order.AmountDue < 0.50m ? PaymentStatus.Paid : PaymentStatus.Pending,
+            _ => PaymentStatus.NotRequired
+        };
+        order.PaymentStatus = paymentStatus;
 
         if (request.DeliveryAddress is not null)
         {
@@ -400,6 +424,81 @@ public sealed class OrderService : IOrderService
         return ToCustomerDto(order, order.Store.Name);
     }
 
+    public async Task<CustomerOrderDto> RequestReturnAsync(
+        Guid orderId,
+        RequestOrderReturnRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var order = await _db.Orders
+            .Include(o => o.Items)
+                .ThenInclude(i => i.Product)
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == _currentUser.UserId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        if (order.Status != OrderStatus.Delivered)
+            throw new InvalidOperationException("Only delivered orders can be returned.");
+
+        if (order.Status == OrderStatus.Returned || order.RefundedToWallet)
+            throw new InvalidOperationException("This order was already returned.");
+
+        if (order.PaymentStatus is not PaymentStatus.Paid and not PaymentStatus.NotRequired)
+            throw new InvalidOperationException("This order cannot be returned until it is paid.");
+
+        var refundAmount = order.TotalAmount;
+        if (refundAmount <= 0)
+            throw new InvalidOperationException("Nothing to refund on this order.");
+
+        if (request.RefundToWallet)
+        {
+            await _wallet.CreditAsync(
+                order.CustomerId,
+                refundAmount,
+                $"Return credit for order at {order.Store.Name}",
+                order.Id,
+                cancellationToken);
+            order.RefundedToWallet = true;
+            order.PaymentStatus = PaymentStatus.Refunded;
+            order.Status = OrderStatus.Returned;
+            order.StatusHistory.Add(new OrderStatusHistory
+            {
+                Status = OrderStatus.Returned,
+                Notes = $"Returned — A${refundAmount:0.00} credited to wallet"
+            });
+        }
+        else
+        {
+            // Bank/card refund is handled manually by the store for now; restore any wallet that was spent.
+            if (order.WalletAmountApplied > 0)
+            {
+                await _wallet.CreditAsync(
+                    order.CustomerId,
+                    order.WalletAmountApplied,
+                    $"Wallet restored on bank-refund return ({order.Store.Name})",
+                    order.Id,
+                    cancellationToken);
+            }
+
+            order.Status = OrderStatus.Returned;
+            order.StatusHistory.Add(new OrderStatusHistory
+            {
+                Status = OrderStatus.Returned,
+                Notes = "Returned — customer requested refund to bank/card (pending store processing)"
+            });
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await NotifyCustomerStatusAsync(
+            order,
+            request.RefundToWallet
+                ? $"A${refundAmount:0.00} was added to your NoWasteMart wallet."
+                : "Return requested — the store will process your bank/card refund.",
+            cancellationToken);
+        return ToCustomerDto(order, order.Store.Name);
+    }
+
     private async Task NotifyCustomerStatusAsync(Order order, string? notes, CancellationToken cancellationToken)
     {
         try
@@ -515,8 +614,10 @@ public sealed class OrderService : IOrderService
                     throw new InvalidOperationException("Pickup orders are pay in store only.");
                 break;
             case FulfillmentType.ThirdPartyDelivery:
-                if (payment != PaymentMethod.OnlineCard)
-                    throw new InvalidOperationException("Third-party delivery requires online payment.");
+                if (payment == PaymentMethod.PayInStore)
+                    throw new InvalidOperationException("Courier delivery cannot use pay in store.");
+                if (payment == PaymentMethod.CashOnDelivery && !store.AllowCashOnDelivery)
+                    throw new InvalidOperationException("Cash on delivery is not available at this store.");
                 break;
             case FulfillmentType.StoreDelivery:
                 if (payment == PaymentMethod.PayInStore)
@@ -530,6 +631,9 @@ public sealed class OrderService : IOrderService
     private static void ValidateStatusTransition(Order order, OrderStatus next)
     {
         if (next == OrderStatus.Cancelled)
+            return;
+
+        if (next == OrderStatus.Returned && order.Status == OrderStatus.Delivered)
             return;
 
         var allowed = order.FulfillmentType switch
@@ -777,13 +881,21 @@ public sealed class OrderService : IOrderService
             order.DiscountAmount,
             order.DeliveryFee,
             order.TotalAmount,
+            order.WalletAmountApplied,
+            order.AmountDue > 0 || order.WalletAmountApplied > 0
+                ? order.AmountDue
+                : order.TotalAmount,
             order.PlacedAtUtc ?? order.CreatedAtUtc,
             order.PlannedPickupAtUtc,
             order.DeliveryEtaUtc,
             order.CustomerNotes,
             address,
             items,
-            order.PaymentStatus == PaymentStatus.Pending);
+            order.PaymentStatus == PaymentStatus.Pending,
+            CanRequestReturn: order.Status == OrderStatus.Delivered
+                && !order.RefundedToWallet
+                && order.PaymentStatus is PaymentStatus.Paid or PaymentStatus.NotRequired,
+            order.RefundedToWallet);
     }
 
     internal static OwnerOrderDto ToOwnerDto(Order order)
@@ -801,6 +913,8 @@ public sealed class OrderService : IOrderService
             customerDto.DiscountAmount,
             customerDto.DeliveryFee,
             customerDto.TotalAmount,
+            customerDto.WalletAmountApplied,
+            customerDto.AmountDue,
             customerDto.PlacedAtUtc,
             customerDto.PlannedPickupAtUtc,
             customerDto.DeliveryEtaUtc,

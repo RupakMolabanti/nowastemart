@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch, getAccessToken } from "../../lib/api";
+import { RequireFullManager } from "../../components/billing/RequireFullManager";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -290,6 +291,7 @@ export default function IntegrationsPage() {
   const storeLabel = selectedStore?.name ?? selectedStore?.Name ?? "Your store";
 
   return (
+    <RequireFullManager feature="WooCommerce">
     <section>
       <h1 className="page-title">WooCommerce Integration</h1>
       <p className="page-sub">
@@ -418,5 +420,6 @@ export default function IntegrationsPage() {
         </div>
       )}
     </section>
+    </RequireFullManager>
   );
 }

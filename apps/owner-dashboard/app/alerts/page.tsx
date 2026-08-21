@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { apiFetch, getAccessToken } from "../../lib/api";
+import { RequireFullManager } from "../../components/billing/RequireFullManager";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -56,6 +57,7 @@ function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T
 
 export default function AlertsPage() {
   return (
+    <RequireFullManager feature="Alerts">
     <Suspense
       fallback={
         <section>
@@ -66,6 +68,7 @@ export default function AlertsPage() {
     >
       <AlertsPageContent />
     </Suspense>
+    </RequireFullManager>
   );
 }
 

@@ -1,5 +1,11 @@
 namespace Supermarket.Application.Billing.Models;
 
+public sealed record StoreBillingPlanOptionDto(
+    string Plan,
+    string Name,
+    decimal PriceAud,
+    bool PriceConfigured);
+
 public sealed record StoreBillingStatusDto(
     Guid StoreId,
     string StoreName,
@@ -8,10 +14,16 @@ public sealed record StoreBillingStatusDto(
     DateTime? CurrentPeriodEndUtc,
     decimal PriceAud,
     string? PriceId,
-    bool IsBillingExempt = false);
+    bool IsBillingExempt = false,
+    string Plan = "None",
+    string PlanName = "None",
+    decimal PresencePriceAud = 15,
+    decimal ManagerPriceAud = 35,
+    IReadOnlyList<StoreBillingPlanOptionDto>? AvailablePlans = null);
 
 public sealed record CreateSubscriptionCheckoutRequest(
     Guid StoreId,
+    string? Plan = null,
     string? SuccessUrl = null,
     string? CancelUrl = null);
 
@@ -24,6 +36,7 @@ public sealed record CreateBillingPortalRequest(
     string? ReturnUrl = null);
 
 public sealed record CreateBillingPortalResponse(string PortalUrl);
+
 public sealed record OwnerBillingCheckoutCompleted(
     string SessionId,
     string? CustomerId,

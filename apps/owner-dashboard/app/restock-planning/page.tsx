@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { RestockPlanningPanel } from "../../components/inventory/RestockPlanningPanel";
+import { RequireFullManager } from "../../components/billing/RequireFullManager";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -40,6 +41,7 @@ export default function RestockPlanningPage() {
   }
 
   return (
+    <RequireFullManager feature="Order plan">
     <section>
       <h1 className="page-title">Order plan</h1>
       <p className="page-sub">
@@ -66,5 +68,6 @@ export default function RestockPlanningPage() {
         <RestockPlanningPanel storeId={storeId} />
       </div>
     </section>
+    </RequireFullManager>
   );
 }

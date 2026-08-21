@@ -10,12 +10,22 @@ public sealed class StripeOptions
     public bool Enabled { get; set; }
     public string MobileReturnUrlScheme { get; set; } = "nowastemart";
 
-    /// <summary>Stripe Price ID for manager store subscription (AUD monthly).</summary>
+    /// <summary>Stripe Price ID for Full Manager store subscription (AUD monthly).</summary>
     public string ManagerPriceId { get; set; } = "price_1Tyhkv2QGewTyWR7IXnuZQFV";
 
     public string ManagerProductId { get; set; } = "prod_Uyf5TAluSjMn3z";
 
     public decimal ManagerPriceAud { get; set; } = 35m;
+
+    /// <summary>
+    /// Stripe Price ID for Presence (listing) subscription. Empty until created in Stripe —
+    /// Presence checkout then returns a clear configuration error.
+    /// </summary>
+    public string PresencePriceId { get; set; } = "";
+
+    public string PresenceProductId { get; set; } = "";
+
+    public decimal PresencePriceAud { get; set; } = 15m;
 
     public string ManagerBillingSuccessUrl { get; set; } =
         "https://manager.nowastemart.com/billing?checkout=success&storeId={STORE_ID}";

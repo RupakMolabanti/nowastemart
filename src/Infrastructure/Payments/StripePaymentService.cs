@@ -64,15 +64,22 @@ public sealed class StripePaymentService : IPaymentService
         if (order.PaymentStatus == PaymentStatus.Paid)
             throw new InvalidOperationException("This order is already paid.");
 
-        if (order.TotalAmount < 0.50m)
-            throw new InvalidOperationException("Order total is below the minimum online payment amount.");
+        var chargeAmount = order.WalletAmountApplied > 0 || order.AmountDue > 0
+            ? order.AmountDue
+            : order.TotalAmount;
+
+        if (chargeAmount < 0.50m)
+            throw new InvalidOperationException(
+                chargeAmount <= 0
+                    ? "This order is fully covered by wallet credit — no card payment needed."
+                    : "Order total is below the minimum online payment amount.");
 
         var resolvedSuccess = ResolveReturnUrl(successUrl, orderId, "success");
         var resolvedCancel = ResolveReturnUrl(cancelUrl, orderId, "cancel");
 
         StripeConfiguration.ApiKey = _options.SecretKey;
 
-        var amountCents = (long)Math.Round(order.TotalAmount * 100m, MidpointRounding.AwayFromZero);
+        var amountCents = (long)Math.Round(chargeAmount * 100m, MidpointRounding.AwayFromZero);
         var sessionService = new SessionService();
         var session = await sessionService.CreateAsync(new SessionCreateOptions
         {
@@ -141,7 +148,7 @@ public sealed class StripePaymentService : IPaymentService
                     if (string.Equals(session.Mode, "subscription", StringComparison.OrdinalIgnoreCase)
                         || (session.Metadata is not null
                             && session.Metadata.TryGetValue("purpose", out var purpose)
-                            && purpose == "manager_subscription"))
+                            && (purpose == "manager_subscription" || purpose == "store_subscription")))
                     {
                         Guid? storeId = null;
                         Guid? ownerId = null;
