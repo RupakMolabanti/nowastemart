@@ -33,6 +33,7 @@ public interface IApplicationDbContext
 
     DbSet<CustomerWallet> CustomerWallets { get; }
     DbSet<WalletLedgerEntry> WalletLedgerEntries { get; }
+    DbSet<StoreBanner> StoreBanners { get; }
 
     DbSet<SaleEvent> SaleEvents { get; }
     DbSet<PosSyncLog> PosSyncLogs { get; }

@@ -5,6 +5,7 @@ import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, AppState, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
+import { PromoBannerCarousel, type PromoBannerItem } from "./components/PromoBannerCarousel";
 import { AppTopBar, AuthHero, CatalogSearchBar, FeedHeader, ScreenBody, type CatalogSearchMode } from "./components/layout";
 import {
   AmbientBackground,
@@ -109,7 +110,7 @@ type ProductDetailsState = {
   offers: NormalizedOffer[];
 };
 
-const NAV_SCREENS: Screen[] = ["home", "imperfectSale", "search", "shoppingList", "enquiries"];
+const NAV_SCREENS: Screen[] = ["home", "imperfectSale", "search", "shoppingList", "pickupVisits"];
 
 function authTitle(screen: Screen): string {
   if (screen === "login") return "Sign in";
@@ -158,6 +159,8 @@ function screenSubtitle(screen: Screen): string | undefined {
       return "Your cart and checkout";
     case "enquiries":
       return "Message a supermarket — they reply here";
+    case "pickupVisits":
+      return "Track pickup and delivery orders";
     case "account":
       return "Sign out or delete your account";
     case "storeDetails":
@@ -167,15 +170,15 @@ function screenSubtitle(screen: Screen): string | undefined {
   }
 }
 
-function bottomNavTab(screen: Screen): "home" | "list" | "enquiries" {
+function bottomNavTab(screen: Screen): "home" | "list" | "orders" {
   if (screen === "shoppingList") return "list";
-  if (screen === "enquiries") return "enquiries";
+  if (screen === "pickupVisits") return "orders";
   return "home";
 }
 
 function canGoBack(screen: Screen): boolean {
-  return screen === "product" || screen === "pickupVisits" || screen === "orderDetails" || screen === "scheduleConfirm"
-    || screen === "imperfectSale" || screen === "account" || screen === "storeDetails";
+  return screen === "product" || screen === "orderDetails" || screen === "scheduleConfirm"
+    || screen === "imperfectSale" || screen === "account" || screen === "storeDetails" || screen === "enquiries";
 }
 
 function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
@@ -286,6 +289,7 @@ export default function App() {
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const [homeItems, setHomeItems] = useState<NormalizedOffer[]>([]);
+  const [homeBanners, setHomeBanners] = useState<PromoBannerItem[]>([]);
   const [homePage, setHomePage] = useState(1);
   const [homeHasMore, setHomeHasMore] = useState(false);
 
@@ -463,7 +467,10 @@ export default function App() {
 
   useEffect(() => {
     if (!accessToken) return;
-    if (screen === "home") void loadHome(1, false);
+    if (screen === "home") {
+      void loadHome(1, false);
+      void loadHomeBanners();
+    }
     if (screen === "imperfectSale") void loadImperfectSale(1, false);
     if (screen === "search") void loadCategories();
   }, [screen, accessToken]);
@@ -912,6 +919,29 @@ export default function App() {
       setNotice("Your account has been deleted.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadHomeBanners() {
+    try {
+      const res = await authedFetch(`/api/customer/banners`, { method: "GET" });
+      if (!res.ok) return;
+      const body = await res.json().catch(() => []);
+      const rows = Array.isArray(body) ? body : [];
+      setHomeBanners(
+        rows
+          .map((raw: unknown) => ({
+            bannerId: str(raw, "bannerId", "BannerId"),
+            storeId: str(raw, "storeId", "StoreId"),
+            storeName: str(raw, "storeName", "StoreName"),
+            imageUrl: str(raw, "imageUrl", "ImageUrl"),
+            title: str(raw, "title", "Title") || undefined,
+            productId: str(raw, "productId", "ProductId") || undefined,
+          }))
+          .filter((b: PromoBannerItem) => Boolean(b.bannerId && b.imageUrl))
+      );
+    } catch {
+      /* non-blocking */
     }
   }
 
@@ -1715,7 +1745,7 @@ export default function App() {
   function goBack() {
     if (screen === "product") setScreen("home");
     else if (screen === "orderDetails") setScreen("pickupVisits");
-    else if (screen === "pickupVisits") setScreen("shoppingList");
+    else if (screen === "enquiries") setScreen(enquiryProduct ? "product" : "home");
     else if (screen === "scheduleConfirm") setScreen("home");
     else if (screen === "account") setScreen("home");
     else if (screen === "storeDetails") setScreen("search");
@@ -1887,11 +1917,6 @@ export default function App() {
                 </View>
                 <ButtonRow>
                   <PrimaryButton
-                    label="Ask a store"
-                    onPress={() => void loadEnquiriesScreen()}
-                    disabled={loading}
-                  />
-                  <PrimaryButton
                     label="Enable order notifications"
                     onPress={() => void enableNotifications()}
                     disabled={loading}
@@ -1915,6 +1940,12 @@ export default function App() {
                   onScan={() => {
                     setSearchMode("products");
                     setScannerOpen(true);
+                  }}
+                />
+                <PromoBannerCarousel
+                  banners={homeBanners}
+                  onPressBanner={(banner) => {
+                    if (banner.productId) void loadProduct(banner.productId);
                   }}
                 />
                 <FeedHeader label="Today" title="In stock now" />
@@ -2058,10 +2089,6 @@ export default function App() {
                       setScreen("search");
                       void runSearch(1, false);
                     }}
-                  />
-                  <SecondaryButton
-                    label="Ask this store"
-                    onPress={() => void loadEnquiriesScreen(selectedStore.storeId)}
                   />
                   <SecondaryButton label="Back" onPress={() => setScreen("search")} />
                 </ButtonRow>
@@ -2380,13 +2407,11 @@ export default function App() {
                   />
                 ) : null}
                 <ButtonRow>
-                  <SecondaryButton label="Refresh" onPress={() => void openCart()} />
                   <PrimaryButton
                     label="Place order"
                     onPress={() => void placeOrder()}
                     disabled={loading || !cart?.items.length || !fulfillmentOptions.some((o) => o.type === fulfillmentType && o.available)}
                   />
-                  <SecondaryButton label="My orders" onPress={() => void loadMyOrders()} />
                 </ButtonRow>
               </Card>
             ) : null}
@@ -2668,9 +2693,6 @@ export default function App() {
                     </View>
                   ))
                 )}
-                <ButtonRow>
-                  <SecondaryButton label="Back to checkout" onPress={() => setScreen("shoppingList")} />
-                </ButtonRow>
               </Card>
             ) : null}
           </ScreenBody>
@@ -2684,7 +2706,7 @@ export default function App() {
           active={bottomNavTab(screen)}
           onHome={() => setScreen("home")}
           onList={() => void openCart()}
-          onEnquiries={() => void loadEnquiriesScreen()}
+          onOrders={() => void loadMyOrders()}
         />
       ) : null}
     </SafeAreaView>

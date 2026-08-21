@@ -95,8 +95,12 @@ export default function CampaignsPage() {
       <PageHeader
         badge="Marketing"
         title="Promotions"
-        subtitle="Special offers, weekly deals, and back-in-stock posters — download or share on WhatsApp."
+        subtitle="Special offers, weekly deals, and back-in-stock posters — download or share on WhatsApp. Promote a poster on the customer home under Banners (free for now)."
       />
+
+      <p className="muted" style={{ marginBottom: 12 }}>
+        <Link href="/banners">Promote app banners →</Link>
+      </p>
 
       <div className="promo-tabs">
         <button

@@ -347,17 +347,17 @@ export function BottomNav({
   active,
   onHome,
   onList,
-  onEnquiries,
+  onOrders,
 }: {
-  active: "home" | "list" | "enquiries";
+  active: "home" | "list" | "orders";
   onHome: () => void;
   onList: () => void;
-  onEnquiries: () => void;
+  onOrders: () => void;
 }) {
   const items = [
     { key: "home" as const, label: "Home", onPress: onHome },
     { key: "list" as const, label: "Cart", onPress: onList },
-    { key: "enquiries" as const, label: "Ask", onPress: onEnquiries },
+    { key: "orders" as const, label: "Orders", onPress: onOrders },
   ];
 
   return (

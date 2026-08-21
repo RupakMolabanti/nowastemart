@@ -12,6 +12,8 @@ using Supermarket.Application.Payments.Interfaces;
 using Supermarket.Application.Payments.Models;
 using Supermarket.Application.Wallet.Interfaces;
 using Supermarket.Application.Wallet.Models;
+using Supermarket.Application.Banners.Interfaces;
+using Supermarket.Application.Banners.Models;
 using Supermarket.Domain.Enums;
 
 namespace Supermarket.Api.Controllers;
@@ -36,6 +38,7 @@ public sealed class CustomerController : ControllerBase
     private readonly IPaymentService _payments;
     private readonly ICustomerPushService _customerPush;
     private readonly ICustomerWalletService _wallet;
+    private readonly IStoreBannerService _banners;
     private readonly ICurrentUser _currentUser;
 
     public CustomerController(
@@ -48,6 +51,7 @@ public sealed class CustomerController : ControllerBase
         IPaymentService payments,
         ICustomerPushService customerPush,
         ICustomerWalletService wallet,
+        IStoreBannerService banners,
         ICurrentUser currentUser)
     {
         _service = service;
@@ -59,12 +63,17 @@ public sealed class CustomerController : ControllerBase
         _payments = payments;
         _customerPush = customerPush;
         _wallet = wallet;
+        _banners = banners;
         _currentUser = currentUser;
     }
 
     [HttpGet("home")]
     public async Task<IActionResult> Home([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
         => Ok(await _service.GetHomeDiscountsAsync(page, pageSize, cancellationToken));
+
+    [HttpGet("banners")]
+    public async Task<ActionResult<IReadOnlyList<StoreBannerDto>>> Banners(CancellationToken cancellationToken)
+        => Ok(await _banners.ListActiveForCustomersAsync(cancellationToken));
 
     [HttpGet("imperfect-sale")]
     public async Task<IActionResult> ImperfectSale([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)

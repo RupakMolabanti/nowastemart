@@ -9,6 +9,7 @@ export const PRESENCE_ROUTES = [
   "/inventory",
   "/orders",
   "/enquiries",
+  "/banners",
   "/billing",
   "/profile",
   "/store/setup",

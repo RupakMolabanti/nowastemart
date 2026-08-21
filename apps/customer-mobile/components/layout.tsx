@@ -1,5 +1,6 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { CUSTOMER_APP_NAME, CUSTOMER_BRAND_MARK } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
@@ -103,8 +104,13 @@ export function CatalogSearchBar({
           onSubmitEditing={onSubmit}
           style={styles.searchInput}
         />
-        <Pressable onPress={onScan} style={({ pressed }) => [styles.scanBtn, pressed && styles.scanBtnPressed]}>
-          <Text style={styles.scanBtnText}>Scan</Text>
+        <Pressable
+          onPress={onScan}
+          accessibilityRole="button"
+          accessibilityLabel="Scan barcode"
+          style={({ pressed }) => [styles.scanBtn, pressed && styles.scanBtnPressed]}
+        >
+          <Ionicons name="scan-outline" size={22} color={colors.onPrimary} />
         </Pressable>
       </View>
     </View>
@@ -279,18 +285,14 @@ const styles = StyleSheet.create({
   scanBtn: {
     backgroundColor: colors.primary,
     borderRadius: radii.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minWidth: 64,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    minWidth: 48,
     alignItems: "center",
+    justifyContent: "center",
   },
   scanBtnPressed: {
     opacity: 0.88,
-  },
-  scanBtnText: {
-    color: colors.onPrimary,
-    fontWeight: "700",
-    fontSize: 14,
   },
   feedHeader: {
     gap: 4,
