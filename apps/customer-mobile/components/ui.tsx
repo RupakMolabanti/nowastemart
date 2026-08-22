@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { formatAud } from "../lib/currency";
+import { calculatePlatformFee } from "../lib/platformFee";
 import { displayProductCode } from "../lib/normalize";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_MARK, SUPPORT_EMAIL } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
@@ -387,6 +388,7 @@ export function JsonPanel({ data }: { data: unknown }) {
 export function CartSummary({
   subtotal,
   deliveryFee,
+  platformFee,
   fulfillmentLabel,
   itemCount,
   paymentLabel,
@@ -394,12 +396,18 @@ export function CartSummary({
 }: {
   subtotal: number;
   deliveryFee: number;
+  /** When omitted, fee is estimated as 5% + A$0.40 (same as server). */
+  platformFee?: number;
   fulfillmentLabel?: string;
   itemCount: number;
   paymentLabel?: string;
   addressSummary?: string;
 }) {
-  const total = Math.max(0, subtotal) + Math.max(0, deliveryFee);
+  const fee =
+    platformFee != null && platformFee >= 0
+      ? platformFee
+      : calculatePlatformFee(Math.max(0, subtotal) + Math.max(0, deliveryFee));
+  const total = Math.max(0, subtotal) + Math.max(0, deliveryFee) + Math.max(0, fee);
   return (
     <View style={styles.cartSummary}>
       <Text style={styles.cartSummaryTitle}>Order summary</Text>
@@ -429,9 +437,13 @@ export function CartSummary({
       </View>
       <View style={styles.cartSummaryRow}>
         <Text style={typography.body}>
-          {fulfillmentLabel && fulfillmentLabel !== "Collect in store" ? "Delivery fee" : "Fee"}
+          {fulfillmentLabel && fulfillmentLabel !== "Collect in store" ? "Delivery fee" : "Delivery"}
         </Text>
         <Text style={typography.body}>{deliveryFee > 0 ? formatAud(deliveryFee) : "Free"}</Text>
+      </View>
+      <View style={styles.cartSummaryRow}>
+        <Text style={typography.body}>Service fee</Text>
+        <Text style={typography.body}>{formatAud(fee)}</Text>
       </View>
       <View style={[styles.cartSummaryRow, styles.cartSummaryTotalRow]}>
         <Text style={styles.cartSummaryTotalLabel}>Total</Text>

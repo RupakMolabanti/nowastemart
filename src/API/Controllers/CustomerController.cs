@@ -318,4 +318,22 @@ public sealed class CustomerController : ControllerBase
 
         return Ok(checkout);
     }
+
+    /// <summary>Native Payment Sheet: returns a PaymentIntent client secret.</summary>
+    [Authorize(Roles = "Customer")]
+    [HttpPost("orders/{orderId:guid}/payment-sheet")]
+    public async Task<ActionResult<OrderPaymentSheetDto>> CreateOrderPaymentSheet(
+        Guid orderId,
+        CancellationToken cancellationToken)
+    {
+        if (_currentUser.Role != UserRole.Customer)
+            return Forbid();
+
+        var sheet = await _payments.CreateOrderPaymentSheetAsync(
+            orderId,
+            _currentUser.UserId,
+            cancellationToken);
+
+        return Ok(sheet);
+    }
 }

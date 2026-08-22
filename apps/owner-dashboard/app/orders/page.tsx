@@ -303,7 +303,9 @@ export default function OrdersPage() {
                       gap: 10,
                       padding: 12,
                       borderRadius: 10,
-                      background: "var(--surface-2, #f4f4f5)",
+                      background: "var(--bg-elevated)",
+                      border: "1px solid var(--border)",
+                      color: "var(--text)",
                     }}
                   >
                     <p className="muted" style={{ margin: 0, fontSize: 13 }}>
@@ -312,6 +314,7 @@ export default function OrdersPage() {
                     <label>
                       Delivery fee (A$)
                       <input
+                        className="input"
                         type="number"
                         min={0}
                         step={0.5}
@@ -322,6 +325,7 @@ export default function OrdersPage() {
                     <label>
                       Minimum order for store delivery (A$)
                       <input
+                        className="input"
                         type="number"
                         min={0}
                         step={1}
@@ -332,6 +336,7 @@ export default function OrdersPage() {
                     <label>
                       Delivery radius (km)
                       <input
+                        className="input"
                         type="number"
                         min={1}
                         step={0.5}
@@ -342,6 +347,7 @@ export default function OrdersPage() {
                     <label>
                       Typical store delivery time (hours)
                       <input
+                        className="input"
                         type="number"
                         min={1}
                         value={pick(settings as Record<string, unknown>, "storeDeliveryEtaHours", "StoreDeliveryEtaHours") ?? 2}
@@ -351,6 +357,7 @@ export default function OrdersPage() {
                     <label>
                       Typical courier delivery time (hours)
                       <input
+                        className="input"
                         type="number"
                         min={1}
                         value={
@@ -362,6 +369,7 @@ export default function OrdersPage() {
                     <label>
                       Min hours before product expiry for delivery
                       <input
+                        className="input"
                         type="number"
                         min={0}
                         value={
@@ -421,7 +429,12 @@ export default function OrdersPage() {
                         {pick<string>(order as Record<string, unknown>, "customerPhone", "CustomerPhone")}
                       </div>
                       <div className="muted" style={{ fontSize: 14 }}>
-                        {when ? new Date(when).toLocaleString() : "—"} · ${pick<number>(order as Record<string, unknown>, "totalAmount", "TotalAmount")?.toFixed(2)}
+                        {when ? new Date(when).toLocaleString() : "—"} · $
+                        {pick<number>(order as Record<string, unknown>, "totalAmount", "TotalAmount")?.toFixed(2)}
+                        {(() => {
+                          const fee = pick<number>(order as Record<string, unknown>, "platformFeeAmount", "PlatformFeeAmount");
+                          return fee && fee > 0 ? ` (incl. $${fee.toFixed(2)} service fee)` : "";
+                        })()}
                       </div>
                     </div>
                   </header>

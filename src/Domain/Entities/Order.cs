@@ -20,6 +20,10 @@ public sealed class Order : AuditableEntity
     public decimal SubtotalAmount { get; set; }
     public decimal DiscountAmount { get; set; }
     public decimal DeliveryFee { get; set; }
+
+    /// <summary>Marketplace fee: 5% of (discounted goods + delivery) + A$0.40.</summary>
+    public decimal PlatformFeeAmount { get; set; }
+
     public decimal TotalAmount { get; set; }
 
     /// <summary>Wallet credit applied at checkout (AUD).</summary>

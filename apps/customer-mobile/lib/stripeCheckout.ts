@@ -1,3 +1,7 @@
+import { Platform } from "react-native";
+import * as Linking from "expo-linking";
+import { initPaymentSheet, presentPaymentSheet } from "@stripe/stripe-react-native";
+
 export const PAYMENT_STATUS_LABELS: Record<number, string> = {
   0: "No payment needed",
   1: "Payment pending",
@@ -9,6 +13,14 @@ export const PAYMENT_STATUS_LABELS: Record<number, string> = {
 export type OrderCheckoutResponse = {
   checkoutUrl: string;
   orderId: string;
+};
+
+export type OrderPaymentSheetResponse = {
+  orderId: string;
+  paymentIntentClientSecret: string;
+  paymentIntentId: string;
+  publishableKey: string;
+  amountDue: number;
 };
 
 export async function createOrderCheckout(
@@ -38,6 +50,75 @@ export async function createOrderCheckout(
     checkoutUrl,
     orderId: String(body.orderId ?? body.OrderId ?? orderId),
   };
+}
+
+export async function createOrderPaymentSheet(
+  authedFetch: (path: string, init?: RequestInit) => Promise<Response>,
+  orderId: string
+): Promise<OrderPaymentSheetResponse> {
+  const res = await authedFetch(`/api/customer/orders/${orderId}/payment-sheet`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new Error(String(body.message ?? body.title ?? `Payment sheet failed (${res.status})`));
+  }
+
+  const clientSecret = String(
+    body.paymentIntentClientSecret ?? body.PaymentIntentClientSecret ?? ""
+  );
+  if (!clientSecret) throw new Error("Stripe PaymentIntent client secret was missing.");
+
+  return {
+    orderId: String(body.orderId ?? body.OrderId ?? orderId),
+    paymentIntentClientSecret: clientSecret,
+    paymentIntentId: String(body.paymentIntentId ?? body.PaymentIntentId ?? ""),
+    publishableKey: String(body.publishableKey ?? body.PublishableKey ?? ""),
+    amountDue: Number(body.amountDue ?? body.AmountDue ?? 0),
+  };
+}
+
+/** Native Payment Sheet (iOS/Android). Falls back to browser Checkout on web. */
+export async function presentNativePayment(
+  authedFetch: (path: string, init?: RequestInit) => Promise<Response>,
+  orderId: string,
+  opts?: { customerEmail?: string }
+): Promise<"paid" | "cancelled"> {
+  if (Platform.OS === "web") {
+    throw new Error("NATIVE_PAYMENT_UNSUPPORTED_ON_WEB");
+  }
+
+  const sheet = await createOrderPaymentSheet(authedFetch, orderId);
+  const returnURL = Linking.createURL("stripe-redirect");
+
+  const { error: initError } = await initPaymentSheet({
+    merchantDisplayName: "Inficart",
+    paymentIntentClientSecret: sheet.paymentIntentClientSecret,
+    returnURL,
+    allowsDelayedPaymentMethods: false,
+    defaultBillingDetails: opts?.customerEmail
+      ? { email: opts.customerEmail }
+      : undefined,
+    appearance: {
+      colors: {
+        primary: "#0B3A5B",
+      },
+    },
+  });
+
+  if (initError) {
+    throw new Error(initError.message || "Could not prepare card payment.");
+  }
+
+  const { error: presentError } = await presentPaymentSheet();
+  if (presentError) {
+    if (presentError.code === "Canceled") return "cancelled";
+    throw new Error(presentError.message || "Payment failed.");
+  }
+
+  return "paid";
 }
 
 export async function refreshOrder(

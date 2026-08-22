@@ -4,6 +4,7 @@ using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Notifications.Interfaces;
+using Supermarket.Application.Orders;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Application.Wallet.Interfaces;
@@ -199,7 +200,9 @@ public sealed class OrderService : IOrderService
                 $"Minimum order for store delivery is {store.StoreDeliveryMinOrder:C}.");
         }
 
-        var total = discountedTotal + deliveryFee;
+        var merchandiseAndDelivery = discountedTotal + deliveryFee;
+        var platformFee = PlatformFee.Calculate(merchandiseAndDelivery);
+        var total = merchandiseAndDelivery + platformFee;
         var now = DateTime.UtcNow;
 
         var order = new Order
@@ -212,6 +215,7 @@ public sealed class OrderService : IOrderService
             SubtotalAmount = subtotal,
             DiscountAmount = discountAmount,
             DeliveryFee = deliveryFee,
+            PlatformFeeAmount = platformFee,
             TotalAmount = total,
             WalletAmountApplied = 0m,
             AmountDue = total,
@@ -806,6 +810,8 @@ public sealed class OrderService : IOrderService
             {customer.FullName} placed a {fulfillmentLabel.ToLower()} order ({order.PaymentMethod}).
 
             {whenLine}
+            Merchandise + delivery: {(order.TotalAmount - order.PlatformFeeAmount):C}
+            Platform fee: {order.PlatformFeeAmount:C}
             Total: {order.TotalAmount:C}
 
             Items:
@@ -880,6 +886,7 @@ public sealed class OrderService : IOrderService
             order.SubtotalAmount,
             order.DiscountAmount,
             order.DeliveryFee,
+            order.PlatformFeeAmount,
             order.TotalAmount,
             order.WalletAmountApplied,
             order.AmountDue > 0 || order.WalletAmountApplied > 0
@@ -912,6 +919,7 @@ public sealed class OrderService : IOrderService
             customerDto.SubtotalAmount,
             customerDto.DiscountAmount,
             customerDto.DeliveryFee,
+            customerDto.PlatformFeeAmount,
             customerDto.TotalAmount,
             customerDto.WalletAmountApplied,
             customerDto.AmountDue,

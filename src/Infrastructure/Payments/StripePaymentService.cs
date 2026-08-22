@@ -124,6 +124,116 @@ public sealed class StripePaymentService : IPaymentService
         return new OrderCheckoutDto(order.Id, session.Url, session.Id);
     }
 
+    public async Task<OrderPaymentSheetDto> CreateOrderPaymentSheetAsync(
+        Guid orderId,
+        Guid customerId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+
+        if (string.IsNullOrWhiteSpace(_options.PublishableKey))
+            throw new InvalidOperationException("Stripe publishable key is not configured.");
+
+        var order = await _db.Orders
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == customerId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        if (order.PaymentMethod != Domain.Enums.PaymentMethod.OnlineCard)
+            throw new InvalidOperationException("This order does not require online payment.");
+
+        if (order.PaymentStatus == PaymentStatus.Paid)
+            throw new InvalidOperationException("This order is already paid.");
+
+        var chargeAmount = order.WalletAmountApplied > 0 || order.AmountDue > 0
+            ? order.AmountDue
+            : order.TotalAmount;
+
+        if (chargeAmount < 0.50m)
+            throw new InvalidOperationException(
+                chargeAmount <= 0
+                    ? "This order is fully covered by wallet credit — no card payment needed."
+                    : "Order total is below the minimum online payment amount.");
+
+        StripeConfiguration.ApiKey = _options.SecretKey;
+        var amountCents = (long)Math.Round(chargeAmount * 100m, MidpointRounding.AwayFromZero);
+        var intentService = new PaymentIntentService();
+
+        var email = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == customerId)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var metadata = new Dictionary<string, string>
+        {
+            ["order_id"] = order.Id.ToString(),
+            ["store_id"] = order.StoreId.ToString(),
+        };
+
+        // Reuse an open PaymentIntent when amount still matches.
+        if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+        {
+            try
+            {
+                var existing = await intentService.GetAsync(
+                    order.StripePaymentIntentId,
+                    cancellationToken: cancellationToken);
+
+                var reusable = existing.Status is "requires_payment_method"
+                    or "requires_confirmation"
+                    or "requires_action";
+
+                if (reusable && existing.Amount == amountCents &&
+                    !string.IsNullOrWhiteSpace(existing.ClientSecret))
+                {
+                    return new OrderPaymentSheetDto(
+                        order.Id,
+                        existing.ClientSecret,
+                        existing.Id,
+                        _options.PublishableKey,
+                        chargeAmount);
+                }
+
+                if (reusable)
+                {
+                    await intentService.CancelAsync(
+                        existing.Id,
+                        cancellationToken: cancellationToken);
+                }
+            }
+            catch (StripeException ex)
+            {
+                _logger.LogWarning(ex, "Could not reuse PaymentIntent {IntentId}", order.StripePaymentIntentId);
+            }
+        }
+
+        var intent = await intentService.CreateAsync(new PaymentIntentCreateOptions
+        {
+            Amount = amountCents,
+            Currency = "aud",
+            AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions
+            {
+                Enabled = true,
+            },
+            ReceiptEmail = string.IsNullOrWhiteSpace(email) ? null : email,
+            Description = $"NoWasteMart order · {order.Store.Name}",
+            Metadata = metadata,
+        }, cancellationToken: cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(intent.ClientSecret))
+            throw new InvalidOperationException("Stripe PaymentIntent client secret was missing.");
+
+        order.StripePaymentIntentId = intent.Id;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new OrderPaymentSheetDto(
+            order.Id,
+            intent.ClientSecret,
+            intent.Id,
+            _options.PublishableKey,
+            chargeAmount);
+    }
+
     public async Task HandleWebhookAsync(
         string json,
         string? stripeSignature,
@@ -237,6 +347,10 @@ public sealed class StripePaymentService : IPaymentService
                         cancellationToken);
                 }
                 break;
+            case EventTypes.PaymentIntentSucceeded:
+                if (stripeEvent.Data.Object is PaymentIntent paidIntent)
+                    await MarkOrderPaidFromPaymentIntentAsync(paidIntent, cancellationToken);
+                break;
             case EventTypes.PaymentIntentPaymentFailed:
                 if (stripeEvent.Data.Object is PaymentIntent intent)
                     await MarkOrderPaymentFailedAsync(intent, cancellationToken);
@@ -282,26 +396,77 @@ public sealed class StripePaymentService : IPaymentService
         }
     }
 
+    private async Task MarkOrderPaidFromPaymentIntentAsync(PaymentIntent intent, CancellationToken cancellationToken)
+    {
+        var order = await FindOrderForPaymentIntentAsync(intent, cancellationToken);
+        if (order is null)
+        {
+            _logger.LogWarning("PaymentIntent {IntentId} could not be matched to an order.", intent.Id);
+            return;
+        }
+
+        if (order.PaymentStatus == PaymentStatus.Paid)
+            return;
+
+        order.PaymentStatus = PaymentStatus.Paid;
+        order.StripePaymentIntentId = intent.Id;
+        order.StatusHistory.Add(new Domain.Entities.OrderStatusHistory
+        {
+            Status = order.Status,
+            Notes = "Online payment received via Stripe Payment Sheet",
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            var storeName = await _db.Stores.AsNoTracking()
+                .Where(s => s.Id == order.StoreId)
+                .Select(s => s.Name)
+                .FirstOrDefaultAsync(cancellationToken) ?? "the store";
+            var (title, message) = CustomerOrderNotificationCopy.ForPayment(order, storeName);
+            await _customerPush.NotifyCustomerAsync(order.CustomerId, title, message, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Payment success notification failed for order {OrderId}", order.Id);
+        }
+    }
+
     private async Task MarkOrderPaymentFailedAsync(PaymentIntent intent, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(intent.Id))
             return;
 
-        var order = await _db.Orders
-            .FirstOrDefaultAsync(o => o.StripePaymentIntentId == intent.Id, cancellationToken);
-
-        if (order is null && intent.Metadata.TryGetValue("order_id", out var orderIdRaw) &&
-            Guid.TryParse(orderIdRaw, out var orderId))
-        {
-            order = await _db.Orders.FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
-        }
-
+        var order = await FindOrderForPaymentIntentAsync(intent, cancellationToken);
         if (order is null || order.PaymentStatus == PaymentStatus.Paid)
             return;
 
         order.PaymentStatus = PaymentStatus.Failed;
         order.StripePaymentIntentId = intent.Id;
         await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<Domain.Entities.Order?> FindOrderForPaymentIntentAsync(
+        PaymentIntent intent,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(intent.Id))
+        {
+            var byIntent = await _db.Orders
+                .FirstOrDefaultAsync(o => o.StripePaymentIntentId == intent.Id, cancellationToken);
+            if (byIntent is not null)
+                return byIntent;
+        }
+
+        if (intent.Metadata is not null
+            && intent.Metadata.TryGetValue("order_id", out var orderIdRaw)
+            && Guid.TryParse(orderIdRaw, out var orderId))
+        {
+            return await _db.Orders.FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+        }
+
+        return null;
     }
 
     private async Task<Domain.Entities.Order?> FindOrderForSessionAsync(

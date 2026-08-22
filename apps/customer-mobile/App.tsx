@@ -1,9 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
 import * as Linking from "expo-linking";
 import * as Location from "expo-location";
 import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, AppState, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, AppState, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import { PromoBannerCarousel, type PromoBannerItem } from "./components/PromoBannerCarousel";
 import { AppTopBar, AuthHero, CatalogSearchBar, FeedHeader, ScreenBody, type CatalogSearchMode } from "./components/layout";
@@ -58,13 +59,53 @@ import {
 import { phoneValidationMessage } from "./lib/phone";
 import { ensureNotificationPermission, registerForPushNotifications } from "./lib/push";
 import { colors, shared, typography } from "./theme";
-import { createOrderCheckout, refreshOrder } from "./lib/stripeCheckout";
+import { createOrderCheckout, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
 
 installGlobalErrorHandlers();
 
 const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
 const PAGE_SIZE = 20;
 const ORDER_POLL_MS = 15000;
+const STRIPE_MERCHANT_ID = "merchant.com.nowastemart.customer";
+
+export default function App() {
+  const [publishableKey, setPublishableKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await resilientFetch(`${API}/api/payments/config`);
+        const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        const key = String(body.publishableKey ?? body.PublishableKey ?? "");
+        if (!cancelled) setPublishableKey(key);
+      } catch {
+        if (!cancelled) setPublishableKey("");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (publishableKey === null) {
+    return (
+      <SafeAreaView style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.bg }}>
+        <LoadingSpinner />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <StripeProvider
+      publishableKey={publishableKey || "pk_placeholder"}
+      merchantIdentifier={STRIPE_MERCHANT_ID}
+      urlScheme="nowastemart"
+    >
+      <AppRoot />
+    </StripeProvider>
+  );
+}
 
 type Screen =
   | "login"
@@ -272,7 +313,7 @@ function groupCatalogOffers(offers: NormalizedOffer[]): CatalogCardOffer[] {
   });
 }
 
-export default function App() {
+function AppRoot() {
   const [booting, setBooting] = useState(true);
   const [screen, setScreen] = useState<Screen>("login");
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -438,6 +479,12 @@ export default function App() {
     if (!accessToken) return;
 
     async function handlePaymentReturn(url: string) {
+      try {
+        const stripeHandled = await handleURLCallback(url);
+        if (stripeHandled) return;
+      } catch {
+        // Not a Stripe callback — continue with browser checkout deep links.
+      }
       if (!url.includes("payment/")) return;
       try {
         const parsed = Linking.parse(url);
@@ -1565,6 +1612,21 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
+      if (Platform.OS !== "web") {
+        const outcome = await presentNativePayment(authedFetch, orderId, {
+          customerEmail: email.trim() || undefined,
+        });
+        if (outcome === "cancelled") {
+          setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
+          setError(null);
+          await syncOrderPaymentStatus(orderId, { cancelled: true });
+        } else {
+          await syncOrderPaymentStatus(orderId);
+        }
+        return;
+      }
+
+      // Web fallback: hosted Stripe Checkout
       const redirectUrl = Linking.createURL("payment");
       const successUrl = Linking.createURL("payment/success", { queryParams: { orderId } });
       const cancelUrl = Linking.createURL("payment/cancel", { queryParams: { orderId } });
@@ -2511,7 +2573,9 @@ export default function App() {
                 <Text style={typography.body}>
                   Status: {lastOrder.statusLabel} · {FULFILLMENT_LABELS[lastOrder.fulfillmentType] ?? "Order"} ·{" "}
                   {PAYMENT_LABELS[lastOrder.paymentMethod] ?? "Payment"} · {formatAud(lastOrder.totalAmount)}
-                  {lastOrder.deliveryFee > 0 ? ` (incl. ${formatAud(lastOrder.deliveryFee)} delivery)` : ""}
+                  {lastOrder.deliveryFee > 0 || lastOrder.platformFeeAmount > 0
+                    ? ` (incl.${lastOrder.deliveryFee > 0 ? ` ${formatAud(lastOrder.deliveryFee)} delivery` : ""}${lastOrder.platformFeeAmount > 0 ? ` ${formatAud(lastOrder.platformFeeAmount)} service fee` : ""})`
+                    : ""}
                 </Text>
                 {lastOrder.paymentRequired ? (
                   <Text style={typography.body}>
@@ -2582,8 +2646,13 @@ export default function App() {
                   </Text>
                 ))}
                 <CartSummary
-                  subtotal={lastOrder.subtotalAmount || Math.max(0, lastOrder.totalAmount - lastOrder.deliveryFee)}
+                  subtotal={
+                    lastOrder.subtotalAmount
+                      ? Math.max(0, lastOrder.subtotalAmount - lastOrder.discountAmount)
+                      : Math.max(0, lastOrder.totalAmount - lastOrder.deliveryFee - lastOrder.platformFeeAmount)
+                  }
                   deliveryFee={lastOrder.deliveryFee}
+                  platformFee={lastOrder.platformFeeAmount}
                   fulfillmentLabel={FULFILLMENT_LABELS[lastOrder.fulfillmentType]}
                   paymentLabel={PAYMENT_LABELS[lastOrder.paymentMethod]}
                   addressSummary={

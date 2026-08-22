@@ -407,6 +407,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("PlannedPickupAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<decimal>("PlatformFeeAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<bool>("RefundedToWallet")
                         .HasColumnType("boolean");
 

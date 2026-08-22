@@ -62,6 +62,13 @@ module.exports = {
         },
       ],
       "expo-notifications",
+      [
+        "@stripe/stripe-react-native",
+        {
+          merchantIdentifier: "merchant.com.nowastemart.customer",
+          enableGooglePay: true,
+        },
+      ],
     ],
     extra: {
       eas: {
