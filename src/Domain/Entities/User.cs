@@ -27,6 +27,12 @@ public sealed class User : AuditableEntity
     /// <summary>When true, all of this owner's stores skip the Manager subscription gate (testing / comps).</summary>
     public bool BillingExempt { get; set; }
 
+    /// <summary>
+    /// When BillingExempt, which plan to simulate. Null/empty defaults to Full Manager.
+    /// Use "Presence" for Presence-only test accounts.
+    /// </summary>
+    public string? BillingExemptPlan { get; set; }
+
     public ICollection<Store> Stores { get; set; } = [];
     public ICollection<Notification> Notifications { get; set; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];

@@ -57,7 +57,7 @@ export function RequireFullManager({
           const status = (await statusRes.json()) as BillingStatus;
           const entitled = status.isEntitled ?? status.IsEntitled ?? false;
           const exempt = status.isBillingExempt ?? status.IsBillingExempt ?? false;
-          const p = exempt ? "FullManager" : normalizePlan(status.plan ?? status.Plan);
+          const p = normalizePlan(status.plan ?? status.Plan);
           if (!entitled && !exempt) continue;
           if (!bestId) bestId = id;
           if (p === "FullManager") {
@@ -76,7 +76,7 @@ export function RequireFullManager({
   }, []);
 
   if (plan === null) {
-    return <p className="muted">Checking plan…</p>;
+    return <p className="muted">Checking planâ€¦</p>;
   }
 
   if (plan !== "FullManager") {

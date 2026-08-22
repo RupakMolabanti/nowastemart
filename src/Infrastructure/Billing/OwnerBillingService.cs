@@ -47,17 +47,18 @@ public sealed class OwnerBillingService : IOwnerBillingService
         var exempt = IsOwnerBillingExempt(store.Owner);
         if (exempt)
         {
+            var exemptPlan = ResolveBillingExemptPlan(store.Owner.BillingExemptPlan);
             return new StoreBillingStatusDto(
                 store.Id,
                 store.Name,
                 "Exempt",
                 IsEntitled: true,
                 CurrentPeriodEndUtc: null,
-                _options.ManagerPriceAud,
-                string.IsNullOrWhiteSpace(_options.ManagerPriceId) ? null : _options.ManagerPriceId,
+                PriceAud: exemptPlan == StorePlan.Presence ? _options.PresencePriceAud : _options.ManagerPriceAud,
+                PriceId: null,
                 IsBillingExempt: true,
-                Plan: StorePlan.FullManager.ToString(),
-                PlanName: PlanDisplayName(StorePlan.FullManager),
+                Plan: exemptPlan.ToString(),
+                PlanName: PlanDisplayName(exemptPlan),
                 PresencePriceAud: _options.PresencePriceAud,
                 ManagerPriceAud: _options.ManagerPriceAud,
                 AvailablePlans: availablePlans);
@@ -101,14 +102,14 @@ public sealed class OwnerBillingService : IOwnerBillingService
     {
         var storeOwner = await _db.Stores.AsNoTracking()
             .Where(s => s.Id == storeId)
-            .Select(s => new { s.Owner.BillingExempt, s.Owner.Email })
+            .Select(s => new { s.Owner.BillingExempt, s.Owner.Email, s.Owner.BillingExemptPlan })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (storeOwner is null)
             return StorePlan.None;
 
         if (storeOwner.BillingExempt || IsEmailBillingExempt(storeOwner.Email))
-            return StorePlan.FullManager;
+            return ResolveBillingExemptPlan(storeOwner.BillingExemptPlan);
 
         var sub = await _db.StoreSubscriptions.AsNoTracking()
             .Where(s => s.StoreId == storeId)
@@ -464,6 +465,20 @@ public sealed class OwnerBillingService : IOwnerBillingService
 
     private bool IsOwnerBillingExempt(User owner)
         => owner.BillingExempt || IsEmailBillingExempt(owner.Email);
+
+    private static StorePlan ResolveBillingExemptPlan(string? plan)
+    {
+        if (string.IsNullOrWhiteSpace(plan))
+            return StorePlan.FullManager;
+
+        var key = plan.Trim().ToLowerInvariant();
+        return key switch
+        {
+            "presence" or "listing" => StorePlan.Presence,
+            "fullmanager" or "full_manager" or "manager" => StorePlan.FullManager,
+            _ => StorePlan.FullManager,
+        };
+    }
 
     private bool IsEmailBillingExempt(string? email)
     {

@@ -22,6 +22,16 @@ public sealed record CreateFromBarcodeBody(
     string? ExpiryDate = null,
     Guid? LinkToProductId = null);
 
+public sealed record CreateSimpleProductBody(
+    string Name,
+    string? Category,
+    decimal UnitPrice,
+    string? Barcode = null,
+    bool IsInStock = true);
+
+public sealed record SetProductAvailabilityBody(
+    bool IsInStock);
+
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "Owner,Admin")]
@@ -152,6 +162,54 @@ public sealed class ProductsController : ControllerBase
         }
 
         return Ok(product);
+    }
+
+    [HttpPost("simple")]
+    public async Task<IActionResult> CreateSimple(
+        [FromQuery] Guid storeId,
+        [FromBody] CreateSimpleProductBody body,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        try
+        {
+            var product = await _products.CreateSimpleCatalogProductAsync(
+                new CreateSimpleCatalogProductRequest(
+                    storeId,
+                    body.Name,
+                    body.Category,
+                    body.UnitPrice,
+                    body.Barcode,
+                    body.IsInStock),
+                cancellationToken);
+            return Ok(product);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message, title = ex.Message });
+        }
+    }
+
+    [HttpPatch("{productId:guid}/availability")]
+    public async Task<IActionResult> SetAvailability(
+        Guid productId,
+        [FromQuery] Guid storeId,
+        [FromBody] SetProductAvailabilityBody body,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        try
+        {
+            return Ok(await _products.SetProductAvailabilityAsync(
+                storeId,
+                productId,
+                body.IsInStock,
+                cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message, title = ex.Message });
+        }
     }
 
     /// <summary>

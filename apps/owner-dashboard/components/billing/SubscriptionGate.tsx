@@ -58,7 +58,7 @@ export function SubscriptionGate() {
           const exempt = status.isBillingExempt ?? status.IsBillingExempt ?? false;
           if (entitled || exempt) {
             anyEntitled = true;
-            bestPlan = exempt ? "FullManager" : normalizePlan(status.plan ?? status.Plan);
+            bestPlan = normalizePlan(status.plan ?? status.Plan);
             if (typeof window !== "undefined") {
               sessionStorage.setItem("ownerStorePlan", bestPlan);
               sessionStorage.setItem("ownerBillingStoreId", id);

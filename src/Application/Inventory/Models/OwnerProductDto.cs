@@ -12,7 +12,8 @@ public sealed record OwnerProductDto(
     int StockOnHand,
     decimal MaxDiscountPercent,
     DateOnly? NearestExpiry,
-    bool NeedsOwnerExpiry);
+    bool NeedsOwnerExpiry,
+    bool IsInStock);
 
 public sealed record OwnerProductListResponse(
     Guid StoreId,
@@ -20,3 +21,14 @@ public sealed record OwnerProductListResponse(
     int PageSize,
     int TotalCount,
     IReadOnlyList<OwnerProductDto> Items);
+
+public sealed record CreateSimpleCatalogProductRequest(
+    Guid StoreId,
+    string Name,
+    string? Category,
+    decimal UnitPrice,
+    string? Barcode = null,
+    bool IsInStock = true);
+
+public sealed record SetProductAvailabilityRequest(
+    bool IsInStock);

@@ -303,6 +303,7 @@ static async Task SeedBillingExemptOwnersAsync(WebApplication app)
             Password = a.Password,
             FullName = string.IsNullOrWhiteSpace(a.FullName) ? "QA Tester" : a.FullName.Trim(),
             StoreName = string.IsNullOrWhiteSpace(a.StoreName) ? "Test Store" : a.StoreName.Trim(),
+            Plan = string.IsNullOrWhiteSpace(a.Plan) ? "FullManager" : a.Plan.Trim(),
         })
         .DistinctBy(a => a.Email))
     {
@@ -317,6 +318,7 @@ static async Task SeedBillingExemptOwnersAsync(WebApplication app)
                 Role = UserRole.Owner,
                 IsActive = true,
                 BillingExempt = true,
+                BillingExemptPlan = seed.Plan,
             };
             db.Users.Add(user);
             await db.SaveChangesAsync();
@@ -327,6 +329,7 @@ static async Task SeedBillingExemptOwnersAsync(WebApplication app)
             user.FullName = seed.FullName;
             user.IsActive = true;
             user.BillingExempt = true;
+            user.BillingExemptPlan = seed.Plan;
             if (user.Role != UserRole.Admin)
                 user.Role = UserRole.Owner;
         }
@@ -367,4 +370,6 @@ file sealed class BillingExemptOwnerSeedAccount
     public string Password { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string StoreName { get; set; } = string.Empty;
+    /// <summary>Presence or FullManager (default FullManager).</summary>
+    public string Plan { get; set; } = "FullManager";
 }

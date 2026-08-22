@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           const entitled = status.isEntitled ?? status.IsEntitled ?? false;
           const exempt = status.isBillingExempt ?? status.IsBillingExempt ?? false;
           if (!entitled && !exempt) continue;
-          const next = exempt ? "FullManager" : normalizePlan(status.plan ?? status.Plan);
+          const next = normalizePlan(status.plan ?? status.Plan);
           setPlan(next);
           sessionStorage.setItem("ownerStorePlan", next);
           sessionStorage.setItem("ownerBillingStoreId", id);

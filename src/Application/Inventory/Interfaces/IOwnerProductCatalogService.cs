@@ -35,6 +35,22 @@ public interface IOwnerProductCatalogService
         CreateProductFromBarcodeRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Presence-friendly catalog entry: product list item with simple in/out-of-stock (default in stock).
+    /// </summary>
+    Task<OwnerProductDto> CreateSimpleCatalogProductAsync(
+        CreateSimpleCatalogProductRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks a product in stock (catalog qty) or out of stock without Idealpos lot receiving.
+    /// </summary>
+    Task<OwnerProductDto> SetProductAvailabilityAsync(
+        Guid storeId,
+        Guid productId,
+        bool isInStock,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<OwnerProductDto>> FindSimilarProductsAsync(
         Guid storeId,
         string nameHint,

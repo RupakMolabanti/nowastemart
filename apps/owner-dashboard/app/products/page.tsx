@@ -32,6 +32,8 @@ type ProductRow = {
   NearestExpiry?: string;
   needsOwnerExpiry?: boolean;
   NeedsOwnerExpiry?: boolean;
+  isInStock?: boolean;
+  IsInStock?: boolean;
 };
 
 type ProductListResponse = {
@@ -71,6 +73,12 @@ export default function ProductsPage() {
   const [status, setStatus] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [uploadTarget, setUploadTarget] = useState<{ id: string; name: string } | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newCategory, setNewCategory] = useState("General");
+  const [newPrice, setNewPrice] = useState("0");
+  const [newBarcode, setNewBarcode] = useState("");
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -189,6 +197,85 @@ export default function ProductsPage() {
     }
   }
 
+  async function createSimpleProduct(e: React.FormEvent) {
+    e.preventDefault();
+    if (!storeId || !newName.trim()) {
+      setError("Enter a product name.");
+      return;
+    }
+    setCreating(true);
+    setError(null);
+    try {
+      const res = await apiFetch(`/api/products/simple?storeId=${encodeURIComponent(storeId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newName.trim(),
+          category: newCategory.trim() || "General",
+          unitPrice: Number(newPrice) || 0,
+          barcode: newBarcode.trim() || null,
+          isInStock: true,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(formatApiError(body as Record<string, unknown>, `Could not add product (${res.status})`));
+        return;
+      }
+      setNewName("");
+      setNewBarcode("");
+      setNewPrice("0");
+      setNewCategory("General");
+      setStatus("Product added — marked in stock by default.");
+      setPage(1);
+      await loadProducts();
+    } catch {
+      setError("Could not add product.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function setAvailability(productId: string, isInStock: boolean) {
+    if (!storeId || !productId) return;
+    setTogglingId(productId);
+    setError(null);
+    try {
+      const res = await apiFetch(
+        `/api/products/${productId}/availability?storeId=${encodeURIComponent(storeId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isInStock }),
+        }
+      );
+      const body = (await res.json().catch(() => ({}))) as ProductRow;
+      if (!res.ok) {
+        setError(formatApiError(body as Record<string, unknown>, `Could not update stock (${res.status})`));
+        return;
+      }
+      setProducts((prev) =>
+        prev.map((p) =>
+          productIdOf(p) === productId
+            ? {
+                ...p,
+                ...body,
+                isInStock: body.isInStock ?? body.IsInStock ?? isInStock,
+                IsInStock: body.isInStock ?? body.IsInStock ?? isInStock,
+                stockOnHand: body.stockOnHand ?? body.StockOnHand ?? (isInStock ? 1 : 0),
+                StockOnHand: body.stockOnHand ?? body.StockOnHand ?? (isInStock ? 1 : 0),
+              }
+            : p
+        )
+      );
+      setStatus(isInStock ? "Marked in stock." : "Marked out of stock.");
+    } catch {
+      setError("Could not update stock status.");
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   if (!token) {
@@ -205,8 +292,38 @@ export default function ProductsPage() {
     <section>
       <h1 className="page-title">All Products</h1>
       <p className="page-sub">
-        Browse your catalog — upload product photos, check stock, expiry, and discounts.
+        List the products you sell and mark each one <strong>in stock</strong> or <strong>out of stock</strong>.
+        Presence stores do not need live Idealpos quantities — new items default to in stock.
       </p>
+
+      <form
+        className="card"
+        onSubmit={(e) => void createSimpleProduct(e)}
+        style={{ marginBottom: 16, display: "grid", gap: 12, maxWidth: 900, padding: 16 }}
+      >
+        <h2 style={{ margin: 0, fontSize: 18 }}>Add product</h2>
+        <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
+          <label>
+            Name
+            <input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} required placeholder="e.g. Full cream milk 2L" />
+          </label>
+          <label>
+            Category
+            <input className="input" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="General" />
+          </label>
+          <label>
+            Price (A$)
+            <input className="input" type="number" min={0} step={0.01} value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
+          </label>
+          <label>
+            Barcode (optional)
+            <input className="input" value={newBarcode} onChange={(e) => setNewBarcode(e.target.value)} placeholder="EAN if you have one" />
+          </label>
+        </div>
+        <button className="btn" type="submit" disabled={creating || !storeId}>
+          {creating ? "Adding…" : "Add to catalog (in stock)"}
+        </button>
+      </form>
 
       <div className="card" style={{ marginBottom: 16, display: "grid", gap: 12, maxWidth: 900 }}>
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
@@ -250,10 +367,7 @@ export default function ProductsPage() {
           {query ? ` matching “${query}”` : ""}
           {outOfStockOnly ? " · out of stock" : ""}
           {" · "}
-          Click <strong>Upload photo</strong> / <strong>Change photo</strong>, then browse or drag an image
-          (from your computer or a webpage).
-          {" "}
-          When WooCommerce is connected, the same photo is pushed to the matching product (by SKU/barcode).
+          Use the stock toggle on each card. Upload a photo anytime.
         </p>
       </div>
 
@@ -264,14 +378,9 @@ export default function ProductsPage() {
         <div className="card">
           <p className="muted">
             {outOfStockOnly
-              ? "No products with 0 or negative stock match this view."
-              : "No products yet. Connect WooCommerce and run a sync first."}
+              ? "No out-of-stock products match this view."
+              : "No products yet. Add items with the form above — they start as in stock for the customer app."}
           </p>
-          {!outOfStockOnly ? (
-            <Link className="btn" href="/integrations" style={{ display: "inline-block", marginTop: 12 }}>
-              Go to WooCommerce
-            </Link>
-          ) : null}
         </div>
       ) : (
         <div className="product-grid">
@@ -282,11 +391,13 @@ export default function ProductsPage() {
             const category = p.category ?? p.Category ?? "";
             const price = p.unitPrice ?? p.UnitPrice ?? 0;
             const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
+            const inStock = p.isInStock ?? p.IsInStock ?? stock > 0;
             const discount = p.maxDiscountPercent ?? p.MaxDiscountPercent ?? 0;
             const expiry = p.nearestExpiry ?? p.NearestExpiry;
             const needsExpiry = p.needsOwnerExpiry ?? p.NeedsOwnerExpiry ?? false;
             const imageUrl = p.imageUrl ?? p.ImageUrl;
             const uploading = uploadingId === id;
+            const toggling = togglingId === id;
 
             return (
               <article key={id} className="product-card">
@@ -302,6 +413,9 @@ export default function ProductsPage() {
                   />
                   {discount > 0 ? <span className="product-badge">-{discount}%</span> : null}
                   {needsExpiry ? <span className="product-badge warn">Set expiry</span> : null}
+                  <span className={`product-badge ${inStock ? "" : "warn"}`.trim()}>
+                    {inStock ? "In stock" : "Out of stock"}
+                  </span>
                   <button
                     type="button"
                     className="product-upload-btn"
@@ -317,7 +431,25 @@ export default function ProductsPage() {
                   <div className="product-meta">{category}</div>
                   <div className="product-row">
                     <span className="product-price">{formatAud(price)}</span>
-                    <span className="muted">Stock {stock}</span>
+                    <span className="muted">{inStock ? "Available" : "Unavailable"}</span>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={toggling || inStock}
+                      onClick={() => void setAvailability(id, true)}
+                    >
+                      {toggling && !inStock ? "…" : "Mark in stock"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      disabled={toggling || !inStock}
+                      onClick={() => void setAvailability(id, false)}
+                    >
+                      {toggling && inStock ? "…" : "Mark out of stock"}
+                    </button>
                   </div>
                   {expiry && !needsExpiry ? (
                     <div className="product-meta">Expiry {expiry}</div>

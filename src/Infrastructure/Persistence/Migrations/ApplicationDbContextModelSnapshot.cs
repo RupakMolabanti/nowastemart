@@ -1558,6 +1558,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<bool>("BillingExempt")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("BillingExemptPlan")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 

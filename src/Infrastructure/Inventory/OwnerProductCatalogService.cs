@@ -92,7 +92,8 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             r.StockOnHand,
             r.MaxDiscountPercent,
             r.NearestExpiry,
-            r.NeedsOwnerExpiry)).ToList(), cancellationToken);
+            r.NeedsOwnerExpiry,
+            r.StockOnHand > 0)).ToList(), cancellationToken);
 
         return new OwnerProductListResponse(storeId, page, pageSize, totalCount, items);
     }
@@ -142,7 +143,8 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                     row.StockOnHand,
                     row.MaxDiscountPercent,
                     row.NearestExpiry,
-                    row.NeedsOwnerExpiry)
+                    row.NeedsOwnerExpiry,
+                    row.StockOnHand > 0)
             ], cancellationToken)).FirstOrDefault();
     }
 
@@ -360,6 +362,125 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
 
         return (await GetProductAsync(request.StoreId, product.Id, cancellationToken))!;
     }
+
+    public async Task<OwnerProductDto> CreateSimpleCatalogProductAsync(
+        CreateSimpleCatalogProductRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(request.StoreId, cancellationToken);
+
+        var name = request.Name.Trim();
+        if (name.Length == 0)
+            throw new InvalidOperationException("Product name is required.");
+
+        var category = string.IsNullOrWhiteSpace(request.Category) ? "General" : request.Category.Trim();
+        string? barcode = null;
+        if (!string.IsNullOrWhiteSpace(request.Barcode))
+        {
+            barcode = BarcodeNormalizer.DigitsOnly(request.Barcode);
+            if (barcode.Length > 0 && barcode.Length < 8)
+                throw new InvalidOperationException("Barcode must contain at least 8 digits.");
+            if (barcode.Length == 0)
+                barcode = null;
+            else
+            {
+                var existing = await GetProductByScanCodeAsync(request.StoreId, barcode, cancellationToken);
+                if (existing is not null)
+                    throw new InvalidOperationException("A product with this barcode already exists.");
+            }
+        }
+
+        var product = new Product
+        {
+            StoreId = request.StoreId,
+            Barcode = barcode,
+            Name = name,
+            Category = category,
+            UnitPrice = Math.Max(0, request.UnitPrice),
+            IsActive = true
+        };
+        ProductCodeResolver.EnsureSku(product, null);
+        ProductCodeResolver.EnsureStockCode(product, null);
+        _db.Products.Add(product);
+
+        var qty = request.IsInStock ? 1 : 0;
+        _db.Inventory.Add(CreatePresenceCatalogLot(product, qty, product.UnitPrice));
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return (await GetProductAsync(request.StoreId, product.Id, cancellationToken))!;
+    }
+
+    public async Task<OwnerProductDto> SetProductAvailabilityAsync(
+        Guid storeId,
+        Guid productId,
+        bool isInStock,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var product = await _db.Products
+            .Include(p => p.InventoryItems)
+            .FirstOrDefaultAsync(p => p.Id == productId && p.StoreId == storeId && p.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Product not found.");
+
+        if (!isInStock)
+        {
+            foreach (var lot in product.InventoryItems)
+            {
+                lot.Quantity = 0;
+                lot.LastReportedStockQuantity = 0;
+            }
+
+            if (product.InventoryItems.Count == 0)
+                _db.Inventory.Add(CreatePresenceCatalogLot(product, 0, product.UnitPrice));
+        }
+        else
+        {
+            var available = product.InventoryItems.Sum(i => i.Quantity - i.ReservedQuantity);
+            if (available <= 0)
+            {
+                var catalogLot = product.InventoryItems
+                    .FirstOrDefault(i => i.LotNumber == PresenceCatalogLotNumber)
+                    ?? product.InventoryItems.FirstOrDefault();
+
+                if (catalogLot is null)
+                {
+                    _db.Inventory.Add(CreatePresenceCatalogLot(product, 1, product.UnitPrice));
+                }
+                else
+                {
+                    catalogLot.Quantity = Math.Max(catalogLot.ReservedQuantity + 1, 1);
+                    catalogLot.LastReportedStockQuantity = catalogLot.Quantity;
+                    catalogLot.NeedsOwnerExpiry = false;
+                    if (string.IsNullOrWhiteSpace(catalogLot.LotNumber))
+                        catalogLot.LotNumber = PresenceCatalogLotNumber;
+                }
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return (await GetProductAsync(storeId, productId, cancellationToken))!;
+    }
+
+    public const string PresenceCatalogLotNumber = "PRESENCE";
+
+    private static InventoryItem CreatePresenceCatalogLot(Product product, int quantity, decimal unitPrice) =>
+        new()
+        {
+            Product = product,
+            Quantity = quantity,
+            LastReportedStockQuantity = quantity,
+            ReservedQuantity = 0,
+            ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(5)),
+            LotNumber = PresenceCatalogLotNumber,
+            DiscountPercent = 0m,
+            DiscountedUnitPrice = unitPrice,
+            NeedsOwnerExpiry = false,
+            IsManualExpiryOverride = true,
+            IsManualDiscountOverride = false,
+            UnitCostPrice = 0m,
+            TaxType = StockTaxType.NotApplicable
+        };
 
     public async Task<IReadOnlyList<OwnerProductDto>> FindSimilarProductsAsync(
         Guid storeId,
@@ -803,7 +924,8 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 r.StockOnHand,
                 r.MaxDiscountPercent,
                 r.NearestExpiry,
-                r.NeedsOwnerExpiry))
+                r.NeedsOwnerExpiry,
+                r.StockOnHand > 0))
             .ToList();
     }
 
