@@ -8,6 +8,7 @@ using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
+using Supermarket.Infrastructure.Customer;
 
 namespace Supermarket.Infrastructure.Auth;
 
@@ -24,6 +25,7 @@ public sealed class AuthService : IAuthService
     private readonly IValidator<RegisterRequest> _registerValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
     private readonly IValidator<RefreshRequest> _refreshValidator;
+    private readonly IValidator<UpdateCurrentUserRequest> _updateCurrentUserValidator;
 
     public AuthService(
         IApplicationDbContext db,
@@ -35,7 +37,8 @@ public sealed class AuthService : IAuthService
         IValidator<CompleteRegistrationRequest> completeRegistrationValidator,
         IValidator<RegisterRequest> registerValidator,
         IValidator<LoginRequest> loginValidator,
-        IValidator<RefreshRequest> refreshValidator)
+        IValidator<RefreshRequest> refreshValidator,
+        IValidator<UpdateCurrentUserRequest> updateCurrentUserValidator)
     {
         _db = db;
         _jwt = jwt;
@@ -48,6 +51,7 @@ public sealed class AuthService : IAuthService
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
         _refreshValidator = refreshValidator;
+        _updateCurrentUserValidator = updateCurrentUserValidator;
     }
 
     public async Task RequestRegistrationInviteAsync(
@@ -279,6 +283,42 @@ public sealed class AuthService : IAuthService
 
         await _db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task<CurrentUserDto> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId && u.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Account not found.");
+
+        return MapCurrentUser(user);
+    }
+
+    public async Task<CurrentUserDto> UpdateCurrentUserAsync(
+        Guid userId,
+        UpdateCurrentUserRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await _updateCurrentUserValidator.ValidateAndThrowAsync(request, cancellationToken);
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Account not found.");
+
+        if (user.Role is not UserRole.Customer)
+            throw new InvalidOperationException("Only customer accounts can be updated from the app.");
+
+        var phone = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+        if (phone is not null && !CustomerAddressService.IsValidPhone(phone))
+            throw new InvalidOperationException("Enter a valid phone number (e.g. 04XX XXX XXX or +61…).");
+
+        user.FullName = request.FullName.Trim();
+        user.PhoneNumber = phone;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return MapCurrentUser(user);
+    }
+
+    private static CurrentUserDto MapCurrentUser(User user) =>
+        new(user.Id, user.FullName, user.Email, user.PhoneNumber, user.Role.ToString());
 
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken = default)
     {

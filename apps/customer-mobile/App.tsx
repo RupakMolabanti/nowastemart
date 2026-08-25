@@ -38,6 +38,7 @@ import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/ne
 import { getLocationFix, openAppSettings } from "./lib/location";
 import {
   formatVisitWhen,
+  normalizeAccountProfile,
   normalizeAddress,
   normalizeCartItem,
   normalizeOffer,
@@ -48,6 +49,7 @@ import {
   PAYMENT_LABELS,
   PAYMENT_STATUS_LABELS,
   type FulfillmentOption,
+  type NormalizedAccountProfile,
   type NormalizedAddress,
   type NormalizedOrder,
   num,
@@ -112,6 +114,7 @@ type Screen =
   | "register"
   | "forgot"
   | "home"
+  | "deals"
   | "imperfectSale"
   | "search"
   | "product"
@@ -152,7 +155,7 @@ type ProductDetailsState = {
   offers: NormalizedOffer[];
 };
 
-const NAV_SCREENS: Screen[] = ["home", "imperfectSale", "search", "shoppingList", "pickupVisits"];
+const NAV_SCREENS: Screen[] = ["home", "deals", "imperfectSale", "search", "shoppingList", "pickupVisits"];
 
 function authTitle(screen: Screen): string {
   if (screen === "login") return "Sign in";
@@ -164,6 +167,8 @@ function screenTitle(screen: Screen): string {
   switch (screen) {
     case "home":
       return "Home";
+    case "deals":
+      return "Deals";
     case "imperfectSale":
       return "Imperfect sale";
     case "search":
@@ -194,7 +199,9 @@ function screenTitle(screen: Screen): string {
 function screenSubtitle(screen: Screen): string | undefined {
   switch (screen) {
     case "home":
-      return "Browse products and deals nearby";
+      return "Browse in-stock products nearby";
+    case "deals":
+      return "Products on sale right now";
     case "imperfectSale":
       return "Clearance and marked-down stock";
     case "search":
@@ -206,7 +213,7 @@ function screenSubtitle(screen: Screen): string | undefined {
     case "pickupVisits":
       return "Track pickup and delivery orders";
     case "account":
-      return "Sign out or delete your account";
+      return "Your profile, addresses, and wallet";
     case "storeDetails":
       return "Hours, status, and how to visit";
     case "storeCatalog":
@@ -216,9 +223,10 @@ function screenSubtitle(screen: Screen): string | undefined {
   }
 }
 
-function bottomNavTab(screen: Screen): "home" | "list" | "orders" {
+function bottomNavTab(screen: Screen): "home" | "deals" | "list" | "orders" {
   if (screen === "shoppingList") return "list";
   if (screen === "pickupVisits") return "orders";
+  if (screen === "deals") return "deals";
   return "home";
 }
 
@@ -365,6 +373,7 @@ function AppRoot() {
   const [selectedStore, setSelectedStore] = useState<NormalizedStore | null>(null);
 
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [productReturnScreen, setProductReturnScreen] = useState<Screen>("home");
   const [productDetails, setProductDetails] = useState<ProductDetailsState | null>(null);
 
   const [cartStoreId, setCartStoreId] = useState("");
@@ -426,6 +435,11 @@ function AppRoot() {
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [saveAddressAsDefault, setSaveAddressAsDefault] = useState(true);
   const [showAddressForm, setShowAddressForm] = useState(false);
+  const [accountShowAddressForm, setAccountShowAddressForm] = useState(false);
+  const [accountProfile, setAccountProfile] = useState<NormalizedAccountProfile | null>(null);
+  const [profileFullName, setProfileFullName] = useState("");
+  const [profilePhone, setProfilePhone] = useState("");
+  const [editingProfile, setEditingProfile] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -533,9 +547,9 @@ function AppRoot() {
     if (!accessToken) return;
     if (screen === "home") {
       void loadHome(1, false);
-      void loadDeals(1, false);
       void loadHomeBanners();
     }
+    if (screen === "deals") void loadDeals(1, false);
     if (screen === "imperfectSale") void loadImperfectSale(1, false);
     if (screen === "search") void loadCategories();
   }, [screen, accessToken]);
@@ -549,6 +563,15 @@ function AppRoot() {
       preserveSelection: true,
     });
   }, [accessToken, cartStoreId, screen, deliveryLat, deliveryLng, fulfillmentType]);
+
+  useEffect(() => {
+    if (!accessToken || screen !== "account") return;
+    void loadProfile();
+    void loadWallet();
+    void loadAddresses({ autoSelectForCheckout: false });
+    setAccountShowAddressForm(false);
+    setEditingProfile(false);
+  }, [accessToken, screen]);
 
   const cartQtyByProduct = useMemo(() => {
     const map = new Map<string, number>();
@@ -1335,6 +1358,7 @@ function AppRoot() {
         nutritionSummary: str(body, "nutritionSummary", "NutritionSummary") || undefined,
         offers: offersRaw.map(normalizeOffer),
       });
+      if (screen !== "product") setProductReturnScreen(screen);
       setScreen("product");
     } catch (err) {
       reportCrash(err, { screen: "product" });
@@ -1436,13 +1460,65 @@ function AppRoot() {
     }
   }
 
-  async function loadAddresses() {
+  async function loadProfile() {
+    try {
+      const res = await authedFetch(`/api/auth/me`, { method: "GET" });
+      if (!res.ok) return;
+      const body = await res.json().catch(() => ({}));
+      const profile = normalizeAccountProfile(body);
+      setAccountProfile(profile);
+      setProfileFullName(profile.fullName);
+      setProfilePhone(profile.phoneNumber ?? "");
+      setEmail(profile.email);
+    } catch {
+      /* non-blocking */
+    }
+  }
+
+  async function saveProfile() {
+    if (!profileFullName.trim()) {
+      setError("Name is required.");
+      return;
+    }
+    const phoneError = profilePhone.trim() ? phoneValidationMessage(profilePhone) : null;
+    if (phoneError) {
+      setError(phoneError);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/auth/me`, {
+        method: "PUT",
+        body: JSON.stringify({
+          fullName: profileFullName.trim(),
+          phoneNumber: profilePhone.trim() || null,
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.title ?? body?.message ?? `Could not save profile (${res.status})`);
+        return;
+      }
+      const profile = normalizeAccountProfile(body);
+      setAccountProfile(profile);
+      setProfileFullName(profile.fullName);
+      setProfilePhone(profile.phoneNumber ?? "");
+      setEditingProfile(false);
+      setNotice("Profile updated.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadAddresses(opts?: { autoSelectForCheckout?: boolean }) {
     try {
       const res = await authedFetch(`/api/customer/addresses`, { method: "GET" });
       if (!res.ok) return;
       const body = await res.json().catch(() => []);
       const list = (Array.isArray(body) ? body : []).map(normalizeAddress);
       setSavedAddresses(list);
+      if (opts?.autoSelectForCheckout === false) return;
       const preferred =
         (selectedAddressId ? list.find((a) => a.addressId === selectedAddressId) : null) ??
         list.find((a) => a.isDefault) ??
@@ -1467,12 +1543,13 @@ function AppRoot() {
     setDeliveryLng(address.longitude ?? null);
     setEditingAddressId(null);
     setShowAddressForm(false);
+    setAccountShowAddressForm(false);
     setSaveAddressAsDefault(address.isDefault);
   }
 
-  function startNewAddress() {
+  function startNewAddress(forAccount = false) {
     setEditingAddressId(null);
-    setSelectedAddressId(null);
+    if (!forAccount) setSelectedAddressId(null);
     setAddressLabel("Home");
     setDeliveryLine1("");
     setDeliveryLine2("");
@@ -1482,13 +1559,25 @@ function AppRoot() {
     setDeliveryLat(null);
     setDeliveryLng(null);
     setSaveAddressAsDefault(savedAddresses.length === 0);
-    setShowAddressForm(true);
+    if (forAccount) {
+      setAccountShowAddressForm(true);
+      setShowAddressForm(false);
+    } else {
+      setShowAddressForm(true);
+      setAccountShowAddressForm(false);
+    }
   }
 
-  function startEditAddress(address: NormalizedAddress) {
+  function startEditAddress(address: NormalizedAddress, forAccount = false) {
     applyAddressToForm(address);
     setEditingAddressId(address.addressId);
-    setShowAddressForm(true);
+    if (forAccount) {
+      setAccountShowAddressForm(true);
+      setShowAddressForm(false);
+    } else {
+      setShowAddressForm(true);
+      setAccountShowAddressForm(false);
+    }
   }
 
   async function saveCurrentAddress() {
@@ -1531,9 +1620,10 @@ function AppRoot() {
       const saved = normalizeAddress(body);
       setNotice(editingAddressId ? "Address updated." : "Address saved.");
       setShowAddressForm(false);
+      setAccountShowAddressForm(false);
       setEditingAddressId(null);
       await loadAddresses();
-      applyAddressToForm(saved);
+      if (screen === "shoppingList") applyAddressToForm(saved);
     } finally {
       setLoading(false);
     }
@@ -1924,41 +2014,49 @@ function AppRoot() {
     const items =
       screen === "home"
         ? homeItems
-        : screen === "imperfectSale"
-          ? imperfectSaleItems
-          : screen === "search"
-            ? searchItems
-            : screen === "storeCatalog"
-              ? storeCatalogItems
-              : [];
+        : screen === "deals"
+          ? dealItems
+          : screen === "imperfectSale"
+            ? imperfectSaleItems
+            : screen === "search"
+              ? searchItems
+              : screen === "storeCatalog"
+                ? storeCatalogItems
+                : [];
     return groupCatalogOffers(items);
-  }, [screen, homeItems, imperfectSaleItems, searchItems, storeCatalogItems]);
-
-  const dealList = useMemo(() => groupCatalogOffers(dealItems), [dealItems]);
+  }, [screen, homeItems, dealItems, imperfectSaleItems, searchItems, storeCatalogItems]);
 
   const listHasMore =
     screen === "home"
       ? homeHasMore
-      : screen === "imperfectSale"
-        ? imperfectHasMore
-        : screen === "search"
-          ? searchHasMore
-          : screen === "storeCatalog"
-            ? storeCatalogHasMore
-            : false;
+      : screen === "deals"
+        ? dealHasMore
+        : screen === "imperfectSale"
+          ? imperfectHasMore
+          : screen === "search"
+            ? searchHasMore
+            : screen === "storeCatalog"
+              ? storeCatalogHasMore
+              : false;
   const listPage =
     screen === "home"
       ? homePage
-      : screen === "imperfectSale"
-        ? imperfectPage
-        : screen === "search"
-          ? searchPage
-          : screen === "storeCatalog"
-            ? storeCatalogPage
-            : 1;
+      : screen === "deals"
+        ? dealPage
+        : screen === "imperfectSale"
+          ? imperfectPage
+          : screen === "search"
+            ? searchPage
+            : screen === "storeCatalog"
+              ? storeCatalogPage
+              : 1;
 
   function goBack() {
-    if (screen === "product") setScreen(storeCatalogStoreId ? "storeCatalog" : "home");
+    if (screen === "product") {
+      if (storeCatalogStoreId) setScreen("storeCatalog");
+      else setScreen(productReturnScreen);
+      return;
+    }
     else if (screen === "orderDetails") setScreen("pickupVisits");
     else if (screen === "enquiries") setScreen(enquiryProduct ? "product" : "home");
     else if (screen === "scheduleConfirm") setScreen("home");
@@ -1985,6 +2083,10 @@ function AppRoot() {
               ? loading
                 ? "Loading products…"
                 : "No products in stock right now. Check back soon."
+              : screen === "deals"
+                ? loading
+                  ? "Loading deals…"
+                  : "No deals right now. Check back soon."
               : screen === "imperfectSale"
                 ? "No imperfect-sale items right now."
                 : screen === "storeCatalog"
@@ -2031,68 +2133,18 @@ function AppRoot() {
       ))}
       {listHasMore ? (
         <LoadMoreButton
-          label="Load more"
+          label={screen === "deals" ? "More deals" : "Load more"}
           disabled={loading}
           onPress={() => {
             const next = listPage + 1;
             if (screen === "home") void loadHome(next, true);
+            else if (screen === "deals") void loadDeals(next, true);
             else if (screen === "imperfectSale") void loadImperfectSale(next, true);
             else if (screen === "storeCatalog")
               void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, true);
             else void runSearch(next, true);
           }}
         />
-      ) : null}
-    </>
-  );
-
-  const dealsSection = (
-    <>
-      {dealList.length > 0 ? (
-        <>
-          <FeedHeader label="Offers" title="Deals near you" description="Products on sale right now." />
-          {dealList.map((offer) => (
-            <OfferCard
-              key={`deal-${offer.productId}-${offer.storeId}`}
-              name={offer.productName}
-              storeName={offer.storeName}
-              discountPercent={offer.discountPercent}
-              originalPrice={offer.originalPrice}
-              discountedPrice={offer.discountedPrice}
-              quantity={offer.availableQuantity}
-              expiryLabel={offer.expiryLabel}
-              isDamaged={offer.isDamaged}
-              barcode={offer.barcode}
-              sku={offer.sku}
-              imageUrl={offer.imageUrl}
-              cartQty={cartQtyByProduct.get(offer.productId) ?? 0}
-              watching={stockWatchProductIds.has(offer.productId)}
-              onDetails={() => void loadProduct(offer.productId)}
-              onAddCart={() => void addToCart(offer.productId, 1)}
-              onIncrease={() => {
-                const qty = cartQtyByProduct.get(offer.productId) ?? 0;
-                if (qty >= offer.availableQuantity) return;
-                void updateCartQuantity(offer.productId, qty + 1);
-              }}
-              onDecrease={() =>
-                void updateCartQuantity(offer.productId, (cartQtyByProduct.get(offer.productId) ?? 1) - 1)
-              }
-              onRemove={() => void removeFromCart(offer.productId)}
-              onNotifyMe={() =>
-                void (stockWatchProductIds.has(offer.productId)
-                  ? unwatchStock(offer.productId)
-                  : watchStock(offer.productId))
-              }
-            />
-          ))}
-          {dealHasMore ? (
-            <LoadMoreButton
-              label="More deals"
-              disabled={loading}
-              onPress={() => void loadDeals(dealPage + 1, true)}
-            />
-          ) : null}
-        </>
       ) : null}
     </>
   );
@@ -2127,10 +2179,7 @@ function AppRoot() {
           onBack={canGoBack(screen) ? goBack : undefined}
           onAccount={
             screen !== "account"
-              ? () => {
-                  void loadWallet();
-                  setScreen("account");
-                }
+              ? () => setScreen("account")
               : undefined
           }
         />
@@ -2185,30 +2234,158 @@ function AppRoot() {
         ) : (
           <ScreenBody>
             {screen === "account" ? (
-              <Card>
-                <SectionTitle>Your account</SectionTitle>
-                <Text style={typography.body}>
-                  Sign out on this device, or permanently delete your Inficart customer account (required for App Store).
-                </Text>
-                <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim, marginBottom: 8 }}>
-                  <Text style={typography.label}>Wallet balance</Text>
-                  <Text style={{ ...typography.label, fontSize: 22 }}>{formatAud(walletBalance)}</Text>
-                  <Text style={typography.caption}>
-                    Return credit stays here and can be applied on your next order.
+              <>
+                <Card>
+                  <SectionTitle>Profile</SectionTitle>
+                  {accountProfile ? (
+                    editingProfile ? (
+                      <>
+                        <PremiumInput
+                          value={profileFullName}
+                          onChangeText={setProfileFullName}
+                          placeholder="Full name"
+                          autoCapitalize="words"
+                        />
+                        <PremiumInput
+                          value={profilePhone}
+                          onChangeText={setProfilePhone}
+                          placeholder="Phone (optional)"
+                          keyboardType="phone-pad"
+                        />
+                        <Text style={typography.caption}>Email: {accountProfile.email}</Text>
+                        <ButtonRow>
+                          <PrimaryButton label="Save profile" onPress={() => void saveProfile()} disabled={loading} />
+                          <SecondaryButton
+                            label="Cancel"
+                            onPress={() => {
+                              setEditingProfile(false);
+                              setProfileFullName(accountProfile.fullName);
+                              setProfilePhone(accountProfile.phoneNumber ?? "");
+                            }}
+                          />
+                        </ButtonRow>
+                      </>
+                    ) : (
+                      <>
+                        <Text style={{ ...typography.label, fontSize: 18 }}>{accountProfile.fullName}</Text>
+                        <Text style={typography.body}>{accountProfile.email}</Text>
+                        <Text style={typography.body}>
+                          {accountProfile.phoneNumber ? accountProfile.phoneNumber : "No phone on file"}
+                        </Text>
+                        <ButtonRow>
+                          <SecondaryButton label="Edit profile" onPress={() => setEditingProfile(true)} />
+                        </ButtonRow>
+                      </>
+                    )
+                  ) : (
+                    <Text style={typography.caption}>Loading profile…</Text>
+                  )}
+                </Card>
+
+                <Card>
+                  <SectionTitle>Saved addresses</SectionTitle>
+                  {savedAddresses.length > 0 ? (
+                    savedAddresses.map((address) => (
+                      <View key={address.addressId} style={{ gap: 6, marginBottom: 12 }}>
+                        <Text style={typography.label}>
+                          {address.isDefault ? "★ " : ""}
+                          {address.label}
+                        </Text>
+                        <Text style={typography.body}>
+                          {address.line1}
+                          {address.line2 ? `, ${address.line2}` : ""}
+                        </Text>
+                        <Text style={typography.body}>
+                          {address.city} {address.postalCode}
+                        </Text>
+                        {address.phone ? <Text style={typography.caption}>{address.phone}</Text> : null}
+                        <ButtonRow>
+                          <SecondaryButton label="Edit" onPress={() => startEditAddress(address, true)} compact />
+                          <SecondaryButton
+                            label="Delete"
+                            onPress={() =>
+                              Alert.alert("Delete address?", "This cannot be undone.", [
+                                { text: "Cancel", style: "cancel" },
+                                { text: "Delete", style: "destructive", onPress: () => void deleteAddress(address.addressId) },
+                              ])
+                            }
+                            compact
+                          />
+                        </ButtonRow>
+                      </View>
+                    ))
+                  ) : (
+                    <Text style={typography.body}>No saved addresses yet.</Text>
+                  )}
+                  <ButtonRow>
+                    <SecondaryButton
+                      label={accountShowAddressForm ? "Hide form" : editingAddressId ? "Editing…" : "Add address"}
+                      onPress={() => {
+                        if (accountShowAddressForm) {
+                          setAccountShowAddressForm(false);
+                          setEditingAddressId(null);
+                        } else {
+                          startNewAddress(true);
+                        }
+                      }}
+                    />
+                  </ButtonRow>
+                  {accountShowAddressForm ? (
+                    <>
+                      <PremiumInput value={addressLabel} onChangeText={setAddressLabel} placeholder="Label (Home, Work…)" />
+                      <SecondaryButton
+                        label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
+                        onPress={() => void useMyLocationForDelivery()}
+                        active={deliveryLat != null}
+                        disabled={locatingDelivery}
+                      />
+                      <PremiumInput value={deliveryLine1} onChangeText={setDeliveryLine1} placeholder="Street address" />
+                      <PremiumInput value={deliveryLine2} onChangeText={setDeliveryLine2} placeholder="Unit / apartment (optional)" />
+                      <PremiumInput value={deliveryCity} onChangeText={setDeliveryCity} placeholder="City" />
+                      <PremiumInput value={deliveryPostal} onChangeText={setDeliveryPostal} placeholder="Postcode" />
+                      <PremiumInput
+                        value={deliveryPhone}
+                        onChangeText={setDeliveryPhone}
+                        placeholder="Contact phone"
+                        keyboardType="phone-pad"
+                      />
+                      <SecondaryButton
+                        label={saveAddressAsDefault ? "★ Default address" : "Set as default"}
+                        onPress={() => setSaveAddressAsDefault((v) => !v)}
+                        active={saveAddressAsDefault}
+                      />
+                      <ButtonRow>
+                        <PrimaryButton label="Save address" onPress={() => void saveCurrentAddress()} disabled={loading} />
+                      </ButtonRow>
+                    </>
+                  ) : null}
+                </Card>
+
+                <Card>
+                  <SectionTitle>Wallet & settings</SectionTitle>
+                  <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim, marginBottom: 8 }}>
+                    <Text style={typography.label}>Wallet balance</Text>
+                    <Text style={{ ...typography.label, fontSize: 22 }}>{formatAud(walletBalance)}</Text>
+                    <Text style={typography.caption}>
+                      Return credit stays here and can be applied on your next order.
+                    </Text>
+                  </View>
+                  <ButtonRow>
+                    <PrimaryButton
+                      label="Enable order notifications"
+                      onPress={() => void enableNotifications()}
+                      disabled={loading}
+                    />
+                  </ButtonRow>
+                  <ButtonRow>
+                    <PrimaryButton label="Sign out" onPress={() => void logout()} disabled={loading} />
+                    <SecondaryButton label="Delete account" onPress={confirmDeleteAccount} disabled={loading} />
+                  </ButtonRow>
+                  <Text style={{ ...typography.caption, marginTop: 8 }}>
+                    Permanently deleting your account is required for App Store compliance.
                   </Text>
-                </View>
-                <ButtonRow>
-                  <PrimaryButton
-                    label="Enable order notifications"
-                    onPress={() => void enableNotifications()}
-                    disabled={loading}
-                  />
-                </ButtonRow>
-                <ButtonRow>
-                  <PrimaryButton label="Sign out" onPress={() => void logout()} disabled={loading} />
-                  <SecondaryButton label="Delete account" onPress={confirmDeleteAccount} disabled={loading} />
-                </ButtonRow>
-              </Card>
+                </Card>
+              </>
             ) : null}
 
             {screen === "home" ? (
@@ -2225,8 +2402,14 @@ function AppRoot() {
                   }}
                 />
                 <PromoBannerCarousel banners={homeBanners} onPressBanner={onBannerPress} />
-                {dealsSection}
                 <FeedHeader label="Catalog" title="All products" />
+                {offerList}
+              </>
+            ) : null}
+
+            {screen === "deals" ? (
+              <>
+                <FeedHeader label="Offers" title="Deals near you" description="Products on sale right now." />
                 {offerList}
               </>
             ) : null}
@@ -2499,7 +2682,7 @@ function AppRoot() {
                 <SectionTitle>{cart?.storeName ? `From ${cart.storeName}` : "Your order"}</SectionTitle>
                 <Text style={typography.body}>One store per cart — pickup or delivery from that store only.</Text>
                 {!cart || cart.items.length === 0 ? (
-                  <EmptyState message="Your list is empty. Add deals from Home or Search." />
+                  <EmptyState message="Your list is empty. Add deals from Home, Deals, or Search." />
                 ) : (
                   cart.items.map((item) => (
                     <CartItemRow
@@ -2840,7 +3023,7 @@ function AppRoot() {
                     />
                   ) : null}
                   <PrimaryButton label="Order details" onPress={() => void openOrderDetails(lastOrder.orderId)} />
-                  <SecondaryButton label="Browse deals" onPress={() => setScreen("home")} />
+                  <SecondaryButton label="Browse deals" onPress={() => setScreen("deals")} />
                 </ButtonRow>
               </Card>
             ) : null}
@@ -3009,6 +3192,7 @@ function AppRoot() {
             setStoreCatalogProductIds([]);
             setScreen("home");
           }}
+          onDeals={() => setScreen("deals")}
           onList={() => void openCart()}
           onOrders={() => void loadMyOrders()}
         />

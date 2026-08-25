@@ -1,0 +1,12 @@
+namespace Supermarket.Application.Auth.Models;
+
+public sealed record CurrentUserDto(
+    Guid UserId,
+    string FullName,
+    string Email,
+    string? PhoneNumber,
+    string Role);
+
+public sealed record UpdateCurrentUserRequest(
+    string FullName,
+    string? PhoneNumber);

@@ -84,6 +84,30 @@ public sealed class AuthController : ControllerBase
     }
 
     [Authorize]
+    [HttpGet("me")]
+    public async Task<ActionResult<CurrentUserDto>> GetMe(
+        [FromServices] Supermarket.Application.Common.Interfaces.ICurrentUser currentUser,
+        CancellationToken cancellationToken)
+        => Ok(await _authService.GetCurrentUserAsync(currentUser.UserId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPut("me")]
+    public async Task<ActionResult<CurrentUserDto>> UpdateMe(
+        [FromBody] UpdateCurrentUserRequest request,
+        [FromServices] Supermarket.Application.Common.Interfaces.ICurrentUser currentUser,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _authService.UpdateCurrentUserAsync(currentUser.UserId, request, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+    }
+
+    [Authorize]
     [HttpDelete("me")]
     public async Task<IActionResult> DeleteAccount(
         [FromServices] Supermarket.Application.Common.Interfaces.ICurrentUser currentUser,

@@ -245,6 +245,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<CompleteRegistrationRequest>, CompleteRegistrationRequestValidator>();
         services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
         services.AddScoped<IValidator<RefreshRequest>, RefreshRequestValidator>();
+        services.AddScoped<IValidator<UpdateCurrentUserRequest>, UpdateCurrentUserRequestValidator>();
         services.AddScoped<IValidator<CreateStoreRequest>, CreateStoreRequestValidator>();
         services.AddScoped<IValidator<SetExpiryBySkuRequest>, SetExpiryBySkuRequestValidator>();
         services.AddScoped<IValidator<SetExpiryByBarcodeRequest>, SetExpiryByBarcodeRequestValidator>();

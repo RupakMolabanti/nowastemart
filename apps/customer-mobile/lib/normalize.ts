@@ -318,6 +318,24 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
   };
 }
 
+export type NormalizedAccountProfile = {
+  userId: string;
+  fullName: string;
+  email: string;
+  phoneNumber?: string;
+  role: string;
+};
+
+export function normalizeAccountProfile(raw: unknown): NormalizedAccountProfile {
+  return {
+    userId: str(raw, "userId", "UserId"),
+    fullName: str(raw, "fullName", "FullName"),
+    email: str(raw, "email", "Email"),
+    phoneNumber: str(raw, "phoneNumber", "PhoneNumber") || undefined,
+    role: str(raw, "role", "Role"),
+  };
+}
+
 export type NormalizedAddress = {
   addressId: string;
   label: string;

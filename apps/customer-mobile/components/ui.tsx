@@ -347,16 +347,19 @@ export function CategoryChip({
 export function BottomNav({
   active,
   onHome,
+  onDeals,
   onList,
   onOrders,
 }: {
-  active: "home" | "list" | "orders";
+  active: "home" | "deals" | "list" | "orders";
   onHome: () => void;
+  onDeals: () => void;
   onList: () => void;
   onOrders: () => void;
 }) {
   const items = [
     { key: "home" as const, label: "Home", onPress: onHome },
+    { key: "deals" as const, label: "Deals", onPress: onDeals },
     { key: "list" as const, label: "Cart", onPress: onList },
     { key: "orders" as const, label: "Orders", onPress: onOrders },
   ];
