@@ -21,7 +21,7 @@ module.exports = {
     },
     android: {
       package: "com.nowastemart.customer",
-      versionCode: 2,
+      versionCode: 3,
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: "#060608",
@@ -35,7 +35,7 @@ module.exports = {
     },
     ios: {
       bundleIdentifier: "com.nowastemart.customer",
-      buildNumber: "2",
+      buildNumber: "3",
       supportsTablet: false,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
