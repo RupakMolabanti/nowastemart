@@ -7,6 +7,8 @@ public interface IOrderService
 {
     Task<FulfillmentOptionsDto> GetFulfillmentOptionsAsync(
         Guid storeId,
+        double? deliveryLatitude = null,
+        double? deliveryLongitude = null,
         CancellationToken cancellationToken = default);
 
     Task<CustomerOrderDto> PlaceOrderAsync(

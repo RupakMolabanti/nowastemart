@@ -11,7 +11,7 @@ public interface IStoreBannerService
         Stream imageStream,
         string fileName,
         string? title,
-        Guid? productId,
+        IReadOnlyList<Guid>? productIds,
         int sortOrder,
         CancellationToken cancellationToken = default);
 

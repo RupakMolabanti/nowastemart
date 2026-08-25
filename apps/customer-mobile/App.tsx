@@ -121,7 +121,8 @@ type Screen =
   | "orderDetails"
   | "scheduleConfirm"
   | "account"
-  | "storeDetails";
+  | "storeDetails"
+  | "storeCatalog";
 
 type AuthResponse = {
   accessToken?: string;
@@ -183,6 +184,8 @@ function screenTitle(screen: Screen): string {
       return "Account";
     case "storeDetails":
       return "Store details";
+    case "storeCatalog":
+      return "Store";
     default:
       return "Inficart";
   }
@@ -191,7 +194,7 @@ function screenTitle(screen: Screen): string {
 function screenSubtitle(screen: Screen): string | undefined {
   switch (screen) {
     case "home":
-      return "All in-stock products from local stores";
+      return "Browse products and deals nearby";
     case "imperfectSale":
       return "Clearance and marked-down stock";
     case "search":
@@ -206,6 +209,8 @@ function screenSubtitle(screen: Screen): string | undefined {
       return "Sign out or delete your account";
     case "storeDetails":
       return "Hours, status, and how to visit";
+    case "storeCatalog":
+      return "Products from this store";
     default:
       return undefined;
   }
@@ -219,7 +224,8 @@ function bottomNavTab(screen: Screen): "home" | "list" | "orders" {
 
 function canGoBack(screen: Screen): boolean {
   return screen === "product" || screen === "orderDetails" || screen === "scheduleConfirm"
-    || screen === "imperfectSale" || screen === "account" || screen === "storeDetails" || screen === "enquiries";
+    || screen === "imperfectSale" || screen === "account" || screen === "storeDetails" || screen === "enquiries"
+    || screen === "storeCatalog";
 }
 
 function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
@@ -333,10 +339,21 @@ function AppRoot() {
   const [homeBanners, setHomeBanners] = useState<PromoBannerItem[]>([]);
   const [homePage, setHomePage] = useState(1);
   const [homeHasMore, setHomeHasMore] = useState(false);
+  const [dealItems, setDealItems] = useState<NormalizedOffer[]>([]);
+  const [dealPage, setDealPage] = useState(1);
+  const [dealHasMore, setDealHasMore] = useState(false);
 
   const [imperfectSaleItems, setImperfectSaleItems] = useState<NormalizedOffer[]>([]);
   const [imperfectPage, setImperfectPage] = useState(1);
   const [imperfectHasMore, setImperfectHasMore] = useState(false);
+
+  const [storeCatalogStoreId, setStoreCatalogStoreId] = useState("");
+  const [storeCatalogStoreName, setStoreCatalogStoreName] = useState("");
+  const [storeCatalogProductIds, setStoreCatalogProductIds] = useState<string[]>([]);
+  const [storeCatalogItems, setStoreCatalogItems] = useState<NormalizedOffer[]>([]);
+  const [storeCatalogPage, setStoreCatalogPage] = useState(1);
+  const [storeCatalogHasMore, setStoreCatalogHasMore] = useState(false);
+  const [storeCatalogLinkedOnly, setStoreCatalogLinkedOnly] = useState(false);
 
   const [searchItems, setSearchItems] = useState<NormalizedOffer[]>([]);
   const [searchPage, setSearchPage] = useState(1);
@@ -516,11 +533,22 @@ function AppRoot() {
     if (!accessToken) return;
     if (screen === "home") {
       void loadHome(1, false);
+      void loadDeals(1, false);
       void loadHomeBanners();
     }
     if (screen === "imperfectSale") void loadImperfectSale(1, false);
     if (screen === "search") void loadCategories();
   }, [screen, accessToken]);
+
+  useEffect(() => {
+    if (!accessToken || !cartStoreId || screen !== "shoppingList") return;
+    if (fulfillmentType === 0) return;
+    void loadFulfillmentOptions(cartStoreId, {
+      lat: deliveryLat,
+      lng: deliveryLng,
+      preserveSelection: true,
+    });
+  }, [accessToken, cartStoreId, screen, deliveryLat, deliveryLng, fulfillmentType]);
 
   const cartQtyByProduct = useMemo(() => {
     const map = new Map<string, number>();
@@ -977,14 +1005,32 @@ function AppRoot() {
       const rows = Array.isArray(body) ? body : [];
       setHomeBanners(
         rows
-          .map((raw: unknown) => ({
-            bannerId: str(raw, "bannerId", "BannerId"),
-            storeId: str(raw, "storeId", "StoreId"),
-            storeName: str(raw, "storeName", "StoreName"),
-            imageUrl: str(raw, "imageUrl", "ImageUrl"),
-            title: str(raw, "title", "Title") || undefined,
-            productId: str(raw, "productId", "ProductId") || undefined,
-          }))
+          .map((raw: unknown) => {
+            const linked =
+              pick<{ productId?: string; ProductId?: string }[]>(raw, "linkedProducts", "LinkedProducts") ?? [];
+            const idsFromLinked = linked
+              .map((p) => String(p.productId ?? p.ProductId ?? ""))
+              .filter(Boolean);
+            const idsRaw = pick<unknown[]>(raw, "productIds", "ProductIds") ?? [];
+            const idsFromArray = idsRaw.map((x) => String(x)).filter(Boolean);
+            const legacy = str(raw, "productId", "ProductId");
+            const productIds =
+              idsFromLinked.length > 0
+                ? idsFromLinked
+                : idsFromArray.length > 0
+                  ? idsFromArray
+                  : legacy
+                    ? [legacy]
+                    : [];
+            return {
+              bannerId: str(raw, "bannerId", "BannerId"),
+              storeId: str(raw, "storeId", "StoreId"),
+              storeName: str(raw, "storeName", "StoreName"),
+              imageUrl: str(raw, "imageUrl", "ImageUrl"),
+              title: str(raw, "title", "Title") || undefined,
+              productIds,
+            };
+          })
           .filter((b: PromoBannerItem) => Boolean(b.bannerId && b.imageUrl))
       );
     } catch {
@@ -1009,6 +1055,75 @@ function AppRoot() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function loadDeals(page = 1, append = false) {
+    try {
+      const res = await authedFetch(`/api/customer/deals?page=${page}&pageSize=${PAGE_SIZE}`, { method: "GET" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return;
+      const parsed = parsePagedOffers(body, append ? dealItems : []);
+      setDealItems(parsed.items);
+      setDealPage(parsed.page || page);
+      setDealHasMore(parsed.hasNext);
+    } catch {
+      /* non-blocking */
+    }
+  }
+
+  async function openStoreCatalog(storeId: string, storeName: string, productIds: string[] = []) {
+    setStoreCatalogStoreId(storeId);
+    setStoreCatalogStoreName(storeName || "Store");
+    setStoreCatalogProductIds(productIds);
+    setStoreCatalogLinkedOnly(productIds.length > 0);
+    setStoreCatalogItems([]);
+    setScreen("storeCatalog");
+    await loadStoreCatalog(storeId, productIds, 1, false);
+  }
+
+  async function loadStoreCatalog(
+    storeId: string,
+    productIds: string[],
+    page = 1,
+    append = false
+  ) {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(PAGE_SIZE),
+      });
+      for (const id of productIds) {
+        params.append("productIds", id);
+      }
+      const res = await authedFetch(
+        `/api/customer/stores/${storeId}/products?${params.toString()}`,
+        { method: "GET" }
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(`Could not load store products (${res.status})`);
+        return;
+      }
+      const parsed = parsePagedOffers(body, append ? storeCatalogItems : []);
+      setStoreCatalogItems(parsed.items);
+      setStoreCatalogPage(parsed.page || page);
+      setStoreCatalogHasMore(parsed.hasNext);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function onBannerPress(banner: PromoBannerItem) {
+    const ids = banner.productIds ?? [];
+    if (ids.length === 1) {
+      setStoreCatalogStoreId("");
+      setStoreCatalogProductIds([]);
+      void loadProduct(ids[0]);
+      return;
+    }
+    void openStoreCatalog(banner.storeId, banner.storeName, ids);
   }
 
   async function loadImperfectSale(page = 1, append = false) {
@@ -1444,17 +1559,27 @@ function AppRoot() {
     }
   }
 
-  async function loadFulfillmentOptions(storeId: string) {
-    const res = await authedFetch(`/api/customer/fulfillment-options?storeId=${storeId}`, { method: "GET" });
+  async function loadFulfillmentOptions(
+    storeId: string,
+    opts?: { lat?: number | null; lng?: number | null; preserveSelection?: boolean }
+  ) {
+    const params = new URLSearchParams({ storeId });
+    if (opts?.lat != null && opts?.lng != null) {
+      params.set("lat", String(opts.lat));
+      params.set("lng", String(opts.lng));
+    }
+    const res = await authedFetch(`/api/customer/fulfillment-options?${params.toString()}`, { method: "GET" });
     if (!res.ok) return;
     const body = await res.json().catch(() => ({}));
     const optionsRaw = pick<unknown[]>(body, "options", "Options") ?? [];
     const options = optionsRaw.map(normalizeFulfillmentOption);
     setFulfillmentOptions(options);
-    const firstAvailable = options.find((o) => o.available);
-    if (firstAvailable) {
-      setFulfillmentType(firstAvailable.type);
-      setPaymentMethod(firstAvailable.allowedPaymentMethods[0] ?? 0);
+    if (!opts?.preserveSelection) {
+      const firstAvailable = options.find((o) => o.available);
+      if (firstAvailable) {
+        setFulfillmentType(firstAvailable.type);
+        setPaymentMethod(firstAvailable.allowedPaymentMethods[0] ?? 0);
+      }
     }
   }
 
@@ -1797,21 +1922,53 @@ function AppRoot() {
 
   const currentList = useMemo(() => {
     const items =
-      screen === "home" ? homeItems : screen === "imperfectSale" ? imperfectSaleItems : screen === "search" ? searchItems : [];
+      screen === "home"
+        ? homeItems
+        : screen === "imperfectSale"
+          ? imperfectSaleItems
+          : screen === "search"
+            ? searchItems
+            : screen === "storeCatalog"
+              ? storeCatalogItems
+              : [];
     return groupCatalogOffers(items);
-  }, [screen, homeItems, imperfectSaleItems, searchItems]);
+  }, [screen, homeItems, imperfectSaleItems, searchItems, storeCatalogItems]);
 
-  const listHasMore = screen === "home" ? homeHasMore : screen === "imperfectSale" ? imperfectHasMore : searchHasMore;
-  const listPage = screen === "home" ? homePage : screen === "imperfectSale" ? imperfectPage : searchPage;
+  const dealList = useMemo(() => groupCatalogOffers(dealItems), [dealItems]);
+
+  const listHasMore =
+    screen === "home"
+      ? homeHasMore
+      : screen === "imperfectSale"
+        ? imperfectHasMore
+        : screen === "search"
+          ? searchHasMore
+          : screen === "storeCatalog"
+            ? storeCatalogHasMore
+            : false;
+  const listPage =
+    screen === "home"
+      ? homePage
+      : screen === "imperfectSale"
+        ? imperfectPage
+        : screen === "search"
+          ? searchPage
+          : screen === "storeCatalog"
+            ? storeCatalogPage
+            : 1;
 
   function goBack() {
-    if (screen === "product") setScreen("home");
+    if (screen === "product") setScreen(storeCatalogStoreId ? "storeCatalog" : "home");
     else if (screen === "orderDetails") setScreen("pickupVisits");
     else if (screen === "enquiries") setScreen(enquiryProduct ? "product" : "home");
     else if (screen === "scheduleConfirm") setScreen("home");
     else if (screen === "account") setScreen("home");
     else if (screen === "storeDetails") setScreen("search");
-    else setScreen("home");
+    else if (screen === "storeCatalog") {
+      setStoreCatalogStoreId("");
+      setStoreCatalogProductIds([]);
+      setScreen("home");
+    } else setScreen("home");
   }
 
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
@@ -1826,11 +1983,15 @@ function AppRoot() {
           message={
             screen === "home"
               ? loading
-                ? "Loading deals…"
+                ? "Loading products…"
                 : "No products in stock right now. Check back soon."
               : screen === "imperfectSale"
                 ? "No imperfect-sale items right now."
-                : "Search by name, category, or EAN barcode."
+                : screen === "storeCatalog"
+                  ? storeCatalogLinkedOnly
+                    ? "None of the promoted products are in stock right now."
+                    : "No products in stock at this store right now."
+                  : "Search by name, category, or EAN barcode."
           }
         />
       ) : null}
@@ -1876,9 +2037,62 @@ function AppRoot() {
             const next = listPage + 1;
             if (screen === "home") void loadHome(next, true);
             else if (screen === "imperfectSale") void loadImperfectSale(next, true);
+            else if (screen === "storeCatalog")
+              void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, true);
             else void runSearch(next, true);
           }}
         />
+      ) : null}
+    </>
+  );
+
+  const dealsSection = (
+    <>
+      {dealList.length > 0 ? (
+        <>
+          <FeedHeader label="Offers" title="Deals near you" description="Products on sale right now." />
+          {dealList.map((offer) => (
+            <OfferCard
+              key={`deal-${offer.productId}-${offer.storeId}`}
+              name={offer.productName}
+              storeName={offer.storeName}
+              discountPercent={offer.discountPercent}
+              originalPrice={offer.originalPrice}
+              discountedPrice={offer.discountedPrice}
+              quantity={offer.availableQuantity}
+              expiryLabel={offer.expiryLabel}
+              isDamaged={offer.isDamaged}
+              barcode={offer.barcode}
+              sku={offer.sku}
+              imageUrl={offer.imageUrl}
+              cartQty={cartQtyByProduct.get(offer.productId) ?? 0}
+              watching={stockWatchProductIds.has(offer.productId)}
+              onDetails={() => void loadProduct(offer.productId)}
+              onAddCart={() => void addToCart(offer.productId, 1)}
+              onIncrease={() => {
+                const qty = cartQtyByProduct.get(offer.productId) ?? 0;
+                if (qty >= offer.availableQuantity) return;
+                void updateCartQuantity(offer.productId, qty + 1);
+              }}
+              onDecrease={() =>
+                void updateCartQuantity(offer.productId, (cartQtyByProduct.get(offer.productId) ?? 1) - 1)
+              }
+              onRemove={() => void removeFromCart(offer.productId)}
+              onNotifyMe={() =>
+                void (stockWatchProductIds.has(offer.productId)
+                  ? unwatchStock(offer.productId)
+                  : watchStock(offer.productId))
+              }
+            />
+          ))}
+          {dealHasMore ? (
+            <LoadMoreButton
+              label="More deals"
+              disabled={loading}
+              onPress={() => void loadDeals(dealPage + 1, true)}
+            />
+          ) : null}
+        </>
       ) : null}
     </>
   );
@@ -1902,8 +2116,14 @@ function AppRoot() {
 
       {!showAuth ? (
         <AppTopBar
-          title={screenTitle(screen)}
-          subtitle={screenSubtitle(screen)}
+          title={screen === "storeCatalog" && storeCatalogStoreName ? storeCatalogStoreName : screenTitle(screen)}
+          subtitle={
+            screen === "storeCatalog"
+              ? storeCatalogLinkedOnly
+                ? "Promoted products"
+                : "Store catalog"
+              : screenSubtitle(screen)
+          }
           onBack={canGoBack(screen) ? goBack : undefined}
           onAccount={
             screen !== "account"
@@ -2004,13 +2224,24 @@ function AppRoot() {
                     setScannerOpen(true);
                   }}
                 />
-                <PromoBannerCarousel
-                  banners={homeBanners}
-                  onPressBanner={(banner) => {
-                    if (banner.productId) void loadProduct(banner.productId);
-                  }}
+                <PromoBannerCarousel banners={homeBanners} onPressBanner={onBannerPress} />
+                {dealsSection}
+                <FeedHeader label="Catalog" title="All products" />
+                {offerList}
+              </>
+            ) : null}
+
+            {screen === "storeCatalog" ? (
+              <>
+                <FeedHeader
+                  label="Store"
+                  title={storeCatalogStoreName || "Store"}
+                  description={
+                    storeCatalogLinkedOnly
+                      ? "Products promoted on this banner."
+                      : "In-stock products from this store."
+                  }
                 />
-                <FeedHeader label="Today" title="In stock now" />
                 {offerList}
               </>
             ) : null}
@@ -2293,7 +2524,7 @@ function AppRoot() {
                     {fulfillmentOptions.map((option) => (
                       <SecondaryButton
                         key={option.type}
-                        label={`${FULFILLMENT_LABELS[option.type] ?? "Option"}${option.deliveryFee ? ` · ${formatAud(option.deliveryFee)} fee` : ""}${option.available ? "" : " (unavailable)"}`}
+                        label={`${FULFILLMENT_LABELS[option.type] ?? "Option"}${option.deliveryFee ? ` · ${formatAud(option.deliveryFee)} fee` : option.deliveryFee === 0 && option.type !== 0 ? " · Free delivery" : ""}${option.available ? "" : " (unavailable)"}`}
                         onPress={() => {
                           if (!option.available) return;
                           setFulfillmentType(option.type);
@@ -2773,7 +3004,11 @@ function AppRoot() {
       {showBottomNav ? (
         <BottomNav
           active={bottomNavTab(screen)}
-          onHome={() => setScreen("home")}
+          onHome={() => {
+            setStoreCatalogStoreId("");
+            setStoreCatalogProductIds([]);
+            setScreen("home");
+          }}
           onList={() => void openCart()}
           onOrders={() => void loadMyOrders()}
         />

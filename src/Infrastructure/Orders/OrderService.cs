@@ -45,6 +45,8 @@ public sealed class OrderService : IOrderService
 
     public async Task<FulfillmentOptionsDto> GetFulfillmentOptionsAsync(
         Guid storeId,
+        double? deliveryLatitude = null,
+        double? deliveryLongitude = null,
         CancellationToken cancellationToken = default)
     {
         EnsureCustomer();
@@ -55,6 +57,15 @@ public sealed class OrderService : IOrderService
 
         var cart = await LoadActiveCartAsync(storeId, cancellationToken);
         var expiryCheck = await EvaluateDeliveryExpiryAsync(store, cart, cancellationToken);
+
+        string? distanceBlock = null;
+        if (deliveryLatitude is double lat && deliveryLongitude is double lng &&
+            store.Latitude is double storeLat && store.Longitude is double storeLng)
+        {
+            var distanceKm = HaversineKm(storeLat, storeLng, lat, lng);
+            if (distanceKm > store.DeliveryRadiusKm)
+                distanceBlock = $"Delivery address is outside the {store.DeliveryRadiusKm:0.#} km delivery radius.";
+        }
 
         var options = new List<FulfillmentOptionDto>();
 
@@ -71,7 +82,7 @@ public sealed class OrderService : IOrderService
 
         if (store.StoreDeliveryEnabled)
         {
-            var blockReason = expiryCheck.BlockReason;
+            var blockReason = expiryCheck.BlockReason ?? distanceBlock;
             if (cart.Items.Count == 0)
                 blockReason = "Add products to your list first.";
 
@@ -92,7 +103,7 @@ public sealed class OrderService : IOrderService
         {
             // Courier partner APIs are not wired yet — still let customers place the order;
             // the store arranges delivery manually (same payment choices as store delivery).
-            var blockReason = expiryCheck.BlockReason;
+            var blockReason = expiryCheck.BlockReason ?? distanceBlock;
             if (cart.Items.Count == 0)
                 blockReason = "Add products to your list first.";
 
@@ -170,14 +181,10 @@ public sealed class OrderService : IOrderService
             if (expiryCheck.BlockReason is not null)
                 throw new InvalidOperationException(expiryCheck.BlockReason);
 
-            if (request.DeliveryAddress?.Latitude is double lat &&
-                request.DeliveryAddress.Longitude is double lng &&
-                store.Latitude is double storeLat &&
-                store.Longitude is double storeLng)
+            if (request.DeliveryAddress?.Latitude is not double ||
+                request.DeliveryAddress.Longitude is not double)
             {
-                var distanceKm = HaversineKm(storeLat, storeLng, lat, lng);
-                if (distanceKm > store.DeliveryRadiusKm)
-                    throw new InvalidOperationException($"Delivery address is outside the {store.DeliveryRadiusKm:0.#} km delivery radius.");
+                throw new InvalidOperationException("Delivery location is required so we can confirm you are in range.");
             }
         }
 
@@ -186,10 +193,22 @@ public sealed class OrderService : IOrderService
         var discountedTotal = lineItems.Sum(l => l.DiscountedUnitPrice * l.Quantity);
         var discountAmount = subtotal - discountedTotal;
 
+        if (request.FulfillmentType is FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery)
+        {
+            var lat = request.DeliveryAddress!.Latitude!.Value;
+            var lng = request.DeliveryAddress.Longitude!.Value;
+
+            if (store.Latitude is double storeLat && store.Longitude is double storeLng)
+            {
+                var deliveryDistanceKm = HaversineKm(storeLat, storeLng, lat, lng);
+                if (deliveryDistanceKm > store.DeliveryRadiusKm)
+                    throw new InvalidOperationException($"Delivery address is outside the {store.DeliveryRadiusKm:0.#} km delivery radius.");
+            }
+        }
+
         var deliveryFee = request.FulfillmentType switch
         {
-            FulfillmentType.StoreDelivery => store.StoreDeliveryFee,
-            FulfillmentType.ThirdPartyDelivery => store.StoreDeliveryFee,
+            FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery => store.StoreDeliveryFee,
             _ => 0m
         };
 

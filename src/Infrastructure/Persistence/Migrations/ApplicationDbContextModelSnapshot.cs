@@ -1394,9 +1394,6 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsPaidPromotion")
                         .HasColumnType("boolean");
 
-                    b.Property<Guid?>("ProductId")
-                        .HasColumnType("uuid");
-
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
@@ -1415,6 +1412,26 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.HasIndex("StoreId", "IsActive", "SortOrder");
 
                     b.ToTable("StoreBanners", (string)null);
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.StoreBannerProduct", b =>
+                {
+                    b.Property<Guid>("BannerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("BannerId", "ProductId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("BannerId", "SortOrder");
+
+                    b.ToTable("StoreBannerProducts", (string)null);
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.StoreEnquiry", b =>
@@ -2099,6 +2116,25 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Navigation("Store");
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.StoreBannerProduct", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.StoreBanner", "Banner")
+                        .WithMany("Products")
+                        .HasForeignKey("BannerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Supermarket.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Banner");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.StoreEnquiry", b =>
                 {
                     b.HasOne("Supermarket.Domain.Entities.User", "Customer")
@@ -2213,6 +2249,11 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Navigation("Products");
 
                     b.Navigation("WooCommerceConnection");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.StoreBanner", b =>
+                {
+                    b.Navigation("Products");
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.User", b =>

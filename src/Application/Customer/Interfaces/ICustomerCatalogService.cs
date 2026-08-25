@@ -6,7 +6,14 @@ namespace Supermarket.Application.Customer.Interfaces;
 public interface ICustomerCatalogService
 {
     Task<PagedResult<DiscountProductDto>> GetHomeDiscountsAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<DiscountProductDto>> GetDealsAsync(int page, int pageSize, CancellationToken cancellationToken = default);
     Task<PagedResult<DiscountProductDto>> GetImperfectSaleAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+    Task<PagedResult<DiscountProductDto>> GetStoreProductsAsync(
+        Guid storeId,
+        int page,
+        int pageSize,
+        IReadOnlyList<Guid>? productIds = null,
+        CancellationToken cancellationToken = default);
     Task<PagedResult<DiscountProductDto>> SearchProductsAsync(
         string query,
         int page,

@@ -1,10 +1,26 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../lib/api";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
+
+type ProductOption = {
+  productId?: string;
+  ProductId?: string;
+  id?: string;
+  Id?: string;
+  name?: string;
+  Name?: string;
+};
+
+type LinkedProduct = {
+  productId?: string;
+  ProductId?: string;
+  productName?: string;
+  ProductName?: string;
+};
 
 type BannerRow = {
   bannerId?: string;
@@ -13,8 +29,10 @@ type BannerRow = {
   ImageUrl?: string;
   title?: string;
   Title?: string;
-  productId?: string;
-  ProductId?: string;
+  productIds?: string[];
+  ProductIds?: string[];
+  linkedProducts?: LinkedProduct[];
+  LinkedProducts?: LinkedProduct[];
   sortOrder?: number;
   SortOrder?: number;
   isActive?: boolean;
@@ -25,16 +43,50 @@ function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T
   return (obj[camel] ?? obj[pascal]) as T | undefined;
 }
 
+function productIdOf(p: ProductOption): string {
+  return p.productId ?? p.ProductId ?? p.id ?? p.Id ?? "";
+}
+
+function productNameOf(p: ProductOption): string {
+  return p.name ?? p.Name ?? "Product";
+}
+
+function bannerProductIds(banner: BannerRow): string[] {
+  const linked =
+    pick<LinkedProduct[]>(banner as Record<string, unknown>, "linkedProducts", "LinkedProducts") ?? [];
+  if (linked.length > 0) {
+    return linked
+      .map((p) => pick<string>(p as Record<string, unknown>, "productId", "ProductId") ?? "")
+      .filter(Boolean);
+  }
+  return pick<string[]>(banner as Record<string, unknown>, "productIds", "ProductIds") ?? [];
+}
+
+function bannerProductLabels(banner: BannerRow): string[] {
+  const linked =
+    pick<LinkedProduct[]>(banner as Record<string, unknown>, "linkedProducts", "LinkedProducts") ?? [];
+  if (linked.length > 0) {
+    return linked.map(
+      (p) => pick<string>(p as Record<string, unknown>, "productName", "ProductName") ?? "Product"
+    );
+  }
+  return [];
+}
+
 export default function BannersPage() {
   const [token, setToken] = useState<string | null>(null);
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [banners, setBanners] = useState<BannerRow[]>([]);
+  const [products, setProducts] = useState<ProductOption[]>([]);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [title, setTitle] = useState("");
   const [sortOrder, setSortOrder] = useState(0);
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
+  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+  const [editSelectedIds, setEditSelectedIds] = useState<string[]>([]);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -54,6 +106,9 @@ export default function BannersPage() {
   useEffect(() => {
     if (!token || !storeId) return;
     void loadBanners();
+    void loadProducts();
+    setSelectedProductIds([]);
+    setEditingBannerId(null);
   }, [token, storeId]);
 
   async function loadBanners() {
@@ -71,6 +126,33 @@ export default function BannersPage() {
     }
   }
 
+  async function loadProducts() {
+    const params = new URLSearchParams({
+      storeId,
+      page: "1",
+      pageSize: "200",
+    });
+    const res = await apiFetch(`/api/products?${params.toString()}`);
+    if (!res.ok) {
+      setProducts([]);
+      return;
+    }
+    const body = (await res.json()) as { items?: ProductOption[]; Items?: ProductOption[] };
+    setProducts(body.items ?? body.Items ?? []);
+  }
+
+  function toggleCreateProduct(id: string) {
+    setSelectedProductIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
+  function toggleEditProduct(id: string) {
+    setEditSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }
+
   async function onCreate(e: FormEvent) {
     e.preventDefault();
     if (!file) {
@@ -84,6 +166,9 @@ export default function BannersPage() {
       form.append("image", file);
       if (title.trim()) form.append("title", title.trim());
       form.append("sortOrder", String(sortOrder));
+      for (const id of selectedProductIds) {
+        form.append("productIds", id);
+      }
       const res = await apiFetch(`/api/stores/${storeId}/banners`, { method: "POST", body: form });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -92,6 +177,7 @@ export default function BannersPage() {
       }
       setTitle("");
       setFile(null);
+      setSelectedProductIds([]);
       setStatus("Banner added — it will show on the customer app home (free for now).");
       await loadBanners();
     } finally {
@@ -110,7 +196,7 @@ export default function BannersPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: pick(banner as Record<string, unknown>, "title", "Title") ?? null,
-          productId: pick(banner as Record<string, unknown>, "productId", "ProductId") ?? null,
+          productIds: bannerProductIds(banner),
           sortOrder: pick(banner as Record<string, unknown>, "sortOrder", "SortOrder") ?? 0,
           isActive: active,
         }),
@@ -119,6 +205,36 @@ export default function BannersPage() {
         setStatus(`Could not update banner (${res.status})`);
         return;
       }
+      await loadBanners();
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function saveLinkedProducts(bannerId: string) {
+    const banner = banners.find(
+      (b) => pick<string>(b as Record<string, unknown>, "bannerId", "BannerId") === bannerId
+    );
+    if (!banner) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch(`/api/stores/${storeId}/banners/${bannerId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: pick(banner as Record<string, unknown>, "title", "Title") ?? null,
+          productIds: editSelectedIds,
+          sortOrder: pick(banner as Record<string, unknown>, "sortOrder", "SortOrder") ?? 0,
+          isActive: pick(banner as Record<string, unknown>, "isActive", "IsActive") ?? true,
+        }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        setStatus((body as { message?: string })?.message ?? `Could not save products (${res.status})`);
+        return;
+      }
+      setEditingBannerId(null);
+      setStatus("Linked products updated.");
       await loadBanners();
     } finally {
       setLoading(false);
@@ -142,6 +258,15 @@ export default function BannersPage() {
     }
   }
 
+  const productChecklist = useMemo(
+    () =>
+      products.map((p) => ({
+        id: productIdOf(p),
+        name: productNameOf(p),
+      })).filter((p) => p.id),
+    [products]
+  );
+
   if (!token) {
     return (
       <section>
@@ -154,7 +279,7 @@ export default function BannersPage() {
     <section>
       <PageHeader
         title="App banners"
-        subtitle="Promote posters or sale images on the customer home screen. Free for now — paid boosts come later."
+        subtitle="Promote posters or sale images on the customer home screen. Link one or more products so taps open those items."
       />
 
       <div className="toolbar" style={{ marginBottom: 16 }}>
@@ -175,10 +300,10 @@ export default function BannersPage() {
 
       {status ? <p className="muted">{status}</p> : null}
 
-      <form className="card stack-md" onSubmit={(e) => void onCreate(e)} style={{ maxWidth: 560, marginBottom: 24, padding: 16 }}>
+      <form className="card stack-md" onSubmit={(e) => void onCreate(e)} style={{ maxWidth: 640, marginBottom: 24, padding: 16 }}>
         <h2 style={{ margin: 0, fontSize: 18 }}>Add banner</h2>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-          Upload a wide image (or a poster you generated under Promotions). Up to 5 banners per store while promotion is free.
+          Upload a wide image. Optionally select products to promote — customers who tap the banner go to those products (or the full store catalog if none are selected).
         </p>
         <label>
           Title (optional)
@@ -202,6 +327,40 @@ export default function BannersPage() {
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
         </label>
+        <div>
+          <div style={{ fontWeight: 600, marginBottom: 8 }}>Products to promote (optional)</div>
+          {productChecklist.length === 0 ? (
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>No products in this store yet.</p>
+          ) : (
+            <div
+              style={{
+                maxHeight: 220,
+                overflow: "auto",
+                border: "1px solid var(--border, #ddd)",
+                borderRadius: 8,
+                padding: 10,
+                display: "grid",
+                gap: 6,
+              }}
+            >
+              {productChecklist.map((p) => (
+                <label key={p.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedProductIds.includes(p.id)}
+                    onChange={() => toggleCreateProduct(p.id)}
+                  />
+                  {p.name}
+                </label>
+              ))}
+            </div>
+          )}
+          {selectedProductIds.length > 0 ? (
+            <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
+              {selectedProductIds.length} product{selectedProductIds.length === 1 ? "" : "s"} selected
+            </p>
+          ) : null}
+        </div>
         <button className="btn" type="submit" disabled={loading || !storeId}>
           {loading ? "Saving…" : "Promote banner"}
         </button>
@@ -213,6 +372,9 @@ export default function BannersPage() {
           const id = pick<string>(banner as Record<string, unknown>, "bannerId", "BannerId") ?? "";
           const url = pick<string>(banner as Record<string, unknown>, "imageUrl", "ImageUrl") ?? "";
           const active = pick<boolean>(banner as Record<string, unknown>, "isActive", "IsActive") ?? false;
+          const labels = bannerProductLabels(banner);
+          const ids = bannerProductIds(banner);
+          const isEditing = editingBannerId === id;
           return (
             <article key={id} className="card" style={{ padding: 16, display: "grid", gap: 10, maxWidth: 640 }}>
               <img
@@ -222,9 +384,76 @@ export default function BannersPage() {
               />
               <div>
                 <strong>{pick<string>(banner as Record<string, unknown>, "title", "Title") || "Untitled banner"}</strong>
-                <span className="muted"> · {active ? "Live" : "Hidden"} · order {pick<number>(banner as Record<string, unknown>, "sortOrder", "SortOrder") ?? 0}</span>
+                <span className="muted">
+                  {" "}
+                  · {active ? "Live" : "Hidden"} · order{" "}
+                  {pick<number>(banner as Record<string, unknown>, "sortOrder", "SortOrder") ?? 0}
+                </span>
               </div>
+              <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+                {labels.length > 0
+                  ? `Linked: ${labels.join(", ")}`
+                  : ids.length > 0
+                    ? `${ids.length} linked product${ids.length === 1 ? "" : "s"}`
+                    : "No products linked — tap opens full store catalog"}
+              </p>
+              {isEditing ? (
+                <div
+                  style={{
+                    maxHeight: 200,
+                    overflow: "auto",
+                    border: "1px solid var(--border, #ddd)",
+                    borderRadius: 8,
+                    padding: 10,
+                    display: "grid",
+                    gap: 6,
+                  }}
+                >
+                  {productChecklist.map((p) => (
+                    <label key={p.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
+                      <input
+                        type="checkbox"
+                        checked={editSelectedIds.includes(p.id)}
+                        onChange={() => toggleEditProduct(p.id)}
+                      />
+                      {p.name}
+                    </label>
+                  ))}
+                </div>
+              ) : null}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {isEditing ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => void saveLinkedProducts(id)}
+                      disabled={loading}
+                    >
+                      Save products
+                    </button>
+                    <button
+                      type="button"
+                      className="btn secondary"
+                      onClick={() => setEditingBannerId(null)}
+                      disabled={loading}
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    onClick={() => {
+                      setEditingBannerId(id);
+                      setEditSelectedIds(ids);
+                    }}
+                    disabled={loading}
+                  >
+                    Edit products
+                  </button>
+                )}
                 <button type="button" className="btn secondary" onClick={() => void toggleActive(banner)} disabled={loading}>
                   {active ? "Hide" : "Show"}
                 </button>

@@ -18,7 +18,7 @@ export type PromoBannerItem = {
   storeName: string;
   imageUrl: string;
   title?: string;
-  productId?: string;
+  productIds: string[];
 };
 
 const GAP = 10;

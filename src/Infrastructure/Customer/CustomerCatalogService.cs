@@ -31,6 +31,16 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             cancellationToken);
     }
 
+    public async Task<PagedResult<DiscountProductDto>> GetDealsAsync(int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        return await PageGroupedOffersAsync(
+            InStockForCustomers(_db.Inventory.AsNoTracking(), includeDamaged: false)
+                .Where(i => i.DiscountPercent > 0),
+            page,
+            pageSize,
+            cancellationToken);
+    }
+
     public async Task<PagedResult<DiscountProductDto>> GetImperfectSaleAsync(int page, int pageSize, CancellationToken cancellationToken = default)
     {
         return await PageGroupedOffersAsync(
@@ -38,6 +48,32 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             page,
             pageSize,
             cancellationToken);
+    }
+
+    public async Task<PagedResult<DiscountProductDto>> GetStoreProductsAsync(
+        Guid storeId,
+        int page,
+        int pageSize,
+        IReadOnlyList<Guid>? productIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        var storeExists = await _db.Stores.AsNoTracking()
+            .AnyAsync(s => s.Id == storeId && s.IsActive, cancellationToken);
+        if (!storeExists)
+            return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
+
+        var query = InStockForCustomers(_db.Inventory.AsNoTracking(), includeDamaged: true)
+            .Where(i => i.Product.StoreId == storeId);
+
+        if (productIds is { Count: > 0 })
+        {
+            var ids = productIds.Where(id => id != Guid.Empty).Distinct().ToList();
+            if (ids.Count == 0)
+                return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
+            query = query.Where(i => ids.Contains(i.ProductId));
+        }
+
+        return await PageGroupedOffersAsync(query, page, pageSize, cancellationToken);
     }
 
     public async Task<PagedResult<DiscountProductDto>> SearchProductsAsync(

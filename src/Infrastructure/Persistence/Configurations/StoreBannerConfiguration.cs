@@ -17,5 +17,23 @@ public sealed class StoreBannerConfiguration : IEntityTypeConfiguration<StoreBan
             .WithMany()
             .HasForeignKey(x => x.StoreId)
             .OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(x => x.Products)
+            .WithOne(x => x.Banner)
+            .HasForeignKey(x => x.BannerId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class StoreBannerProductConfiguration : IEntityTypeConfiguration<StoreBannerProduct>
+{
+    public void Configure(EntityTypeBuilder<StoreBannerProduct> builder)
+    {
+        builder.ToTable("StoreBannerProducts");
+        builder.HasKey(x => new { x.BannerId, x.ProductId });
+        builder.HasIndex(x => new { x.BannerId, x.SortOrder });
+        builder.HasOne(x => x.Product)
+            .WithMany()
+            .HasForeignKey(x => x.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

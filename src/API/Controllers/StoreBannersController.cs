@@ -26,7 +26,7 @@ public sealed class StoreBannersController : ControllerBase
         Guid storeId,
         IFormFile image,
         [FromForm] string? title,
-        [FromForm] Guid? productId,
+        [FromForm] List<Guid>? productIds,
         [FromForm] int sortOrder = 0,
         CancellationToken cancellationToken = default)
     {
@@ -41,7 +41,7 @@ public sealed class StoreBannersController : ControllerBase
                 stream,
                 image.FileName,
                 title,
-                productId,
+                productIds,
                 sortOrder,
                 cancellationToken);
             return Ok(dto);

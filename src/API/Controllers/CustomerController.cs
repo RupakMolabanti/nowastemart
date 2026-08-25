@@ -71,6 +71,10 @@ public sealed class CustomerController : ControllerBase
     public async Task<IActionResult> Home([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
         => Ok(await _service.GetHomeDiscountsAsync(page, pageSize, cancellationToken));
 
+    [HttpGet("deals")]
+    public async Task<IActionResult> Deals([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
+        => Ok(await _service.GetDealsAsync(page, pageSize, cancellationToken));
+
     [HttpGet("banners")]
     public async Task<ActionResult<IReadOnlyList<StoreBannerDto>>> Banners(CancellationToken cancellationToken)
         => Ok(await _banners.ListActiveForCustomersAsync(cancellationToken));
@@ -113,6 +117,15 @@ public sealed class CustomerController : ControllerBase
         var store = await _service.GetStoreDetailsAsync(storeId, cancellationToken);
         return store is null ? NotFound() : Ok(store);
     }
+
+    [HttpGet("stores/{storeId:guid}/products")]
+    public async Task<IActionResult> StoreProducts(
+        Guid storeId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] List<Guid>? productIds = null,
+        CancellationToken cancellationToken = default)
+        => Ok(await _service.GetStoreProductsAsync(storeId, page, pageSize, productIds, cancellationToken));
 
     [HttpPost("ai-chat")]
     public async Task<ActionResult<AiChatResponse>> AiChat([FromBody] AiChatRequest request, CancellationToken cancellationToken)
@@ -214,8 +227,10 @@ public sealed class CustomerController : ControllerBase
     [HttpGet("fulfillment-options")]
     public async Task<ActionResult<FulfillmentOptionsDto>> FulfillmentOptions(
         [FromQuery] Guid storeId,
-        CancellationToken cancellationToken)
-        => Ok(await _orders.GetFulfillmentOptionsAsync(storeId, cancellationToken));
+        [FromQuery] double? lat = null,
+        [FromQuery] double? lng = null,
+        CancellationToken cancellationToken = default)
+        => Ok(await _orders.GetFulfillmentOptionsAsync(storeId, lat, lng, cancellationToken));
 
     [Authorize(Roles = "Customer")]
     [HttpGet("addresses")]

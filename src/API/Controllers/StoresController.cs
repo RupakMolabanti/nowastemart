@@ -123,8 +123,8 @@ public sealed class StoresController : ControllerBase
         store.StoreDeliveryEnabled = offerDelivery;
         store.ThirdPartyDeliveryEnabled = offerDelivery;
         store.DeliveryRadiusKm = request.DeliveryRadiusKm;
-        store.StoreDeliveryFee = request.StoreDeliveryFee;
-        store.StoreDeliveryMinOrder = request.StoreDeliveryMinOrder;
+        store.StoreDeliveryFee = Math.Max(0m, request.StoreDeliveryFee);
+        store.StoreDeliveryMinOrder = Math.Max(0m, request.StoreDeliveryMinOrder);
         store.StoreDeliveryEtaHours = Math.Max(1, request.StoreDeliveryEtaHours);
         store.ThirdPartyDeliveryEtaHours = Math.Max(1, request.ThirdPartyDeliveryEtaHours);
         store.AllowCashOnDelivery = request.AllowCashOnDelivery;

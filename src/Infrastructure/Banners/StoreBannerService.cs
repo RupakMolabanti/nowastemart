@@ -33,6 +33,8 @@ public sealed class StoreBannerService : IStoreBannerService
 
         var rows = await _db.StoreBanners.AsNoTracking()
             .Include(b => b.Store)
+            .Include(b => b.Products)
+                .ThenInclude(p => p.Product)
             .Where(b => b.StoreId == storeId)
             .OrderBy(b => b.SortOrder)
             .ThenByDescending(b => b.CreatedAtUtc)
@@ -45,7 +47,7 @@ public sealed class StoreBannerService : IStoreBannerService
         Stream imageStream,
         string fileName,
         string? title,
-        Guid? productId,
+        IReadOnlyList<Guid>? productIds,
         int sortOrder,
         CancellationToken cancellationToken = default)
     {
@@ -60,13 +62,7 @@ public sealed class StoreBannerService : IStoreBannerService
             throw new InvalidOperationException(
                 $"You can promote up to {MaxFreeBannersPerStore} banners for free. Remove one to add another.");
 
-        if (productId is Guid pid)
-        {
-            var ok = await _db.Products.AsNoTracking()
-                .AnyAsync(p => p.Id == pid && p.StoreId == storeId && p.IsActive, cancellationToken);
-            if (!ok)
-                throw new InvalidOperationException("Product not found for this store.");
-        }
+        var resolvedIds = await ValidateProductIdsAsync(storeId, productIds, cancellationToken);
 
         var imageUrl = await _images.UploadStoreBannerAsync(imageStream, fileName, cancellationToken);
         var banner = new StoreBanner
@@ -74,16 +70,25 @@ public sealed class StoreBannerService : IStoreBannerService
             StoreId = storeId,
             ImageUrl = imageUrl,
             Title = string.IsNullOrWhiteSpace(title) ? null : title.Trim(),
-            ProductId = productId,
             SortOrder = sortOrder,
             IsActive = true,
             IsPaidPromotion = false,
         };
+
+        for (var i = 0; i < resolvedIds.Count; i++)
+        {
+            banner.Products.Add(new StoreBannerProduct
+            {
+                ProductId = resolvedIds[i],
+                SortOrder = i,
+            });
+        }
+
         _db.StoreBanners.Add(banner);
         await _db.SaveChangesAsync(cancellationToken);
 
-        banner.Store = store;
-        return ToDto(banner);
+        return await LoadDtoAsync(banner.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Banner could not be loaded after create.");
     }
 
     public async Task<StoreBannerDto> UpdateAsync(
@@ -96,23 +101,30 @@ public sealed class StoreBannerService : IStoreBannerService
 
         var banner = await _db.StoreBanners
             .Include(b => b.Store)
+            .Include(b => b.Products)
             .FirstOrDefaultAsync(b => b.Id == bannerId && b.StoreId == storeId, cancellationToken)
             ?? throw new InvalidOperationException("Banner not found.");
 
-        if (request.ProductId is Guid pid)
-        {
-            var ok = await _db.Products.AsNoTracking()
-                .AnyAsync(p => p.Id == pid && p.StoreId == storeId && p.IsActive, cancellationToken);
-            if (!ok)
-                throw new InvalidOperationException("Product not found for this store.");
-        }
+        var resolvedIds = await ValidateProductIdsAsync(storeId, request.ProductIds, cancellationToken);
 
         banner.Title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
-        banner.ProductId = request.ProductId;
         banner.SortOrder = request.SortOrder;
         banner.IsActive = request.IsActive;
+
+        _db.StoreBannerProducts.RemoveRange(banner.Products);
+        banner.Products.Clear();
+        for (var i = 0; i < resolvedIds.Count; i++)
+        {
+            banner.Products.Add(new StoreBannerProduct
+            {
+                BannerId = banner.Id,
+                ProductId = resolvedIds[i],
+                SortOrder = i,
+            });
+        }
+
         await _db.SaveChangesAsync(cancellationToken);
-        return ToDto(banner);
+        return await LoadDtoAsync(banner.Id, cancellationToken) ?? ToDto(banner);
     }
 
     public async Task DeleteAsync(Guid storeId, Guid bannerId, CancellationToken cancellationToken = default)
@@ -132,6 +144,8 @@ public sealed class StoreBannerService : IStoreBannerService
     {
         var rows = await _db.StoreBanners.AsNoTracking()
             .Include(b => b.Store)
+            .Include(b => b.Products)
+                .ThenInclude(p => p.Product)
             .Where(b => b.IsActive && b.Store.IsActive)
             .OrderBy(b => b.SortOrder)
             .ThenByDescending(b => b.CreatedAtUtc)
@@ -140,15 +154,59 @@ public sealed class StoreBannerService : IStoreBannerService
         return rows.Select(ToDto).ToList();
     }
 
-    private static StoreBannerDto ToDto(StoreBanner b) =>
-        new(
+    private async Task<IReadOnlyList<Guid>> ValidateProductIdsAsync(
+        Guid storeId,
+        IReadOnlyList<Guid>? productIds,
+        CancellationToken cancellationToken)
+    {
+        if (productIds is null || productIds.Count == 0)
+            return Array.Empty<Guid>();
+
+        var distinct = productIds.Where(id => id != Guid.Empty).Distinct().ToList();
+        if (distinct.Count == 0)
+            return Array.Empty<Guid>();
+
+        var valid = await _db.Products.AsNoTracking()
+            .Where(p => p.StoreId == storeId && p.IsActive && distinct.Contains(p.Id))
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken);
+
+        if (valid.Count != distinct.Count)
+            throw new InvalidOperationException("One or more products were not found for this store.");
+
+        // Preserve caller order.
+        return distinct.Where(id => valid.Contains(id)).ToList();
+    }
+
+    private async Task<StoreBannerDto?> LoadDtoAsync(Guid bannerId, CancellationToken cancellationToken)
+    {
+        var banner = await _db.StoreBanners.AsNoTracking()
+            .Include(b => b.Store)
+            .Include(b => b.Products)
+                .ThenInclude(p => p.Product)
+            .FirstOrDefaultAsync(b => b.Id == bannerId, cancellationToken);
+        return banner is null ? null : ToDto(banner);
+    }
+
+    private static StoreBannerDto ToDto(StoreBanner b)
+    {
+        var linked = b.Products
+            .OrderBy(p => p.SortOrder)
+            .Select(p => new StoreBannerProductDto(
+                p.ProductId,
+                p.Product?.Name ?? "Product"))
+            .ToList();
+
+        return new StoreBannerDto(
             b.Id,
             b.StoreId,
             b.Store?.Name ?? "",
             b.ImageUrl,
             b.Title,
-            b.ProductId,
+            linked.Select(p => p.ProductId).ToList(),
+            linked,
             b.SortOrder,
             b.IsActive,
             b.CreatedAtUtc);
+    }
 }
