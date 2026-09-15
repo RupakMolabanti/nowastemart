@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { PageHeader } from "../../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../../lib/api";
 
 function slugify(value: string) {
@@ -14,9 +15,25 @@ function slugify(value: string) {
     .slice(0, 64);
 }
 
+type StoreRow = {
+  storeId?: string;
+  StoreId?: string;
+  name?: string;
+  Name?: string;
+  storeCode?: string;
+  StoreCode?: string;
+  city?: string;
+  City?: string;
+  addressLine1?: string;
+  AddressLine1?: string;
+  phoneNumber?: string;
+  PhoneNumber?: string;
+};
+
 export default function StoreSetupPage() {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
+  const [existing, setExisting] = useState<StoreRow | null>(null);
   const [name, setName] = useState("");
   const [storeCode, setStoreCode] = useState("");
   const [city, setCity] = useState("");
@@ -38,11 +55,11 @@ export default function StoreSetupPage() {
     apiFetch("/api/stores")
       .then(async (res) => {
         if (!res.ok) return;
-        const stores = (await res.json()) as unknown[];
-        if (stores.length > 0) router.replace("/billing");
+        const stores = (await res.json()) as StoreRow[];
+        if (stores.length > 0) setExisting(stores[0] ?? null);
       })
       .finally(() => setChecking(false));
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     if (!codeTouched && name) setStoreCode(slugify(name));
@@ -85,8 +102,7 @@ export default function StoreSetupPage() {
   if (checking) {
     return (
       <section>
-        <h1 className="page-title">Set up your store</h1>
-        <p className="page-sub">Loading…</p>
+        <PageHeader title="My Store" subtitle="Loading…" />
       </section>
     );
   }
@@ -94,11 +110,80 @@ export default function StoreSetupPage() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">Set up your store</h1>
-        <p className="page-sub">Register or log in first, then add your store (one per owner account).</p>
-        <div style={{ display: "flex", gap: 10 }}>
-          <Link className="btn" href="/register">Register</Link>
-          <Link className="btn" href="/login">Login</Link>
+        <PageHeader title="My Store" subtitle="Sign in first, then add your store." />
+        <div className="toolbar">
+          <Link className="btn" href="/register">
+            Register
+          </Link>
+          <Link className="btn-secondary" href="/login">
+            Login
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  if (existing) {
+    const storeName = existing.name ?? existing.Name ?? "Your store";
+    const code = existing.storeCode ?? existing.StoreCode ?? "—";
+    const cityLabel = existing.city ?? existing.City;
+    const address = existing.addressLine1 ?? existing.AddressLine1;
+    const phone = existing.phoneNumber ?? existing.PhoneNumber;
+    const storeId = existing.storeId ?? existing.StoreId ?? "";
+
+    return (
+      <section>
+        <PageHeader
+          title="My Store"
+          subtitle="Store details, billing, and catalog connections."
+          actions={
+            <Link className="btn-secondary" href="/profile">
+              Edit in profile
+            </Link>
+          }
+        />
+
+        <div className="panel">
+          <h3>{storeName}</h3>
+          <dl className="ops-meta">
+            <div>
+              <dt>Store code</dt>
+              <dd>{code}</dd>
+            </div>
+            {cityLabel ? (
+              <div>
+                <dt>City</dt>
+                <dd>{cityLabel}</dd>
+              </div>
+            ) : null}
+            {address ? (
+              <div>
+                <dt>Address</dt>
+                <dd>{address}</dd>
+              </div>
+            ) : null}
+            {phone ? (
+              <div>
+                <dt>Phone</dt>
+                <dd>{phone}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+
+        <div className="toolbar" style={{ position: "static" }}>
+          <Link className="btn-secondary" href="/profile">
+            Profile &amp; logo
+          </Link>
+          <Link className="btn-secondary" href={`/billing?storeId=${encodeURIComponent(storeId)}`}>
+            Billing
+          </Link>
+          <Link className="btn-secondary" href="/integrations">
+            WooCommerce
+          </Link>
+          <Link className="btn-secondary" href="/orders">
+            Orders &amp; delivery
+          </Link>
         </div>
       </section>
     );
@@ -106,13 +191,14 @@ export default function StoreSetupPage() {
 
   return (
     <section>
-      <h1 className="page-title">Set up your store</h1>
-      <p className="page-sub">
-        Add your supermarket location. Each owner account can create <strong>one</strong> store. Next you will connect WooCommerce.
-      </p>
+      <PageHeader
+        title="My Store"
+        subtitle="Add your supermarket location. One store per owner account."
+      />
 
-      <form className="card" onSubmit={onSubmit} style={{ maxWidth: 560 }}>
-        <div style={{ display: "grid", gap: 12 }}>
+      <form className="panel" onSubmit={onSubmit} style={{ maxWidth: 560 }}>
+        <h3>Create store</h3>
+        <div style={{ display: "grid", gap: 10 }}>
           <input
             className="input"
             placeholder="Store name (e.g. Superrmart Parramatta)"
@@ -130,12 +216,22 @@ export default function StoreSetupPage() {
             }}
             required
           />
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-            Store code is a unique short id (lowercase, hyphens). Used for WooCommerce routing and POS.
+          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+            Unique short id (lowercase, hyphens). Used for WooCommerce routing and POS.
           </p>
           <input className="input" placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
-          <input className="input" placeholder="Street address" value={addressLine1} onChange={(e) => setAddressLine1(e.target.value)} />
-          <input className="input" placeholder="Phone (optional)" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+          <input
+            className="input"
+            placeholder="Street address"
+            value={addressLine1}
+            onChange={(e) => setAddressLine1(e.target.value)}
+          />
+          <input
+            className="input"
+            placeholder="Phone (optional)"
+            value={phoneNumber}
+            onChange={(e) => setPhoneNumber(e.target.value)}
+          />
 
           <button className="btn" type="submit" disabled={loading || !name || !storeCode}>
             {loading ? "Creating…" : "Create store"}

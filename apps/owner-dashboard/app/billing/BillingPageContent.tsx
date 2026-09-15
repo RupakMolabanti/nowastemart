@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../lib/api";
@@ -110,31 +111,34 @@ export default function BillingPageContent() {
     });
   }, [token, searchParams]);
 
-  const loadStatus = useCallback(async (id: string) => {
-    if (!id) {
-      setStatus(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await apiFetch(`/api/billing/status?storeId=${encodeURIComponent(id)}`);
-      if (!res.ok) {
-        setMessage(`Could not load billing status (${res.status}).`);
+  const loadStatus = useCallback(
+    async (id: string) => {
+      if (!id) {
         setStatus(null);
+        setLoading(false);
         return;
       }
-      const body = (await res.json()) as BillingStatus;
-      setStatus(body);
-      const entitled = body.isEntitled ?? body.IsEntitled ?? false;
-      if (entitled && searchParams.get("checkout") === "success") {
-        const name = body.planName ?? body.PlanName ?? "your plan";
-        setMessage(`Subscription is active (${name}).`);
+      setLoading(true);
+      try {
+        const res = await apiFetch(`/api/billing/status?storeId=${encodeURIComponent(id)}`);
+        if (!res.ok) {
+          setMessage(`Could not load billing status (${res.status}).`);
+          setStatus(null);
+          return;
+        }
+        const body = (await res.json()) as BillingStatus;
+        setStatus(body);
+        const entitled = body.isEntitled ?? body.IsEntitled ?? false;
+        if (entitled && searchParams.get("checkout") === "success") {
+          const name = body.planName ?? body.PlanName ?? "your plan";
+          setMessage(`Subscription is active (${name}).`);
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [searchParams]);
+    },
+    [searchParams]
+  );
 
   useEffect(() => {
     if (!token || !storeId) return;
@@ -231,34 +235,31 @@ export default function BillingPageContent() {
   const presenceConfigured = presenceOption?.priceConfigured ?? presenceOption?.PriceConfigured ?? false;
   const managerConfigured = managerOption?.priceConfigured ?? managerOption?.PriceConfigured ?? true;
   const isPresence = currentPlan.toLowerCase() === "presence";
-  const isFullManager = currentPlan.toLowerCase() === "fullmanager";
 
   return (
-    <div className="stack-lg">
+    <section>
       <PageHeader
         title="Billing"
         subtitle={
           isExempt
             ? "This account is excluded from payment plans for testing."
-            : "Choose Presence (listing) or Full Manager per store. Change or cancel anytime in the Stripe portal."
+            : "Presence (listing) or Full Manager — change or cancel in Stripe."
         }
-        badge={isExempt ? "Exempt" : "Subscription"}
       />
 
       {stores.length === 0 ? (
-        <p className="muted">
-          Create a store first, then come back to subscribe.{" "}
-          <a href="/store/setup">Set up store</a>
-        </p>
+        <div className="panel">
+          <p className="muted" style={{ margin: 0 }}>
+            Create a store first, then subscribe.{" "}
+            <Link href="/store/setup" className="auth-link">
+              Set up store
+            </Link>
+          </p>
+        </div>
       ) : (
         <>
-          <label className="stack-sm" style={{ maxWidth: 360 }}>
-            <span className="muted">Store</span>
-            <select
-              className="input"
-              value={storeId}
-              onChange={(e) => setStoreId(e.target.value)}
-            >
+          <div className="toolbar">
+            <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
               {stores.map((s) => {
                 const id = s.storeId ?? s.StoreId ?? "";
                 return (
@@ -268,51 +269,64 @@ export default function BillingPageContent() {
                 );
               })}
             </select>
-          </label>
+            {!isExempt ? (
+              <button className="btn-secondary" type="button" disabled={actionLoading} onClick={() => void openPortal()}>
+                {isPresence ? "Upgrade / manage" : "Manage billing"}
+              </button>
+            ) : null}
+            {entitled || isExempt ? (
+              <Link className="btn-secondary" href="/">
+                Overview
+              </Link>
+            ) : null}
+          </div>
 
           {loading ? (
             <p className="muted">Loading subscription…</p>
           ) : (
-            <div className="stack-md">
-              <p>
-                <strong>{storeName}</strong>
-                {" · "}
-                {statusLabel(rawStatus)}
-                {entitled || isExempt ? ` · ${currentPlanName}` : null}
-                {periodEnd
-                  ? ` · renews ${new Date(periodEnd).toLocaleDateString()}`
-                  : null}
-              </p>
-
-              {isExempt ? (
-                <p className="muted">
-                  No subscription required. You have Full Manager access for this store.
+            <>
+              <div className="panel">
+                <h3>Current plan</h3>
+                <p style={{ margin: "0 0 6px" }}>
+                  <strong>{storeName}</strong>
+                  {" · "}
+                  {statusLabel(rawStatus)}
+                  {entitled || isExempt ? ` · ${currentPlanName}` : null}
                 </p>
-              ) : entitled ? (
-                <p className="muted">
-                  {isPresence
-                    ? "Presence is active — catalog, orders, and enquiries are unlocked. Upgrade to Full Manager in the billing portal for analytics, promotions, and integrations."
-                    : "This store is on Full Manager. Manage payment method or change plan anytime in the Stripe portal."}
-                </p>
-              ) : (
-                <p className="muted">Pick a plan below. Billing is per store.</p>
-              )}
+                {periodEnd ? (
+                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                    Renews {new Date(periodEnd).toLocaleDateString()}
+                  </p>
+                ) : null}
+                {isExempt ? (
+                  <p className="muted" style={{ marginTop: 8, marginBottom: 0, fontSize: 13 }}>
+                    No subscription required. Full Manager access for this store.
+                  </p>
+                ) : entitled ? (
+                  <p className="muted" style={{ marginTop: 8, marginBottom: 0, fontSize: 13 }}>
+                    {isPresence
+                      ? "Presence unlocks catalog, orders, and enquiries. Upgrade for analytics, promotions, and integrations."
+                      : "Full Manager is active. Manage payment or change plan in the Stripe portal."}
+                  </p>
+                ) : (
+                  <p className="muted" style={{ marginTop: 8, marginBottom: 0, fontSize: 13 }}>
+                    Pick a plan below. Billing is per store.
+                  </p>
+                )}
+              </div>
 
               {!entitled && !isExempt ? (
-                <div
-                  className="row"
-                  style={{ gap: 16, flexWrap: "wrap", alignItems: "stretch" }}
-                >
-                  <div className="card" style={{ flex: "1 1 240px", maxWidth: 320, padding: 16 }}>
-                    <h3 style={{ marginTop: 0 }}>Presence</h3>
-                    <p style={{ fontSize: 22, fontWeight: 700, margin: "8px 0" }}>
+                <div className="ops-split">
+                  <div className="panel">
+                    <h3>Presence</h3>
+                    <p style={{ fontSize: 20, fontWeight: 700, margin: "4px 0 8px" }}>
                       A${presencePrice}
-                      <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>
+                      <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>
                         /mo
                       </span>
                     </p>
-                    <p className="muted" style={{ fontSize: 14 }}>
-                      List your store in the customer app. Products, stock, orders, and enquiries.
+                    <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+                      List in the customer app. Products, stock, orders, enquiries.
                     </p>
                     <button
                       className="btn"
@@ -326,23 +340,18 @@ export default function BillingPageContent() {
                           ? `Subscribe A$${presencePrice}/mo`
                           : "Price not configured"}
                     </button>
-                    {!presenceConfigured ? (
-                      <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                        Create the Presence price in Stripe and set PresencePriceId.
-                      </p>
-                    ) : null}
                   </div>
 
-                  <div className="card" style={{ flex: "1 1 240px", maxWidth: 320, padding: 16 }}>
-                    <h3 style={{ marginTop: 0 }}>Full Manager</h3>
-                    <p style={{ fontSize: 22, fontWeight: 700, margin: "8px 0" }}>
+                  <div className="panel">
+                    <h3>Full Manager</h3>
+                    <p style={{ fontSize: 20, fontWeight: 700, margin: "4px 0 8px" }}>
                       A${managerPrice}
-                      <span className="muted" style={{ fontSize: 14, fontWeight: 400 }}>
+                      <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>
                         /mo
                       </span>
                     </p>
-                    <p className="muted" style={{ fontSize: 14 }}>
-                      Everything in Presence, plus analytics, promotions, WooCommerce, alerts, and invoice tools.
+                    <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+                      Everything in Presence, plus analytics, promotions, WooCommerce, and alerts.
                     </p>
                     <button
                       className="btn"
@@ -359,30 +368,12 @@ export default function BillingPageContent() {
                   </div>
                 </div>
               ) : null}
-
-              <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
-                {!isExempt ? (
-                  <button
-                    className="btn-secondary"
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={() => void openPortal()}
-                  >
-                    {isPresence ? "Upgrade / manage billing" : "Manage billing"}
-                  </button>
-                ) : null}
-                {entitled || isExempt ? (
-                  <a className="btn-secondary" href="/">
-                    Back to overview
-                  </a>
-                ) : null}
-              </div>
-            </div>
+            </>
           )}
         </>
       )}
 
       {message ? <p className="muted">{message}</p> : null}
-    </div>
+    </section>
   );
 }

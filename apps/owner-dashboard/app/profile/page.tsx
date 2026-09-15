@@ -278,7 +278,7 @@ export default function ProfilePage() {
   if (loading) {
     return (
       <section>
-        <PageHeader badge="Account" title="My profile" subtitle="Loading your details…" />
+        <PageHeader title="Profile" subtitle="Loading your details…" />
       </section>
     );
   }
@@ -286,262 +286,266 @@ export default function ProfilePage() {
   return (
     <section>
       <PageHeader
-        badge="Account"
-        title="My profile"
-        subtitle="Update your personal details, store information, and dashboard colors."
+        title="Profile"
+        subtitle="Personal details, store info, and appearance."
+        actions={
+          <button className="btn-secondary" type="button" onClick={logout}>
+            Log out
+          </button>
+        }
       />
 
-      <form className="card" onSubmit={onSubmit} style={{ maxWidth: 640 }}>
-        <h3 style={{ marginTop: 0 }}>Personal details</h3>
-        <div style={{ display: "grid", gap: 12 }}>
-          <input
-            className="input"
-            placeholder="Full name"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            required
-          />
-          <input
-            className="input"
-            placeholder="Email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <input
-            className="input"
-            placeholder="Mobile number"
-            value={phoneNumber}
-            onChange={(e) => setPhoneNumber(e.target.value)}
-          />
+      <form onSubmit={onSubmit}>
+        <div className="panel">
+          <h3>Personal details</h3>
+          <div style={{ display: "grid", gap: 10, maxWidth: 560 }}>
+            <input
+              className="input"
+              placeholder="Full name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              required
+            />
+            <input
+              className="input"
+              placeholder="Email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+            <input
+              className="input"
+              placeholder="Mobile number"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
+            />
+          </div>
         </div>
 
         {hasStore ? (
           <>
-            <h3 style={{ marginTop: 28 }}>Store details</h3>
-            <div style={{ display: "grid", gap: 12 }}>
-              <input
-                className="input"
-                placeholder="Store name"
-                value={storeName}
-                onChange={(e) => setStoreName(e.target.value)}
-                required
-              />
-              <input
-                className="input"
-                placeholder="Street address"
-                value={addressLine1}
-                onChange={(e) => setAddressLine1(e.target.value)}
-              />
-              <input className="input" placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
-              <input
-                className="input"
-                placeholder="Postal code"
-                value={postalCode}
-                onChange={(e) => setPostalCode(e.target.value)}
-              />
-              <input
-                className="input"
-                placeholder="Store phone"
-                value={storePhoneNumber}
-                onChange={(e) => setStorePhoneNumber(e.target.value)}
-              />
-            </div>
+            <div className="panel">
+              <h3>Store details</h3>
+              <div style={{ display: "grid", gap: 10, maxWidth: 560 }}>
+                <input
+                  className="input"
+                  placeholder="Store name"
+                  value={storeName}
+                  onChange={(e) => setStoreName(e.target.value)}
+                  required
+                />
+                <input
+                  className="input"
+                  placeholder="Street address"
+                  value={addressLine1}
+                  onChange={(e) => setAddressLine1(e.target.value)}
+                />
+                <input className="input" placeholder="City" value={city} onChange={(e) => setCity(e.target.value)} />
+                <input
+                  className="input"
+                  placeholder="Postal code"
+                  value={postalCode}
+                  onChange={(e) => setPostalCode(e.target.value)}
+                />
+                <input
+                  className="input"
+                  placeholder="Store phone"
+                  value={storePhoneNumber}
+                  onChange={(e) => setStorePhoneNumber(e.target.value)}
+                />
+              </div>
 
-            <div id="store-logo" className="store-logo-editor">
-              <h3 style={{ marginTop: 8 }}>Store logo</h3>
-              <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
-                Shown at the top of your Manager sidebar instead of the NoWasteMart mark.
-              </p>
-              <div className="store-logo-editor-row">
-                <div className="store-logo-preview">
-                  {storeLogoUrl ? (
-                    <img src={storeLogoUrl} alt="Store logo preview" />
-                  ) : (
-                    <span className="muted">No logo yet</span>
-                  )}
-                </div>
-                <div className="store-logo-editor-actions">
-                  <label className="btn-secondary store-logo-file-btn">
-                    {logoUploading ? "Uploading…" : "Upload logo"}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      hidden
-                      disabled={logoUploading}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = "";
-                        if (file) void uploadStoreLogo(file);
-                      }}
-                    />
-                  </label>
-                  {storeLogoUrl ? (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={logoUploading}
-                      onClick={() => void clearStoreLogo()}
-                    >
-                      Remove
-                    </button>
-                  ) : null}
+              <div id="store-logo" className="store-logo-editor" style={{ marginTop: 14 }}>
+                <h3>Store logo</h3>
+                <p className="muted" style={{ marginTop: 0, marginBottom: 10, fontSize: 13 }}>
+                  Shown at the top of the Manager sidebar.
+                </p>
+                <div className="store-logo-editor-row">
+                  <div className="store-logo-preview">
+                    {storeLogoUrl ? (
+                      <img src={storeLogoUrl} alt="Store logo preview" />
+                    ) : (
+                      <span className="muted">No logo yet</span>
+                    )}
+                  </div>
+                  <div className="store-logo-editor-actions">
+                    <label className="btn-secondary store-logo-file-btn">
+                      {logoUploading ? "Uploading…" : "Upload logo"}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        hidden
+                        disabled={logoUploading}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (file) void uploadStoreLogo(file);
+                        }}
+                      />
+                    </label>
+                    {storeLogoUrl ? (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={logoUploading}
+                        onClick={() => void clearStoreLogo()}
+                      >
+                        Remove
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             </div>
 
-            <h3 style={{ marginTop: 28 }}>Inventory</h3>
-            <label className="profile-setting-toggle">
-              <input
-                type="checkbox"
-                checked={restockSaveToDatabaseEnabled}
-                onChange={(e) => setRestockSaveToDatabaseEnabled(e.target.checked)}
-              />
-              <span>
-                <strong>Also save restock to catalog</strong>
-                <span className="muted profile-setting-hint">
-                  {" "}
-                  — off by default. When off, restock is export-only for Idealpos and stock updates come back via POS
-                  sync. When on, you can save restock directly in this app too.
+            <div className="panel">
+              <h3>Inventory</h3>
+              <label className="profile-setting-toggle">
+                <input
+                  type="checkbox"
+                  checked={restockSaveToDatabaseEnabled}
+                  onChange={(e) => setRestockSaveToDatabaseEnabled(e.target.checked)}
+                />
+                <span>
+                  <strong>Also save restock to catalog</strong>
+                  <span className="muted profile-setting-hint">
+                    {" "}
+                    — off by default. When off, restock is export-only for Idealpos; stock returns via POS sync.
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
 
-            <div style={{ marginTop: 20 }}>
-              <strong>Fetch missing product photos</strong>
-              <p className="muted" style={{ marginTop: 6, marginBottom: 10 }}>
-                Looks up an image for every catalog product that has no photo (barcode databases + WooCommerce when
-                connected). This can take a long time on large catalogs — only start it when you are OK waiting.
-                Products whose barcodes are not in public databases will stay without a photo.
-              </p>
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={!storeId || imageBackfillStarting}
-                onClick={() => void startImageBackfill()}
-              >
-                {imageBackfillStarting ? "Starting…" : "Start photo backfill"}
-              </button>
+              <div style={{ marginTop: 14 }}>
+                <strong>Fetch missing product photos</strong>
+                <p className="muted" style={{ marginTop: 6, marginBottom: 10, fontSize: 13 }}>
+                  Looks up images for catalog products without photos. Can take a while on large catalogs.
+                </p>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={!storeId || imageBackfillStarting}
+                  onClick={() => void startImageBackfill()}
+                >
+                  {imageBackfillStarting ? "Starting…" : "Start photo backfill"}
+                </button>
+              </div>
             </div>
           </>
         ) : (
-          <p className="muted" style={{ marginTop: 24 }}>
-            No store linked yet.{" "}
-            <Link href="/store/setup" style={{ color: "var(--gold-bright)" }}>
-              Set up your store
-            </Link>{" "}
-            to edit store name and address here.
-          </p>
+          <div className="panel">
+            <p className="muted" style={{ margin: 0 }}>
+              No store linked yet.{" "}
+              <Link href="/store/setup" className="auth-link">
+                Set up your store
+              </Link>
+            </p>
+          </div>
         )}
 
-        <h3 style={{ marginTop: 28 }}>Appearance</h3>
-        <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
-          Clean light enterprise look by default. Background · panels · accent. Saved to your account and syncs across devices.
-        </p>
+        <div className="panel">
+          <h3>Appearance</h3>
+          <p className="muted" style={{ marginTop: 0, marginBottom: 10, fontSize: 13 }}>
+            Background · panels · accent. Saved to your account.
+          </p>
 
-        <div className="theme-preset-row" role="list">
-          {UI_THEME_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              role="listitem"
-              className={`theme-preset-chip${activePreset === preset.id ? " active" : ""}`}
-              onClick={() => updateTheme({ ...preset.colors })}
-              title={preset.label}
-            >
-              <span
-                className="theme-preset-swatches"
-                aria-hidden
+          <div className="theme-preset-row" role="list">
+            {UI_THEME_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                role="listitem"
+                className={`theme-preset-chip${activePreset === preset.id ? " active" : ""}`}
+                onClick={() => updateTheme({ ...preset.colors })}
+                title={preset.label}
               >
-                <i style={{ background: preset.colors.background }} />
-                <i style={{ background: preset.colors.surface }} />
-                <i style={{ background: preset.colors.accent }} />
+                <span className="theme-preset-swatches" aria-hidden>
+                  <i style={{ background: preset.colors.background }} />
+                  <i style={{ background: preset.colors.surface }} />
+                  <i style={{ background: preset.colors.accent }} />
+                </span>
+                <span>{preset.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="theme-color-grid">
+            <label className="theme-color-field">
+              <span>Background (60%)</span>
+              <span className="theme-color-inputs">
+                <input
+                  type="color"
+                  value={normalizeHex(theme.background) ?? DEFAULT_UI_THEME.background}
+                  onChange={(e) => updateTheme({ ...theme, background: e.target.value.toUpperCase() })}
+                  aria-label="Background color"
+                />
+                <input
+                  className="input"
+                  value={theme.background}
+                  onChange={(e) => {
+                    const v = e.target.value.trim();
+                    if (normalizeHex(v)) updateTheme({ ...theme, background: normalizeHex(v)! });
+                    else setTheme({ ...theme, background: v });
+                  }}
+                  maxLength={7}
+                  spellCheck={false}
+                />
               </span>
-              <span>{preset.label}</span>
-            </button>
-          ))}
+            </label>
+            <label className="theme-color-field">
+              <span>Surface (30%)</span>
+              <span className="theme-color-inputs">
+                <input
+                  type="color"
+                  value={normalizeHex(theme.surface) ?? DEFAULT_UI_THEME.surface}
+                  onChange={(e) => updateTheme({ ...theme, surface: e.target.value.toUpperCase() })}
+                  aria-label="Surface color"
+                />
+                <input
+                  className="input"
+                  value={theme.surface}
+                  onChange={(e) => {
+                    const v = e.target.value.trim();
+                    if (normalizeHex(v)) updateTheme({ ...theme, surface: normalizeHex(v)! });
+                    else setTheme({ ...theme, surface: v });
+                  }}
+                  maxLength={7}
+                  spellCheck={false}
+                />
+              </span>
+            </label>
+            <label className="theme-color-field">
+              <span>Accent (10%)</span>
+              <span className="theme-color-inputs">
+                <input
+                  type="color"
+                  value={normalizeHex(theme.accent) ?? DEFAULT_UI_THEME.accent}
+                  onChange={(e) => updateTheme({ ...theme, accent: e.target.value.toUpperCase() })}
+                  aria-label="Accent color"
+                />
+                <input
+                  className="input"
+                  value={theme.accent}
+                  onChange={(e) => {
+                    const v = e.target.value.trim();
+                    if (normalizeHex(v)) updateTheme({ ...theme, accent: normalizeHex(v)! });
+                    else setTheme({ ...theme, accent: v });
+                  }}
+                  maxLength={7}
+                  spellCheck={false}
+                />
+              </span>
+            </label>
+          </div>
         </div>
 
-        <div className="theme-color-grid">
-          <label className="theme-color-field">
-            <span>Background (60%)</span>
-            <span className="theme-color-inputs">
-              <input
-                type="color"
-                value={normalizeHex(theme.background) ?? DEFAULT_UI_THEME.background}
-                onChange={(e) => updateTheme({ ...theme, background: e.target.value.toUpperCase() })}
-                aria-label="Background color"
-              />
-              <input
-                className="input"
-                value={theme.background}
-                onChange={(e) => {
-                  const v = e.target.value.trim();
-                  if (normalizeHex(v)) updateTheme({ ...theme, background: normalizeHex(v)! });
-                  else setTheme({ ...theme, background: v });
-                }}
-                maxLength={7}
-                spellCheck={false}
-              />
-            </span>
-          </label>
-          <label className="theme-color-field">
-            <span>Surface (30%)</span>
-            <span className="theme-color-inputs">
-              <input
-                type="color"
-                value={normalizeHex(theme.surface) ?? DEFAULT_UI_THEME.surface}
-                onChange={(e) => updateTheme({ ...theme, surface: e.target.value.toUpperCase() })}
-                aria-label="Surface color"
-              />
-              <input
-                className="input"
-                value={theme.surface}
-                onChange={(e) => {
-                  const v = e.target.value.trim();
-                  if (normalizeHex(v)) updateTheme({ ...theme, surface: normalizeHex(v)! });
-                  else setTheme({ ...theme, surface: v });
-                }}
-                maxLength={7}
-                spellCheck={false}
-              />
-            </span>
-          </label>
-          <label className="theme-color-field">
-            <span>Accent (10%)</span>
-            <span className="theme-color-inputs">
-              <input
-                type="color"
-                value={normalizeHex(theme.accent) ?? DEFAULT_UI_THEME.accent}
-                onChange={(e) => updateTheme({ ...theme, accent: e.target.value.toUpperCase() })}
-                aria-label="Accent color"
-              />
-              <input
-                className="input"
-                value={theme.accent}
-                onChange={(e) => {
-                  const v = e.target.value.trim();
-                  if (normalizeHex(v)) updateTheme({ ...theme, accent: normalizeHex(v)! });
-                  else setTheme({ ...theme, accent: v });
-                }}
-                maxLength={7}
-                spellCheck={false}
-              />
-            </span>
-          </label>
-        </div>
-
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 24 }}>
+        <div className="toolbar" style={{ position: "static" }}>
           <button className="btn" type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save profile"}
           </button>
           <Link className="btn-secondary" href="/forgot-password">
             Change password
           </Link>
-          <button className="btn-secondary" type="button" onClick={logout}>
-            Log out
-          </button>
         </div>
 
         {status ? (
@@ -558,3 +562,4 @@ export default function ProfilePage() {
     </section>
   );
 }
+

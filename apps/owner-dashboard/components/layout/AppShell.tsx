@@ -1,8 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { usePathname } from "next/navigation";
+import type { LucideProps } from "lucide-react";
+import {
+  LayoutDashboard,
+  ShoppingBag,
+  Bell,
+  CheckSquare,
+  Package,
+  Boxes,
+  ClipboardList,
+  Image,
+  Megaphone,
+  Tag,
+  MessageSquare,
+  BarChart3,
+  Store,
+  Plug,
+  CreditCard,
+  ArrowUpRight,
+} from "lucide-react";
 import { SubscriptionGate } from "../billing/SubscriptionGate";
 import { AccountMenu } from "./AccountMenu";
 import { StoreLogo } from "./StoreLogo";
@@ -12,9 +31,12 @@ import {
 } from "../../lib/billing/plans";
 import { apiFetch, getAccessToken, AUTH_CHANGED_EVENT } from "../../lib/api";
 
+type NavIcon = ComponentType<LucideProps>;
+
 type NavItem = {
   href: string;
   label: string;
+  icon: NavIcon;
   fullOnly?: boolean;
 };
 
@@ -29,43 +51,43 @@ const NAV_GROUPS: NavGroup[] = [
     id: "today",
     label: "Today",
     items: [
-      { href: "/", label: "Overview" },
-      { href: "/orders", label: "Orders" },
-      { href: "/alerts", label: "Alerts", fullOnly: true },
-      { href: "/todos", label: "To-do", fullOnly: true },
+      { href: "/", label: "Overview", icon: LayoutDashboard },
+      { href: "/orders", label: "Orders", icon: ShoppingBag },
+      { href: "/alerts", label: "Alerts", icon: Bell, fullOnly: true },
+      { href: "/todos", label: "To-do", icon: CheckSquare, fullOnly: true },
     ],
   },
   {
     id: "catalog",
     label: "Catalog",
     items: [
-      { href: "/products", label: "Products" },
-      { href: "/inventory", label: "Inventory" },
-      { href: "/restock-planning", label: "Order plan", fullOnly: true },
+      { href: "/products", label: "Products", icon: Package },
+      { href: "/inventory", label: "Inventory", icon: Boxes },
+      { href: "/restock-planning", label: "Order plan", icon: ClipboardList, fullOnly: true },
     ],
   },
   {
     id: "sell",
     label: "Sell",
     items: [
-      { href: "/banners", label: "Banners" },
-      { href: "/campaigns", label: "Promotions", fullOnly: true },
-      { href: "/clearance", label: "Imperfect Sale", fullOnly: true },
-      { href: "/enquiries", label: "Enquiries" },
+      { href: "/banners", label: "Banners", icon: Image },
+      { href: "/campaigns", label: "Promotions", icon: Megaphone, fullOnly: true },
+      { href: "/clearance", label: "Imperfect Sale", icon: Tag, fullOnly: true },
+      { href: "/enquiries", label: "Enquiries", icon: MessageSquare },
     ],
   },
   {
     id: "insights",
     label: "Insights",
-    items: [{ href: "/analytics", label: "Analytics", fullOnly: true }],
+    items: [{ href: "/analytics", label: "Analytics", icon: BarChart3, fullOnly: true }],
   },
   {
     id: "store",
     label: "Store",
     items: [
-      { href: "/store/setup", label: "My Store" },
-      { href: "/integrations", label: "WooCommerce", fullOnly: true },
-      { href: "/billing", label: "Billing" },
+      { href: "/store/setup", label: "My Store", icon: Store },
+      { href: "/integrations", label: "WooCommerce", icon: Plug, fullOnly: true },
+      { href: "/billing", label: "Billing", icon: CreditCard },
     ],
   },
 ];
@@ -226,16 +248,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
               {!isCollapsed ? (
                 <div className="nav-group-items">
-                  {group.items.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`nav-link nav-link-text${isActive(pathname, item.href) ? " active" : ""}`}
-                      onClick={() => setNavOpen(false)}
-                    >
-                      <span>{item.label}</span>
-                    </Link>
-                  ))}
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`nav-link nav-link-text${isActive(pathname, item.href) ? " active" : ""}`}
+                        onClick={() => setNavOpen(false)}
+                      >
+                        <Icon className="nav-icon" aria-hidden size={16} strokeWidth={1.75} />
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
                 </div>
               ) : null}
             </div>
@@ -243,6 +269,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
         {hideFullOnly ? (
           <Link href="/billing" className="nav-link nav-link-text" onClick={() => setNavOpen(false)}>
+            <ArrowUpRight className="nav-icon" aria-hidden size={16} strokeWidth={1.75} />
             <span>Upgrade</span>
           </Link>
         ) : null}
