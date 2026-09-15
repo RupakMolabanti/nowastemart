@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { RequireFullManager } from "../../components/billing/RequireFullManager";
+import { PageHeader } from "../../components/layout/PageHeader";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -280,9 +281,10 @@ export default function IntegrationsPage() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">WooCommerce</h1>
-        <p className="page-sub">Login to connect a store WordPress / WooCommerce catalog.</p>
-        <Link className="btn" href="/login">Go to Login</Link>
+        <PageHeader title="WooCommerce" subtitle="Sign in to connect a WordPress catalog." />
+        <Link className="btn" href="/login">
+          Go to Login
+        </Link>
       </section>
     );
   }
@@ -292,134 +294,151 @@ export default function IntegrationsPage() {
 
   return (
     <RequireFullManager feature="WooCommerce">
-    <section>
-      <h1 className="page-title">WooCommerce Integration</h1>
-      <p className="page-sub">
-        Connect WordPress once per store. After that, use sync buttons only — keys stay saved on the server.
-      </p>
+      <section>
+        <PageHeader
+          title="WooCommerce"
+          subtitle="Connect once per store, then sync stock and orders."
+        />
 
-      {stores.length === 0 ? (
-        <div className="card" style={{ maxWidth: 640 }}>
-          <p className="muted">You need a store before connecting WooCommerce.</p>
-          <Link className="btn" href="/store/setup" style={{ marginTop: 12, display: "inline-block" }}>
-            Set up your store
-          </Link>
-        </div>
-      ) : (
-        <div className="card" style={{ maxWidth: 640, display: "grid", gap: 12 }}>
-          {stores.length > 1 ? (
-            <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Select your store</option>
-              {stores.map((s) => {
-                const id = s.storeId ?? s.StoreId ?? "";
-                return (
-                  <option key={id} value={id}>
-                    {s.name ?? s.Name ?? id}
-                  </option>
-                );
-              })}
-            </select>
-          ) : (
-            <p className="muted" style={{ margin: 0 }}>
-              Store: <strong>{storeLabel}</strong>
-            </p>
-          )}
-
-          {connectionLoading ? (
-            <p className="muted" style={{ margin: 0 }}>Loading connection…</p>
-          ) : isConnected ? (
-            <div style={{ display: "grid", gap: 8 }}>
-              <p className="success" style={{ margin: 0 }}>
-                Connected to {connectedSite}
-              </p>
-              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                Last stock sync: {fmtWhen(connection?.lastCatalogSyncUtc ?? connection?.LastCatalogSyncUtc)}
-                {(connection?.lastProductsSynced ?? connection?.LastProductsSynced ?? 0) > 0
-                  ? ` · ${connection?.lastProductsSynced ?? connection?.LastProductsSynced} products`
-                  : ""}
-              </p>
-              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                Last order sync: {fmtWhen(connection?.lastOrderSyncUtc ?? connection?.LastOrderSyncUtc)}
-                {(connection?.lastSalesImported ?? connection?.LastSalesImported ?? 0) > 0
-                  ? ` · ${connection?.lastSalesImported ?? connection?.LastSalesImported} sales imported`
-                  : ""}
-              </p>
-              {(connection?.lastSyncError ?? connection?.LastSyncError) ? (
-                <p className="error" style={{ margin: 0, fontSize: 13 }}>
-                  Stock sync note: {connection?.lastSyncError ?? connection?.LastSyncError}
-                </p>
-              ) : null}
-              {isSyncPaused && syncPausedUntil ? (
-                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                  WooCommerce sync paused until <strong>{syncPausedUntil.toLocaleString()}</strong> while you update POS after restocking.
-                </p>
+        {stores.length === 0 ? (
+          <div className="panel">
+            <p className="muted">You need a store before connecting WooCommerce.</p>
+            <Link className="btn" href="/store/setup" style={{ marginTop: 12, display: "inline-block" }}>
+              Set up your store
+            </Link>
+          </div>
+        ) : (
+          <>
+            <div className="toolbar">
+              {stores.length > 1 ? (
+                <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+                  <option value="">Select your store</option>
+                  {stores.map((s) => {
+                    const id = s.storeId ?? s.StoreId ?? "";
+                    return (
+                      <option key={id} value={id}>
+                        {s.name ?? s.Name ?? id}
+                      </option>
+                    );
+                  })}
+                </select>
+              ) : (
+                <span className="muted" style={{ fontSize: 13 }}>
+                  Store: <strong>{storeLabel}</strong>
+                </span>
+              )}
+              {isConnected && !showConnectForm ? (
+                <>
+                  <button className="btn-secondary" disabled={loading || !storeId} onClick={testConnection}>
+                    Test
+                  </button>
+                  <button className="btn" disabled={loading || !storeId || isSyncPaused} onClick={syncCatalog}>
+                    {loading ? "Syncing…" : "Sync stock"}
+                  </button>
+                  <button className="btn-secondary" disabled={loading || !storeId || isSyncPaused} onClick={syncOrders}>
+                    Sync orders
+                  </button>
+                </>
               ) : null}
             </div>
-          ) : null}
 
-          {isConnected && !showConnectForm ? (
-            <>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <button className="btn" disabled={loading || !storeId} onClick={testConnection}>Test connection</button>
-                <button className="btn" disabled={loading || !storeId || isSyncPaused} onClick={syncCatalog}>
-                  {loading ? "Syncing…" : "Sync stock now"}
-                </button>
-                <button className="btn" disabled={loading || !storeId || isSyncPaused} onClick={syncOrders}>
-                  Sync orders
-                </button>
-              </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                style={{ justifySelf: "start" }}
-                onClick={() => {
-                  setShowConnectForm(true);
-                  setConsumerKey("");
-                  setConsumerSecret("");
-                }}
-              >
-                Change WordPress credentials
-              </button>
-            </>
-          ) : null}
-
-          {showConnectForm ? (
-            <>
-              {!isConnected ? (
-                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                  One-time setup: enter your WooCommerce REST API keys. They are stored securely and not shown again.
+            <div className="panel" style={{ display: "grid", gap: 10 }}>
+              {connectionLoading ? (
+                <p className="muted" style={{ margin: 0 }}>
+                  Loading connection…
                 </p>
-              ) : (
-                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                  Re-enter the consumer key and secret to update your saved connection.
-                </p>
-              )}
-              <input className="input" placeholder="WooCommerce site URL" value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
-              <input className="input" placeholder="Consumer key (ck_...)" value={consumerKey} onChange={(e) => setConsumerKey(e.target.value)} />
-              <input className="input" placeholder="Consumer secret (cs_...)" type="password" value={consumerSecret} onChange={(e) => setConsumerSecret(e.target.value)} />
-              <input className="input" placeholder="Expiry meta key" value={expiryMetaKey} onChange={(e) => setExpiryMetaKey(e.target.value)} />
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <button className="btn" disabled={loading || !storeId || !siteUrl || !consumerKey || !consumerSecret} onClick={connect}>
-                  {isConnected ? "Update connection" : "Connect"}
+              ) : isConnected ? (
+                <div style={{ display: "grid", gap: 6 }}>
+                  <p className="success" style={{ margin: 0 }}>
+                    Connected to {connectedSite}
+                  </p>
+                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                    Last stock sync: {fmtWhen(connection?.lastCatalogSyncUtc ?? connection?.LastCatalogSyncUtc)}
+                    {(connection?.lastProductsSynced ?? connection?.LastProductsSynced ?? 0) > 0
+                      ? ` · ${connection?.lastProductsSynced ?? connection?.LastProductsSynced} products`
+                      : ""}
+                  </p>
+                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                    Last order sync: {fmtWhen(connection?.lastOrderSyncUtc ?? connection?.LastOrderSyncUtc)}
+                    {(connection?.lastSalesImported ?? connection?.LastSalesImported ?? 0) > 0
+                      ? ` · ${connection?.lastSalesImported ?? connection?.LastSalesImported} sales imported`
+                      : ""}
+                  </p>
+                  {(connection?.lastSyncError ?? connection?.LastSyncError) ? (
+                    <p className="error" style={{ margin: 0, fontSize: 13 }}>
+                      Stock sync note: {connection?.lastSyncError ?? connection?.LastSyncError}
+                    </p>
+                  ) : null}
+                  {isSyncPaused && syncPausedUntil ? (
+                    <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                      Sync paused until <strong>{syncPausedUntil.toLocaleString()}</strong> while you update POS after restocking.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {isConnected && !showConnectForm ? (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ justifySelf: "start" }}
+                  onClick={() => {
+                    setShowConnectForm(true);
+                    setConsumerKey("");
+                    setConsumerSecret("");
+                  }}
+                >
+                  Change WordPress credentials
                 </button>
-                {isConnected ? (
-                  <button type="button" className="btn-secondary" disabled={loading} onClick={() => setShowConnectForm(false)}>
-                    Cancel
-                  </button>
-                ) : null}
-              </div>
-            </>
-          ) : null}
+              ) : null}
 
-          {status ? <p className={status.includes("failed") || status.includes("Failed") ? "error" : "success"}>{status}</p> : null}
+              {showConnectForm ? (
+                <>
+                  {!isConnected ? (
+                    <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                      One-time setup: enter WooCommerce REST API keys. They stay on the server.
+                    </p>
+                  ) : (
+                    <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                      Re-enter the consumer key and secret to update your saved connection.
+                    </p>
+                  )}
+                  <input className="input" placeholder="WooCommerce site URL" value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
+                  <input className="input" placeholder="Consumer key (ck_...)" value={consumerKey} onChange={(e) => setConsumerKey(e.target.value)} />
+                  <input
+                    className="input"
+                    placeholder="Consumer secret (cs_...)"
+                    type="password"
+                    value={consumerSecret}
+                    onChange={(e) => setConsumerSecret(e.target.value)}
+                  />
+                  <input className="input" placeholder="Expiry meta key" value={expiryMetaKey} onChange={(e) => setExpiryMetaKey(e.target.value)} />
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    <button
+                      className="btn"
+                      disabled={loading || !storeId || !siteUrl || !consumerKey || !consumerSecret}
+                      onClick={connect}
+                    >
+                      {isConnected ? "Update connection" : "Connect"}
+                    </button>
+                    {isConnected ? (
+                      <button type="button" className="btn-secondary" disabled={loading} onClick={() => setShowConnectForm(false)}>
+                        Cancel
+                      </button>
+                    ) : null}
+                  </div>
+                </>
+              ) : null}
 
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-            Create keys in WordPress: WooCommerce → Settings → Advanced → REST API (Read/Write).
-            Stock auto-syncs every 5 minutes. Order sync runs every 30 minutes.
-          </p>
-        </div>
-      )}
-    </section>
+              {status ? <p className={status.includes("failed") || status.includes("Failed") ? "error" : "success"}>{status}</p> : null}
+
+              <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+                Keys: WooCommerce → Settings → Advanced → REST API (Read/Write). Stock auto-syncs every 5 minutes; orders every 30.
+              </p>
+            </div>
+          </>
+        )}
+      </section>
     </RequireFullManager>
   );
 }

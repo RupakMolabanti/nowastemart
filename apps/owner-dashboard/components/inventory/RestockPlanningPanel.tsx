@@ -390,16 +390,14 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
 
   return (
     <>
-      <div className="card wide">
-        <h3 style={{ marginTop: 0 }}>Build your order list</h3>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Plan what to buy <strong>before</strong> you order or receive stock. Scan or search products, set
-          quantities, then compare which supplier is cheapest for the whole list. Name search ranks matching brands
-          by your past buy cost. When stock arrives, use{" "}
+      <div className="panel">
+        <h3>Build your order list</h3>
+        <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+          Scan or search products, set quantities, then compare suppliers. When stock arrives, use{" "}
           <Link href="/inventory">Inventory → Receive stock</Link>.
         </p>
 
-        <div style={{ display: "grid", gap: 12, maxWidth: 560 }}>
+        <div className="toolbar" style={{ position: "static", marginBottom: 12 }}>
           <input
             ref={scanRef}
             className="input"
@@ -418,7 +416,8 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
           />
           <input
             className="input"
-            placeholder="Order quantity"
+            style={{ maxWidth: 120 }}
+            placeholder="Qty"
             value={qtyDraft}
             onChange={(e) => setQtyDraft(e.target.value)}
             inputMode="numeric"
@@ -429,29 +428,27 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
             disabled={!storeId || !scanCode.trim() || scanLoading}
             onClick={() => void lookupBarcode()}
           >
-            {scanLoading ? "Looking up…" : "Add from barcode"}
+            {scanLoading ? "Looking up…" : "Add"}
           </button>
-        </div>
-
-        <div style={{ display: "grid", gap: 12, maxWidth: 560, marginTop: 20 }}>
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void runSearch();
             }}
-            style={{ display: "flex", gap: 8, flexWrap: "wrap" }}
+            style={{ display: "flex", gap: 8, flexWrap: "wrap", flex: "1 1 220px" }}
           >
             <input
               className="input"
-              placeholder="Search by product name (e.g. cardamom)…"
+              placeholder="Search by product name…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              style={{ flex: "1 1 200px" }}
+              style={{ flex: "1 1 160px" }}
             />
             <button className="btn-secondary" type="submit" disabled={!storeId || searchLoading}>
               {searchLoading ? "Searching…" : "Search"}
             </button>
           </form>
+        </div>
 
           {brandCompare ? (
             <div
@@ -468,7 +465,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
           ) : null}
 
           {brandCompare && (brandCompare.matches ?? brandCompare.Matches ?? []).length > 0 ? (
-            <div className="table-wrap">
+            <div className="data-table-wrap">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -563,7 +560,6 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
               })}
             </div>
           ) : null}
-        </div>
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 16 }}>
           <button
@@ -581,13 +577,13 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
       </div>
 
       {planLines.length > 0 ? (
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Order plan ({planLines.length})</h3>
-          <p className="muted" style={{ marginTop: 0 }}>
+        <div className="panel">
+          <h3>Order plan ({planLines.length})</h3>
+          <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
             Compare suppliers for this full list before you place your order.
           </p>
 
-          <div className="table-wrap">
+          <div className="data-table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
@@ -657,7 +653,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
                 </p>
               ) : null}
               {quotes.length > 0 ? (
-                <div className="table-wrap">
+                <div className="data-table-wrap">
                   <table className="data-table">
                     <thead>
                       <tr>

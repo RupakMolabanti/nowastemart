@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch, getAccessToken } from "../../lib/api";
+import { PageHeader } from "../../components/layout/PageHeader";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -85,6 +86,7 @@ export default function OrdersPage() {
   const [settings, setSettings] = useState<FulfillmentSettings | null>(null);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -221,54 +223,56 @@ export default function OrdersPage() {
 
   return (
     <section>
-      <h1 className="page-title">Orders</h1>
-      <p className="page-sub">
-        Turn delivery on below so customers can order store or courier delivery. Manage open orders and payments here.
-      </p>
+      <PageHeader
+        title="Orders"
+        subtitle="Open orders, payments, and delivery settings."
+        actions={
+          settings ? (
+            <button type="button" className="btn-secondary" onClick={() => setShowSettings((v) => !v)}>
+              {showSettings ? "Hide settings" : "Delivery settings"}
+            </button>
+          ) : null
+        }
+      />
 
       {!token ? <p className="muted">Sign in to manage orders.</p> : null}
 
       {token ? (
         <>
-          <div className="toolbar" style={{ marginBottom: 16 }}>
-            <label>
-              Store{" "}
-              <select value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-                {stores.map((s) => {
-                  const id = pick<string>(s as Record<string, unknown>, "storeId", "StoreId") ?? "";
-                  const name = pick<string>(s as Record<string, unknown>, "name", "Name") ?? "Store";
-                  return (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  );
-                })}
-              </select>
-            </label>
-            <label>
-              View{" "}
-              <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
-                <option value="all">All open</option>
-                <option value="pickup">Pickup only</option>
-                <option value="delivery">Delivery only</option>
-              </select>
-            </label>
-            <button type="button" className="btn secondary" onClick={() => void loadOrders()} disabled={loading}>
+          <div className="toolbar">
+            <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+              {stores.map((s) => {
+                const id = pick<string>(s as Record<string, unknown>, "storeId", "StoreId") ?? "";
+                const name = pick<string>(s as Record<string, unknown>, "name", "Name") ?? "Store";
+                return (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                );
+              })}
+            </select>
+            <select className="input" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+              <option value="all">All open</option>
+              <option value="pickup">Pickup only</option>
+              <option value="delivery">Delivery only</option>
+            </select>
+            <button type="button" className="btn-secondary" onClick={() => void loadOrders()} disabled={loading}>
               Refresh
             </button>
+            <span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>
+              {visibleOrders.length} order{visibleOrders.length === 1 ? "" : "s"}
+            </span>
           </div>
 
           {status ? <p className="muted">{status}</p> : null}
 
-          {settings ? (
-            <div className="card" style={{ marginBottom: 20, padding: 16 }}>
-              <h2 style={{ margin: "0 0 6px", fontSize: 18 }}>Delivery &amp; pickup</h2>
-              <p className="muted" style={{ margin: "0 0 12px", fontSize: 14 }}>
-                Turn on delivery to let customers choose <strong>store delivery</strong> or{" "}
-                <strong>courier delivery</strong>. Courier partner booking is not connected yet — customers can still place
-                the order and you arrange the drop-off.
+          {settings && showSettings ? (
+            <div className="panel" style={{ marginBottom: 12 }}>
+              <h3>Delivery &amp; pickup</h3>
+              <p className="muted" style={{ margin: "0 0 10px", fontSize: 13 }}>
+                Offer store or courier delivery. Courier booking is not connected yet — you arrange drop-off.
               </p>
-              <form onSubmit={(e) => void saveSettings(e)} style={{ display: "grid", gap: 10, maxWidth: 520 }}>
+              <form onSubmit={(e) => void saveSettings(e)} style={{ display: "grid", gap: 8, maxWidth: 520 }}>
                 <label>
                   <input
                     type="checkbox"
@@ -297,20 +301,7 @@ export default function OrdersPage() {
                 </label>
                 {(Boolean(pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled")) ||
                   Boolean(pick(settings as Record<string, unknown>, "thirdPartyDeliveryEnabled", "ThirdPartyDeliveryEnabled"))) && (
-                  <div
-                    style={{
-                      display: "grid",
-                      gap: 10,
-                      padding: 12,
-                      borderRadius: 10,
-                      background: "var(--bg-elevated)",
-                      border: "1px solid var(--border)",
-                      color: "var(--text)",
-                    }}
-                  >
-                    <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                      Customers will see both options: your team delivers, or courier (you arrange until partners are live).
-                    </p>
+                  <div className="ops-inset">
                     <label>
                       Delivery fee (A$)
                       <input
@@ -402,10 +393,9 @@ export default function OrdersPage() {
           ) : null}
 
           {loading && visibleOrders.length === 0 ? <p className="muted">Loading…</p> : null}
-
           {visibleOrders.length === 0 && !loading ? <p className="muted">No open orders.</p> : null}
 
-          <div style={{ display: "grid", gap: 16 }}>
+          <div className="ops-list">
             {visibleOrders.map((order) => {
               const orderId = pick<string>(order as Record<string, unknown>, "orderId", "OrderId") ?? "";
               const ft = pick<number>(order as Record<string, unknown>, "fulfillmentType", "FulfillmentType") ?? 0;
@@ -413,64 +403,88 @@ export default function OrdersPage() {
               const ps = pick<number>(order as Record<string, unknown>, "paymentStatus", "PaymentStatus") ?? 0;
               const st = pick<string>(order as Record<string, unknown>, "status", "Status") ?? "Placed";
               const items = pick<OrderItem[]>(order as Record<string, unknown>, "items", "Items") ?? [];
-              const when = pick<string>(order as Record<string, unknown>, "plannedPickupAtUtc", "PlannedPickupAtUtc")
-                ?? pick<string>(order as Record<string, unknown>, "deliveryEtaUtc", "DeliveryEtaUtc")
-                ?? pick<string>(order as Record<string, unknown>, "placedAtUtc", "PlacedAtUtc");
+              const when =
+                pick<string>(order as Record<string, unknown>, "plannedPickupAtUtc", "PlannedPickupAtUtc") ??
+                pick<string>(order as Record<string, unknown>, "deliveryEtaUtc", "DeliveryEtaUtc") ??
+                pick<string>(order as Record<string, unknown>, "placedAtUtc", "PlacedAtUtc");
               const paid = Boolean(pick(order as Record<string, unknown>, "payInStoreReceivedAtUtc", "PayInStoreReceivedAtUtc"));
+              const fee = pick<number>(order as Record<string, unknown>, "platformFeeAmount", "PlatformFeeAmount");
 
               return (
-                <article key={orderId} className="card" style={{ padding: 16 }}>
-                  <header style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                <article key={orderId} className="ops-row">
+                  <div className="ops-row-main">
                     <div>
-                      <strong>{FULFILLMENT[ft] ?? "Order"}</strong>
-                      <span className="muted"> · {PAYMENT[pm] ?? "Payment"} · {st}</span>
-                      <div className="muted" style={{ fontSize: 14 }}>
+                      <strong>
+                        {FULFILLMENT[ft] ?? "Order"} · {st}
+                      </strong>
+                      <span className="muted"> · {PAYMENT[pm] ?? "Payment"}</span>
+                      <div className="muted" style={{ fontSize: 13 }}>
                         {pick<string>(order as Record<string, unknown>, "customerFullName", "CustomerFullName")}{" "}
                         {pick<string>(order as Record<string, unknown>, "customerPhone", "CustomerPhone")}
                       </div>
-                      <div className="muted" style={{ fontSize: 14 }}>
+                      <div className="muted" style={{ fontSize: 12 }}>
                         {when ? new Date(when).toLocaleString() : "—"} · $
                         {pick<number>(order as Record<string, unknown>, "totalAmount", "TotalAmount")?.toFixed(2)}
-                        {(() => {
-                          const fee = pick<number>(order as Record<string, unknown>, "platformFeeAmount", "PlatformFeeAmount");
-                          return fee && fee > 0 ? ` (incl. $${fee.toFixed(2)} service fee)` : "";
-                        })()}
+                        {fee && fee > 0 ? ` (incl. $${fee.toFixed(2)} fee)` : ""}
                       </div>
+                      <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                        {items
+                          .map(
+                            (item) =>
+                              `${pick(item as Record<string, unknown>, "productName", "ProductName")} × ${pick(
+                                item as Record<string, unknown>,
+                                "quantity",
+                                "Quantity"
+                              )}`
+                          )
+                          .join(" · ")}
+                      </div>
+                      {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes") ? (
+                        <p className="muted" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                          Note: {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes")}
+                        </p>
+                      ) : null}
                     </div>
-                  </header>
-                  <ul style={{ margin: "12px 0", paddingLeft: 18 }}>
-                    {items.map((item, idx) => (
-                      <li key={idx}>
-                        {pick(item as Record<string, unknown>, "productName", "ProductName")} ×{" "}
-                        {pick(item as Record<string, unknown>, "quantity", "Quantity")}
-                      </li>
-                    ))}
-                  </ul>
-                  {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes") ? (
-                    <p className="muted">Note: {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes")}</p>
-                  ) : null}
-
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-                    {ft === 0 ? (
-                      <>
-                        <button type="button" className="btn secondary" onClick={() => void updateStatus(orderId, "ReadyForPickup")}>Ready</button>
-                        <button type="button" className="btn secondary" onClick={() => void updateStatus(orderId, "Delivered")}>Picked up</button>
-                        {!paid && pm === 0 ? (
-                          <button type="button" className="btn" onClick={() => void markPaid(orderId)}>Payment received</button>
-                        ) : null}
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" className="btn secondary" onClick={() => void updateStatus(orderId, "Confirmed")}>Confirm</button>
-                        <button type="button" className="btn secondary" onClick={() => void updateStatus(orderId, "Processing")}>Preparing</button>
-                        <button type="button" className="btn secondary" onClick={() => void updateStatus(orderId, "OutForDelivery")}>Out for delivery</button>
-                        <button type="button" className="btn secondary" onClick={() => void updateStatus(orderId, "Delivered")}>Delivered</button>
-                        {ps === 1 ? (
-                          <button type="button" className="btn" onClick={() => void markPaid(orderId)}>Mark paid (online)</button>
-                        ) : null}
-                      </>
-                    )}
-                    <button type="button" className="btn secondary" onClick={() => void updateStatus(orderId, "Cancelled")}>Cancel</button>
+                    <div className="ops-row-actions">
+                      {ft === 0 ? (
+                        <>
+                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "ReadyForPickup")}>
+                            Ready
+                          </button>
+                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Delivered")}>
+                            Picked up
+                          </button>
+                          {!paid && pm === 0 ? (
+                            <button type="button" className="btn" onClick={() => void markPaid(orderId)}>
+                              Payment received
+                            </button>
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Confirmed")}>
+                            Confirm
+                          </button>
+                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Processing")}>
+                            Preparing
+                          </button>
+                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "OutForDelivery")}>
+                            Out for delivery
+                          </button>
+                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Delivered")}>
+                            Delivered
+                          </button>
+                          {ps === 1 ? (
+                            <button type="button" className="btn" onClick={() => void markPaid(orderId)}>
+                              Mark paid
+                            </button>
+                          ) : null}
+                        </>
+                      )}
+                      <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Cancelled")}>
+                        Cancel
+                      </button>
+                    </div>
                   </div>
                 </article>
               );

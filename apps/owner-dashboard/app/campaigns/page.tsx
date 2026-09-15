@@ -80,8 +80,7 @@ export default function CampaignsPage() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">Promotions</h1>
-        <p className="page-sub">Please login as an owner/admin.</p>
+        <PageHeader title="Promotions" subtitle="Sign in to build posters and email campaigns." />
         <Link className="btn" href="/login">
           Go to Login
         </Link>
@@ -91,44 +90,44 @@ export default function CampaignsPage() {
 
   return (
     <RequireFullManager feature="Promotions">
-    <section>
-      <PageHeader
-        badge="Marketing"
-        title="Promotions"
-        subtitle="Special offers, weekly deals, and back-in-stock posters — download or share on WhatsApp. Promote a poster on the customer home under Banners (free for now)."
-      />
+      <section>
+        <PageHeader
+          title="Promotions"
+          subtitle="Posters and email campaigns for specials and back-in-stock."
+          actions={
+            <Link className="btn-secondary" href="/banners">
+              App banners
+            </Link>
+          }
+        />
 
-      <p className="muted" style={{ marginBottom: 12 }}>
-        <Link href="/banners">Promote app banners →</Link>
-      </p>
+        <div className="toolbar">
+          <button
+            type="button"
+            className={`btn-secondary${tab === "posters" ? " is-active" : ""}`}
+            onClick={() => setTab("posters")}
+          >
+            Promo posters
+          </button>
+          <button
+            type="button"
+            className={`btn-secondary${tab === "email" ? " is-active" : ""}`}
+            onClick={() => setTab("email")}
+          >
+            Email campaigns
+          </button>
+        </div>
 
-      <div className="promo-tabs">
-        <button
-          type="button"
-          className={`promo-tab${tab === "posters" ? " active" : ""}`}
-          onClick={() => setTab("posters")}
-        >
-          Promo posters
-        </button>
-        <button
-          type="button"
-          className={`promo-tab${tab === "email" ? " active" : ""}`}
-          onClick={() => setTab("email")}
-        >
-          Email campaigns
-        </button>
-      </div>
-
-      {tab === "posters" ? (
-        <PromoPosterBuilder token={token} />
-      ) : (
-        <div className="grid">
-          <div className="card wide">
-            <h3 style={{ marginTop: 0 }}>Send email campaign</h3>
-            <div className="grid" style={{ gap: 12 }}>
+        {tab === "posters" ? (
+          <div className="panel">
+            <PromoPosterBuilder token={token} />
+          </div>
+        ) : (
+          <div className="panel">
+            <h3>Send email campaign</h3>
+            <div style={{ display: "grid", gap: 10, maxWidth: 560 }}>
               <select
                 className="input"
-                style={{ maxWidth: 520 }}
                 value={storeId}
                 onChange={(e) => setStoreId(e.target.value)}
                 disabled={stores.length === 0}
@@ -155,16 +154,8 @@ export default function CampaignsPage() {
               ) : null}
             </div>
           </div>
-          <div className="card kpi">
-            <div className="muted">Channel status</div>
-            <div className="stat" style={{ fontSize: 20 }}>
-              Email active
-            </div>
-            <div className="muted">Poster sharing uses WhatsApp on your device.</div>
-          </div>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
     </RequireFullManager>
   );
 }

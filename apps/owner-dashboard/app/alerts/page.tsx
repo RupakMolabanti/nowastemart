@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { RequireFullManager } from "../../components/billing/RequireFullManager";
+import { PageHeader } from "../../components/layout/PageHeader";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -61,8 +62,7 @@ export default function AlertsPage() {
     <Suspense
       fallback={
         <section>
-          <h1 className="page-title">Stock Alerts</h1>
-          <p className="muted">Loading…</p>
+          <PageHeader title="Alerts" subtitle="Loading…" />
         </section>
       }
     >
@@ -242,168 +242,176 @@ function AlertsPageContent() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">Stock Alerts</h1>
-        <p className="page-sub">Login to review slow-moving SKUs and alert history.</p>
-        <Link className="btn" href="/login">Go to Login</Link>
+        <PageHeader title="Alerts" subtitle="Sign in to review stock alerts and pickup visits." />
+        <Link className="btn" href="/login">
+          Go to Login
+        </Link>
       </section>
     );
   }
 
   return (
     <section>
-      <h1 className="page-title">Stock Alerts</h1>
-      <p className="page-sub">
-        Expiry (≤14 days), low stock (≤5 units), slow movers, and shelf vacancy (more than 7 sold today). Alerts run hourly and email the store owner automatically.
-      </p>
+      <PageHeader
+        title="Alerts"
+        subtitle="Expiry, low stock, slow movers, shelf vacancy, and pickup visits."
+        actions={
+          <button type="button" className="btn-secondary" onClick={() => void markAllRead()}>
+            Mark all read
+          </button>
+        }
+      />
 
-      <div className="grid">
-        <div className="card full">
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <select className="input" style={{ maxWidth: 360 }} value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Select store</option>
-              {stores.map((s) => {
-                const id = s.storeId ?? s.StoreId ?? "";
-                const name = s.name ?? s.Name ?? id;
-                return (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                );
-              })}
-            </select>
-            <input
-              className="input"
-              style={{ maxWidth: 120 }}
-              value={lookbackDays}
-              onChange={(e) => setLookbackDays(e.target.value)}
-              placeholder="Days"
-            />
-            <button className="btn" onClick={loadSlowMoving} disabled={!storeId || loading}>
-              {loading ? "Loading..." : "Analyze Slow Movers"}
-            </button>
-            <button className="btn" onClick={runInventoryAlertsNow}>
-              Run Expiry / Low Stock
-            </button>
-            <button className="btn" onClick={runAlertsNow}>
-              Run Slow Movers
-            </button>
-            <button className="btn" onClick={scheduleDailyJob}>
-              Schedule Daily Job
-            </button>
-          </div>
-          {status ? <p className={status.includes("Failed") ? "error" : "success"} style={{ marginTop: 12 }}>{status}</p> : null}
+      <div className="toolbar">
+        <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+          <option value="">Select store</option>
+          {stores.map((s) => {
+            const id = s.storeId ?? s.StoreId ?? "";
+            const name = s.name ?? s.Name ?? id;
+            return (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            );
+          })}
+        </select>
+        <input
+          className="input"
+          style={{ maxWidth: 100 }}
+          value={lookbackDays}
+          onChange={(e) => setLookbackDays(e.target.value)}
+          placeholder="Days"
+          title="Lookback days"
+        />
+        <button className="btn-secondary" type="button" onClick={() => void loadSlowMoving()} disabled={!storeId || loading}>
+          {loading ? "Loading…" : "Slow movers"}
+        </button>
+        <button className="btn-secondary" type="button" onClick={() => void runInventoryAlertsNow()}>
+          Run expiry / low stock
+        </button>
+        <button className="btn-secondary" type="button" onClick={() => void runAlertsNow()}>
+          Run slow movers
+        </button>
+        <button className="btn-secondary" type="button" onClick={() => void scheduleDailyJob()}>
+          Schedule daily
+        </button>
+      </div>
+
+      {status ? (
+        <p className={status.toLowerCase().includes("fail") ? "error" : "success"} style={{ marginBottom: 12 }}>
+          {status}
+        </p>
+      ) : null}
+
+      <div className="panel" id="recent-alerts">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <h3 style={{ margin: 0 }}>
+            Recent alerts{filterLabel ? ` — ${filterLabel}` : ""} ({filteredNotifications.length})
+          </h3>
+          {filter ? (
+            <Link className="btn-secondary" href="/alerts#recent-alerts">
+              Clear filter
+            </Link>
+          ) : null}
         </div>
+        {filteredNotifications.length === 0 ? (
+          <p className="muted" style={{ marginTop: 10 }}>
+            {filter ? "No alerts match this filter." : "No alerts yet."}
+          </p>
+        ) : (
+          <ul className="alert-list dense-list">
+            {filteredNotifications.slice(0, 40).map((n) => {
+              const id = n.id ?? n.Id ?? "";
+              const title = n.title ?? n.Title ?? "Alert";
+              const message = (n.message ?? n.Message ?? "")
+                .replace(/\[product:[^\]]+\]\s*/i, "")
+                .replace(/\[date:[^\]]+\]\s*/i, "")
+                .replace(/\[inventory:[^\]]+\]\s*/i, "");
+              const when = n.createdAtUtc ?? n.CreatedAtUtc;
+              const unread = !(n.isRead ?? n.IsRead);
+              return (
+                <li key={id} className={unread ? "alert-item unread" : "alert-item"}>
+                  <strong>{title}</strong>
+                  <p className="muted" style={{ margin: "2px 0" }}>
+                    {message}
+                  </p>
+                  {when ? <span className="muted">{new Date(when).toLocaleString()}</span> : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
-        <div className="card wide" id="slow-moving-report">
-          <h3 style={{ marginTop: 0 }}>Slow-moving SKUs ({slowItems.length})</h3>
-          {slowItems.length === 0 ? (
-            <p className="muted">Run analysis to see SKUs with weak sell-through.</p>
-          ) : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Product</th>
-                    <th>Category</th>
-                    <th>On hand</th>
-                    <th>Sold</th>
-                    <th>Sell-through</th>
-                    <th>Days since sale</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {slowItems.map((row) => {
-                    const id = pick<string>(row as Record<string, unknown>, "productId", "ProductId") ?? "";
-                    const name = pick<string>(row as Record<string, unknown>, "productName", "ProductName") ?? id;
-                    return (
-                      <tr key={id}>
-                        <td>{name}</td>
-                        <td>{pick<string>(row as Record<string, unknown>, "category", "Category")}</td>
-                        <td>{pick<number>(row as Record<string, unknown>, "onHandQuantity", "OnHandQuantity")}</td>
-                        <td>{pick<number>(row as Record<string, unknown>, "unitsSoldInPeriod", "UnitsSoldInPeriod")}</td>
-                        <td>{((pick<number>(row as Record<string, unknown>, "sellThroughRate", "SellThroughRate") ?? 0) * 100).toFixed(0)}%</td>
-                        <td>{pick<number | null>(row as Record<string, unknown>, "daysSinceLastSale", "DaysSinceLastSale") ?? "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="card wide" id="pickup-visits">
-          <h3 style={{ marginTop: 0 }}>Scheduled customer visits ({pickupVisits.length})</h3>
-          <p className="muted">Customers who added items and chose a time to pay & collect in store.</p>
-          {pickupVisits.length === 0 ? (
-            <p className="muted">No upcoming visits for this store.</p>
-          ) : (
-            <ul className="alert-list">
-              {pickupVisits.map((v) => {
-                const id = v.visitId ?? v.VisitId ?? "";
-                const name = v.customerFullName ?? v.CustomerFullName ?? "Customer";
-                const when = v.plannedPickupAtUtc ?? v.PlannedPickupAtUtc;
-                const items = v.items ?? v.Items ?? [];
-                return (
-                  <li key={id} className="alert-item">
-                    <strong>{name}</strong>
-                    {when ? (
-                      <p className="muted" style={{ margin: "4px 0" }}>
-                        Visiting {new Date(when).toLocaleString()}
-                      </p>
-                    ) : null}
-                    <p className="muted" style={{ margin: "4px 0" }}>
-                      {items
-                        .map((i) => `${i.productName ?? i.ProductName ?? "Item"} × ${i.quantity ?? i.Quantity ?? 1}`)
-                        .join(" · ")}
+      <div className="panel" id="pickup-visits">
+        <h3>Scheduled visits ({pickupVisits.length})</h3>
+        {pickupVisits.length === 0 ? (
+          <p className="muted">No upcoming visits for this store.</p>
+        ) : (
+          <ul className="alert-list dense-list">
+            {pickupVisits.map((v) => {
+              const id = v.visitId ?? v.VisitId ?? "";
+              const name = v.customerFullName ?? v.CustomerFullName ?? "Customer";
+              const when = v.plannedPickupAtUtc ?? v.PlannedPickupAtUtc;
+              const items = v.items ?? v.Items ?? [];
+              return (
+                <li key={id} className="alert-item">
+                  <strong>{name}</strong>
+                  {when ? (
+                    <p className="muted" style={{ margin: "2px 0" }}>
+                      {new Date(when).toLocaleString()}
                     </p>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+                  ) : null}
+                  <p className="muted" style={{ margin: "2px 0" }}>
+                    {items
+                      .map((i) => `${i.productName ?? i.ProductName ?? "Item"} × ${i.quantity ?? i.Quantity ?? 1}`)
+                      .join(" · ")}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
-        <div className="card wide" id="recent-alerts">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-            <h3 style={{ margin: 0 }}>
-              Recent alerts{filterLabel ? ` — ${filterLabel}` : ""} ({filteredNotifications.length})
-            </h3>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {filter ? (
-                <Link className="btn-secondary" href="/alerts#recent-alerts" style={{ padding: "8px 14px", fontSize: 13 }}>
-                  Clear filter
-                </Link>
-              ) : null}
-              <button className="btn" onClick={markAllRead}>Mark all read</button>
-            </div>
+      <div className="panel" id="slow-moving-report">
+        <h3>Slow-moving SKUs ({slowItems.length})</h3>
+        {slowItems.length === 0 ? (
+          <p className="muted">Run Slow movers to see weak sell-through.</p>
+        ) : (
+          <div className="data-table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>On hand</th>
+                  <th>Sold</th>
+                  <th>Sell-through</th>
+                  <th>Days since sale</th>
+                </tr>
+              </thead>
+              <tbody>
+                {slowItems.map((row) => {
+                  const id = pick<string>(row as Record<string, unknown>, "productId", "ProductId") ?? "";
+                  const name = pick<string>(row as Record<string, unknown>, "productName", "ProductName") ?? id;
+                  return (
+                    <tr key={id}>
+                      <td>{name}</td>
+                      <td>{pick<string>(row as Record<string, unknown>, "category", "Category")}</td>
+                      <td>{pick<number>(row as Record<string, unknown>, "onHandQuantity", "OnHandQuantity")}</td>
+                      <td>{pick<number>(row as Record<string, unknown>, "unitsSoldInPeriod", "UnitsSoldInPeriod")}</td>
+                      <td>
+                        {((pick<number>(row as Record<string, unknown>, "sellThroughRate", "SellThroughRate") ?? 0) * 100).toFixed(0)}%
+                      </td>
+                      <td>{pick<number | null>(row as Record<string, unknown>, "daysSinceLastSale", "DaysSinceLastSale") ?? "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          {filteredNotifications.length === 0 ? (
-            <p className="muted" style={{ marginTop: 12 }}>
-              {filter ? "No alerts match this filter." : "No alerts yet."}
-            </p>
-          ) : (
-            <ul className="alert-list">
-              {filteredNotifications.map((n) => {
-                const id = n.id ?? n.Id ?? "";
-                const title = n.title ?? n.Title ?? "Alert";
-                const message = (n.message ?? n.Message ?? "")
-                  .replace(/\[product:[^\]]+\]\s*/i, "")
-                  .replace(/\[date:[^\]]+\]\s*/i, "")
-                  .replace(/\[inventory:[^\]]+\]\s*/i, "");
-                const when = n.createdAtUtc ?? n.CreatedAtUtc;
-                const unread = !(n.isRead ?? n.IsRead);
-                return (
-                  <li key={id} className={unread ? "alert-item unread" : "alert-item"}>
-                    <strong>{title}</strong>
-                    <p className="muted" style={{ margin: "4px 0" }}>{message}</p>
-                    {when ? <span className="muted">{new Date(when).toLocaleString()}</span> : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+        )}
       </div>
     </section>
   );

@@ -7,6 +7,7 @@ import { apiFetch, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import { BarChart } from "../../components/BarChart";
 import { RequireFullManager } from "../../components/billing/RequireFullManager";
+import { PageHeader } from "../../components/layout/PageHeader";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -128,17 +129,19 @@ function SuggestionTable({
 }) {
   if (rows.length === 0) {
     return (
-      <div className="card half">
-        <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>{title}</h3>
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>{emptyMessage}</p>
+      <div className="panel">
+        <h3>{title}</h3>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          {emptyMessage}
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="card half">
-      <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>{title}</h3>
-      <div className="table-wrap">
+    <div className="panel">
+      <h3>{title}</h3>
+      <div className="data-table-wrap">
         <table className="data-table">
           <thead>
             <tr>
@@ -192,8 +195,7 @@ export default function AnalyticsPage() {
     <Suspense
       fallback={
         <section>
-          <h1 className="page-title">Trends & Insights</h1>
-          <p className="muted">Loading…</p>
+          <PageHeader title="Analytics" subtitle="Loading…" />
         </section>
       }
     >
@@ -422,9 +424,10 @@ function AnalyticsPageContent() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">Trends & Insights</h1>
-        <p className="page-sub">Please login as an owner/admin to view store trends.</p>
-        <Link className="btn" href="/login">Go to Login</Link>
+        <PageHeader title="Analytics" subtitle="Sign in to view store trends." />
+        <Link className="btn" href="/login">
+          Go to Login
+        </Link>
       </section>
     );
   }
@@ -436,180 +439,179 @@ function AnalyticsPageContent() {
 
   return (
     <section>
-      <h1 className="page-title">Trends & Insights</h1>
-      <p className="page-sub">
-        Sales trends and reorder suggestions based on the date range you select.
-      </p>
+      <PageHeader title="Analytics" subtitle="Sales trends and reorder suggestions for the selected range." />
 
-      <div className="grid">
-        <div className="card full">
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <select
-              className="input"
-              style={{ maxWidth: 320 }}
-              value={storeId}
-              onChange={(e) => setStoreId(e.target.value)}
-              disabled={loadingStores || stores.length === 0}
-            >
-              <option value="">{loadingStores ? "Loading stores..." : "Select store"}</option>
-              {stores.map((s) => {
-                const id = s.storeId ?? s.StoreId ?? "";
-                const name = s.name ?? s.Name ?? id;
-                return (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                );
-              })}
-            </select>
-            <input className="input" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-            <input className="input" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-            <button type="button" className="btn-secondary" onClick={() => applyRangePreset(14)}>Last 14 days</button>
-            <button type="button" className="btn-secondary" onClick={() => applyRangePreset(30)}>Last 30 days</button>
-            <button type="button" className="btn-secondary" onClick={() => applyRangePreset(90)}>Last 90 days</button>
-            <button className="btn" onClick={load} disabled={!storeId || loading}>
-              {loading ? "Loading..." : "Load Insights"}
-            </button>
-          </div>
+      <div className="toolbar">
+        <select
+          className="input"
+          value={storeId}
+          onChange={(e) => setStoreId(e.target.value)}
+          disabled={loadingStores || stores.length === 0}
+        >
+          <option value="">{loadingStores ? "Loading stores..." : "Select store"}</option>
+          {stores.map((s) => {
+            const id = s.storeId ?? s.StoreId ?? "";
+            const name = s.name ?? s.Name ?? id;
+            return (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            );
+          })}
+        </select>
+        <input className="input" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+        <input className="input" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+        <button type="button" className="btn-secondary" onClick={() => applyRangePreset(14)}>
+          14d
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => applyRangePreset(30)}>
+          30d
+        </button>
+        <button type="button" className="btn-secondary" onClick={() => applyRangePreset(90)}>
+          90d
+        </button>
+        <button className="btn" onClick={load} disabled={!storeId || loading}>
+          {loading ? "Loading..." : "Load"}
+        </button>
+      </div>
+
+      <div className="panel">
+        <h3>Upload sales history (CSV)</h3>
+        <p className="muted" style={{ margin: "0 0 10px", fontSize: 12 }}>
+          Columns: Barcode/Sku, Quantity, UnitPrice, SoldAt. Optional ProductName, Category.
+        </p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <input
+            className="input"
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
+          />
+          <input className="input" type="date" value={uploadFromDate} onChange={(e) => setUploadFromDate(e.target.value)} />
+          <input className="input" type="date" value={uploadToDate} onChange={(e) => setUploadToDate(e.target.value)} />
+          <button className="btn" onClick={uploadSalesCsv} disabled={!storeId || !uploadFile || uploading}>
+            {uploading ? "Uploading..." : "Upload CSV"}
+          </button>
         </div>
-
-        <div className="card full">
-          <h3 style={{ margin: "0 0 8px" }}>Upload sales history (CSV)</h3>
-          <p className="muted" style={{ margin: "0 0 12px", fontSize: 13 }}>
-            CSV columns: <code>Barcode</code> or <code>Sku</code> (barcode preferred), <code>Quantity</code>, <code>UnitPrice</code>, <code>SoldAt</code> (required).
-            Optional: <code>ProductName</code> or <code>Name</code> for product labels, and <code>Category</code> for the category chart — both are used when the product is not in your catalog yet.
-            Only rows within the date range below are imported.
+        {uploadStatus ? (
+          <p className={uploadStatus.includes("failed") ? "error" : "success"} style={{ marginTop: 10, marginBottom: 0 }}>
+            {uploadStatus}
           </p>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <input
-              className="input"
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-            />
-            <input className="input" type="date" value={uploadFromDate} onChange={(e) => setUploadFromDate(e.target.value)} title="Sales range from" />
-            <input className="input" type="date" value={uploadToDate} onChange={(e) => setUploadToDate(e.target.value)} title="Sales range to" />
-            <button className="btn" onClick={uploadSalesCsv} disabled={!storeId || !uploadFile || uploading}>
-              {uploading ? "Uploading..." : "Upload CSV"}
-            </button>
-          </div>
-          {uploadStatus ? <p className={uploadStatus.includes("failed") ? "error" : "success"} style={{ marginTop: 12, marginBottom: 0 }}>{uploadStatus}</p> : null}
-        </div>
-
-        {loadError ? (
-          <div className="card full">
-            <p className="error">{loadError}</p>
-          </div>
         ) : null}
+      </div>
 
-        {catalog || sales || orderSuggestions ? (
-          <>
-            {hasCatalog ? (
-              <>
-                <div className="card full">
-                  <p className="muted" style={{ margin: 0 }}>
-                    <strong>Catalog insights</strong> — from synced WooCommerce stock (no sales data required).
-                  </p>
+      {loadError ? (
+        <div className="panel">
+          <p className="error">{loadError}</p>
+        </div>
+      ) : null}
+
+      {catalog || sales || orderSuggestions ? (
+        <>
+          {hasCatalog ? (
+            <>
+              <div className="kpi-strip">
+                <div className="kpi-strip-item">
+                  <span className="muted">Products</span>
+                  <strong>{catalogProducts.toLocaleString()}</strong>
                 </div>
-                <div className="card kpi">
-                  <div className="muted">Products</div>
-                  <div className="stat">{catalogProducts.toLocaleString()}</div>
+                <div className="kpi-strip-item">
+                  <span className="muted">Units</span>
+                  <strong>{catalogUnits.toLocaleString()}</strong>
                 </div>
-                <div className="card kpi">
-                  <div className="muted">Units in stock</div>
-                  <div className="stat">{catalogUnits.toLocaleString()}</div>
+                <div className="kpi-strip-item">
+                  <span className="muted">Retail value</span>
+                  <strong>{formatAud(catalogValue)}</strong>
                 </div>
-                <div className="card kpi">
-                  <div className="muted">Retail value</div>
-                  <div className="stat">{formatAud(catalogValue)}</div>
+                <div className="kpi-strip-item" id="catalog-expiring">
+                  <span className="muted">Expiring ≤7d</span>
+                  <strong>{expiringSoon.toLocaleString()}</strong>
                 </div>
-                <div className="card kpi" id="catalog-expiring">
-                  <div className="muted">Expiring ≤ 7 days</div>
-                  <div className="stat">{expiringSoon.toLocaleString()}</div>
-                  <div className="muted">{num(catalog?.needsExpiryCount ?? catalog?.NeedsExpiryCount)} need expiry set</div>
-                </div>
-                <div className="card wide">
-                  <BarChart title="Stock by category" items={stockCategoryChart} />
-                </div>
-                <div className="card half">
+              </div>
+              <div className="panel">
+                <BarChart title="Stock by category" items={stockCategoryChart} />
+              </div>
+              <div className="ops-split">
+                <div className="panel">
                   <BarChart title="Expiry buckets (units)" items={expiryChart} />
                 </div>
-                <div className="card half">
+                <div className="panel">
                   <BarChart title="Top stocked products" items={topStockProducts} />
                 </div>
-              </>
-            ) : null}
+              </div>
+            </>
+          ) : null}
 
-            {hasSales ? (
-              <>
-                <div className="card full">
-                  <p className="muted" style={{ margin: 0 }}>
-                    <strong>Sales trends</strong> — from uploaded CSV, WooCommerce orders, or stock decreases.
-                  </p>
+          {hasSales ? (
+            <>
+              <div className="kpi-strip">
+                <div className="kpi-strip-item">
+                  <span className="muted">Units sold</span>
+                  <strong>{totalUnits.toLocaleString()}</strong>
                 </div>
-                <div className="card kpi">
-                  <div className="muted">Units sold</div>
-                  <div className="stat">{totalUnits.toLocaleString()}</div>
+                <div className="kpi-strip-item">
+                  <span className="muted">Revenue</span>
+                  <strong>{formatAud(totalRevenue)}</strong>
                 </div>
-                <div className="card kpi">
-                  <div className="muted">Revenue</div>
-                  <div className="stat">{formatAud(totalRevenue)}</div>
+                <div className="kpi-strip-item">
+                  <span className="muted">Period</span>
+                  <strong>
+                    {periodDays || "—"}d · {fromDate} → {toDate}
+                  </strong>
                 </div>
-                <div className="card kpi">
-                  <div className="muted">Period</div>
-                  <div className="stat" style={{ fontSize: 22 }}>{periodDays || "—"} days</div>
-                  <div className="muted">{fromDate} → {toDate}</div>
-                </div>
-                <div className="card wide">
-                  <BarChart title="Daily sales (last 14 days in range)" items={dayChart} />
-                </div>
-                <div className="card half">
+              </div>
+              <div className="panel">
+                <BarChart title="Daily sales (last 14 days in range)" items={dayChart} />
+              </div>
+              <div className="ops-split">
+                <div className="panel">
                   <BarChart title="Seasonal mix" items={seasonChart} />
                 </div>
-                <div className="card half">
+                <div className="panel">
                   <BarChart title="Top selling categories" items={salesCategoryChart} />
                 </div>
-                <div className="card full">
-                  <BarChart title="Top selling products" items={topSoldProducts} />
-                </div>
-              </>
-            ) : catalog ? (
-              <div className="card full">
-                <p className="muted" style={{ margin: 0 }}>
-                  No sales in this date range yet. Upload a CSV or sync WooCommerce orders on Integrations.
+              </div>
+              <div className="panel">
+                <BarChart title="Top selling products" items={topSoldProducts} />
+              </div>
+            </>
+          ) : catalog ? (
+            <div className="panel">
+              <p className="muted" style={{ margin: 0 }}>
+                No sales in this date range yet. Upload a CSV or sync WooCommerce orders on Integrations.
+              </p>
+            </div>
+          ) : null}
+
+          {orderSuggestions ? (
+            <div id="order-suggestions">
+              <div className="panel">
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  <strong>Reorder suggestions</strong> — {suggestionSummary}
                 </p>
               </div>
-            ) : null}
-
-            {orderSuggestions ? (
-              <div id="order-suggestions">
-                <div className="card full">
-                  <p className="muted" style={{ margin: 0 }}>
-                    <strong>Reorder suggestions</strong> — {suggestionSummary}
-                    {" "}Order qty = units sold in the period minus current stock. Supplier picks use restock history (optional supplier field — not sent to POS).
-                  </p>
-                </div>
-                <SuggestionTable
-                  title="Order now"
-                  rows={orderNow}
-                  emptyMessage="Nothing to reorder — stock covers demand or no sales in this period."
-                  showOrderQty
-                />
-                <SuggestionTable
-                  title="Skip for now"
-                  rows={skipForNow}
-                  emptyMessage="No products flagged — either everything sold needs reordering or no catalog stock to compare."
-                  showOrderQty={false}
-                />
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <div className="card full">
-            <p className="muted">Select a store, pick a date range (e.g. Last 14 days), and click Load Insights.</p>
-          </div>
-        )}
-      </div>
+              <SuggestionTable
+                title="Order now"
+                rows={orderNow}
+                emptyMessage="Nothing to reorder — stock covers demand or no sales in this period."
+                showOrderQty
+              />
+              <SuggestionTable
+                title="Skip for now"
+                rows={skipForNow}
+                emptyMessage="No products flagged — either everything sold needs reordering or no catalog stock to compare."
+                showOrderQty={false}
+              />
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <div className="panel">
+          <p className="muted" style={{ margin: 0 }}>
+            Select a store, pick a date range, and click Load.
+          </p>
+        </div>
+      )}
     </section>
   );
 }

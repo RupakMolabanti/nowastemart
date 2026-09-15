@@ -48,19 +48,18 @@ export default function RegisterPage() {
 
   return (
     <section className="auth-shell">
-      <form className="card auth-card" onSubmit={onSubmit}>
-        <span className="page-badge">Get started</span>
-        <h1 className="page-title" style={{ marginBottom: 8 }}>
+      <form className="panel auth-card" onSubmit={onSubmit}>
+        <h1 className="page-title" style={{ marginBottom: 4 }}>
           Create owner account
         </h1>
-        <p className="page-sub" style={{ marginBottom: 24 }}>
+        <p className="page-sub" style={{ marginBottom: 20 }}>
           {sent
             ? "Check your inbox for a registration link. It expires in 24 hours."
-            : "Enter your email and we will send you a secure link to finish signing up."}
+            : OWNER_APP_TAGLINE}
         </p>
 
         {sent ? (
-          <div style={{ display: "grid", gap: 12 }}>
+          <div style={{ display: "grid", gap: 10 }}>
             <p className="success" style={{ margin: 0 }}>
               If <strong>{email}</strong> can be registered, a link was sent to that inbox.
             </p>
@@ -69,7 +68,7 @@ export default function RegisterPage() {
             </button>
           </div>
         ) : (
-          <div style={{ display: "grid", gap: 12 }}>
+          <div style={{ display: "grid", gap: 10 }}>
             <input
               className="input"
               placeholder="Email"
@@ -85,16 +84,16 @@ export default function RegisterPage() {
 
             {error ? <div className="error">{error}</div> : null}
 
-            <p className="muted" style={{ marginTop: 6 }}>
+            <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
               Already have an account?{" "}
-              <Link href="/login" style={{ color: "var(--gold-bright)" }}>
+              <Link href="/login" className="auth-link">
                 Sign in
               </Link>
             </p>
 
-            <p className="muted" style={{ marginTop: 6, fontSize: 12 }}>
+            <p className="muted" style={{ marginTop: 0, fontSize: 12 }}>
               Need help?{" "}
-              <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: "var(--gold-bright)" }}>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="auth-link">
                 {SUPPORT_EMAIL}
               </a>
             </p>

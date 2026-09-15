@@ -194,52 +194,41 @@ export default function TodosPage() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">To-do list</h1>
-        <p className="page-sub">Login to manage store tasks.</p>
-        <Link className="btn" href="/login">Go to Login</Link>
+        <PageHeader title="To-do" subtitle="Sign in to manage store tasks." />
+        <Link className="btn" href="/login">
+          Go to Login
+        </Link>
       </section>
     );
   }
 
   return (
     <RequireFullManager feature="To-do">
-    <section>
-      <PageHeader
-        badge="Store operations"
-        title="To-do list"
-        subtitle="Track restocks, shelf checks, and daily store tasks in one place."
-      />
+      <section>
+        <PageHeader title="To-do" subtitle="Restocks, shelf checks, and daily store tasks." />
 
-      <div className="grid">
-        <div className="card full">
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <select className="input" style={{ maxWidth: 360 }} value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Select store</option>
-              {stores.map((s) => {
-                const id = s.storeId ?? s.StoreId ?? "";
-                const name = s.name ?? s.Name ?? id;
-                return (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                );
-              })}
-            </select>
-            <label className="muted" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <input
-                type="checkbox"
-                checked={includeCompleted}
-                onChange={(e) => setIncludeCompleted(e.target.checked)}
-              />
-              Show completed
-            </label>
-            <span className="status-pill">{openCount} open</span>
-          </div>
+        <div className="toolbar">
+          <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+            <option value="">Select store</option>
+            {stores.map((s) => {
+              const id = s.storeId ?? s.StoreId ?? "";
+              const name = s.name ?? s.Name ?? id;
+              return (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              );
+            })}
+          </select>
+          <label className="muted" style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <input type="checkbox" checked={includeCompleted} onChange={(e) => setIncludeCompleted(e.target.checked)} />
+            Show completed
+          </label>
+          <span className="status-pill">{openCount} open</span>
         </div>
 
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Quick add</h3>
-          <p className="muted" style={{ marginTop: 0 }}>Tap a common store task — no typing needed.</p>
+        <div className="panel">
+          <h3>Quick add</h3>
           <div className="preset-todo-grid">
             {PRESET_TODOS.map((preset) => {
               const isOpen = tasks.some((task) => {
@@ -262,8 +251,8 @@ export default function TodosPage() {
           </div>
         </div>
 
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Add custom task</h3>
+        <div className="panel">
+          <h3>Add custom task</h3>
           <form onSubmit={addTask} style={{ display: "grid", gap: 10, maxWidth: 560 }}>
             <input
               className="input"
@@ -279,26 +268,30 @@ export default function TodosPage() {
               placeholder="Notes (optional)"
               rows={2}
             />
-            <input
-              className="input"
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
+            <input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
             <button className="btn" type="submit" disabled={!storeId || !title.trim()}>
               Add to list
             </button>
           </form>
-          {status ? <p className={status.includes("Failed") || status.includes("Could not") ? "error" : "success"} style={{ marginTop: 12 }}>{status}</p> : null}
+          {status ? (
+            <p
+              className={status.includes("Failed") || status.includes("Could not") ? "error" : "success"}
+              style={{ marginTop: 12 }}
+            >
+              {status}
+            </p>
+          ) : null}
         </div>
 
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Tasks {loading ? "(loading…)" : `(${tasks.length})`}</h3>
-          <p className="muted" style={{ marginTop: 0 }}>Drag open tasks to reorder your day.</p>
+        <div className="panel">
+          <h3>Tasks {loading ? "(loading…)" : `(${tasks.length})`}</h3>
+          <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
+            Drag open tasks to reorder.
+          </p>
           {tasks.length === 0 ? (
-            <p className="muted">No tasks yet. Add your first item above.</p>
+            <p className="muted">No tasks yet.</p>
           ) : (
-            <ul className="alert-list">
+            <ul className="alert-list dense-list">
               {tasks.map((task) => {
                 const id = getTaskId(task);
                 const taskTitle = pick<string>(task as Record<string, unknown>, "title", "Title") ?? "Task";
@@ -330,7 +323,11 @@ export default function TodosPage() {
                         ) : null}
                         <div>
                           <strong style={{ textDecoration: done ? "line-through" : "none" }}>{taskTitle}</strong>
-                          {taskNotes ? <p className="muted" style={{ margin: "4px 0" }}>{taskNotes}</p> : null}
+                          {taskNotes ? (
+                            <p className="muted" style={{ margin: "4px 0" }}>
+                              {taskNotes}
+                            </p>
+                          ) : null}
                           {due ? <span className="muted">Due {due}</span> : null}
                         </div>
                       </div>
@@ -349,8 +346,8 @@ export default function TodosPage() {
             </ul>
           )}
         </div>
-      </div>
-    </section>
+      </section>
     </RequireFullManager>
   );
 }
+

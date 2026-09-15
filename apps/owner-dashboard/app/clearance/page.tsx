@@ -28,11 +28,7 @@ export default function ClearancePage() {
   if (!token) {
     return (
       <section>
-        <PageHeader
-          badge="Imperfect Sale"
-          title="Imperfect Sale posters"
-          subtitle="Please sign in as a store owner or admin."
-        />
+        <PageHeader title="Imperfect Sale" subtitle="Sign in to build clearance posters." />
         <Link className="btn" href="/login">
           Go to Login
         </Link>
@@ -42,14 +38,15 @@ export default function ClearancePage() {
 
   return (
     <RequireFullManager feature="Imperfect Sale">
-    <section>
-      <PageHeader
-        badge="Imperfect goods"
-        title="Imperfect Sale"
-        subtitle="Build posters for marked-down or imperfect stock — packaging dents, short-dated, or clearance lines. Separate from your main Promotions templates."
-      />
-      <PromoPosterBuilder token={token} variant="clearance" />
-    </section>
+      <section>
+        <PageHeader
+          title="Imperfect Sale"
+          subtitle="Posters for marked-down, short-dated, or imperfect stock."
+        />
+        <div className="panel">
+          <PromoPosterBuilder token={token} variant="clearance" />
+        </div>
+      </section>
     </RequireFullManager>
   );
 }

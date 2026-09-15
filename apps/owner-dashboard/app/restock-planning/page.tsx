@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { RestockPlanningPanel } from "../../components/inventory/RestockPlanningPanel";
 import { RequireFullManager } from "../../components/billing/RequireFullManager";
+import { PageHeader } from "../../components/layout/PageHeader";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -31,8 +32,7 @@ export default function RestockPlanningPage() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">Order plan</h1>
-        <p className="page-sub">You must be logged in as an owner/admin.</p>
+        <PageHeader title="Order plan" subtitle="Sign in to plan restock orders." />
         <Link className="btn" href="/login">
           Go to Login
         </Link>
@@ -42,17 +42,14 @@ export default function RestockPlanningPage() {
 
   return (
     <RequireFullManager feature="Order plan">
-    <section>
-      <h1 className="page-title">Order plan</h1>
-      <p className="page-sub">
-        Plan your next restock order and find which supplier is cheapest for the whole list — before you buy or
-        receive stock.
-      </p>
+      <section>
+        <PageHeader
+          title="Order plan"
+          subtitle="Build a restock list and compare supplier totals before you buy."
+        />
 
-      <div className="grid">
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Store</h3>
-          <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)} style={{ maxWidth: 560 }}>
+        <div className="toolbar">
+          <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
             <option value="">Select store</option>
             {stores.map((s) => {
               const id = s.storeId ?? s.StoreId ?? "";
@@ -66,8 +63,7 @@ export default function RestockPlanningPage() {
         </div>
 
         <RestockPlanningPanel storeId={storeId} />
-      </div>
-    </section>
+      </section>
     </RequireFullManager>
   );
 }

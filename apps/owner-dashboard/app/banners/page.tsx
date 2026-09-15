@@ -282,26 +282,23 @@ export default function BannersPage() {
         subtitle="Promote posters or sale images on the customer home screen. Link one or more products so taps open those items."
       />
 
-      <div className="toolbar" style={{ marginBottom: 16 }}>
-        <label>
-          Store{" "}
-          <select value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-            {stores.map((s) => {
-              const id = s.storeId ?? s.StoreId ?? "";
-              return (
-                <option key={id} value={id}>
-                  {s.name ?? s.Name ?? "Store"}
-                </option>
-              );
-            })}
-          </select>
-        </label>
+      <div className="toolbar">
+        <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+          {stores.map((s) => {
+            const id = s.storeId ?? s.StoreId ?? "";
+            return (
+              <option key={id} value={id}>
+                {s.name ?? s.Name ?? "Store"}
+              </option>
+            );
+          })}
+        </select>
       </div>
 
       {status ? <p className="muted">{status}</p> : null}
 
-      <form className="card stack-md" onSubmit={(e) => void onCreate(e)} style={{ maxWidth: 640, marginBottom: 24, padding: 16 }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>Add banner</h2>
+      <form className="panel stack-md" onSubmit={(e) => void onCreate(e)} style={{ maxWidth: 640, marginBottom: 12 }}>
+        <h3>Add banner</h3>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>
           Upload a wide image. Optionally select products to promote — customers who tap the banner go to those products (or the full store catalog if none are selected).
         </p>

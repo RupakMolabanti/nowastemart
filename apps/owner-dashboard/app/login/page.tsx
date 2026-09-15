@@ -59,15 +59,14 @@ export default function LoginPage() {
 
   return (
     <section className="auth-shell">
-      <form className="card auth-card" onSubmit={onSubmit}>
-        <span className="page-badge">Welcome back</span>
-        <h1 className="page-title" style={{ marginBottom: 8 }}>
+      <form className="panel auth-card" onSubmit={onSubmit}>
+        <h1 className="page-title" style={{ marginBottom: 4 }}>
           Sign in
         </h1>
-        <p className="page-sub" style={{ marginBottom: 24 }}>
+        <p className="page-sub" style={{ marginBottom: 20 }}>
           {OWNER_APP_TAGLINE}
         </p>
-        <div style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "grid", gap: 10 }}>
           <input className="input" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <PasswordField value={password} onChange={setPassword} placeholder="Password" required />
 
@@ -77,23 +76,23 @@ export default function LoginPage() {
 
           {error ? <div className="error">{error}</div> : null}
 
-          <p className="muted" style={{ marginTop: 6 }}>
+          <p className="muted" style={{ marginTop: 4, fontSize: 13 }}>
             Forgot password?{" "}
-            <Link href="/forgot-password" style={{ color: "var(--gold-bright)" }}>
+            <Link href="/forgot-password" className="auth-link">
               Reset here
             </Link>
           </p>
 
-          <p className="muted" style={{ marginTop: 6 }}>
+          <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
             No account?{" "}
-            <Link href="/register" style={{ color: "var(--gold-bright)" }}>
+            <Link href="/register" className="auth-link">
               Register
             </Link>
           </p>
 
-          <p className="muted" style={{ marginTop: 14, fontSize: 12 }}>
+          <p className="muted" style={{ marginTop: 8, fontSize: 12 }}>
             Need help?{" "}
-            <a href={`mailto:${SUPPORT_EMAIL}`} style={{ color: "var(--gold-bright)" }}>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="auth-link">
               {SUPPORT_EMAIL}
             </a>
           </p>

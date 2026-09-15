@@ -108,10 +108,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [plan, setPlan] = useState<StorePlanKind>("None");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
     setCollapsed(loadCollapsedGroups());
   }, []);
+
+  useEffect(() => {
+    setNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNavOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
 
   useEffect(() => {
     if (isAuthRoute(pathname) || !getAccessToken()) {
@@ -188,59 +202,77 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const navContent = (
+    <>
+      <div className="brand-block brand-block-wide">
+        <StoreLogo />
+      </div>
+      <nav className="nav-main" aria-label="Manager">
+        {groups.map((group) => {
+          const isCollapsed = Boolean(collapsed[group.id]);
+          const hasActive = group.items.some((item) => isActive(pathname, item.href));
+          return (
+            <div key={group.id} className="nav-group">
+              <button
+                type="button"
+                className={`nav-group-toggle${hasActive ? " has-active" : ""}`}
+                aria-expanded={!isCollapsed}
+                onClick={() => toggleGroup(group.id)}
+              >
+                <span>{group.label}</span>
+                <span className="nav-group-chevron" aria-hidden>
+                  {isCollapsed ? "+" : "−"}
+                </span>
+              </button>
+              {!isCollapsed ? (
+                <div className="nav-group-items">
+                  {group.items.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`nav-link nav-link-text${isActive(pathname, item.href) ? " active" : ""}`}
+                      onClick={() => setNavOpen(false)}
+                    >
+                      <span>{item.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        {hideFullOnly ? (
+          <Link href="/billing" className="nav-link nav-link-text" onClick={() => setNavOpen(false)}>
+            <span>Upgrade</span>
+          </Link>
+        ) : null}
+      </nav>
+    </>
+  );
+
   return (
-    <div className="app-shell app-shell-ops">
+    <div className={`app-shell app-shell-ops${navOpen ? " nav-open" : ""}`}>
       <SubscriptionGate />
 
-      <aside className="sidebar">
-        <div className="sidebar-inner">
-          <div className="brand-block brand-block-wide">
-            <StoreLogo />
-          </div>
-          <nav className="nav-main" aria-label="Manager">
-            {groups.map((group) => {
-              const isCollapsed = Boolean(collapsed[group.id]);
-              const hasActive = group.items.some((item) => isActive(pathname, item.href));
-              return (
-                <div key={group.id} className="nav-group">
-                  <button
-                    type="button"
-                    className={`nav-group-toggle${hasActive ? " has-active" : ""}`}
-                    aria-expanded={!isCollapsed}
-                    onClick={() => toggleGroup(group.id)}
-                  >
-                    <span>{group.label}</span>
-                    <span className="nav-group-chevron" aria-hidden>
-                      {isCollapsed ? "+" : "−"}
-                    </span>
-                  </button>
-                  {!isCollapsed ? (
-                    <div className="nav-group-items">
-                      {group.items.map((item) => (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          className={`nav-link nav-link-text${isActive(pathname, item.href) ? " active" : ""}`}
-                        >
-                          <span>{item.label}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-            {hideFullOnly ? (
-              <Link href="/billing" className="nav-link nav-link-text">
-                <span>Upgrade</span>
-              </Link>
-            ) : null}
-          </nav>
-        </div>
+      {navOpen ? (
+        <button type="button" className="nav-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)} />
+      ) : null}
+
+      <aside className="sidebar" id="manager-sidebar">
+        <div className="sidebar-inner">{navContent}</div>
       </aside>
 
       <div className="main-column">
         <header className="topbar">
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-expanded={navOpen}
+            aria-controls="manager-sidebar"
+            onClick={() => setNavOpen((v) => !v)}
+          >
+            {navOpen ? "Close" : "Menu"}
+          </button>
           <AccountMenu />
         </header>
         <main className="main">

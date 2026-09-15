@@ -147,29 +147,23 @@ export default function EnquiriesPage() {
     <>
       <PageHeader title="Enquiries" subtitle="Questions from customers about your store" />
 
-      <div className="toolbar" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-        <label>
-          Store{" "}
-          <select value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-            {stores.map((s) => {
-              const id = s.storeId ?? s.StoreId ?? "";
-              return (
-                <option key={id} value={id}>
-                  {s.name ?? s.Name ?? id}
-                </option>
-              );
-            })}
-          </select>
-        </label>
-        <label>
-          Status{" "}
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="">All</option>
-            <option value="Open">Open</option>
-            <option value="Answered">Answered</option>
-            <option value="Closed">Closed</option>
-          </select>
-        </label>
+      <div className="toolbar">
+        <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+          {stores.map((s) => {
+            const id = s.storeId ?? s.StoreId ?? "";
+            return (
+              <option key={id} value={id}>
+                {s.name ?? s.Name ?? id}
+              </option>
+            );
+          })}
+        </select>
+        <select className="input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="">All</option>
+          <option value="Open">Open</option>
+          <option value="Answered">Answered</option>
+          <option value="Closed">Closed</option>
+        </select>
         <button type="button" className="btn-secondary" onClick={() => void loadEnquiries()} disabled={loading}>
           Refresh
         </button>
@@ -178,7 +172,7 @@ export default function EnquiriesPage() {
       {status ? <p className="muted">{status}</p> : null}
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(260px, 1fr) minmax(320px, 1.2fr)", gap: 16 }}>
-        <div className="card" style={{ padding: 12 }}>
+        <div className="panel" style={{ padding: 12 }}>
           <h3 style={{ marginTop: 0 }}>Inbox</h3>
           {loading && rows.length === 0 ? <p className="muted">Loading…</p> : null}
           {rows.length === 0 && !loading ? <p className="muted">No enquiries yet.</p> : null}
@@ -208,7 +202,7 @@ export default function EnquiriesPage() {
           </ul>
         </div>
 
-        <div className="card" style={{ padding: 16 }}>
+        <div className="panel" style={{ padding: 14 }}>
           {!selected ? (
             <p className="muted">Select an enquiry to read and reply.</p>
           ) : (
