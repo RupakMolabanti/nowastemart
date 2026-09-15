@@ -1,20 +1,59 @@
+export type UiThemeMode = "light" | "dark";
+
 export type UiThemeColors = {
   background: string;
   surface: string;
   accent: string;
 };
 
-export type UiThemePreset = {
-  id: string;
+export type UiThemeModeDef = {
+  id: UiThemeMode;
   label: string;
-  colors: UiThemeColors;
+  background: string;
+  surface: string;
 };
 
-/** Clean light enterprise default (Shopify/Stripe-style admin). */
-export const DEFAULT_UI_THEME: UiThemeColors = {
+export type UiAccentPreset = {
+  id: string;
+  label: string;
+  accent: string;
+};
+
+/** Fixed light primary palette (background + surface). */
+export const LIGHT_MODE: UiThemeModeDef = {
+  id: "light",
+  label: "Light",
   background: "#F4F6F9",
   surface: "#FFFFFF",
-  accent: "#2563EB",
+};
+
+/** Fixed dark primary palette (background + surface). */
+export const DARK_MODE: UiThemeModeDef = {
+  id: "dark",
+  label: "Dark",
+  background: "#0B0F14",
+  surface: "#151A22",
+};
+
+export const THEME_MODES: UiThemeModeDef[] = [LIGHT_MODE, DARK_MODE];
+
+/** Default accent shared across modes unless the owner customizes it. */
+export const DEFAULT_ACCENT = "#2563EB";
+
+export const ACCENT_PRESETS: UiAccentPreset[] = [
+  { id: "blue", label: "Blue", accent: DEFAULT_ACCENT },
+  { id: "slate", label: "Slate", accent: "#64748B" },
+  { id: "forest", label: "Forest", accent: "#15803D" },
+  { id: "ocean", label: "Ocean", accent: "#0369A1" },
+  { id: "amber", label: "Amber", accent: "#B45309" },
+  { id: "violet", label: "Violet", accent: "#7C3AED" },
+  { id: "gold", label: "Gold", accent: "#D4AF5A" },
+];
+
+export const DEFAULT_UI_THEME: UiThemeColors = {
+  background: LIGHT_MODE.background,
+  surface: LIGHT_MODE.surface,
+  accent: DEFAULT_ACCENT,
 };
 
 /** Previous dark brand defaults — migrate cached copies to the new light default. */
@@ -24,32 +63,17 @@ const LEGACY_DARK_DEFAULT: UiThemeColors = {
   accent: "#D4AF5A",
 };
 
-export const UI_THEME_PRESETS: UiThemePreset[] = [
-  { id: "enterprise", label: "Enterprise Blue", colors: DEFAULT_UI_THEME },
+/** @deprecated Prefer THEME_MODES + ACCENT_PRESETS. Kept for any leftover imports. */
+export const UI_THEME_PRESETS = [
+  { id: "light", label: "Light", colors: DEFAULT_UI_THEME },
   {
-    id: "slate",
-    label: "Slate",
-    colors: { background: "#F1F5F9", surface: "#FFFFFF", accent: "#0F172A" },
-  },
-  {
-    id: "forest",
-    label: "Forest",
-    colors: { background: "#F3F7F4", surface: "#FFFFFF", accent: "#15803D" },
-  },
-  {
-    id: "ocean",
-    label: "Ocean",
-    colors: { background: "#F0F7FB", surface: "#FFFFFF", accent: "#0369A1" },
-  },
-  {
-    id: "sand",
-    label: "Warm Sand",
-    colors: { background: "#FAF7F2", surface: "#FFFFFF", accent: "#B45309" },
-  },
-  {
-    id: "dark-gold",
-    label: "Dark Gold",
-    colors: LEGACY_DARK_DEFAULT,
+    id: "dark",
+    label: "Dark",
+    colors: {
+      background: DARK_MODE.background,
+      surface: DARK_MODE.surface,
+      accent: DEFAULT_ACCENT,
+    },
   },
 ];
 
@@ -73,6 +97,42 @@ function isSameTheme(a: UiThemeColors, b: UiThemeColors) {
   );
 }
 
+export function modePalette(mode: UiThemeMode): Pick<UiThemeColors, "background" | "surface"> {
+  const def = mode === "dark" ? DARK_MODE : LIGHT_MODE;
+  return { background: def.background, surface: def.surface };
+}
+
+/** Build a full theme from locked mode primaries + custom accent. */
+export function resolveTheme(mode: UiThemeMode, accent: string): UiThemeColors {
+  const palette = modePalette(mode);
+  return {
+    background: palette.background,
+    surface: palette.surface,
+    accent: normalizeHex(accent) ?? DEFAULT_ACCENT,
+  };
+}
+
+/** Infer light/dark from stored background (legacy profiles may have custom bg). */
+export function inferThemeMode(theme: Pick<UiThemeColors, "background" | "surface">): UiThemeMode {
+  const bg = normalizeHex(theme.background);
+  const sf = normalizeHex(theme.surface);
+  if (bg === DARK_MODE.background.toUpperCase() || sf === DARK_MODE.surface.toUpperCase()) {
+    return "dark";
+  }
+  if (bg === LIGHT_MODE.background.toUpperCase() || sf === LIGHT_MODE.surface.toUpperCase()) {
+    return "light";
+  }
+  // Fallback: luminance of background
+  if (bg && luminance(bg) < 0.45) return "dark";
+  return "light";
+}
+
+/** Force mode primaries; keep only the accent from stored/custom colors. */
+export function normalizeToModeTheme(theme: UiThemeColors): UiThemeColors {
+  const mode = inferThemeMode(theme);
+  return resolveTheme(mode, theme.accent);
+}
+
 export function themeFromProfile(profile: {
   uiThemeBackground?: string | null;
   UiThemeBackground?: string | null;
@@ -82,14 +142,14 @@ export function themeFromProfile(profile: {
   UiThemeAccent?: string | null;
 } | null): UiThemeColors {
   if (!profile) return { ...DEFAULT_UI_THEME };
-  const theme = {
+  const stored = {
     background: normalizeHex(profile.uiThemeBackground ?? profile.UiThemeBackground) ?? DEFAULT_UI_THEME.background,
     surface: normalizeHex(profile.uiThemeSurface ?? profile.UiThemeSurface) ?? DEFAULT_UI_THEME.surface,
     accent: normalizeHex(profile.uiThemeAccent ?? profile.UiThemeAccent) ?? DEFAULT_UI_THEME.accent,
   };
   // Owners who never customized still had the old dark defaults persisted — move them to light.
-  if (isSameTheme(theme, LEGACY_DARK_DEFAULT)) return { ...DEFAULT_UI_THEME };
-  return theme;
+  if (isSameTheme(stored, LEGACY_DARK_DEFAULT)) return { ...DEFAULT_UI_THEME };
+  return normalizeToModeTheme(stored);
 }
 
 export function loadCachedUiTheme(): UiThemeColors | null {
@@ -107,7 +167,7 @@ export function loadCachedUiTheme(): UiThemeColors | null {
       clearCachedUiTheme();
       return null;
     }
-    return theme;
+    return normalizeToModeTheme(theme);
   } catch {
     return null;
   }
@@ -115,13 +175,14 @@ export function loadCachedUiTheme(): UiThemeColors | null {
 
 export function cacheUiTheme(theme: UiThemeColors) {
   if (typeof window === "undefined") return;
+  const normalized = normalizeToModeTheme(theme);
   try {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        background: theme.background.toUpperCase(),
-        surface: theme.surface.toUpperCase(),
-        accent: theme.accent.toUpperCase(),
+        background: normalized.background.toUpperCase(),
+        surface: normalized.surface.toUpperCase(),
+        accent: normalized.accent.toUpperCase(),
       })
     );
   } catch {
@@ -202,14 +263,13 @@ function deriveTextColors(base: string) {
 export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) {
   if (typeof document === "undefined") return;
 
-  const background = normalizeHex(theme.background) ?? DEFAULT_UI_THEME.background;
-  const surface = normalizeHex(theme.surface) ?? DEFAULT_UI_THEME.surface;
-  const accent = normalizeHex(theme.accent) ?? DEFAULT_UI_THEME.accent;
+  const normalized = normalizeToModeTheme(theme);
+  const background = normalized.background;
+  const surface = normalized.surface;
+  const accent = normalized.accent;
   const lightSurface = luminance(surface) > 0.45;
   const lightBg = luminance(background) > 0.45;
-  // Cards/sidebar/forms sit on Surface — primary text must contrast with that.
   const onSurface = deriveTextColors(surface);
-  // Page titles/lede sit on Background.
   const onBg = deriveTextColors(background);
   const onAccent = deriveTextColors(accent);
   const accentBright = mix(accent, lightSurface ? "#0F172A" : "#FFFFFF", lightSurface ? 0.12 : 0.28);
@@ -249,7 +309,6 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
 
   root.style.setProperty("--accent", accent);
   root.style.setProperty("--accent-2", accentMuted);
-  // Semantic status colors — not tied to decorative accent
   root.style.setProperty("--success", lightSurface ? "#15803D" : "#4ADE80");
   root.style.setProperty("--success-dim", withAlpha(lightSurface ? "#15803D" : "#4ADE80", 0.12));
   root.style.setProperty("--error", lightSurface ? "#DC2626" : "#F87171");
@@ -286,15 +345,13 @@ export function resetUiThemeToDefault() {
   clearCachedUiTheme();
 }
 
-export function matchingPresetId(theme: UiThemeColors): string | null {
-  const bg = theme.background.toUpperCase();
-  const sf = theme.surface.toUpperCase();
-  const ac = theme.accent.toUpperCase();
-  const found = UI_THEME_PRESETS.find(
-    (p) =>
-      p.colors.background.toUpperCase() === bg &&
-      p.colors.surface.toUpperCase() === sf &&
-      p.colors.accent.toUpperCase() === ac
-  );
+export function matchingAccentPresetId(accent: string): string | null {
+  const ac = accent.toUpperCase();
+  const found = ACCENT_PRESETS.find((p) => p.accent.toUpperCase() === ac);
   return found?.id ?? null;
+}
+
+/** @deprecated Use inferThemeMode + matchingAccentPresetId. */
+export function matchingPresetId(theme: UiThemeColors): string | null {
+  return inferThemeMode(theme);
 }

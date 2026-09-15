@@ -7,13 +7,18 @@ import { HelpSupport } from "../../components/layout/HelpSupport";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, clearTokens, getAccessToken } from "../../lib/api";
 import {
+  ACCENT_PRESETS,
   applyUiThemeToDocument,
   cacheUiTheme,
+  DEFAULT_ACCENT,
   DEFAULT_UI_THEME,
-  matchingPresetId,
+  inferThemeMode,
+  matchingAccentPresetId,
   normalizeHex,
+  resolveTheme,
+  THEME_MODES,
   type UiThemeColors,
-  UI_THEME_PRESETS,
+  type UiThemeMode,
 } from "../../lib/uiTheme";
 
 type Profile = {
@@ -85,8 +90,17 @@ export default function ProfilePage() {
   }, [router]);
 
   function updateTheme(next: UiThemeColors) {
-    setTheme(next);
-    applyUiThemeToDocument(next);
+    const normalized = resolveTheme(inferThemeMode(next), next.accent);
+    setTheme(normalized);
+    applyUiThemeToDocument(normalized);
+  }
+
+  function setMode(mode: UiThemeMode) {
+    updateTheme(resolveTheme(mode, theme.accent));
+  }
+
+  function setAccent(accent: string) {
+    updateTheme(resolveTheme(inferThemeMode(theme), accent));
   }
 
   async function loadProfile() {
@@ -123,18 +137,19 @@ export default function ProfilePage() {
         )
       );
 
-      const loadedTheme: UiThemeColors = {
-        background:
-          normalizeHex(
-            pick<string>(profile as Record<string, unknown>, "uiThemeBackground", "UiThemeBackground")
-          ) ?? DEFAULT_UI_THEME.background,
-        surface:
-          normalizeHex(pick<string>(profile as Record<string, unknown>, "uiThemeSurface", "UiThemeSurface")) ??
-          DEFAULT_UI_THEME.surface,
-        accent:
-          normalizeHex(pick<string>(profile as Record<string, unknown>, "uiThemeAccent", "UiThemeAccent")) ??
-          DEFAULT_UI_THEME.accent,
-      };
+      const loadedTheme = resolveTheme(
+        inferThemeMode({
+          background:
+            normalizeHex(
+              pick<string>(profile as Record<string, unknown>, "uiThemeBackground", "UiThemeBackground")
+            ) ?? DEFAULT_UI_THEME.background,
+          surface:
+            normalizeHex(pick<string>(profile as Record<string, unknown>, "uiThemeSurface", "UiThemeSurface")) ??
+            DEFAULT_UI_THEME.surface,
+        }),
+        normalizeHex(pick<string>(profile as Record<string, unknown>, "uiThemeAccent", "UiThemeAccent")) ??
+          DEFAULT_ACCENT
+      );
       setTheme(loadedTheme);
       applyUiThemeToDocument(loadedTheme);
       cacheUiTheme(loadedTheme);
@@ -223,14 +238,12 @@ export default function ProfilePage() {
     setSaving(true);
     setStatus("");
     try {
-      const background = normalizeHex(theme.background);
-      const surface = normalizeHex(theme.surface);
       const accent = normalizeHex(theme.accent);
-      if (!background || !surface || !accent) {
-        setStatus("Appearance colors must be hex values like #2563EB.");
+      if (!accent) {
+        setStatus("Accent must be a hex value like #2563EB.");
         return;
       }
-      const savedTheme = { background, surface, accent };
+      const savedTheme = resolveTheme(inferThemeMode(theme), accent);
 
       const res = await apiFetch("/api/profile", {
         method: "PUT",
@@ -273,7 +286,8 @@ export default function ProfilePage() {
     router.push("/login");
   }
 
-  const activePreset = matchingPresetId(theme);
+  const activeMode = inferThemeMode(theme);
+  const activeAccent = matchingAccentPresetId(theme.accent);
 
   if (loading) {
     return (
@@ -446,97 +460,71 @@ export default function ProfilePage() {
         <div className="panel">
           <h3>Appearance</h3>
           <p className="muted" style={{ marginTop: 0, marginBottom: 10, fontSize: 13 }}>
-            Background · panels · accent. Saved to your account.
+            Choose Light or Dark (fixed). Customize accent for buttons, links, and active states.
           </p>
 
+          <div className="theme-mode-row" role="radiogroup" aria-label="Theme mode">
+            {THEME_MODES.map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                role="radio"
+                aria-checked={activeMode === mode.id}
+                className={`theme-mode-chip${activeMode === mode.id ? " active" : ""}`}
+                onClick={() => setMode(mode.id)}
+              >
+                <span className="theme-preset-swatches" aria-hidden>
+                  <i style={{ background: mode.background }} />
+                  <i style={{ background: mode.surface }} />
+                </span>
+                <span>{mode.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <p className="muted" style={{ margin: "14px 0 8px", fontSize: 12, fontWeight: 600 }}>
+            Accent
+          </p>
           <div className="theme-preset-row" role="list">
-            {UI_THEME_PRESETS.map((preset) => (
+            {ACCENT_PRESETS.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
                 role="listitem"
-                className={`theme-preset-chip${activePreset === preset.id ? " active" : ""}`}
-                onClick={() => updateTheme({ ...preset.colors })}
+                className={`theme-preset-chip${activeAccent === preset.id ? " active" : ""}`}
+                onClick={() => setAccent(preset.accent)}
                 title={preset.label}
               >
                 <span className="theme-preset-swatches" aria-hidden>
-                  <i style={{ background: preset.colors.background }} />
-                  <i style={{ background: preset.colors.surface }} />
-                  <i style={{ background: preset.colors.accent }} />
+                  <i style={{ background: preset.accent }} />
                 </span>
                 <span>{preset.label}</span>
               </button>
             ))}
           </div>
 
-          <div className="theme-color-grid">
-            <label className="theme-color-field">
-              <span>Background (60%)</span>
-              <span className="theme-color-inputs">
-                <input
-                  type="color"
-                  value={normalizeHex(theme.background) ?? DEFAULT_UI_THEME.background}
-                  onChange={(e) => updateTheme({ ...theme, background: e.target.value.toUpperCase() })}
-                  aria-label="Background color"
-                />
-                <input
-                  className="input"
-                  value={theme.background}
-                  onChange={(e) => {
-                    const v = e.target.value.trim();
-                    if (normalizeHex(v)) updateTheme({ ...theme, background: normalizeHex(v)! });
-                    else setTheme({ ...theme, background: v });
-                  }}
-                  maxLength={7}
-                  spellCheck={false}
-                />
-              </span>
-            </label>
-            <label className="theme-color-field">
-              <span>Surface (30%)</span>
-              <span className="theme-color-inputs">
-                <input
-                  type="color"
-                  value={normalizeHex(theme.surface) ?? DEFAULT_UI_THEME.surface}
-                  onChange={(e) => updateTheme({ ...theme, surface: e.target.value.toUpperCase() })}
-                  aria-label="Surface color"
-                />
-                <input
-                  className="input"
-                  value={theme.surface}
-                  onChange={(e) => {
-                    const v = e.target.value.trim();
-                    if (normalizeHex(v)) updateTheme({ ...theme, surface: normalizeHex(v)! });
-                    else setTheme({ ...theme, surface: v });
-                  }}
-                  maxLength={7}
-                  spellCheck={false}
-                />
-              </span>
-            </label>
-            <label className="theme-color-field">
-              <span>Accent (10%)</span>
-              <span className="theme-color-inputs">
-                <input
-                  type="color"
-                  value={normalizeHex(theme.accent) ?? DEFAULT_UI_THEME.accent}
-                  onChange={(e) => updateTheme({ ...theme, accent: e.target.value.toUpperCase() })}
-                  aria-label="Accent color"
-                />
-                <input
-                  className="input"
-                  value={theme.accent}
-                  onChange={(e) => {
-                    const v = e.target.value.trim();
-                    if (normalizeHex(v)) updateTheme({ ...theme, accent: normalizeHex(v)! });
-                    else setTheme({ ...theme, accent: v });
-                  }}
-                  maxLength={7}
-                  spellCheck={false}
-                />
-              </span>
-            </label>
-          </div>
+          <label className="theme-color-field">
+            <span>Custom accent</span>
+            <span className="theme-color-inputs">
+              <input
+                type="color"
+                value={normalizeHex(theme.accent) ?? DEFAULT_ACCENT}
+                onChange={(e) => setAccent(e.target.value.toUpperCase())}
+                aria-label="Accent color"
+              />
+              <input
+                className="input"
+                value={theme.accent}
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  if (normalizeHex(v)) setAccent(normalizeHex(v)!);
+                  else setTheme({ ...theme, accent: v });
+                }}
+                maxLength={7}
+                spellCheck={false}
+              />
+            </span>
+          </label>
         </div>
 
         <div className="toolbar" style={{ position: "static" }}>
