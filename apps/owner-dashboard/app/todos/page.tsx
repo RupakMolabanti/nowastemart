@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { EmptyState } from "../../components/ui/EmptyState";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { RequireFullManager } from "../../components/billing/RequireFullManager";
 import { PRESET_TODOS } from "../../lib/todos/presetTasks";
@@ -289,7 +290,7 @@ export default function TodosPage() {
             Drag open tasks to reorder.
           </p>
           {tasks.length === 0 ? (
-            <p className="muted">No tasks yet.</p>
+            <EmptyState title="No tasks yet" hint="Use Quick add or Add custom task above." />
           ) : (
             <ul className="alert-list dense-list">
               {tasks.map((task) => {

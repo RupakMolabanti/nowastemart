@@ -43,9 +43,7 @@ export default function ClearancePage() {
           title="Imperfect Sale"
           subtitle="Posters for marked-down, short-dated, or imperfect stock."
         />
-        <div className="panel">
-          <PromoPosterBuilder token={token} variant="clearance" />
-        </div>
+        <PromoPosterBuilder token={token} variant="clearance" />
       </section>
     </RequireFullManager>
   );

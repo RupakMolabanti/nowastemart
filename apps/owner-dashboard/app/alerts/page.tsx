@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { RequireFullManager } from "../../components/billing/RequireFullManager";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { EmptyState } from "../../components/ui/EmptyState";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -315,9 +316,21 @@ function AlertsPageContent() {
           ) : null}
         </div>
         {filteredNotifications.length === 0 ? (
-          <p className="muted" style={{ marginTop: 10 }}>
-            {filter ? "No alerts match this filter." : "No alerts yet."}
-          </p>
+          <EmptyState
+            title={filter ? "No matching alerts" : "No alerts yet"}
+            hint={
+              filter
+                ? "Clear the filter to see all recent alerts."
+                : "Expiry, low stock, and slow movers will appear here."
+            }
+            actions={
+              filter ? (
+                <Link className="btn-secondary" href="/alerts#recent-alerts">
+                  Clear filter
+                </Link>
+              ) : null
+            }
+          />
         ) : (
           <ul className="alert-list dense-list">
             {filteredNotifications.slice(0, 40).map((n) => {

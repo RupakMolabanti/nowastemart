@@ -119,9 +119,7 @@ export default function CampaignsPage() {
         </div>
 
         {tab === "posters" ? (
-          <div className="panel">
-            <PromoPosterBuilder token={token} />
-          </div>
+          <PromoPosterBuilder token={token} />
         ) : (
           <div className="panel">
             <h3>Send email campaign</h3>

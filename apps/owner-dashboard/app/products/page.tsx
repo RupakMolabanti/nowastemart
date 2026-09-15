@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { apiFetch, formatApiError, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import { ImageDropZone } from "../../components/images/ImageDropZone";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { StatusBanner } from "../../components/ui/StatusBanner";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -81,6 +83,9 @@ export default function ProductsPage() {
   const [newBarcode, setNewBarcode] = useState("");
   const [creating, setCreating] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -131,6 +136,80 @@ export default function ProductsPage() {
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
+
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [storeId, page, query, outOfStockOnly]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      const editable = tag === "input" || tag === "textarea" || tag === "select" || (e.target as HTMLElement)?.isContentEditable;
+      if (e.key === "Escape") {
+        setSelectedIds([]);
+        return;
+      }
+      if (e.key === "/" && !editable) {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const pageIds = useMemo(() => products.map(productIdOf).filter(Boolean), [products]);
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+  const somePageSelected = pageIds.some((id) => selectedIds.includes(id));
+
+  function toggleSelectAll() {
+    if (allPageSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+    }
+  }
+
+  function toggleSelectOne(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  async function bulkSetAvailability(isInStock: boolean) {
+    if (!storeId || selectedIds.length === 0) return;
+    setBulkBusy(true);
+    setError(null);
+    setStatus(null);
+    let ok = 0;
+    let fail = 0;
+    for (const id of selectedIds) {
+      try {
+        const res = await apiFetch(
+          `/api/products/${id}/availability?storeId=${encodeURIComponent(storeId)}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ isInStock }),
+          }
+        );
+        if (!res.ok) {
+          fail += 1;
+          continue;
+        }
+        ok += 1;
+      } catch {
+        fail += 1;
+      }
+    }
+    await loadProducts();
+    setSelectedIds([]);
+    setBulkBusy(false);
+    if (fail === 0) {
+      setStatus(`Updated ${ok} product${ok === 1 ? "" : "s"} to ${isInStock ? "in stock" : "out of stock"}.`);
+    } else {
+      setError(`Updated ${ok}, failed ${fail}. Try again for remaining items.`);
+      if (ok > 0) setStatus(`Partially updated ${ok} product${ok === 1 ? "" : "s"}.`);
+    }
+  }
 
   function onSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -375,8 +454,9 @@ export default function ProductsPage() {
           })}
         </select>
         <input
+          ref={searchRef}
           className="input"
-          placeholder="Search EAN, name, category"
+          placeholder="Search EAN, name, category (/)"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           style={{ flex: 1, minWidth: 200, maxWidth: 360 }}
@@ -400,22 +480,66 @@ export default function ProductsPage() {
         </span>
       </form>
 
-      {error ? <div className="error panel">{error}</div> : null}
-      {status ? <div className="success panel" style={{ marginBottom: 12 }}>{status}</div> : null}
+      {error ? <StatusBanner tone="error">{error}</StatusBanner> : null}
+      {status ? <StatusBanner tone="success">{status}</StatusBanner> : null}
+
+      {selectedIds.length > 0 ? (
+        <div className="bulk-bar">
+          <span className="bulk-bar-count">{selectedIds.length} selected</span>
+          <button type="button" className="btn" disabled={bulkBusy} onClick={() => void bulkSetAvailability(true)}>
+            {bulkBusy ? "Updating…" : "Mark in stock"}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            disabled={bulkBusy}
+            onClick={() => void bulkSetAvailability(false)}
+          >
+            Mark out of stock
+          </button>
+          <button type="button" className="btn-secondary" disabled={bulkBusy} onClick={() => setSelectedIds([])}>
+            Clear
+          </button>
+        </div>
+      ) : null}
 
       {!loading && products.length === 0 && !error ? (
-        <div className="panel">
-          <p className="muted" style={{ margin: 0 }}>
-            {outOfStockOnly
-              ? "No out-of-stock products match this view."
-              : "No products yet. Use Add product to create items."}
-          </p>
-        </div>
+        <EmptyState
+          title={outOfStockOnly ? "No out-of-stock products" : "No products yet"}
+          hint={
+            outOfStockOnly
+              ? "Nothing matches this filter. Clear Out of stock only to see the full catalog."
+              : "Use Add product to create items, or sync from WooCommerce."
+          }
+          actions={
+            !outOfStockOnly ? (
+              <button type="button" className="btn" onClick={() => setShowAdd(true)}>
+                Add product
+              </button>
+            ) : (
+              <button type="button" className="btn-secondary" onClick={() => setOutOfStockOnly(false)}>
+                Clear filter
+              </button>
+            )
+          }
+        />
       ) : (
         <div className="data-table-wrap">
           <table className="data-table">
             <thead>
               <tr>
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={allPageSelected}
+                    ref={(el) => {
+                      if (el) el.indeterminate = somePageSelected && !allPageSelected;
+                    }}
+                    onChange={toggleSelectAll}
+                    aria-label="Select all on page"
+                    disabled={pageIds.length === 0}
+                  />
+                </th>
                 <th>Product</th>
                 <th>EAN / SKU</th>
                 <th>Category</th>
@@ -437,9 +561,18 @@ export default function ProductsPage() {
                 const imageUrl = p.imageUrl ?? p.ImageUrl;
                 const uploading = uploadingId === id;
                 const toggling = togglingId === id;
+                const checked = selectedIds.includes(id);
 
                 return (
                   <tr key={id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectOne(id)}
+                        aria-label={`Select ${name}`}
+                      />
+                    </td>
                     <td>
                       <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                         <img

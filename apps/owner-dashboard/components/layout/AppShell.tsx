@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (isAuthRoute(pathname)) {
     return (
       <div className="auth-app-shell">
-        <main className="auth-main page-enter">{children}</main>
+        <main className="auth-main">{children}</main>
       </div>
     );
   }
@@ -303,7 +303,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu />
         </header>
         <main className="main">
-          <div className="main-inner page-enter">{children}</div>
+          <div className="main-inner">{children}</div>
         </main>
       </div>
     </div>

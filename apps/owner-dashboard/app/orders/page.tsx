@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { StatusBanner } from "../../components/ui/StatusBanner";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -85,8 +88,11 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [settings, setSettings] = useState<FulfillmentSettings | null>(null);
   const [status, setStatus] = useState("");
+  const [statusTone, setStatusTone] = useState<"success" | "error" | "info">("info");
   const [loading, setLoading] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -103,6 +109,23 @@ export default function OrdersPage() {
     void loadSettings();
   }, [token, storeId, filter]);
 
+  useEffect(() => {
+    setSelectedIds([]);
+  }, [storeId, filter]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setSelectedIds([]);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function report(message: string, tone: "success" | "error" | "info" = "info") {
+    setStatus(message);
+    setStatusTone(tone);
+  }
+
   async function loadStores() {
     const res = await apiFetch("/api/stores");
     if (!res.ok) return;
@@ -115,13 +138,13 @@ export default function OrdersPage() {
 
   async function loadOrders() {
     setLoading(true);
-    setStatus("");
+    report("");
     try {
       const params = new URLSearchParams({ storeId });
       if (filter === "pickup") params.set("fulfillmentType", "0");
       const res = await apiFetch(`/api/orders?${params}`);
       if (!res.ok) {
-        setStatus(`Could not load orders (${res.status})`);
+        report(`Could not load orders (${res.status})`, "error");
         return;
       }
       setOrders((await res.json()) as OrderRow[]);
@@ -145,7 +168,7 @@ export default function OrdersPage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setStatus(body?.message ?? body?.title ?? `Update failed (${res.status})`);
+        report(body?.message ?? body?.title ?? `Update failed (${res.status})`, "error");
         return;
       }
       await loadOrders();
@@ -164,7 +187,7 @@ export default function OrdersPage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setStatus(body?.message ?? body?.title ?? `Payment update failed (${res.status})`);
+        report(body?.message ?? body?.title ?? `Payment update failed (${res.status})`, "error");
         return;
       }
       await loadOrders();
@@ -199,11 +222,11 @@ export default function OrdersPage() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        setStatus(`Could not save settings (${res.status})`);
+        report(`Could not save settings (${res.status})`, "error");
         return;
       }
       setSettings((await res.json()) as FulfillmentSettings);
-      setStatus("Fulfillment settings saved.");
+      report("Fulfillment settings saved.", "success");
     } finally {
       setLoading(false);
     }
@@ -221,6 +244,80 @@ export default function OrdersPage() {
 
   const visibleOrders = filter === "pickup" ? pickupOrders : filter === "delivery" ? deliveryOrders : orders;
 
+  const visibleIds = useMemo(
+    () =>
+      visibleOrders
+        .map((o) => pick<string>(o as Record<string, unknown>, "orderId", "OrderId") ?? "")
+        .filter(Boolean),
+    [visibleOrders]
+  );
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+  const someVisibleSelected = visibleIds.some((id) => selectedIds.includes(id));
+
+  const selectedOrders = useMemo(
+    () =>
+      visibleOrders.filter((o) => {
+        const id = pick<string>(o as Record<string, unknown>, "orderId", "OrderId") ?? "";
+        return selectedIds.includes(id);
+      }),
+    [visibleOrders, selectedIds]
+  );
+
+  const pickupSelected = selectedOrders.filter(
+    (o) => (pick<number>(o as Record<string, unknown>, "fulfillmentType", "FulfillmentType") ?? 0) === 0
+  );
+  const deliverySelected = selectedOrders.filter(
+    (o) => (pick<number>(o as Record<string, unknown>, "fulfillmentType", "FulfillmentType") ?? 0) !== 0
+  );
+
+  function toggleSelectAllVisible() {
+    if (allVisibleSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  }
+
+  function toggleSelectOne(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  async function bulkUpdateStatus(nextStatus: string, eligible: OrderRow[]) {
+    if (eligible.length === 0) {
+      report("No eligible orders for that action.", "info");
+      return;
+    }
+    setBulkBusy(true);
+    let ok = 0;
+    let fail = 0;
+    for (const order of eligible) {
+      const orderId = pick<string>(order as Record<string, unknown>, "orderId", "OrderId") ?? "";
+      if (!orderId) {
+        fail += 1;
+        continue;
+      }
+      const res = await apiFetch(`/api/orders/${orderId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) ok += 1;
+      else fail += 1;
+    }
+    await loadOrders();
+    setSelectedIds([]);
+    setBulkBusy(false);
+    const skipped = selectedOrders.length - eligible.length;
+    if (fail === 0) {
+      report(
+        `Updated ${ok} order${ok === 1 ? "" : "s"}${skipped ? ` (${skipped} skipped)` : ""}.`,
+        "success"
+      );
+    } else {
+      report(`Updated ${ok}, failed ${fail}${skipped ? `, skipped ${skipped}` : ""}.`, "error");
+    }
+  }
+
   return (
     <section>
       <PageHeader
@@ -235,11 +332,34 @@ export default function OrdersPage() {
         }
       />
 
-      {!token ? <p className="muted">Sign in to manage orders.</p> : null}
+      {!token ? (
+        <EmptyState
+          title="Sign in required"
+          hint="Sign in to manage open orders and delivery settings."
+          actions={
+            <Link className="btn" href="/login">
+              Go to Login
+            </Link>
+          }
+        />
+      ) : null}
 
       {token ? (
         <>
           <div className="toolbar">
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+              <input
+                type="checkbox"
+                checked={allVisibleSelected}
+                ref={(el) => {
+                  if (el) el.indeterminate = someVisibleSelected && !allVisibleSelected;
+                }}
+                onChange={toggleSelectAllVisible}
+                disabled={visibleIds.length === 0}
+                aria-label="Select all visible orders"
+              />
+              Select all
+            </label>
             <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
               {stores.map((s) => {
                 const id = pick<string>(s as Record<string, unknown>, "storeId", "StoreId") ?? "";
@@ -264,7 +384,72 @@ export default function OrdersPage() {
             </span>
           </div>
 
-          {status ? <p className="muted">{status}</p> : null}
+          {status ? <StatusBanner tone={statusTone}>{status}</StatusBanner> : null}
+
+          {selectedIds.length > 0 ? (
+            <div className="bulk-bar">
+              <span className="bulk-bar-count">{selectedIds.length} selected</span>
+              {pickupSelected.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={bulkBusy}
+                    onClick={() => void bulkUpdateStatus("ReadyForPickup", pickupSelected)}
+                  >
+                    Ready ({pickupSelected.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={bulkBusy}
+                    onClick={() => void bulkUpdateStatus("Delivered", pickupSelected)}
+                  >
+                    Picked up ({pickupSelected.length})
+                  </button>
+                </>
+              ) : null}
+              {deliverySelected.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={bulkBusy}
+                    onClick={() => void bulkUpdateStatus("Confirmed", deliverySelected)}
+                  >
+                    Confirm ({deliverySelected.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={bulkBusy}
+                    onClick={() => void bulkUpdateStatus("OutForDelivery", deliverySelected)}
+                  >
+                    Out for delivery ({deliverySelected.length})
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={bulkBusy}
+                    onClick={() => void bulkUpdateStatus("Delivered", deliverySelected)}
+                  >
+                    Delivered ({deliverySelected.length})
+                  </button>
+                </>
+              ) : null}
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={bulkBusy}
+                onClick={() => void bulkUpdateStatus("Cancelled", selectedOrders)}
+              >
+                Cancel
+              </button>
+              <button type="button" className="btn-secondary" disabled={bulkBusy} onClick={() => setSelectedIds([])}>
+                Clear
+              </button>
+            </div>
+          ) : null}
 
           {settings && showSettings ? (
             <div className="panel" style={{ marginBottom: 12 }}>
@@ -393,7 +578,16 @@ export default function OrdersPage() {
           ) : null}
 
           {loading && visibleOrders.length === 0 ? <p className="muted">Loading…</p> : null}
-          {visibleOrders.length === 0 && !loading ? <p className="muted">No open orders.</p> : null}
+          {visibleOrders.length === 0 && !loading ? (
+            <EmptyState
+              title="No open orders"
+              hint={
+                filter === "all"
+                  ? "New customer orders will show up here."
+                  : "Nothing matches this filter. Try All open."
+              }
+            />
+          ) : null}
 
           <div className="ops-list">
             {visibleOrders.map((order) => {
@@ -409,11 +603,19 @@ export default function OrdersPage() {
                 pick<string>(order as Record<string, unknown>, "placedAtUtc", "PlacedAtUtc");
               const paid = Boolean(pick(order as Record<string, unknown>, "payInStoreReceivedAtUtc", "PayInStoreReceivedAtUtc"));
               const fee = pick<number>(order as Record<string, unknown>, "platformFeeAmount", "PlatformFeeAmount");
+              const checked = selectedIds.includes(orderId);
 
               return (
                 <article key={orderId} className="ops-row">
                   <div className="ops-row-main">
-                    <div>
+                    <div className="ops-row-check">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectOne(orderId)}
+                        aria-label={`Select order ${orderId}`}
+                      />
+                      <div>
                       <strong>
                         {FULFILLMENT[ft] ?? "Order"} · {st}
                       </strong>
@@ -444,6 +646,7 @@ export default function OrdersPage() {
                           Note: {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes")}
                         </p>
                       ) : null}
+                      </div>
                     </div>
                     <div className="ops-row-actions">
                       {ft === 0 ? (

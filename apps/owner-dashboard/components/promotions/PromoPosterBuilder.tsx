@@ -308,7 +308,7 @@ export function PromoPosterBuilder({
 
   return (
     <div className="promo-builder-grid">
-      <div className="card promo-form-card">
+      <div className="panel promo-form-card">
         <h3 style={{ marginTop: 0 }}>1. Select product</h3>
         <div className="promo-form-stack">
           <select
@@ -572,7 +572,7 @@ export function PromoPosterBuilder({
         {status ? <p className={status.includes("Failed") || status.includes("Enter") || status.includes("failed") ? "error" : "success"}>{status}</p> : null}
       </div>
 
-      <div className="card promo-preview-card">
+      <div className="panel promo-preview-card">
         <h3 style={{ marginTop: 0 }}>Poster preview</h3>
         {posterUrl ? (
           <>
