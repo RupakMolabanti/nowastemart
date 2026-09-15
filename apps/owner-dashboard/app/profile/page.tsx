@@ -227,7 +227,7 @@ export default function ProfilePage() {
       const surface = normalizeHex(theme.surface);
       const accent = normalizeHex(theme.accent);
       if (!background || !surface || !accent) {
-        setStatus("Appearance colors must be hex values like #060608.");
+        setStatus("Appearance colors must be hex values like #2563EB.");
         return;
       }
       const savedTheme = { background, surface, accent };
@@ -437,7 +437,7 @@ export default function ProfilePage() {
 
         <h3 style={{ marginTop: 28 }}>Appearance</h3>
         <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
-          60% background · 30% panels · 10% accent. Saved to your account and syncs across devices.
+          Clean light enterprise look by default. Background · panels · accent. Saved to your account and syncs across devices.
         </p>
 
         <div className="theme-preset-row" role="list">

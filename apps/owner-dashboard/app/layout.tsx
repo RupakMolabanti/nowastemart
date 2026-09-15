@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   applicationName: OWNER_APP_NAME,
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: OWNER_APP_SHORT_NAME,
   },
   formatDetection: {
@@ -34,14 +34,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060608",
+  themeColor: "#F4F6F9",
   width: "device-width",
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${instrumentSerif.variable}`}>
+    <html lang="en" data-theme-mode="light" className={`${dmSans.variable} ${instrumentSerif.variable}`}>
       <body>
         <PwaProvider />
         <ThemeProvider>

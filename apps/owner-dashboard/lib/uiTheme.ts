@@ -10,28 +10,46 @@ export type UiThemePreset = {
   colors: UiThemeColors;
 };
 
+/** Clean light enterprise default (Shopify/Stripe-style admin). */
 export const DEFAULT_UI_THEME: UiThemeColors = {
+  background: "#F4F6F9",
+  surface: "#FFFFFF",
+  accent: "#2563EB",
+};
+
+/** Previous dark brand defaults — migrate cached copies to the new light default. */
+const LEGACY_DARK_DEFAULT: UiThemeColors = {
   background: "#060608",
   surface: "#121114",
   accent: "#D4AF5A",
 };
 
 export const UI_THEME_PRESETS: UiThemePreset[] = [
-  { id: "nowastemart", label: "NoWasteMart Gold", colors: DEFAULT_UI_THEME },
+  { id: "enterprise", label: "Enterprise Blue", colors: DEFAULT_UI_THEME },
+  {
+    id: "slate",
+    label: "Slate",
+    colors: { background: "#F1F5F9", surface: "#FFFFFF", accent: "#0F172A" },
+  },
   {
     id: "forest",
     label: "Forest",
-    colors: { background: "#0B1210", surface: "#15201B", accent: "#6FBF8B" },
+    colors: { background: "#F3F7F4", surface: "#FFFFFF", accent: "#15803D" },
   },
   {
     id: "ocean",
     label: "Ocean",
-    colors: { background: "#070B12", surface: "#121A28", accent: "#5BA4D9" },
+    colors: { background: "#F0F7FB", surface: "#FFFFFF", accent: "#0369A1" },
   },
   {
     id: "sand",
-    label: "Sand",
-    colors: { background: "#161310", surface: "#241F1A", accent: "#C4A574" },
+    label: "Warm Sand",
+    colors: { background: "#FAF7F2", surface: "#FFFFFF", accent: "#B45309" },
+  },
+  {
+    id: "dark-gold",
+    label: "Dark Gold",
+    colors: LEGACY_DARK_DEFAULT,
   },
 ];
 
@@ -47,6 +65,14 @@ export function normalizeHex(value: string | null | undefined): string | null {
   return value.trim().toUpperCase();
 }
 
+function isSameTheme(a: UiThemeColors, b: UiThemeColors) {
+  return (
+    a.background.toUpperCase() === b.background.toUpperCase() &&
+    a.surface.toUpperCase() === b.surface.toUpperCase() &&
+    a.accent.toUpperCase() === b.accent.toUpperCase()
+  );
+}
+
 export function themeFromProfile(profile: {
   uiThemeBackground?: string | null;
   UiThemeBackground?: string | null;
@@ -56,11 +82,14 @@ export function themeFromProfile(profile: {
   UiThemeAccent?: string | null;
 } | null): UiThemeColors {
   if (!profile) return { ...DEFAULT_UI_THEME };
-  return {
+  const theme = {
     background: normalizeHex(profile.uiThemeBackground ?? profile.UiThemeBackground) ?? DEFAULT_UI_THEME.background,
     surface: normalizeHex(profile.uiThemeSurface ?? profile.UiThemeSurface) ?? DEFAULT_UI_THEME.surface,
     accent: normalizeHex(profile.uiThemeAccent ?? profile.UiThemeAccent) ?? DEFAULT_UI_THEME.accent,
   };
+  // Owners who never customized still had the old dark defaults persisted — move them to light.
+  if (isSameTheme(theme, LEGACY_DARK_DEFAULT)) return { ...DEFAULT_UI_THEME };
+  return theme;
 }
 
 export function loadCachedUiTheme(): UiThemeColors | null {
@@ -73,7 +102,12 @@ export function loadCachedUiTheme(): UiThemeColors | null {
     const surface = normalizeHex(parsed.surface);
     const accent = normalizeHex(parsed.accent);
     if (!background || !surface || !accent) return null;
-    return { background, surface, accent };
+    const theme = { background, surface, accent };
+    if (isSameTheme(theme, LEGACY_DARK_DEFAULT)) {
+      clearCachedUiTheme();
+      return null;
+    }
+    return theme;
   } catch {
     return null;
   }
@@ -146,21 +180,21 @@ function deriveTextColors(base: string) {
   const light = luminance(base) > 0.45;
   if (light) {
     return {
-      text: "#1A1814",
-      textSoft: "#3D3830",
-      muted: "#5C564C",
-      border: "rgba(26, 24, 20, 0.14)",
-      borderStrong: "rgba(26, 24, 20, 0.24)",
-      selectionFg: "#1A1814",
+      text: "#0F172A",
+      textSoft: "#334155",
+      muted: "#64748B",
+      border: "rgba(15, 23, 42, 0.1)",
+      borderStrong: "rgba(15, 23, 42, 0.16)",
+      selectionFg: "#0F172A",
     };
   }
   return {
-    text: "#F7F4EE",
-    textSoft: "#D4CFC4",
-    muted: "#B0A99C",
+    text: "#F8FAFC",
+    textSoft: "#E2E8F0",
+    muted: "#94A3B8",
     border: "rgba(255, 255, 255, 0.1)",
     borderStrong: "rgba(255, 255, 255, 0.18)",
-    selectionFg: "#F7F4EE",
+    selectionFg: "#F8FAFC",
   };
 }
 
@@ -171,13 +205,15 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
   const background = normalizeHex(theme.background) ?? DEFAULT_UI_THEME.background;
   const surface = normalizeHex(theme.surface) ?? DEFAULT_UI_THEME.surface;
   const accent = normalizeHex(theme.accent) ?? DEFAULT_UI_THEME.accent;
+  const lightSurface = luminance(surface) > 0.45;
+  const lightBg = luminance(background) > 0.45;
   // Cards/sidebar/forms sit on Surface — primary text must contrast with that.
   const onSurface = deriveTextColors(surface);
   // Page titles/lede sit on Background.
   const onBg = deriveTextColors(background);
   const onAccent = deriveTextColors(accent);
-  const accentBright = mix(accent, "#FFFFFF", 0.28);
-  const accentMuted = mix(accent, background, 0.35);
+  const accentBright = mix(accent, lightSurface ? "#0F172A" : "#FFFFFF", lightSurface ? 0.12 : 0.28);
+  const accentMuted = mix(accent, background, lightBg ? 0.55 : 0.35);
   const root = document.documentElement;
 
   root.style.setProperty("--theme-60", background);
@@ -186,15 +222,18 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
 
   root.style.setProperty("--bg-deep", background);
   root.style.setProperty("--bg-surface-solid", surface);
-  root.style.setProperty("--bg-surface", withAlpha(surface, 0.72));
-  root.style.setProperty("--bg-elevated", withAlpha(mix(surface, accent, 0.1), 0.92));
+  root.style.setProperty("--bg-surface", withAlpha(surface, lightSurface ? 0.96 : 0.72));
+  root.style.setProperty(
+    "--bg-elevated",
+    lightSurface ? mix(surface, background, 0.04) : withAlpha(mix(surface, accent, 0.1), 0.92)
+  );
 
   root.style.setProperty("--text", onSurface.text);
   root.style.setProperty("--text-soft", onSurface.textSoft);
   root.style.setProperty("--muted", onSurface.muted);
   root.style.setProperty("--border", onSurface.border);
   root.style.setProperty("--border-strong", onSurface.borderStrong);
-  root.style.setProperty("--border-glow", withAlpha(accent, 0.4));
+  root.style.setProperty("--border-glow", withAlpha(accent, lightSurface ? 0.22 : 0.4));
 
   root.style.setProperty("--text-on-bg", onBg.text);
   root.style.setProperty("--text-on-bg-soft", onBg.textSoft);
@@ -204,24 +243,40 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
   root.style.setProperty("--gold", accent);
   root.style.setProperty("--gold-bright", accentBright);
   root.style.setProperty("--gold-muted", accentMuted);
-  root.style.setProperty("--gold-soft", mix(accent, accentBright, 0.35));
-  root.style.setProperty("--gold-dim", withAlpha(accent, 0.14));
-  root.style.setProperty("--gold-dim-strong", withAlpha(accent, 0.22));
+  root.style.setProperty("--gold-soft", mix(accent, "#FFFFFF", 0.35));
+  root.style.setProperty("--gold-dim", withAlpha(accent, lightSurface ? 0.1 : 0.14));
+  root.style.setProperty("--gold-dim-strong", withAlpha(accent, lightSurface ? 0.16 : 0.22));
 
   root.style.setProperty("--accent", accent);
   root.style.setProperty("--accent-2", accentMuted);
-  root.style.setProperty("--success", accentBright);
-  root.style.setProperty("--success-dim", withAlpha(accent, 0.14));
-  root.style.setProperty("--error", accentBright);
-  root.style.setProperty("--error-dim", withAlpha(accent, 0.1));
-  root.style.setProperty("--shadow-glow", `0 0 60px ${withAlpha(accent, 0.08)}`);
+  // Semantic status colors — not tied to decorative accent
+  root.style.setProperty("--success", lightSurface ? "#15803D" : "#4ADE80");
+  root.style.setProperty("--success-dim", withAlpha(lightSurface ? "#15803D" : "#4ADE80", 0.12));
+  root.style.setProperty("--error", lightSurface ? "#DC2626" : "#F87171");
+  root.style.setProperty("--error-dim", withAlpha(lightSurface ? "#DC2626" : "#F87171", 0.1));
 
-  root.style.setProperty("--orb-1", withAlpha(accent, 0.22));
-  root.style.setProperty("--orb-2", withAlpha(accentMuted, 0.16));
-  root.style.setProperty("--orb-3", withAlpha(accentBright, 0.1));
-  root.style.setProperty("--selection-bg", withAlpha(accent, 0.35));
+  if (lightSurface) {
+    root.style.setProperty("--shadow-soft", "0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06)");
+    root.style.setProperty("--shadow-card", "0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.05)");
+    root.style.setProperty("--shadow-glow", `0 0 0 1px ${withAlpha(accent, 0.08)}`);
+    root.style.setProperty("--orb-1", withAlpha(accent, 0.06));
+    root.style.setProperty("--orb-2", withAlpha(accent, 0.04));
+    root.style.setProperty("--orb-3", withAlpha(accent, 0.03));
+  } else {
+    root.style.setProperty("--shadow-soft", "0 8px 32px rgba(0, 0, 0, 0.35)");
+    root.style.setProperty(
+      "--shadow-card",
+      "0 16px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04)"
+    );
+    root.style.setProperty("--shadow-glow", `0 0 60px ${withAlpha(accent, 0.08)}`);
+    root.style.setProperty("--orb-1", withAlpha(accent, 0.22));
+    root.style.setProperty("--orb-2", withAlpha(accentMuted, 0.16));
+    root.style.setProperty("--orb-3", withAlpha(accentBright, 0.1));
+  }
 
-  // theme-color for mobile chrome
+  root.style.setProperty("--selection-bg", withAlpha(accent, lightSurface ? 0.18 : 0.35));
+  root.dataset.themeMode = lightSurface ? "light" : "dark";
+
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", background);
 }
