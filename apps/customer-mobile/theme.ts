@@ -1,44 +1,43 @@
 import { StyleSheet } from "react-native";
 
-/** Consumer app — warm cream + gold shop palette. */
+/** Consumer app — fresh market: mint wash + deep green + coral deals. */
 export const colors = {
   bg: "#FFFFFF",
-  bgSoft: "#FBF8F1",
-  bgMuted: "#F4F0E6",
+  bgSoft: "#F3FAF6",
+  bgMuted: "#E8F5EE",
   bgDeep: "#FFFFFF",
   bgSurface: "#FFFFFF",
-  bgElevated: "#FBF8F1",
-  bgInput: "#F4F0E6",
+  bgElevated: "#F3FAF6",
+  bgInput: "#F0F7F3",
 
-  border: "#E8E0D0",
-  borderStrong: "#D4C9B4",
-  borderAccent: "rgba(212, 175, 90, 0.4)",
+  border: "#D7E8DE",
+  borderStrong: "#B8D4C4",
+  borderAccent: "rgba(21, 128, 61, 0.35)",
 
-  text: "#1A1814",
-  textSoft: "#5C564C",
-  muted: "#8A8376",
+  text: "#14201A",
+  textSoft: "#3D5248",
+  muted: "#6B8176",
 
-  primary: "#D4AF5A",
-  primaryBright: "#E8C56E",
-  primaryMuted: "#B8943F",
-  primaryDim: "rgba(212, 175, 90, 0.14)",
-  primaryDimStrong: "rgba(212, 175, 90, 0.24)",
+  primary: "#15803D",
+  primaryBright: "#22C55E",
+  primaryMuted: "#166534",
+  primaryDim: "rgba(21, 128, 61, 0.12)",
+  primaryDimStrong: "rgba(21, 128, 61, 0.22)",
 
-  deal: "#EA580C",
-  dealBright: "#F97316",
-  dealDim: "rgba(234, 88, 12, 0.12)",
-  dealBorder: "rgba(234, 88, 12, 0.28)",
+  deal: "#F04336",
+  dealBright: "#FB7185",
+  dealDim: "rgba(240, 67, 54, 0.12)",
+  dealBorder: "rgba(240, 67, 54, 0.28)",
 
-  clearance: "#0D9488",
-  clearanceDim: "rgba(13, 148, 136, 0.12)",
-  clearanceBorder: "rgba(13, 148, 136, 0.28)",
+  clearance: "#0F766E",
+  clearanceDim: "rgba(15, 118, 110, 0.12)",
+  clearanceBorder: "rgba(15, 118, 110, 0.28)",
 
-  teal: "#0D9488",
-  tealDim: "rgba(13, 148, 136, 0.12)",
+  teal: "#0F766E",
+  tealDim: "rgba(15, 118, 110, 0.12)",
 
-  onPrimary: "#1A1814",
+  onPrimary: "#FFFFFF",
 
-  /** Semantic — never use gold for success */
   success: "#15803D",
   successDim: "rgba(21, 128, 61, 0.12)",
   warning: "#B45309",
@@ -48,62 +47,62 @@ export const colors = {
   info: "#0369A1",
   infoDim: "rgba(3, 105, 161, 0.12)",
 
-  shadow: "#1A1814",
+  shadow: "#14201A",
 };
 
 export const spacing = {
   xs: 6,
   sm: 10,
-  md: 14,
-  lg: 20,
-  xl: 28,
+  md: 16,
+  lg: 22,
+  xl: 32,
 };
 
 export const radii = {
-  sm: 8,
-  md: 12,
-  lg: 16,
+  sm: 10,
+  md: 14,
+  lg: 18,
   pill: 999,
 };
 
 export const shadows = {
   card: {
     shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
     elevation: 2,
   },
   nav: {
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
     elevation: 8,
   },
 };
 
 export const typography = {
   display: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: "700" as const,
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
     color: colors.text,
   },
   title: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "700" as const,
     color: colors.text,
   },
   section: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "600" as const,
     color: colors.text,
   },
   body: {
     fontSize: 14,
     color: colors.textSoft,
-    lineHeight: 20,
+    lineHeight: 21,
   },
   caption: {
     fontSize: 12,
@@ -113,7 +112,7 @@ export const typography = {
   label: {
     fontSize: 10,
     fontWeight: "700" as const,
-    letterSpacing: 1.1,
+    letterSpacing: 1.15,
     textTransform: "uppercase" as const,
     color: colors.primaryMuted,
   },
@@ -122,13 +121,13 @@ export const typography = {
 export const shared = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.bgSoft,
   },
   scroll: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: 120,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   authScroll: {
     flexGrow: 1,
@@ -141,13 +140,13 @@ export const shared = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md,
     paddingBottom: 120,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     gap: spacing.sm,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.bgSoft,
   },
 });

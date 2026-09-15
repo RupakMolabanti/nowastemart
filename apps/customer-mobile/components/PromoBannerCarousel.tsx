@@ -103,10 +103,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   card: {
-    height: 148,
+    height: 168,
     borderRadius: radii.lg,
     overflow: "hidden",
-    backgroundColor: colors.bgSurface,
+    backgroundColor: colors.bgMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },

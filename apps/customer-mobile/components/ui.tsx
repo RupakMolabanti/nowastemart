@@ -17,7 +17,7 @@ import { displayProductCode } from "../lib/normalize";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_MARK, SUPPORT_EMAIL } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
-/** Soft cream wash for shopping; auth keeps warm orbs unless `subtle`. */
+/** Soft mint wash on shop screens; light green orbs on auth. */
 export function AmbientBackground({ subtle }: { subtle?: boolean } = {}) {
   if (subtle) {
     return (
@@ -26,8 +26,8 @@ export function AmbientBackground({ subtle }: { subtle?: boolean } = {}) {
   }
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <View style={[styles.orb, styles.orbGold]} />
-      <View style={[styles.orb, styles.orbWarm]} />
+      <View style={[styles.orb, styles.orbMint]} />
+      <View style={[styles.orb, styles.orbLeaf]} />
     </View>
   );
 }
@@ -298,8 +298,8 @@ export function OfferCard({
   return (
     <View style={[styles.offerCard, outOfStock && styles.offerCardOos]}>
       <View style={styles.offerHeaderRow}>
-        <ProductImage uri={imageUrl} />
-        <View style={{ flex: 1, gap: 4 }}>
+        <ProductImage uri={imageUrl} size={96} />
+        <View style={{ flex: 1, gap: 6 }}>
           <View style={styles.offerTop}>
             {outOfStock ? (
               <View style={styles.oosPill}>
@@ -316,15 +316,16 @@ export function OfferCard({
               </View>
             ) : null}
           </View>
-          <Text style={styles.offerName}>{name}</Text>
+          <Text style={styles.offerName} numberOfLines={2}>
+            {name}
+          </Text>
+          <Text style={styles.offerStore}>{storeName}</Text>
           <ProductCodeRow barcode={barcode} sku={sku} />
         </View>
       </View>
       <Text style={styles.offerUnified}>
-        {`${storeName}: `}
         <Text style={styles.offerUnifiedPrice}>{formatAud(price)}</Text>
         {hasDeal && !outOfStock ? <Text style={styles.priceWas}> {formatAud(originalPrice)}</Text> : null}
-        {hasDeal && !outOfStock ? ` · ${discountPercent}% off` : ""}
         {outOfStock ? " · currently unavailable" : ` · ${quantity} left`}
         {!outOfStock && expiryLabel ? ` · ${expiryLabel}` : ""}
       </Text>
@@ -660,21 +661,21 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     opacity: 0.2,
   },
-  orbGold: {
-    width: 260,
-    height: 260,
-    top: -90,
-    right: -70,
+  orbMint: {
+    width: 280,
+    height: 280,
+    top: -100,
+    right: -80,
     backgroundColor: colors.primaryBright,
-    opacity: 0.35,
+    opacity: 0.22,
   },
-  orbWarm: {
+  orbLeaf: {
     width: 200,
     height: 200,
-    bottom: 80,
-    left: -70,
-    backgroundColor: colors.dealBright,
-    opacity: 0.18,
+    bottom: 60,
+    left: -60,
+    backgroundColor: colors.teal,
+    opacity: 0.14,
   },
   hero: {
     backgroundColor: colors.bgSurface,
@@ -818,7 +819,7 @@ const styles = StyleSheet.create({
   text_info: { color: colors.info },
   offerCard: {
     backgroundColor: colors.bgSurface,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
     padding: spacing.md,
@@ -832,7 +833,13 @@ const styles = StyleSheet.create({
   },
   offerHeaderRow: {
     flexDirection: "row",
-    gap: spacing.sm,
+    gap: spacing.md,
+    alignItems: "flex-start",
+  },
+  offerStore: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "500",
   },
   codeRow: {
     color: colors.muted,
@@ -929,15 +936,15 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   damagedPill: {
-    backgroundColor: colors.tealDim,
+    backgroundColor: colors.clearanceDim,
     borderRadius: radii.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderWidth: 1,
-    borderColor: colors.borderAccent,
+    borderColor: colors.clearanceBorder,
   },
   damagedPillText: {
-    color: colors.teal,
+    color: colors.clearance,
     fontSize: 11,
     fontWeight: "700",
   },
@@ -965,8 +972,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   categoryChipActive: {
-    borderColor: colors.dealBorder,
-    backgroundColor: colors.dealDim,
+    borderColor: colors.borderAccent,
+    backgroundColor: colors.primaryDim,
   },
   categoryChipText: {
     color: colors.text,
@@ -974,21 +981,22 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   categoryChipTextActive: {
-    color: colors.deal,
+    color: colors.primaryMuted,
   },
   offerName: {
     color: colors.text,
     fontSize: 17,
-    fontWeight: "600",
+    fontWeight: "700",
     lineHeight: 22,
   },
   offerUnified: {
-    color: colors.text,
+    color: colors.textSoft,
     fontSize: 14,
     lineHeight: 20,
   },
   offerUnifiedPrice: {
     color: colors.deal,
+    fontSize: 18,
     fontWeight: "700",
   },
   priceWas: {
@@ -1021,7 +1029,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
   },
   navPillActive: {
-    backgroundColor: colors.bgMuted,
+    backgroundColor: colors.primaryDim,
     borderWidth: 1,
     borderColor: colors.borderAccent,
   },
@@ -1031,7 +1039,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   navLabelActive: {
-    color: colors.text,
+    color: colors.primaryMuted,
     fontWeight: "700",
   },
   cartSummary: {

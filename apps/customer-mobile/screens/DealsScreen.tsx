@@ -13,7 +13,11 @@ type DealsScreenProps = {
 export function DealsScreen({ offers, loading, hasMore, onLoadMore, offerHandlers }: DealsScreenProps) {
   return (
     <>
-      <FeedHeader label="Offers" title="Deals near you" description="Products on sale right now." />
+      <FeedHeader
+        label="Offers"
+        title="Deals near you"
+        description="Fresh supermarket specials available right now."
+      />
       <OfferFeed
         offers={offers}
         loading={loading}
