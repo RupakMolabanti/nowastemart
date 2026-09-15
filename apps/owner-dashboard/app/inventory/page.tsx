@@ -6,6 +6,7 @@ import { getAccessToken, apiFetch } from "../../lib/api";
 import { EanScanPanel } from "../../components/inventory/EanScanPanel";
 import { BarcodeCatalogImportPanel } from "../../components/inventory/BarcodeCatalogImportPanel";
 import { StockCodeMappingPanel } from "../../components/inventory/StockCodeMappingPanel";
+import { PageHeader } from "../../components/layout/PageHeader";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -22,6 +23,8 @@ type PendingItem = {
   Quantity?: number;
 };
 
+type InventoryTab = "pending" | "scan" | "import" | "mapping" | "discount";
+
 export default function InventoryPage() {
   const [token, setToken] = useState<string | null>(null);
   const [stores, setStores] = useState<StoreRow[]>([]);
@@ -31,6 +34,7 @@ export default function InventoryPage() {
   const [discount, setDiscount] = useState("30");
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState<InventoryTab>("pending");
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -60,6 +64,7 @@ export default function InventoryPage() {
 
   useEffect(() => {
     if (typeof window === "undefined" || window.location.hash !== "#pending-expiry") return;
+    setTab("pending");
     window.requestAnimationFrame(() => {
       document.getElementById("pending-expiry")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -87,38 +92,111 @@ export default function InventoryPage() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">Inventory Controls</h1>
-        <p className="page-sub">You must be logged in as an owner/admin.</p>
-        <Link className="btn" href="/login">Go to Login</Link>
+        <PageHeader title="Inventory" subtitle="Sign in as an owner/admin." />
+        <Link className="btn" href="/login">
+          Go to Login
+        </Link>
       </section>
     );
   }
 
   return (
     <section>
-      <h1 className="page-title">Inventory Controls</h1>
-      <p className="page-sub">
-        Build a restock sheet and export CSV for Idealpos. Catalog stock updates via POS sync unless save-to-catalog is enabled in your profile.
-      </p>
+      <PageHeader
+        title="Inventory"
+        subtitle="Pending expiry, scan receive, imports, and discount overrides."
+      />
 
-      <div className="grid grid-inventory">
-        <div className="card full restock-store-bar">
-          <label className="restock-store-label">
-            Store
-            <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Select store</option>
-              {stores.map((s) => {
-                const id = s.storeId ?? s.StoreId ?? "";
-                return (
-                  <option key={id} value={id}>
-                    {s.name ?? s.Name ?? id}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
+      <div className="toolbar">
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+          Store
+          <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+            <option value="">Select store</option>
+            {stores.map((s) => {
+              const id = s.storeId ?? s.StoreId ?? "";
+              return (
+                <option key={id} value={id}>
+                  {s.name ?? s.Name ?? id}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+        {(
+          [
+            ["pending", `Pending (${pending.length})`],
+            ["scan", "Scan receive"],
+            ["import", "Barcode import"],
+            ["mapping", "Stock codes"],
+            ["discount", "Discount override"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={tab === id ? "btn" : "btn-secondary"}
+            style={{ padding: "8px 12px", fontSize: 13 }}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {result ? (
+        <div
+          className={`panel ${
+            result.includes("Received") || result.includes("Added") || result.includes("success")
+              ? "success"
+              : result.includes("failed") || result.includes("Please")
+                ? "error"
+                : ""
+          }`}
+          style={{ marginBottom: 12 }}
+        >
+          {result}
         </div>
+      ) : null}
 
+      {tab === "pending" ? (
+        <div className="panel" id="pending-expiry">
+          <h2>Pending expiry ({pending.length})</h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Products still waiting for an expiry date after sync.
+          </p>
+          {pending.length === 0 ? (
+            <p className="success">No products waiting for expiry.</p>
+          ) : (
+            <div className="data-table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>EAN / SKU</th>
+                    <th>Name</th>
+                    <th>Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pending.map((p) => {
+                    const itemCode = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "";
+                    const name = p.productName ?? p.ProductName ?? itemCode;
+                    const qty = p.quantity ?? p.Quantity ?? 0;
+                    return (
+                      <tr key={p.inventoryItemId ?? p.InventoryItemId ?? itemCode}>
+                        <td>{itemCode || "—"}</td>
+                        <td>{name}</td>
+                        <td>{qty}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {tab === "scan" ? (
         <EanScanPanel
           storeId={storeId}
           onReceived={(message) => {
@@ -126,48 +204,41 @@ export default function InventoryPage() {
             refreshPending();
           }}
         />
+      ) : null}
 
-        <BarcodeCatalogImportPanel
-          storeId={storeId}
-          onImported={(message) => setResult(message)}
-        />
+      {tab === "import" ? (
+        <BarcodeCatalogImportPanel storeId={storeId} onImported={(message) => setResult(message)} />
+      ) : null}
+
+      {tab === "mapping" ? (
         <StockCodeMappingPanel storeId={storeId} onMapped={(message) => setResult(message)} />
+      ) : null}
 
-        <div className="card wide" id="pending-expiry">
-          <h3 style={{ marginTop: 0 }}>Pending expiry ({pending.length})</h3>
-          <p className="muted">Products still waiting for an expiry date after sync.</p>
-          {pending.length === 0 ? (
-            <p className="success">No products waiting for expiry.</p>
-          ) : (
-            <div style={{ display: "grid", gap: 8, maxHeight: 280, overflow: "auto" }}>
-              {pending.map((p) => {
-                const itemCode = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "";
-                const name = p.productName ?? p.ProductName ?? itemCode;
-                const qty = p.quantity ?? p.Quantity ?? 0;
-                return (
-                  <div key={p.inventoryItemId ?? p.InventoryItemId ?? itemCode} className="input" style={{ textAlign: "left" }}>
-                    <strong>{itemCode ? `EAN ${itemCode}` : name}</strong> — {name} (qty {qty})
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="card wide">
-          <h3 style={{ marginTop: 0 }}>Override Discount</h3>
-          <p className="muted">Set a custom discount for a specific inventory item.</p>
-          <div style={{ display: "grid", gap: 12 }}>
-            <input className="input" placeholder="Inventory Item ID" value={inventoryId} onChange={(e) => setInventoryId(e.target.value)} />
-            <input className="input" placeholder="Discount %" value={discount} onChange={(e) => setDiscount(e.target.value)} />
-            <button className="btn" disabled={loading || !inventoryId} onClick={overrideDiscount}>
-              {loading ? "Submitting..." : "Apply Override"}
+      {tab === "discount" ? (
+        <div className="panel">
+          <h2>Override discount</h2>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Set a custom discount for a specific inventory item.
+          </p>
+          <div style={{ display: "grid", gap: 10, maxWidth: 420 }}>
+            <input
+              className="input"
+              placeholder="Inventory Item ID"
+              value={inventoryId}
+              onChange={(e) => setInventoryId(e.target.value)}
+            />
+            <input
+              className="input"
+              placeholder="Discount %"
+              value={discount}
+              onChange={(e) => setDiscount(e.target.value)}
+            />
+            <button className="btn" disabled={loading || !inventoryId} onClick={() => void overrideDiscount()}>
+              {loading ? "Submitting…" : "Apply override"}
             </button>
           </div>
         </div>
-
-        {result ? <div className={`card wide ${result.includes("Received") || result.includes("Added") ? "success" : "error"}`}>{result}</div> : null}
-      </div>
+      ) : null}
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { apiFetch, formatApiError, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import { ImageDropZone } from "../../components/images/ImageDropZone";
+import { PageHeader } from "../../components/layout/PageHeader";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -50,7 +51,7 @@ type ProductListResponse = {
 const PLACEHOLDER =
   "data:image/svg+xml," +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect fill="#1f2937" width="320" height="240"/><text x="50%" y="50%" fill="#94a3b8" font-family="Arial" font-size="14" text-anchor="middle" dominant-baseline="middle">No image</text></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect fill="#E2E8F0" width="320" height="240"/><text x="50%" y="50%" fill="#64748B" font-family="Arial" font-size="14" text-anchor="middle" dominant-baseline="middle">No image</text></svg>'
   );
 
 function productIdOf(p: ProductRow) {
@@ -79,6 +80,7 @@ export default function ProductsPage() {
   const [newPrice, setNewPrice] = useState("0");
   const [newBarcode, setNewBarcode] = useState("");
   const [creating, setCreating] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -281,74 +283,108 @@ export default function ProductsPage() {
   if (!token) {
     return (
       <section>
-        <h1 className="page-title">All Products</h1>
-        <p className="page-sub">Login to browse synced catalog.</p>
-        <Link className="btn" href="/login">Go to Login</Link>
+        <PageHeader title="Products" subtitle="Sign in to browse your catalog." />
+        <Link className="btn" href="/login">
+          Go to Login
+        </Link>
       </section>
     );
   }
 
   return (
     <section>
-      <h1 className="page-title">All Products</h1>
-      <p className="page-sub">
-        List the products you sell and mark each one <strong>in stock</strong> or <strong>out of stock</strong>.
-        Presence stores do not need live Idealpos quantities — new items default to in stock.
-      </p>
+      <PageHeader
+        title="Products"
+        subtitle="Search, stock status, and photos — dense catalog console."
+        actions={
+          <button type="button" className="btn" onClick={() => setShowAdd((v) => !v)}>
+            {showAdd ? "Hide add form" : "Add product"}
+          </button>
+        }
+      />
 
-      <form
-        className="card"
-        onSubmit={(e) => void createSimpleProduct(e)}
-        style={{ marginBottom: 16, display: "grid", gap: 12, maxWidth: 900, padding: 16 }}
-      >
-        <h2 style={{ margin: 0, fontSize: 18 }}>Add product</h2>
-        <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-          <label>
-            Name
-            <input className="input" value={newName} onChange={(e) => setNewName(e.target.value)} required placeholder="e.g. Full cream milk 2L" />
-          </label>
-          <label>
-            Category
-            <input className="input" value={newCategory} onChange={(e) => setNewCategory(e.target.value)} placeholder="General" />
-          </label>
-          <label>
-            Price (A$)
-            <input className="input" type="number" min={0} step={0.01} value={newPrice} onChange={(e) => setNewPrice(e.target.value)} />
-          </label>
-          <label>
-            Barcode (optional)
-            <input className="input" value={newBarcode} onChange={(e) => setNewBarcode(e.target.value)} placeholder="EAN if you have one" />
-          </label>
-        </div>
-        <button className="btn" type="submit" disabled={creating || !storeId}>
-          {creating ? "Adding…" : "Add to catalog (in stock)"}
+      {showAdd ? (
+        <form className="panel" onSubmit={(e) => void createSimpleProduct(e)} style={{ marginBottom: 12 }}>
+          <h2>Add product</h2>
+          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+            <label>
+              Name
+              <input
+                className="input"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                required
+                placeholder="e.g. Full cream milk 2L"
+              />
+            </label>
+            <label>
+              Category
+              <input
+                className="input"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                placeholder="General"
+              />
+            </label>
+            <label>
+              Price (A$)
+              <input
+                className="input"
+                type="number"
+                min={0}
+                step={0.01}
+                value={newPrice}
+                onChange={(e) => setNewPrice(e.target.value)}
+              />
+            </label>
+            <label>
+              Barcode (optional)
+              <input
+                className="input"
+                value={newBarcode}
+                onChange={(e) => setNewBarcode(e.target.value)}
+                placeholder="EAN"
+              />
+            </label>
+          </div>
+          <div style={{ marginTop: 10 }}>
+            <button className="btn" type="submit" disabled={creating || !storeId}>
+              {creating ? "Adding…" : "Add to catalog"}
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      <form className="toolbar" onSubmit={onSearchSubmit}>
+        <select
+          className="input"
+          value={storeId}
+          onChange={(e) => {
+            setStoreId(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">Select store</option>
+          {stores.map((s) => {
+            const id = s.storeId ?? s.StoreId ?? "";
+            return (
+              <option key={id} value={id}>
+                {s.name ?? s.Name ?? id}
+              </option>
+            );
+          })}
+        </select>
+        <input
+          className="input"
+          placeholder="Search EAN, name, category"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{ flex: 1, minWidth: 200, maxWidth: 360 }}
+        />
+        <button className="btn" type="submit">
+          Search
         </button>
-      </form>
-
-      <div className="card" style={{ marginBottom: 16, display: "grid", gap: 12, maxWidth: 900 }}>
-        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-          <select className="input" style={{ maxWidth: 280 }} value={storeId} onChange={(e) => { setStoreId(e.target.value); setPage(1); }}>
-            <option value="">Select store</option>
-            {stores.map((s) => {
-              const id = s.storeId ?? s.StoreId ?? "";
-              return (
-                <option key={id} value={id}>
-                  {s.name ?? s.Name ?? id}
-                </option>
-              );
-            })}
-          </select>
-          <form onSubmit={onSearchSubmit} style={{ display: "flex", gap: 8, flex: 1, minWidth: 240 }}>
-            <input
-              className="input"
-              placeholder="Search EAN, name, or category"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <button className="btn" type="submit">Search</button>
-          </form>
-        </div>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
           <input
             type="checkbox"
             checked={outOfStockOnly}
@@ -357,121 +393,138 @@ export default function ProductsPage() {
               setPage(1);
             }}
           />
-          <span>
-            <strong>Out of stock only</strong>
-            <span className="muted"> — show products with 0 or negative stock</span>
-          </span>
+          Out of stock only
         </label>
-        <p className="muted" style={{ margin: 0 }}>
+        <span className="muted" style={{ fontSize: 12 }}>
           {loading ? "Loading…" : `${totalCount.toLocaleString()} product(s)`}
-          {query ? ` matching “${query}”` : ""}
-          {outOfStockOnly ? " · out of stock" : ""}
-          {" · "}
-          Use the stock toggle on each card. Upload a photo anytime.
-        </p>
-      </div>
+        </span>
+      </form>
 
-      {error ? <div className="error card">{error}</div> : null}
-      {status ? <div className="success card" style={{ marginBottom: 12 }}>{status}</div> : null}
+      {error ? <div className="error panel">{error}</div> : null}
+      {status ? <div className="success panel" style={{ marginBottom: 12 }}>{status}</div> : null}
 
       {!loading && products.length === 0 && !error ? (
-        <div className="card">
-          <p className="muted">
+        <div className="panel">
+          <p className="muted" style={{ margin: 0 }}>
             {outOfStockOnly
               ? "No out-of-stock products match this view."
-              : "No products yet. Add items with the form above — they start as in stock for the customer app."}
+              : "No products yet. Use Add product to create items."}
           </p>
         </div>
       ) : (
-        <div className="product-grid">
-          {products.map((p) => {
-            const id = productIdOf(p);
-            const code = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "—";
-            const name = p.name ?? p.Name ?? code;
-            const category = p.category ?? p.Category ?? "";
-            const price = p.unitPrice ?? p.UnitPrice ?? 0;
-            const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
-            const inStock = p.isInStock ?? p.IsInStock ?? stock > 0;
-            const discount = p.maxDiscountPercent ?? p.MaxDiscountPercent ?? 0;
-            const expiry = p.nearestExpiry ?? p.NearestExpiry;
-            const needsExpiry = p.needsOwnerExpiry ?? p.NeedsOwnerExpiry ?? false;
-            const imageUrl = p.imageUrl ?? p.ImageUrl;
-            const uploading = uploadingId === id;
-            const toggling = togglingId === id;
+        <div className="data-table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>EAN / SKU</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {products.map((p) => {
+                const id = productIdOf(p);
+                const code = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "—";
+                const name = p.name ?? p.Name ?? code;
+                const category = p.category ?? p.Category ?? "";
+                const price = p.unitPrice ?? p.UnitPrice ?? 0;
+                const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
+                const inStock = p.isInStock ?? p.IsInStock ?? stock > 0;
+                const needsExpiry = p.needsOwnerExpiry ?? p.NeedsOwnerExpiry ?? false;
+                const imageUrl = p.imageUrl ?? p.ImageUrl;
+                const uploading = uploadingId === id;
+                const toggling = togglingId === id;
 
-            return (
-              <article key={id} className="product-card">
-                <div className="product-image-wrap">
-                  <img
-                    src={imageUrl || PLACEHOLDER}
-                    alt={name}
-                    className="product-image"
-                    loading="lazy"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = PLACEHOLDER;
-                    }}
-                  />
-                  {discount > 0 ? <span className="product-badge">-{discount}%</span> : null}
-                  {needsExpiry ? <span className="product-badge warn">Set expiry</span> : null}
-                  <span className={`product-badge ${inStock ? "" : "warn"}`.trim()}>
-                    {inStock ? "In stock" : "Out of stock"}
-                  </span>
-                  <button
-                    type="button"
-                    className="product-upload-btn"
-                    disabled={uploading || !storeId}
-                    onClick={() => startImageUpload(id, name)}
-                  >
-                    {uploading ? "Uploading…" : imageUrl ? "Change photo" : "Upload photo"}
-                  </button>
-                </div>
-                <div className="product-body">
-                  <div className="product-sku">EAN {code}</div>
-                  <h3 className="product-name">{name}</h3>
-                  <div className="product-meta">{category}</div>
-                  <div className="product-row">
-                    <span className="product-price">{formatAud(price)}</span>
-                    <span className="muted">{inStock ? "Available" : "Unavailable"}</span>
-                  </div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={toggling || inStock}
-                      onClick={() => void setAvailability(id, true)}
-                    >
-                      {toggling && !inStock ? "…" : "Mark in stock"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn secondary"
-                      disabled={toggling || !inStock}
-                      onClick={() => void setAvailability(id, false)}
-                    >
-                      {toggling && inStock ? "…" : "Mark out of stock"}
-                    </button>
-                  </div>
-                  {expiry && !needsExpiry ? (
-                    <div className="product-meta">Expiry {expiry}</div>
-                  ) : needsExpiry ? (
-                    <Link className="product-link" href="/inventory">Add expiry in Inventory →</Link>
-                  ) : null}
-                </div>
-              </article>
-            );
-          })}
+                return (
+                  <tr key={id}>
+                    <td>
+                      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                        <img
+                          src={imageUrl || PLACEHOLDER}
+                          alt=""
+                          width={36}
+                          height={36}
+                          style={{ borderRadius: 6, objectFit: "cover", background: "var(--theme-60)" }}
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = PLACEHOLDER;
+                          }}
+                        />
+                        <div>
+                          <strong style={{ fontSize: 13 }}>{name}</strong>
+                          {needsExpiry ? (
+                            <div>
+                              <Link className="muted" href="/inventory#pending-expiry" style={{ fontSize: 12 }}>
+                                Set expiry →
+                              </Link>
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="muted">{code}</td>
+                    <td className="muted">{category || "—"}</td>
+                    <td>{formatAud(price)}</td>
+                    <td>
+                      <span className={inStock ? "success" : "error"} style={{ fontWeight: 600 }}>
+                        {inStock ? "In stock" : "Out"}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: "6px 10px", fontSize: 12 }}
+                          disabled={toggling || inStock}
+                          onClick={() => void setAvailability(id, true)}
+                        >
+                          In
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{ padding: "6px 10px", fontSize: 12 }}
+                          disabled={toggling || !inStock}
+                          onClick={() => void setAvailability(id, false)}
+                        >
+                          Out
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{ padding: "6px 10px", fontSize: 12 }}
+                          disabled={uploading || !storeId}
+                          onClick={() => startImageUpload(id, name)}
+                        >
+                          {uploading ? "…" : "Photo"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 
       {totalPages > 1 ? (
-        <div className="card" style={{ marginTop: 16, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <button className="btn" type="button" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
+        <div className="toolbar" style={{ marginTop: 12, position: "static" }}>
+          <button className="btn-secondary" type="button" disabled={page <= 1 || loading} onClick={() => setPage((p) => p - 1)}>
             Previous
           </button>
-          <span className="muted">
+          <span className="muted" style={{ fontSize: 13 }}>
             Page {page} of {totalPages}
           </span>
-          <button className="btn" type="button" disabled={page >= totalPages || loading} onClick={() => setPage((p) => p + 1)}>
+          <button
+            className="btn-secondary"
+            type="button"
+            disabled={page >= totalPages || loading}
+            onClick={() => setPage((p) => p + 1)}
+          >
             Next
           </button>
         </div>

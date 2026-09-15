@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { SubscriptionGate } from "../billing/SubscriptionGate";
 import { AccountMenu } from "./AccountMenu";
@@ -12,25 +12,66 @@ import {
 } from "../../lib/billing/plans";
 import { apiFetch, getAccessToken, AUTH_CHANGED_EVENT } from "../../lib/api";
 
-const NAV_MAIN = [
-  { href: "/", label: "Overview", icon: "◆" },
-  { href: "/products", label: "Products", icon: "▦" },
-  { href: "/restock-planning", label: "Order plan", icon: "▤", fullOnly: true },
-  { href: "/inventory", label: "Inventory", icon: "◎" },
-  { href: "/todos", label: "To-do", icon: "▥", fullOnly: true },
-  { href: "/alerts", label: "Alerts", icon: "◉", fullOnly: true },
-  { href: "/orders", label: "Orders", icon: "▣" },
-  { href: "/enquiries", label: "Enquiries", icon: "?" },
-  { href: "/banners", label: "Banners", icon: "▭" },
-  { href: "/analytics", label: "Analytics", icon: "◈", fullOnly: true },
-  { href: "/campaigns", label: "Promotions", icon: "✦", fullOnly: true },
-  { href: "/clearance", label: "Imperfect Sale", icon: "◐", fullOnly: true },
-  { href: "/integrations", label: "WooCommerce", icon: "⇄", fullOnly: true },
-  { href: "/billing", label: "Billing", icon: "$" },
-  { href: "/store/setup", label: "My Store", icon: "⌂" },
+type NavItem = {
+  href: string;
+  label: string;
+  fullOnly?: boolean;
+};
+
+type NavGroup = {
+  id: string;
+  label: string;
+  items: NavItem[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: "today",
+    label: "Today",
+    items: [
+      { href: "/", label: "Overview" },
+      { href: "/orders", label: "Orders" },
+      { href: "/alerts", label: "Alerts", fullOnly: true },
+      { href: "/todos", label: "To-do", fullOnly: true },
+    ],
+  },
+  {
+    id: "catalog",
+    label: "Catalog",
+    items: [
+      { href: "/products", label: "Products" },
+      { href: "/inventory", label: "Inventory" },
+      { href: "/restock-planning", label: "Order plan", fullOnly: true },
+    ],
+  },
+  {
+    id: "sell",
+    label: "Sell",
+    items: [
+      { href: "/banners", label: "Banners" },
+      { href: "/campaigns", label: "Promotions", fullOnly: true },
+      { href: "/clearance", label: "Imperfect Sale", fullOnly: true },
+      { href: "/enquiries", label: "Enquiries" },
+    ],
+  },
+  {
+    id: "insights",
+    label: "Insights",
+    items: [{ href: "/analytics", label: "Analytics", fullOnly: true }],
+  },
+  {
+    id: "store",
+    label: "Store",
+    items: [
+      { href: "/store/setup", label: "My Store" },
+      { href: "/integrations", label: "WooCommerce", fullOnly: true },
+      { href: "/billing", label: "Billing" },
+    ],
+  },
 ];
 
 const AUTH_PREFIXES = ["/login", "/register", "/forgot-password", "/reset-password"];
+const NAV_COLLAPSE_KEY = "nowastemart:manager-nav-collapsed";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -39,6 +80,18 @@ function isActive(pathname: string, href: string) {
 
 function isAuthRoute(pathname: string) {
   return AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+function loadCollapsedGroups(): Record<string, boolean> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(NAV_COLLAPSE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, boolean>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
 }
 
 type StoreRow = { storeId?: string; StoreId?: string };
@@ -54,6 +107,11 @@ type BillingStatus = {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [plan, setPlan] = useState<StorePlanKind>("None");
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setCollapsed(loadCollapsedGroups());
+  }, []);
 
   useEffect(() => {
     if (isAuthRoute(pathname) || !getAccessToken()) {
@@ -99,58 +157,81 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(AUTH_CHANGED_EVENT, onAuth);
   }, []);
 
+  const hideFullOnly = plan === "Presence";
+
+  const groups = useMemo(
+    () =>
+      NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !(hideFullOnly && item.fullOnly)),
+      })).filter((group) => group.items.length > 0),
+    [hideFullOnly]
+  );
+
+  function toggleGroup(id: string) {
+    setCollapsed((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem(NAV_COLLAPSE_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }
+
   if (isAuthRoute(pathname)) {
     return (
       <div className="auth-app-shell">
-        <div className="ambient-bg" aria-hidden>
-          <div className="orb orb-1" />
-          <div className="orb orb-2" />
-          <div className="orb orb-3" />
-          <div className="noise-overlay" />
-        </div>
         <main className="auth-main page-enter">{children}</main>
       </div>
     );
   }
 
-  const hideFullOnly = plan === "Presence";
-  const navItems = NAV_MAIN.filter((item) => !(hideFullOnly && item.fullOnly));
-
   return (
-    <div className="app-shell">
+    <div className="app-shell app-shell-ops">
       <SubscriptionGate />
-      <div className="ambient-bg" aria-hidden>
-        <div className="orb orb-1" />
-        <div className="orb orb-2" />
-        <div className="orb orb-3" />
-        <div className="noise-overlay" />
-      </div>
 
       <aside className="sidebar">
         <div className="sidebar-inner">
           <div className="brand-block brand-block-wide">
             <StoreLogo />
           </div>
-          <nav className="nav-main">
-            <span className="nav-section-label">Workspace</span>
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`nav-link${isActive(pathname, item.href) ? " active" : ""}`}
-              >
-                <span className="nav-icon" aria-hidden>
-                  {item.icon}
-                </span>
-                <span>{item.label}</span>
-                {isActive(pathname, item.href) ? <span className="nav-active-glow" aria-hidden /> : null}
-              </Link>
-            ))}
+          <nav className="nav-main" aria-label="Manager">
+            {groups.map((group) => {
+              const isCollapsed = Boolean(collapsed[group.id]);
+              const hasActive = group.items.some((item) => isActive(pathname, item.href));
+              return (
+                <div key={group.id} className="nav-group">
+                  <button
+                    type="button"
+                    className={`nav-group-toggle${hasActive ? " has-active" : ""}`}
+                    aria-expanded={!isCollapsed}
+                    onClick={() => toggleGroup(group.id)}
+                  >
+                    <span>{group.label}</span>
+                    <span className="nav-group-chevron" aria-hidden>
+                      {isCollapsed ? "+" : "−"}
+                    </span>
+                  </button>
+                  {!isCollapsed ? (
+                    <div className="nav-group-items">
+                      {group.items.map((item) => (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className={`nav-link nav-link-text${isActive(pathname, item.href) ? " active" : ""}`}
+                        >
+                          <span>{item.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
             {hideFullOnly ? (
-              <Link href="/billing" className="nav-link">
-                <span className="nav-icon" aria-hidden>
-                  ↑
-                </span>
+              <Link href="/billing" className="nav-link nav-link-text">
                 <span>Upgrade</span>
               </Link>
             ) : null}
