@@ -460,7 +460,8 @@ export default function ProfilePage() {
         <div className="panel">
           <h3>Appearance</h3>
           <p className="muted" style={{ marginTop: 0, marginBottom: 10, fontSize: 13 }}>
-            Choose Light or Dark (fixed). Customize accent for buttons, links, and active states.
+            Light or Dark sets background and panels. Accent is for buttons, links, and selection only —
+            success / warning / error stay fixed.
           </p>
 
           <div className="theme-mode-row" role="radiogroup" aria-label="Theme mode">

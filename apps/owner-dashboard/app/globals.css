@@ -29,10 +29,19 @@
 
   --accent: var(--theme-10);
   --accent-2: var(--gold-muted);
+  --accent-bright: var(--gold-bright);
+  --accent-dim: var(--gold-dim);
+  --accent-dim-strong: var(--gold-dim-strong);
+
+  /* Semantic status — fixed; never follow accent */
   --success: #15803d;
   --success-dim: color-mix(in srgb, #15803d 12%, transparent);
+  --warning: #b45309;
+  --warning-dim: color-mix(in srgb, #b45309 12%, transparent);
   --error: #dc2626;
   --error-dim: color-mix(in srgb, #dc2626 10%, transparent);
+  --info: #0369a1;
+  --info-dim: color-mix(in srgb, #0369a1 12%, transparent);
 
   --orb-1: color-mix(in srgb, var(--theme-10) 6%, transparent);
   --orb-2: color-mix(in srgb, var(--theme-10) 4%, transparent);
@@ -1418,8 +1427,36 @@ a.kpi-link:focus-visible .kpi-link-hint {
   color: var(--success);
 }
 
+.warning {
+  color: var(--warning);
+}
+
 .error {
   color: var(--error);
+}
+
+.info {
+  color: var(--info);
+}
+
+.status-pill-success {
+  color: var(--success);
+  background: var(--success-dim);
+}
+
+.status-pill-warning {
+  color: var(--warning);
+  background: var(--warning-dim);
+}
+
+.status-pill-error {
+  color: var(--error);
+  background: var(--error-dim);
+}
+
+.status-pill-info {
+  color: var(--info);
+  background: var(--info-dim);
 }
 
 /* ─── Forms & buttons ─── */

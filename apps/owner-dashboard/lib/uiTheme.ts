@@ -259,6 +259,37 @@ function deriveTextColors(base: string) {
   };
 }
 
+/**
+ * Fixed semantic status colors per mode.
+ * Never derived from the owner's accent — accent is interactive chrome only.
+ */
+export const SEMANTIC_COLORS = {
+  light: {
+    success: "#15803D",
+    warning: "#B45309",
+    error: "#DC2626",
+    info: "#0369A1",
+  },
+  dark: {
+    success: "#4ADE80",
+    warning: "#FBBF24",
+    error: "#F87171",
+    info: "#38BDF8",
+  },
+} as const;
+
+function applySemanticColors(root: HTMLElement, mode: UiThemeMode) {
+  const palette = SEMANTIC_COLORS[mode];
+  root.style.setProperty("--success", palette.success);
+  root.style.setProperty("--success-dim", withAlpha(palette.success, mode === "light" ? 0.12 : 0.16));
+  root.style.setProperty("--warning", palette.warning);
+  root.style.setProperty("--warning-dim", withAlpha(palette.warning, mode === "light" ? 0.12 : 0.16));
+  root.style.setProperty("--error", palette.error);
+  root.style.setProperty("--error-dim", withAlpha(palette.error, mode === "light" ? 0.1 : 0.14));
+  root.style.setProperty("--info", palette.info);
+  root.style.setProperty("--info-dim", withAlpha(palette.info, mode === "light" ? 0.12 : 0.16));
+}
+
 /** Apply 60/30/10 theme to document CSS variables. */
 export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) {
   if (typeof document === "undefined") return;
@@ -267,11 +298,16 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
   const background = normalized.background;
   const surface = normalized.surface;
   const accent = normalized.accent;
-  const lightSurface = luminance(surface) > 0.45;
-  const lightBg = luminance(background) > 0.45;
+  const mode = inferThemeMode(normalized);
+  const lightSurface = mode === "light";
+  const lightBg = mode === "light";
   const onSurface = deriveTextColors(surface);
   const onBg = deriveTextColors(background);
-  const onAccent = deriveTextColors(accent);
+  // Text on accent buttons: prefer white/dark for contrast, not status colors.
+  const onAccent =
+    luminance(accent) > 0.55
+      ? { text: "#0F172A" }
+      : { text: "#FFFFFF" };
   const accentBright = mix(accent, lightSurface ? "#0F172A" : "#FFFFFF", lightSurface ? 0.12 : 0.28);
   const accentMuted = mix(accent, background, lightBg ? 0.55 : 0.35);
   const root = document.documentElement;
@@ -283,9 +319,10 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
   root.style.setProperty("--bg-deep", background);
   root.style.setProperty("--bg-surface-solid", surface);
   root.style.setProperty("--bg-surface", withAlpha(surface, lightSurface ? 0.96 : 0.72));
+  // Elevated surfaces stay neutral — do not tint with accent (interactive only).
   root.style.setProperty(
     "--bg-elevated",
-    lightSurface ? mix(surface, background, 0.04) : withAlpha(mix(surface, accent, 0.1), 0.92)
+    lightSurface ? mix(surface, background, 0.06) : mix(surface, "#FFFFFF", 0.04)
   );
 
   root.style.setProperty("--text", onSurface.text);
@@ -300,6 +337,7 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
   root.style.setProperty("--muted-on-bg", onBg.muted);
   root.style.setProperty("--text-on-accent", onAccent.text);
 
+  // Legacy --gold* aliases map to accent (interactive chrome), not brand gold.
   root.style.setProperty("--gold", accent);
   root.style.setProperty("--gold-bright", accentBright);
   root.style.setProperty("--gold-muted", accentMuted);
@@ -309,18 +347,19 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
 
   root.style.setProperty("--accent", accent);
   root.style.setProperty("--accent-2", accentMuted);
-  root.style.setProperty("--success", lightSurface ? "#15803D" : "#4ADE80");
-  root.style.setProperty("--success-dim", withAlpha(lightSurface ? "#15803D" : "#4ADE80", 0.12));
-  root.style.setProperty("--error", lightSurface ? "#DC2626" : "#F87171");
-  root.style.setProperty("--error-dim", withAlpha(lightSurface ? "#DC2626" : "#F87171", 0.1));
+  root.style.setProperty("--accent-bright", accentBright);
+  root.style.setProperty("--accent-dim", withAlpha(accent, lightSurface ? 0.1 : 0.14));
+  root.style.setProperty("--accent-dim-strong", withAlpha(accent, lightSurface ? 0.16 : 0.22));
+
+  applySemanticColors(root, mode);
 
   if (lightSurface) {
     root.style.setProperty("--shadow-soft", "0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06)");
     root.style.setProperty("--shadow-card", "0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.05)");
     root.style.setProperty("--shadow-glow", `0 0 0 1px ${withAlpha(accent, 0.08)}`);
-    root.style.setProperty("--orb-1", withAlpha(accent, 0.06));
-    root.style.setProperty("--orb-2", withAlpha(accent, 0.04));
-    root.style.setProperty("--orb-3", withAlpha(accent, 0.03));
+    root.style.setProperty("--orb-1", withAlpha(accent, 0.05));
+    root.style.setProperty("--orb-2", withAlpha(accent, 0.03));
+    root.style.setProperty("--orb-3", withAlpha(accent, 0.02));
   } else {
     root.style.setProperty("--shadow-soft", "0 8px 32px rgba(0, 0, 0, 0.35)");
     root.style.setProperty(
@@ -328,13 +367,13 @@ export function applyUiThemeToDocument(theme: UiThemeColors = DEFAULT_UI_THEME) 
       "0 16px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04)"
     );
     root.style.setProperty("--shadow-glow", `0 0 60px ${withAlpha(accent, 0.08)}`);
-    root.style.setProperty("--orb-1", withAlpha(accent, 0.22));
-    root.style.setProperty("--orb-2", withAlpha(accentMuted, 0.16));
-    root.style.setProperty("--orb-3", withAlpha(accentBright, 0.1));
+    root.style.setProperty("--orb-1", withAlpha(accent, 0.18));
+    root.style.setProperty("--orb-2", withAlpha(accentMuted, 0.12));
+    root.style.setProperty("--orb-3", withAlpha(accentBright, 0.08));
   }
 
   root.style.setProperty("--selection-bg", withAlpha(accent, lightSurface ? 0.18 : 0.35));
-  root.dataset.themeMode = lightSurface ? "light" : "dark";
+  root.dataset.themeMode = mode;
 
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", background);
