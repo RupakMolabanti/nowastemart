@@ -6,38 +6,38 @@ import * as WebBrowser from "expo-web-browser";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, AppState, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
-import { PromoBannerCarousel, type PromoBannerItem } from "./components/PromoBannerCarousel";
-import { AppTopBar, AuthHero, CatalogSearchBar, FeedHeader, ScreenBody, type CatalogSearchMode } from "./components/layout";
+import type { PromoBannerItem } from "./components/PromoBannerCarousel";
+import type { OfferFeedHandlers } from "./components/OfferFeed";
+import { AppTopBar, ScreenBody, type CatalogSearchMode } from "./components/layout";
 import {
   AmbientBackground,
   BottomNav,
-  ButtonRow,
-  Card,
-  CartItemRow,
-  CartSummary,
-  CategoryChip,
-  EmptyState,
   HelpSupport,
-  LoadMoreButton,
-  CartQtyControls,
-  OfferCard,
-  PremiumInput,
-  PrimaryButton,
-  ProductCodeRow,
-  ProductImage,
-  SecondaryButton,
-  SectionTitle,
-  StatusBanner,
-  StoreCard,
-  VisitCard,
   LoadingSpinner,
+  StatusBanner,
 } from "./components/ui";
-import { formatAud } from "./lib/currency";
+import {
+  AccountScreen,
+  AuthScreen,
+  CartScreen,
+  DealsScreen,
+  EnquiryScreen,
+  HomeScreen,
+  ImperfectSaleScreen,
+  OrderDetailsScreen,
+  PickupVisitsScreen,
+  ProductScreen,
+  ScheduleConfirmScreen,
+  SearchScreen,
+  StoreCatalogScreen,
+  StoreDetailsScreen,
+  type AuthScreenName,
+  type CatalogCardOffer,
+} from "./screens";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
 import { getLocationFix, openAppSettings } from "./lib/location";
 import {
-  formatVisitWhen,
   normalizeAccountProfile,
   normalizeAddress,
   normalizeCartItem,
@@ -45,9 +45,6 @@ import {
   normalizeOrder,
   normalizeFulfillmentOption,
   normalizeStore,
-  FULFILLMENT_LABELS,
-  PAYMENT_LABELS,
-  PAYMENT_STATUS_LABELS,
   type FulfillmentOption,
   type NormalizedAccountProfile,
   type NormalizedAddress,
@@ -156,12 +153,6 @@ type ProductDetailsState = {
 };
 
 const NAV_SCREENS: Screen[] = ["home", "deals", "imperfectSale", "search", "shoppingList", "pickupVisits"];
-
-function authTitle(screen: Screen): string {
-  if (screen === "login") return "Sign in";
-  if (screen === "register") return "Create account";
-  return "Reset password";
-}
 
 function screenTitle(screen: Screen): string {
   switch (screen) {
@@ -295,8 +286,6 @@ function groupOffersByStore(offers: NormalizedOffer[]) {
     };
   });
 }
-
-type CatalogCardOffer = NormalizedOffer & { expiryLabel: string | null };
 
 function catalogGroupKey(offer: NormalizedOffer) {
   const barcode = (offer.barcode ?? "").replace(/\s/g, "");
@@ -2074,80 +2063,45 @@ function AppRoot() {
 
   const bestOffer = productDetails?.offers.find((o) => o.availableQuantity > 0) ?? productDetails?.offers[0];
 
-  const offerList = (
-    <>
-      {currentList.length === 0 ? (
-        <EmptyState
-          message={
-            screen === "home"
-              ? loading
-                ? "Loading products…"
-                : "No products in stock right now. Check back soon."
-              : screen === "deals"
-                ? loading
-                  ? "Loading deals…"
-                  : "No deals right now. Check back soon."
-              : screen === "imperfectSale"
-                ? "No imperfect-sale items right now."
-                : screen === "storeCatalog"
-                  ? storeCatalogLinkedOnly
-                    ? "None of the promoted products are in stock right now."
-                    : "No products in stock at this store right now."
-                  : "Search by name, category, or EAN barcode."
-          }
-        />
-      ) : null}
-      {currentList.map((offer) => (
-        <OfferCard
-          key={`${offer.productId}-${offer.storeId}`}
-          name={offer.productName}
-          storeName={offer.storeName}
-          discountPercent={offer.discountPercent}
-          originalPrice={offer.originalPrice}
-          discountedPrice={offer.discountedPrice}
-          quantity={offer.availableQuantity}
-          expiryLabel={offer.expiryLabel}
-          isDamaged={offer.isDamaged}
-          barcode={offer.barcode}
-          sku={offer.sku}
-          imageUrl={offer.imageUrl}
-          cartQty={cartQtyByProduct.get(offer.productId) ?? 0}
-          watching={stockWatchProductIds.has(offer.productId)}
-          onDetails={() => void loadProduct(offer.productId)}
-          onAddCart={() => void addToCart(offer.productId, 1)}
-          onIncrease={() => {
-            const qty = cartQtyByProduct.get(offer.productId) ?? 0;
-            if (qty >= offer.availableQuantity) return;
-            void updateCartQuantity(offer.productId, qty + 1);
-          }}
-          onDecrease={() =>
-            void updateCartQuantity(offer.productId, (cartQtyByProduct.get(offer.productId) ?? 1) - 1)
-          }
-          onRemove={() => void removeFromCart(offer.productId)}
-          onNotifyMe={() =>
-            void (stockWatchProductIds.has(offer.productId)
-              ? unwatchStock(offer.productId)
-              : watchStock(offer.productId))
-          }
-        />
-      ))}
-      {listHasMore ? (
-        <LoadMoreButton
-          label={screen === "deals" ? "More deals" : "Load more"}
-          disabled={loading}
-          onPress={() => {
-            const next = listPage + 1;
-            if (screen === "home") void loadHome(next, true);
-            else if (screen === "deals") void loadDeals(next, true);
-            else if (screen === "imperfectSale") void loadImperfectSale(next, true);
-            else if (screen === "storeCatalog")
-              void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, true);
-            else void runSearch(next, true);
-          }}
-        />
-      ) : null}
-    </>
+  const offerHandlers = useMemo<OfferFeedHandlers>(
+    () => ({
+      cartQtyForProduct: (productId) => cartQtyByProduct.get(productId) ?? 0,
+      isWatching: (productId) => stockWatchProductIds.has(productId),
+      onDetails: (productId) => void loadProduct(productId),
+      onAddCart: (productId) => void addToCart(productId, 1),
+      onIncrease: (productId, maxQuantity) => {
+        const qty = cartQtyByProduct.get(productId) ?? 0;
+        if (qty >= maxQuantity) return;
+        void updateCartQuantity(productId, qty + 1);
+      },
+      onDecrease: (productId) =>
+        void updateCartQuantity(productId, (cartQtyByProduct.get(productId) ?? 1) - 1),
+      onRemove: (productId) => void removeFromCart(productId),
+      onToggleWatch: (productId) =>
+        void (stockWatchProductIds.has(productId) ? unwatchStock(productId) : watchStock(productId)),
+    }),
+    [cartQtyByProduct, stockWatchProductIds]
   );
+
+  function loadMoreCurrentList() {
+    const next = listPage + 1;
+    if (screen === "home") void loadHome(next, true);
+    else if (screen === "deals") void loadDeals(next, true);
+    else if (screen === "imperfectSale") void loadImperfectSale(next, true);
+    else if (screen === "storeCatalog")
+      void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, true);
+    else void runSearch(next, true);
+  }
+
+  const productInStockOffers = productDetails?.offers.filter((o) => o.availableQuantity > 0) ?? [];
+  const productOutOfStock = productInStockOffers.length === 0;
+  const productCartQty = selectedProductId ? cartQtyByProduct.get(selectedProductId) ?? 0 : 0;
+  const productStoreSummaries = productDetails ? groupOffersByStore(productDetails.offers) : [];
+  const productBestPrice = bestOffer
+    ? bestOffer.discountPercent > 0
+      ? bestOffer.discountedPrice
+      : bestOffer.originalPrice || productDetails!.unitPrice
+    : null;
 
   if (booting) {
     return (
@@ -2163,7 +2117,7 @@ function AppRoot() {
 
   return (
     <SafeAreaView style={shared.safe}>
-      <AmbientBackground />
+      <AmbientBackground subtle={!showAuth} />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
 
       {!showAuth ? (
@@ -2191,996 +2145,328 @@ function AppRoot() {
         {error ? <StatusBanner type="error" message={error} /> : null}
 
         {showAuth ? (
-          <>
-            <AuthHero />
-            <Card>
-              <Text style={typography.label}>Account</Text>
-              <SectionTitle>{authTitle(screen)}</SectionTitle>
-              {screen === "register" ? (
-                <Text style={typography.body}>
-                  Create your customer account. Password needs 8+ characters with upper, lower, and a number.
-                </Text>
-              ) : null}
-              {screen === "register" ? (
-                <PremiumInput value={fullName} onChangeText={setFullName} placeholder="Full name" autoCapitalize="words" />
-              ) : null}
-              <PremiumInput value={email} onChangeText={setEmail} placeholder="Email" keyboardType="email-address" autoCapitalize="none" />
-              {screen === "register" ? (
-                <PremiumInput
-                  value={phoneNumber}
-                  onChangeText={setPhoneNumber}
-                  placeholder="Phone (optional)"
-                  keyboardType="phone-pad"
-                />
-              ) : null}
-              {screen !== "forgot" ? (
-                <PremiumInput value={password} onChangeText={setPassword} placeholder="Password" secureTextEntry />
-              ) : null}
-              <ButtonRow>
-                <PrimaryButton
-                  label={screen === "login" ? "Sign in" : screen === "register" ? "Create account" : "Send reset link"}
-                  onPress={screen === "login" ? login : screen === "register" ? register : forgotPassword}
-                  disabled={loading}
-                />
-                {screen !== "forgot" ? (
-                  <SecondaryButton label={screen === "login" ? "Register" : "Sign in"} onPress={() => setScreen(screen === "login" ? "register" : "login")} />
-                ) : (
-                  <SecondaryButton label="Back to sign in" onPress={() => setScreen("login")} />
-                )}
-                {screen === "login" ? <SecondaryButton label="Forgot?" onPress={() => setScreen("forgot")} /> : null}
-              </ButtonRow>
-            </Card>
-          </>
+          <AuthScreen
+            screen={screen as AuthScreenName}
+            email={email}
+            password={password}
+            fullName={fullName}
+            phoneNumber={phoneNumber}
+            loading={loading}
+            onEmailChange={setEmail}
+            onPasswordChange={setPassword}
+            onFullNameChange={setFullName}
+            onPhoneChange={setPhoneNumber}
+            onLogin={() => void login()}
+            onRegister={() => void register()}
+            onForgotPassword={() => void forgotPassword()}
+            onSwitchScreen={setScreen}
+          />
         ) : (
           <ScreenBody>
             {screen === "account" ? (
-              <>
-                <Card>
-                  <SectionTitle>Profile</SectionTitle>
-                  {accountProfile ? (
-                    editingProfile ? (
-                      <>
-                        <PremiumInput
-                          value={profileFullName}
-                          onChangeText={setProfileFullName}
-                          placeholder="Full name"
-                          autoCapitalize="words"
-                        />
-                        <PremiumInput
-                          value={profilePhone}
-                          onChangeText={setProfilePhone}
-                          placeholder="Phone (optional)"
-                          keyboardType="phone-pad"
-                        />
-                        <Text style={typography.caption}>Email: {accountProfile.email}</Text>
-                        <ButtonRow>
-                          <PrimaryButton label="Save profile" onPress={() => void saveProfile()} disabled={loading} />
-                          <SecondaryButton
-                            label="Cancel"
-                            onPress={() => {
-                              setEditingProfile(false);
-                              setProfileFullName(accountProfile.fullName);
-                              setProfilePhone(accountProfile.phoneNumber ?? "");
-                            }}
-                          />
-                        </ButtonRow>
-                      </>
-                    ) : (
-                      <>
-                        <Text style={{ ...typography.label, fontSize: 18 }}>{accountProfile.fullName}</Text>
-                        <Text style={typography.body}>{accountProfile.email}</Text>
-                        <Text style={typography.body}>
-                          {accountProfile.phoneNumber ? accountProfile.phoneNumber : "No phone on file"}
-                        </Text>
-                        <ButtonRow>
-                          <SecondaryButton label="Edit profile" onPress={() => setEditingProfile(true)} />
-                        </ButtonRow>
-                      </>
-                    )
-                  ) : (
-                    <Text style={typography.caption}>Loading profile…</Text>
-                  )}
-                </Card>
-
-                <Card>
-                  <SectionTitle>Saved addresses</SectionTitle>
-                  {savedAddresses.length > 0 ? (
-                    savedAddresses.map((address) => (
-                      <View key={address.addressId} style={{ gap: 6, marginBottom: 12 }}>
-                        <Text style={typography.label}>
-                          {address.isDefault ? "★ " : ""}
-                          {address.label}
-                        </Text>
-                        <Text style={typography.body}>
-                          {address.line1}
-                          {address.line2 ? `, ${address.line2}` : ""}
-                        </Text>
-                        <Text style={typography.body}>
-                          {address.city} {address.postalCode}
-                        </Text>
-                        {address.phone ? <Text style={typography.caption}>{address.phone}</Text> : null}
-                        <ButtonRow>
-                          <SecondaryButton label="Edit" onPress={() => startEditAddress(address, true)} compact />
-                          <SecondaryButton
-                            label="Delete"
-                            onPress={() =>
-                              Alert.alert("Delete address?", "This cannot be undone.", [
-                                { text: "Cancel", style: "cancel" },
-                                { text: "Delete", style: "destructive", onPress: () => void deleteAddress(address.addressId) },
-                              ])
-                            }
-                            compact
-                          />
-                        </ButtonRow>
-                      </View>
-                    ))
-                  ) : (
-                    <Text style={typography.body}>No saved addresses yet.</Text>
-                  )}
-                  <ButtonRow>
-                    <SecondaryButton
-                      label={accountShowAddressForm ? "Hide form" : editingAddressId ? "Editing…" : "Add address"}
-                      onPress={() => {
-                        if (accountShowAddressForm) {
-                          setAccountShowAddressForm(false);
-                          setEditingAddressId(null);
-                        } else {
-                          startNewAddress(true);
-                        }
-                      }}
-                    />
-                  </ButtonRow>
-                  {accountShowAddressForm ? (
-                    <>
-                      <PremiumInput value={addressLabel} onChangeText={setAddressLabel} placeholder="Label (Home, Work…)" />
-                      <SecondaryButton
-                        label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
-                        onPress={() => void useMyLocationForDelivery()}
-                        active={deliveryLat != null}
-                        disabled={locatingDelivery}
-                      />
-                      <PremiumInput value={deliveryLine1} onChangeText={setDeliveryLine1} placeholder="Street address" />
-                      <PremiumInput value={deliveryLine2} onChangeText={setDeliveryLine2} placeholder="Unit / apartment (optional)" />
-                      <PremiumInput value={deliveryCity} onChangeText={setDeliveryCity} placeholder="City" />
-                      <PremiumInput value={deliveryPostal} onChangeText={setDeliveryPostal} placeholder="Postcode" />
-                      <PremiumInput
-                        value={deliveryPhone}
-                        onChangeText={setDeliveryPhone}
-                        placeholder="Contact phone"
-                        keyboardType="phone-pad"
-                      />
-                      <SecondaryButton
-                        label={saveAddressAsDefault ? "★ Default address" : "Set as default"}
-                        onPress={() => setSaveAddressAsDefault((v) => !v)}
-                        active={saveAddressAsDefault}
-                      />
-                      <ButtonRow>
-                        <PrimaryButton label="Save address" onPress={() => void saveCurrentAddress()} disabled={loading} />
-                      </ButtonRow>
-                    </>
-                  ) : null}
-                </Card>
-
-                <Card>
-                  <SectionTitle>Wallet & settings</SectionTitle>
-                  <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim, marginBottom: 8 }}>
-                    <Text style={typography.label}>Wallet balance</Text>
-                    <Text style={{ ...typography.label, fontSize: 22 }}>{formatAud(walletBalance)}</Text>
-                    <Text style={typography.caption}>
-                      Return credit stays here and can be applied on your next order.
-                    </Text>
-                  </View>
-                  <ButtonRow>
-                    <PrimaryButton
-                      label="Enable order notifications"
-                      onPress={() => void enableNotifications()}
-                      disabled={loading}
-                    />
-                  </ButtonRow>
-                  <ButtonRow>
-                    <PrimaryButton label="Sign out" onPress={() => void logout()} disabled={loading} />
-                    <SecondaryButton label="Delete account" onPress={confirmDeleteAccount} disabled={loading} />
-                  </ButtonRow>
-                  <Text style={{ ...typography.caption, marginTop: 8 }}>
-                    Permanently deleting your account is required for App Store compliance.
-                  </Text>
-                </Card>
-              </>
+              <AccountScreen
+                accountProfile={accountProfile}
+                editingProfile={editingProfile}
+                profileFullName={profileFullName}
+                profilePhone={profilePhone}
+                savedAddresses={savedAddresses}
+                accountShowAddressForm={accountShowAddressForm}
+                editingAddressId={editingAddressId}
+                addressLabel={addressLabel}
+                deliveryLine1={deliveryLine1}
+                deliveryLine2={deliveryLine2}
+                deliveryCity={deliveryCity}
+                deliveryPostal={deliveryPostal}
+                deliveryPhone={deliveryPhone}
+                deliveryLat={deliveryLat}
+                locatingDelivery={locatingDelivery}
+                saveAddressAsDefault={saveAddressAsDefault}
+                walletBalance={walletBalance}
+                loading={loading}
+                onProfileFullNameChange={setProfileFullName}
+                onProfilePhoneChange={setProfilePhone}
+                onStartEditProfile={() => setEditingProfile(true)}
+                onCancelEditProfile={() => {
+                  setEditingProfile(false);
+                  if (accountProfile) {
+                    setProfileFullName(accountProfile.fullName);
+                    setProfilePhone(accountProfile.phoneNumber ?? "");
+                  }
+                }}
+                onSaveProfile={() => void saveProfile()}
+                onStartEditAddress={(address) => startEditAddress(address, true)}
+                onDeleteAddress={(addressId) => void deleteAddress(addressId)}
+                onToggleAddressForm={() => {
+                  if (accountShowAddressForm) {
+                    setAccountShowAddressForm(false);
+                    setEditingAddressId(null);
+                  } else {
+                    startNewAddress(true);
+                  }
+                }}
+                onStartNewAddress={() => startNewAddress(true)}
+                onAddressLabelChange={setAddressLabel}
+                onDeliveryLine1Change={setDeliveryLine1}
+                onDeliveryLine2Change={setDeliveryLine2}
+                onDeliveryCityChange={setDeliveryCity}
+                onDeliveryPostalChange={setDeliveryPostal}
+                onDeliveryPhoneChange={setDeliveryPhone}
+                onUseMyLocation={() => void useMyLocationForDelivery()}
+                onToggleSaveAsDefault={() => setSaveAddressAsDefault((v) => !v)}
+                onSaveAddress={() => void saveCurrentAddress()}
+                onEnableNotifications={() => void enableNotifications()}
+                onLogout={() => void logout()}
+                onDeleteAccount={confirmDeleteAccount}
+              />
             ) : null}
 
             {screen === "home" ? (
-              <>
-                <CatalogSearchBar
-                  mode={searchMode}
-                  onModeChange={setSearchMode}
-                  value={searchMode === "stores" ? storeSearch : search}
-                  onChangeText={searchMode === "stores" ? setStoreSearch : setSearch}
-                  onSubmit={submitCatalogSearch}
-                  onScan={() => {
-                    setSearchMode("products");
-                    setScannerOpen(true);
-                  }}
-                />
-                <PromoBannerCarousel banners={homeBanners} onPressBanner={onBannerPress} />
-                <FeedHeader label="Catalog" title="All products" />
-                {offerList}
-              </>
+              <HomeScreen
+                searchMode={searchMode}
+                search={search}
+                storeSearch={storeSearch}
+                banners={homeBanners}
+                offers={currentList}
+                loading={loading}
+                hasMore={listHasMore}
+                onModeChange={setSearchMode}
+                onSearchChange={setSearch}
+                onStoreSearchChange={setStoreSearch}
+                onSubmitSearch={submitCatalogSearch}
+                onScan={() => {
+                  setSearchMode("products");
+                  setScannerOpen(true);
+                }}
+                onBannerPress={onBannerPress}
+                onOpenDeals={() => setScreen("deals")}
+                onOpenImperfect={() => setScreen("imperfectSale")}
+                onLoadMore={loadMoreCurrentList}
+                offerHandlers={offerHandlers}
+              />
             ) : null}
 
             {screen === "deals" ? (
-              <>
-                <FeedHeader label="Offers" title="Deals near you" description="Products on sale right now." />
-                {offerList}
-              </>
+              <DealsScreen
+                offers={currentList}
+                loading={loading}
+                hasMore={listHasMore}
+                onLoadMore={loadMoreCurrentList}
+                offerHandlers={offerHandlers}
+              />
             ) : null}
 
             {screen === "storeCatalog" ? (
-              <>
-                <FeedHeader
-                  label="Store"
-                  title={storeCatalogStoreName || "Store"}
-                  description={
-                    storeCatalogLinkedOnly
-                      ? "Products promoted on this banner."
-                      : "In-stock products from this store."
-                  }
-                />
-                {offerList}
-              </>
+              <StoreCatalogScreen
+                storeName={storeCatalogStoreName}
+                linkedOnly={storeCatalogLinkedOnly}
+                offers={currentList}
+                loading={loading}
+                hasMore={listHasMore}
+                onLoadMore={loadMoreCurrentList}
+                offerHandlers={offerHandlers}
+              />
             ) : null}
 
             {screen === "imperfectSale" ? (
-              <>
-                <FeedHeader
-                  label="Clearance"
-                  title="Imperfect sale picks"
-                  description="Packaging dents, short-dated, or clearance lines — same quality, lower price."
-                />
-                {offerList}
-              </>
+              <ImperfectSaleScreen
+                offers={currentList}
+                loading={loading}
+                hasMore={listHasMore}
+                onLoadMore={loadMoreCurrentList}
+                offerHandlers={offerHandlers}
+              />
             ) : null}
 
             {screen === "search" ? (
-              <>
-                <CatalogSearchBar
-                  mode={searchMode}
-                  onModeChange={setSearchMode}
-                  value={searchMode === "stores" ? storeSearch : search}
-                  onChangeText={searchMode === "stores" ? setStoreSearch : setSearch}
-                  onSubmit={submitCatalogSearch}
-                  onScan={() => {
-                    setSearchMode("products");
-                    setScannerOpen(true);
-                  }}
-                />
-                {searchMode === "products" ? (
-                  <>
-                    {categories.length > 0 ? (
-                      <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-                        {categories.map((cat) => (
-                          <CategoryChip
-                            key={cat.name}
-                            label={cat.name}
-                            count={cat.offerCount}
-                            active={selectedCategory === cat.name}
-                            onPress={() => void browseCategory(cat.name)}
-                          />
-                        ))}
-                      </View>
-                    ) : null}
-                    {selectedCategory ? (
-                      <SecondaryButton
-                        label={`Clear “${selectedCategory}”`}
-                        onPress={() => {
-                          setSelectedCategory(null);
-                          setSearchItems([]);
-                          setNotice(null);
-                        }}
-                      />
-                    ) : null}
-                    {searchItems.length > 0 || loading || selectedCategory ? (
-                      <>
-                        <FeedHeader label="Results" title="Matching products" />
-                        {offerList}
-                      </>
-                    ) : (
-                      <EmptyState message="Search products by name, or tap Scan." />
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {(storeSearchResults.length > 0 ? storeSearchResults : nearbyStores).length === 0 ? (
-                      <EmptyState message="Search stores by name or suburb." />
-                    ) : (
-                      (storeSearchResults.length > 0 ? storeSearchResults : nearbyStores).map((store) => (
-                        <StoreCard
-                          key={store.storeId}
-                          name={store.name}
-                          city={store.city}
-                          address={store.addressLine1}
-                          distanceKm={store.distanceKm}
-                          openStatus={store.openStatus}
-                          todayHours={store.todayHours}
-                          onPress={() => void openStoreDetails(store.storeId)}
-                        />
-                      ))
-                    )}
-                  </>
-                )}
-              </>
+              <SearchScreen
+                searchMode={searchMode}
+                search={search}
+                storeSearch={storeSearch}
+                categories={categories}
+                selectedCategory={selectedCategory}
+                searchOffers={currentList}
+                loading={loading}
+                hasMore={listHasMore}
+                storeSearchResults={storeSearchResults}
+                nearbyStores={nearbyStores}
+                onModeChange={setSearchMode}
+                onSearchChange={setSearch}
+                onStoreSearchChange={setStoreSearch}
+                onSubmitSearch={submitCatalogSearch}
+                onScan={() => {
+                  setSearchMode("products");
+                  setScannerOpen(true);
+                }}
+                onBrowseCategory={(name) => void browseCategory(name)}
+                onClearCategory={() => {
+                  setSelectedCategory(null);
+                  setSearchItems([]);
+                  setNotice(null);
+                }}
+                onOpenStore={(storeId) => void openStoreDetails(storeId)}
+                onLoadMore={loadMoreCurrentList}
+                offerHandlers={offerHandlers}
+              />
             ) : null}
 
             {screen === "storeDetails" && selectedStore ? (
-              <Card>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
-                  <SectionTitle>{selectedStore.name}</SectionTitle>
-                  <Text
-                    style={[
-                      typography.caption,
-                      {
-                        fontWeight: "700",
-                        color:
-                          selectedStore.openStatus === "Open"
-                            ? "#15803D"
-                            : selectedStore.openStatus === "Closed"
-                              ? colors.error
-                              : colors.muted,
-                      },
-                    ]}
-                  >
-                    {selectedStore.openStatus ?? "Unknown"}
-                  </Text>
-                </View>
-                {selectedStore.description ? <Text style={typography.body}>{selectedStore.description}</Text> : null}
-                <Text style={typography.body}>
-                  {[selectedStore.addressLine1, selectedStore.city, selectedStore.postalCode].filter(Boolean).join(", ")
-                    || "Address not listed"}
-                </Text>
-                {selectedStore.phoneNumber ? <Text style={typography.caption}>Phone: {selectedStore.phoneNumber}</Text> : null}
-                {selectedStore.todayHours ? <Text style={typography.caption}>Today: {selectedStore.todayHours}</Text> : null}
-                {selectedStore.distanceKm != null ? (
-                  <Text style={typography.caption}>{selectedStore.distanceKm.toFixed(1)} km away</Text>
-                ) : null}
-                <Text style={typography.caption}>
-                  Pickup {selectedStore.pickupEnabled ? "available" : "unavailable"}
-                  {selectedStore.storeDeliveryEnabled
-                    ? ` · Delivery within ${selectedStore.deliveryRadiusKm ?? "?"} km`
-                    : " · Store delivery not offered"}
-                </Text>
-                <SectionTitle>Opening hours</SectionTitle>
-                {(selectedStore.weeklyHours ?? []).length === 0 ? (
-                  <EmptyState message="Hours not listed yet." />
-                ) : (
-                  selectedStore.weeklyHours!.map((day) => (
-                    <Text key={day.day} style={typography.body}>
-                      {day.day}: {day.hoursLabel}
-                    </Text>
-                  ))
-                )}
-                <ButtonRow>
-                  <PrimaryButton
-                    label="Browse deals"
-                    onPress={() => {
-                      setSearch(selectedStore.name);
-                      setScreen("search");
-                      void runSearch(1, false);
-                    }}
-                  />
-                  <SecondaryButton label="Back" onPress={() => setScreen("search")} />
-                </ButtonRow>
-              </Card>
+              <StoreDetailsScreen
+                store={selectedStore}
+                onBrowseDeals={() => {
+                  setSearch(selectedStore.name);
+                  setScreen("search");
+                  void runSearch(1, false);
+                }}
+                onBack={() => setScreen("search")}
+              />
             ) : null}
 
-            {screen === "product" && productDetails ? (
-              <Card>
-                <Text style={typography.label}>Product</Text>
-                <View style={{ flexDirection: "row", gap: 12 }}>
-                  <ProductImage uri={productDetails.imageUrl} size={88} />
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <SectionTitle>{productDetails.productName}</SectionTitle>
-                    <Text style={typography.caption}>{productDetails.category}</Text>
-                    <ProductCodeRow barcode={productDetails.barcode} sku={productDetails.sku} />
-                  </View>
-                </View>
-                {productDetails.description ? <Text style={typography.body}>{productDetails.description}</Text> : null}
-                {(() => {
-                  const inStockOffers = productDetails.offers.filter((o) => o.availableQuantity > 0);
-                  const outOfStock = inStockOffers.length === 0;
-                  const productCartQty = selectedProductId
-                    ? cartQtyByProduct.get(selectedProductId) ?? 0
-                    : 0;
-                  return (
-                    <>
-                      {outOfStock ? (
-                        <View style={{ marginTop: 8, padding: 10, borderRadius: 10, backgroundColor: colors.errorDim }}>
-                          <Text style={{ color: colors.error, fontWeight: "700" }}>Out of stock</Text>
-                          <Text style={typography.body}>
-                            This product isn’t available to add right now. Tap Notify me and we’ll alert you when it’s back.
-                          </Text>
-                        </View>
-                      ) : bestOffer ? (
-                        <Text style={{ color: bestOffer.discountPercent > 0 ? colors.deal : colors.primary, fontSize: 24, fontWeight: "700" }}>
-                          {formatAud(bestOffer.discountPercent > 0 ? bestOffer.discountedPrice : bestOffer.originalPrice || productDetails.unitPrice)}{" "}
-                          {bestOffer.discountPercent > 0 ? (
-                          <Text style={{ fontSize: 14, color: colors.muted, textDecorationLine: "line-through" }}>
-                            {formatAud(productDetails.unitPrice)}
-                          </Text>
-                          ) : null}
-                        </Text>
-                      ) : (
-                        <Text style={{ color: colors.primary, fontSize: 24, fontWeight: "700" }}>{formatAud(productDetails.unitPrice)}</Text>
-                      )}
-                      {productDetails.nutritionSummary ? (
-                        <View style={{ marginTop: 8 }}>
-                          <Text style={typography.label}>Nutrition</Text>
-                          <Text style={typography.body}>{productDetails.nutritionSummary}</Text>
-                        </View>
-                      ) : null}
-                      {productDetails.offers.length > 0 ? (
-                        <>
-                          <Text style={typography.label}>Available at</Text>
-                          {groupOffersByStore(productDetails.offers).map((store) => (
-                            <Text key={store.storeId} style={typography.body}>
-                              {store.storeName}: {formatAud(store.price)}
-                              {store.discountPercent > 0 ? ` · ${store.discountPercent}% off` : ""}
-                              {store.quantity > 0
-                                ? ` · ${store.quantity} left${store.expiryLabel ? ` · ${store.expiryLabel}` : ""}`
-                                : " · Out of stock"}
-                            </Text>
-                          ))}
-                        </>
-                      ) : null}
-                      {selectedProductId ? (
-                        <ButtonRow>
-                          {outOfStock ? (
-                            <PrimaryButton
-                              label={
-                                stockWatchProductIds.has(selectedProductId) ? "Watching — tap to stop" : "Notify me"
-                              }
-                              onPress={() =>
-                                void (stockWatchProductIds.has(selectedProductId)
-                                  ? unwatchStock(selectedProductId)
-                                  : watchStock(selectedProductId))
-                              }
-                              disabled={loading}
-                            />
-                          ) : productCartQty > 0 ? null : (
-                            <PrimaryButton
-                              label="Add to cart"
-                              onPress={() => void addToCart(selectedProductId, 1)}
-                              disabled={loading}
-                            />
-                          )}
-                        </ButtonRow>
-                      ) : null}
-                      {selectedProductId && !outOfStock && productCartQty > 0 ? (
-                        <CartQtyControls
-                          quantity={productCartQty}
-                          maxQuantity={bestOffer?.availableQuantity}
-                          onIncrease={() => {
-                            if (productCartQty >= (bestOffer?.availableQuantity ?? productCartQty)) return;
-                            void updateCartQuantity(selectedProductId, productCartQty + 1);
-                          }}
-                          onDecrease={() => void updateCartQuantity(selectedProductId, productCartQty - 1)}
-                          onRemove={() => void removeFromCart(selectedProductId)}
-                        />
-                      ) : null}
-                      <SecondaryButton
-                        label="Enquire about this product"
-                        onPress={() => void enquireAboutProduct()}
-                        disabled={loading}
-                      />
-                    </>
-                  );
-                })()}
-              </Card>
+            {screen === "product" && productDetails && selectedProductId ? (
+              <ProductScreen
+                productName={productDetails.productName}
+                category={productDetails.category}
+                description={productDetails.description}
+                imageUrl={productDetails.imageUrl}
+                barcode={productDetails.barcode}
+                sku={productDetails.sku}
+                unitPrice={productDetails.unitPrice}
+                nutritionSummary={productDetails.nutritionSummary}
+                storeSummaries={productStoreSummaries}
+                outOfStock={productOutOfStock}
+                bestPrice={productBestPrice}
+                bestDiscountPercent={bestOffer?.discountPercent ?? 0}
+                showStrikethrough={(bestOffer?.discountPercent ?? 0) > 0}
+                productCartQty={productCartQty}
+                maxCartQuantity={bestOffer?.availableQuantity}
+                watching={stockWatchProductIds.has(selectedProductId)}
+                loading={loading}
+                onToggleWatch={() =>
+                  void (stockWatchProductIds.has(selectedProductId)
+                    ? unwatchStock(selectedProductId)
+                    : watchStock(selectedProductId))
+                }
+                onAddToCart={() => void addToCart(selectedProductId, 1)}
+                onIncrease={() => {
+                  if (productCartQty >= (bestOffer?.availableQuantity ?? productCartQty)) return;
+                  void updateCartQuantity(selectedProductId, productCartQty + 1);
+                }}
+                onDecrease={() => void updateCartQuantity(selectedProductId, productCartQty - 1)}
+                onRemove={() => void removeFromCart(selectedProductId)}
+                onEnquire={() => void enquireAboutProduct()}
+              />
             ) : null}
 
             {screen === "shoppingList" ? (
-              <Card>
-                <Text style={typography.label}>Checkout</Text>
-                <SectionTitle>{cart?.storeName ? `From ${cart.storeName}` : "Your order"}</SectionTitle>
-                <Text style={typography.body}>One store per cart — pickup or delivery from that store only.</Text>
-                {!cart || cart.items.length === 0 ? (
-                  <EmptyState message="Your list is empty. Add deals from Home, Deals, or Search." />
-                ) : (
-                  cart.items.map((item) => (
-                    <CartItemRow
-                      key={item.productId}
-                      name={item.productName}
-                      barcode={item.barcode}
-                      sku={item.sku}
-                      unitPrice={item.unitPrice}
-                      discountedUnitPrice={item.discountedUnitPrice}
-                      quantity={item.quantity}
-                      imageUrl={item.imageUrl}
-                      onIncrease={() => void updateCartQuantity(item.productId, item.quantity + 1)}
-                      onDecrease={() => void updateCartQuantity(item.productId, item.quantity - 1)}
-                      onRemove={() => void removeFromCart(item.productId)}
-                    />
-                  ))
-                )}
-
-                {fulfillmentOptions.length > 0 ? (
-                  <>
-                    <Text style={typography.label}>How do you want it?</Text>
-                    {fulfillmentOptions.map((option) => (
-                      <SecondaryButton
-                        key={option.type}
-                        label={`${FULFILLMENT_LABELS[option.type] ?? "Option"}${option.deliveryFee ? ` · ${formatAud(option.deliveryFee)} fee` : option.deliveryFee === 0 && option.type !== 0 ? " · Free delivery" : ""}${option.available ? "" : " (unavailable)"}`}
-                        onPress={() => {
-                          if (!option.available) return;
-                          setFulfillmentType(option.type);
-                          setPaymentMethod(option.allowedPaymentMethods[0] ?? 0);
-                        }}
-                        active={fulfillmentType === option.type}
-                      />
-                    ))}
-                    {fulfillmentOptions.find((o) => o.type === fulfillmentType && !o.available)?.blockReason ? (
-                      <Text style={{ color: colors.deal, marginTop: 6 }}>{fulfillmentOptions.find((o) => o.type === fulfillmentType)?.blockReason}</Text>
-                    ) : null}
-                  </>
-                ) : null}
-
-                {fulfillmentType === 0 ? (
-                  <>
-                    <Text style={typography.label}>When will you collect?</Text>
-                    <PremiumInput value={pickupDate} onChangeText={setPickupDate} placeholder="YYYY-MM-DD" />
-                    <PremiumInput value={pickupTime} onChangeText={setPickupTime} placeholder="HH:MM (24h)" />
-                    <Text style={typography.body}>Pay in store when you collect — no online payment for pickup.</Text>
-                  </>
-                ) : (
-                  <>
-                    <Text style={typography.label}>Delivery address</Text>
-                    {savedAddresses.length > 0 ? (
-                      <>
-                        <Text style={typography.body}>Saved addresses</Text>
-                        {savedAddresses.map((address) => (
-                          <View key={address.addressId} style={{ gap: 6, marginBottom: 8 }}>
-                            <SecondaryButton
-                              label={`${address.isDefault ? "★ " : ""}${address.label} — ${address.line1}, ${address.city}`}
-                              onPress={() => applyAddressToForm(address)}
-                              active={selectedAddressId === address.addressId}
-                            />
-                            <ButtonRow>
-                              <SecondaryButton label="Edit" onPress={() => startEditAddress(address)} compact />
-                              <SecondaryButton
-                                label="Delete"
-                                onPress={() =>
-                                  Alert.alert("Delete address?", "This cannot be undone.", [
-                                    { text: "Cancel", style: "cancel" },
-                                    { text: "Delete", style: "destructive", onPress: () => void deleteAddress(address.addressId) },
-                                  ])
-                                }
-                                compact
-                              />
-                            </ButtonRow>
-                          </View>
-                        ))}
-                      </>
-                    ) : (
-                      <Text style={typography.body}>No saved addresses yet — add one below or use GPS.</Text>
-                    )}
-                    <ButtonRow>
-                      <SecondaryButton
-                        label={showAddressForm ? "Hide form" : editingAddressId ? "Editing…" : "Add address"}
-                        onPress={() => {
-                          if (showAddressForm) {
-                            setShowAddressForm(false);
-                            setEditingAddressId(null);
-                          } else {
-                            startNewAddress();
-                          }
-                        }}
-                      />
-                    </ButtonRow>
-                    {(showAddressForm || savedAddresses.length === 0 || !selectedAddressId) ? (
-                      <>
-                        <PremiumInput value={addressLabel} onChangeText={setAddressLabel} placeholder="Label (Home, Work…)" />
-                        <SecondaryButton
-                          label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
-                          onPress={() => void useMyLocationForDelivery()}
-                          active={deliveryLat != null}
-                          disabled={locatingDelivery}
-                        />
-                        {deliveryLat != null ? (
-                          <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
-                            GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
-                          </Text>
-                        ) : (
-                          <Text style={typography.body}>We need your precise location to check the store&apos;s delivery radius.</Text>
-                        )}
-                        <PremiumInput value={deliveryLine1} onChangeText={setDeliveryLine1} placeholder="Street address" />
-                        <PremiumInput value={deliveryLine2} onChangeText={setDeliveryLine2} placeholder="Apt / unit (optional)" />
-                        <PremiumInput value={deliveryCity} onChangeText={setDeliveryCity} placeholder="City" />
-                        <PremiumInput value={deliveryPostal} onChangeText={setDeliveryPostal} placeholder="Postcode" />
-                        <PremiumInput
-                          value={deliveryPhone}
-                          onChangeText={setDeliveryPhone}
-                          placeholder="Phone (04XX XXX XXX)"
-                          keyboardType="phone-pad"
-                        />
-                        <SecondaryButton
-                          label={saveAddressAsDefault ? "★ Default address" : "Set as default"}
-                          onPress={() => setSaveAddressAsDefault((v) => !v)}
-                          active={saveAddressAsDefault}
-                        />
-                        <PrimaryButton
-                          label={editingAddressId ? "Update address" : "Save address"}
-                          onPress={() => void saveCurrentAddress()}
-                          disabled={loading}
-                        />
-                      </>
-                    ) : (
-                      <>
-                        <Text style={{ ...typography.body, color: colors.muted }}>
-                          {[deliveryLine1, deliveryLine2, deliveryCity, deliveryPostal].filter(Boolean).join(", ")}
-                          {deliveryPhone ? ` · ${deliveryPhone}` : ""}
-                        </Text>
-                        {deliveryLat == null ? (
-                          <SecondaryButton
-                            label={locatingDelivery ? "Getting location…" : "Use my location (required)"}
-                            onPress={() => void useMyLocationForDelivery()}
-                            disabled={locatingDelivery}
-                          />
-                        ) : (
-                          <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
-                            GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
-                          </Text>
-                        )}
-                      </>
-                    )}
-                    <Text style={typography.label}>Payment</Text>
-                    {(fulfillmentOptions.find((o) => o.type === fulfillmentType)?.allowedPaymentMethods ?? []).map((pm) => (
-                      <SecondaryButton
-                        key={pm}
-                        label={PAYMENT_LABELS[pm] ?? "Payment"}
-                        onPress={() => setPaymentMethod(pm)}
-                        active={paymentMethod === pm}
-                      />
-                    ))}
-                    {fulfillmentType === 2 ? (
-                      <Text style={typography.body}>
-                        Courier delivery — the store will arrange drop-off. Partner booking is coming soon; you can still place the order now.
-                      </Text>
-                    ) : null}
-                    {fulfillmentType === 1 ? (
-                      <Text style={typography.body}>Store delivery — the supermarket delivers to your address.</Text>
-                    ) : null}
-                    {walletBalance > 0 ? (
-                      <>
-                        <Text style={typography.label}>Wallet</Text>
-                        <Text style={typography.body}>
-                          Available credit: {formatAud(walletBalance)}. Apply it to reduce what you pay now.
-                        </Text>
-                        <SecondaryButton
-                          label={useWalletCredit ? `Using wallet (${formatAud(walletBalance)})` : "Don't use wallet"}
-                          onPress={() => setUseWalletCredit((v) => !v)}
-                          active={useWalletCredit}
-                        />
-                      </>
-                    ) : null}
-                  </>
-                )}
-
-                <PremiumInput value={pickupNotes} onChangeText={setPickupNotes} placeholder="Optional note for the store" multiline />
-                {cart && cart.items.length > 0 ? (
-                  <CartSummary
-                    subtotal={cart.subtotal}
-                    deliveryFee={
-                      fulfillmentOptions.find((o) => o.type === fulfillmentType && o.available)?.deliveryFee
-                      ?? fulfillmentOptions.find((o) => o.type === fulfillmentType)?.deliveryFee
-                      ?? 0
-                    }
-                    fulfillmentLabel={FULFILLMENT_LABELS[fulfillmentType] ?? "Fulfillment"}
-                    paymentLabel={PAYMENT_LABELS[paymentMethod] ?? undefined}
-                    addressSummary={
-                      fulfillmentType === 0
-                        ? undefined
-                        : [deliveryLine1, deliveryCity, deliveryPostal].filter(Boolean).join(", ") || undefined
-                    }
-                    itemCount={cart.items.reduce((sum, item) => sum + item.quantity, 0)}
-                  />
-                ) : null}
-                <ButtonRow>
-                  <PrimaryButton
-                    label="Place order"
-                    onPress={() => void placeOrder()}
-                    disabled={loading || !cart?.items.length || !fulfillmentOptions.some((o) => o.type === fulfillmentType && o.available)}
-                  />
-                </ButtonRow>
-              </Card>
+              <CartScreen
+                cart={cart}
+                fulfillmentOptions={fulfillmentOptions}
+                fulfillmentType={fulfillmentType}
+                paymentMethod={paymentMethod}
+                pickupDate={pickupDate}
+                pickupTime={pickupTime}
+                pickupNotes={pickupNotes}
+                savedAddresses={savedAddresses}
+                selectedAddressId={selectedAddressId}
+                showAddressForm={showAddressForm}
+                editingAddressId={editingAddressId}
+                addressLabel={addressLabel}
+                deliveryLine1={deliveryLine1}
+                deliveryLine2={deliveryLine2}
+                deliveryCity={deliveryCity}
+                deliveryPostal={deliveryPostal}
+                deliveryPhone={deliveryPhone}
+                deliveryLat={deliveryLat}
+                deliveryLng={deliveryLng}
+                locatingDelivery={locatingDelivery}
+                saveAddressAsDefault={saveAddressAsDefault}
+                walletBalance={walletBalance}
+                useWalletCredit={useWalletCredit}
+                loading={loading}
+                onFulfillmentChange={(type, pm) => {
+                  setFulfillmentType(type);
+                  setPaymentMethod(pm);
+                }}
+                onPickupDateChange={setPickupDate}
+                onPickupTimeChange={setPickupTime}
+                onPickupNotesChange={setPickupNotes}
+                onApplyAddress={applyAddressToForm}
+                onStartEditAddress={startEditAddress}
+                onDeleteAddress={(addressId) => void deleteAddress(addressId)}
+                onToggleAddressForm={() => {
+                  if (showAddressForm) {
+                    setShowAddressForm(false);
+                    setEditingAddressId(null);
+                  } else {
+                    startNewAddress();
+                  }
+                }}
+                onStartNewAddress={startNewAddress}
+                onAddressLabelChange={setAddressLabel}
+                onDeliveryLine1Change={setDeliveryLine1}
+                onDeliveryLine2Change={setDeliveryLine2}
+                onDeliveryCityChange={setDeliveryCity}
+                onDeliveryPostalChange={setDeliveryPostal}
+                onDeliveryPhoneChange={setDeliveryPhone}
+                onUseMyLocation={() => void useMyLocationForDelivery()}
+                onToggleSaveAsDefault={() => setSaveAddressAsDefault((v) => !v)}
+                onSaveAddress={() => void saveCurrentAddress()}
+                onPaymentMethodChange={setPaymentMethod}
+                onToggleWalletCredit={() => setUseWalletCredit((v) => !v)}
+                onUpdateQuantity={(productId, quantity) => void updateCartQuantity(productId, quantity)}
+                onRemoveFromCart={(productId) => void removeFromCart(productId)}
+                onPlaceOrder={() => void placeOrder()}
+              />
             ) : null}
 
             {screen === "enquiries" ? (
-              <Card>
-                <Text style={typography.label}>Ask</Text>
-                <SectionTitle>
-                  {enquiryProduct ? `Ask about ${enquiryProduct.productName}` : "Message a store"}
-                </SectionTitle>
-                {enquiryProduct ? (
-                  <Text style={typography.body}>
-                    Product details will be sent automatically. Type only your question.
-                  </Text>
-                ) : (
-                  <Text style={typography.body}>
-                    Ask about stock, hours, or your order. The supermarket replies in their owner dashboard — you’ll get a notification.
-                  </Text>
-                )}
-                {enquiryProduct ? (
-                  <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim }}>
-                    <Text style={{ color: colors.text, fontWeight: "700" }}>{enquiryProduct.productName}</Text>
-                    <Text style={typography.caption}>
-                      {[enquiryProduct.storeName, enquiryProduct.category, enquiryProduct.barcode, enquiryProduct.sku]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </Text>
-                  </View>
-                ) : null}
-                {!enquiryProduct || !enquiryProduct.storeId ? (
-                  <>
-                    <Text style={typography.label}>Store</Text>
-                    {enquiryStores.length === 0 ? (
-                      <EmptyState message="No stores loaded." />
-                    ) : (
-                      enquiryStores.slice(0, 12).map((store) => (
-                        <SecondaryButton
-                          key={store.storeId}
-                          label={store.name}
-                          onPress={() => setEnquiryStoreId(store.storeId)}
-                          active={enquiryStoreId === store.storeId}
-                        />
-                      ))
-                    )}
-                  </>
-                ) : (
-                  <Text style={typography.caption}>To {enquiryProduct.storeName ?? "the store"}</Text>
-                )}
-                {!enquiryProduct ? (
-                  <PremiumInput value={enquirySubject} onChangeText={setEnquirySubject} placeholder="Subject" />
-                ) : null}
-                <PremiumInput
-                  value={enquiryMessage}
-                  onChangeText={setEnquiryMessage}
-                  placeholder={enquiryProduct ? "Your question about this product…" : "Your question…"}
-                  multiline
-                />
-                <PrimaryButton label="Send enquiry" onPress={() => void submitEnquiry()} disabled={loading} />
-
-                <Text style={{ ...typography.label, marginTop: 16 }}>Your enquiries</Text>
-                {myEnquiries.length === 0 ? (
-                  <EmptyState message="No enquiries yet." />
-                ) : (
-                  myEnquiries.map((item) => (
-                    <View key={item.enquiryId} style={{ gap: 6, marginBottom: 14 }}>
-                      <Text style={typography.body}>
-                        {item.subject} · {item.storeName}
-                      </Text>
-                      <Text style={typography.caption}>
-                        {item.status} · {formatVisitWhen(item.createdAtUtc)}
-                      </Text>
-                      <Text style={typography.body}>{item.message}</Text>
-                      {item.ownerReply ? (
-                        <Text style={{ ...typography.body, color: colors.primary }}>
-                          Store reply: {item.ownerReply}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ))
-                )}
-              </Card>
+              <EnquiryScreen
+                enquiryProduct={enquiryProduct}
+                enquiryStores={enquiryStores}
+                enquiryStoreId={enquiryStoreId}
+                enquirySubject={enquirySubject}
+                enquiryMessage={enquiryMessage}
+                myEnquiries={myEnquiries}
+                loading={loading}
+                onStoreSelect={setEnquiryStoreId}
+                onSubjectChange={setEnquirySubject}
+                onMessageChange={setEnquiryMessage}
+                onSubmit={() => void submitEnquiry()}
+              />
             ) : null}
 
             {screen === "scheduleConfirm" && lastOrder ? (
-              <Card>
-                <Text style={typography.label}>Confirmed</Text>
-                <SectionTitle>{lastOrder.fulfillmentType !== 0 ? "Order placed" : "Visit confirmed"}</SectionTitle>
-                <Text style={typography.body}>
-                  {lastOrder.paymentRequired
-                    ? lastOrder.paymentStatus === 2
-                      ? "Payment received. The store will prepare your order."
-                      : "Pay online now to confirm your order."
-                    : lastOrder.fulfillmentType !== 0
-                      ? "The store has been notified and will prepare your delivery."
-                      : "The store has been notified. Pay and collect your items when you arrive."}
-                </Text>
-                <Text style={typography.body}>
-                  Status: {lastOrder.statusLabel} · {FULFILLMENT_LABELS[lastOrder.fulfillmentType] ?? "Order"} ·{" "}
-                  {PAYMENT_LABELS[lastOrder.paymentMethod] ?? "Payment"} · {formatAud(lastOrder.totalAmount)}
-                  {lastOrder.deliveryFee > 0 || lastOrder.platformFeeAmount > 0
-                    ? ` (incl.${lastOrder.deliveryFee > 0 ? ` ${formatAud(lastOrder.deliveryFee)} delivery` : ""}${lastOrder.platformFeeAmount > 0 ? ` ${formatAud(lastOrder.platformFeeAmount)} service fee` : ""})`
-                    : ""}
-                </Text>
-                {lastOrder.paymentRequired ? (
-                  <Text style={typography.body}>
-                    Payment status: {PAYMENT_STATUS_LABELS[lastOrder.paymentStatus] ?? "Pending"}
-                  </Text>
-                ) : null}
-                <VisitCard
-                  storeName={lastOrder.storeName}
-                  when={formatVisitWhen(lastOrder.plannedPickupAtUtc ?? lastOrder.deliveryEtaUtc ?? lastOrder.placedAtUtc)}
-                  status={lastOrder.statusLabel}
-                  items={lastOrder.items}
-                  onPress={() => void openOrderDetails(lastOrder.orderId)}
-                />
-                <ButtonRow>
-                  {lastOrder.paymentRequired && lastOrder.paymentStatus !== 2 ? (
-                    <PrimaryButton
-                      label={loading ? "Opening payment…" : "Pay now"}
-                      onPress={() => void payForOrder(lastOrder.orderId)}
-                      disabled={loading}
-                    />
-                  ) : null}
-                  {lastOrder.canCancel ? (
-                    <SecondaryButton
-                      label="Cancel order"
-                      onPress={() =>
-                        Alert.alert("Cancel order?", "The store will be notified.", [
-                          { text: "Keep order", style: "cancel" },
-                          { text: "Cancel order", style: "destructive", onPress: () => void cancelOrder(lastOrder.orderId) },
-                        ])
-                      }
-                    />
-                  ) : null}
-                  <PrimaryButton label="Order details" onPress={() => void openOrderDetails(lastOrder.orderId)} />
-                  <SecondaryButton label="Browse deals" onPress={() => setScreen("deals")} />
-                </ButtonRow>
-              </Card>
+              <ScheduleConfirmScreen
+                order={lastOrder}
+                loading={loading}
+                onPayOrder={(orderId) => void payForOrder(orderId)}
+                onCancelOrder={(orderId) => void cancelOrder(orderId)}
+                onOpenOrderDetails={(orderId) => void openOrderDetails(orderId)}
+                onBrowseDeals={() => setScreen("deals")}
+              />
             ) : null}
 
             {screen === "orderDetails" && lastOrder ? (
-              <Card>
-                <Text style={typography.label}>Live status</Text>
-                <SectionTitle>{lastOrder.storeName}</SectionTitle>
-                <Text style={{ ...typography.label, fontSize: 18, marginVertical: 6 }}>{lastOrder.statusLabel}</Text>
-                <Text style={typography.body}>
-                  {FULFILLMENT_LABELS[lastOrder.fulfillmentType] ?? "Order"} · {PAYMENT_LABELS[lastOrder.paymentMethod] ?? "Payment"}
-                </Text>
-                <Text style={typography.body}>
-                  Placed {formatVisitWhen(lastOrder.placedAtUtc)}
-                  {lastOrder.plannedPickupAtUtc ? ` · Pickup ${formatVisitWhen(lastOrder.plannedPickupAtUtc)}` : ""}
-                  {lastOrder.deliveryEtaUtc ? ` · ETA ${formatVisitWhen(lastOrder.deliveryEtaUtc)}` : ""}
-                </Text>
-                {lastOrder.deliveryAddress ? (
-                  <Text style={typography.body}>
-                    Deliver to {[lastOrder.deliveryAddress.line1, lastOrder.deliveryAddress.city, lastOrder.deliveryAddress.postalCode]
-                      .filter(Boolean)
-                      .join(", ")}
-                    {lastOrder.deliveryAddress.phone ? ` · ${lastOrder.deliveryAddress.phone}` : ""}
-                  </Text>
-                ) : null}
-                {lastOrder.customerNotes ? <Text style={typography.body}>Note: {lastOrder.customerNotes}</Text> : null}
-                <Text style={typography.label}>Items</Text>
-                {lastOrder.items.map((item) => (
-                  <Text key={`${item.productId}-${item.productName}`} style={typography.body}>
-                    • {item.productName} × {item.quantity}
-                    {item.discountedUnitPrice > 0 || item.unitPrice > 0
-                      ? ` · ${formatAud((item.discountedUnitPrice || item.unitPrice) * item.quantity)}`
-                      : ""}
-                  </Text>
-                ))}
-                <CartSummary
-                  subtotal={
-                    lastOrder.subtotalAmount
-                      ? Math.max(0, lastOrder.subtotalAmount - lastOrder.discountAmount)
-                      : Math.max(0, lastOrder.totalAmount - lastOrder.deliveryFee - lastOrder.platformFeeAmount)
-                  }
-                  deliveryFee={lastOrder.deliveryFee}
-                  platformFee={lastOrder.platformFeeAmount}
-                  fulfillmentLabel={FULFILLMENT_LABELS[lastOrder.fulfillmentType]}
-                  paymentLabel={PAYMENT_LABELS[lastOrder.paymentMethod]}
-                  addressSummary={
-                    lastOrder.deliveryAddress
-                      ? [lastOrder.deliveryAddress.line1, lastOrder.deliveryAddress.city].filter(Boolean).join(", ")
-                      : undefined
-                  }
-                  itemCount={lastOrder.items.reduce((sum, item) => sum + item.quantity, 0)}
-                />
-                {lastOrder.walletAmountApplied > 0 ? (
-                  <Text style={typography.body}>Wallet used: {formatAud(lastOrder.walletAmountApplied)}</Text>
-                ) : null}
-                {lastOrder.refundedToWallet ? (
-                  <Text style={typography.body}>Refund credited to your wallet.</Text>
-                ) : null}
-                {lastOrder.paymentRequired ? (
-                  <Text style={typography.body}>
-                    {PAYMENT_STATUS_LABELS[lastOrder.paymentStatus] ?? "Payment pending"} · Updates refresh automatically
-                  </Text>
-                ) : (
-                  <Text style={typography.body}>Status updates refresh automatically while this screen is open.</Text>
-                )}
-                <ButtonRow>
-                  {lastOrder.paymentRequired && lastOrder.paymentStatus !== 2 && lastOrder.statusLabel !== "Cancelled" ? (
-                    <PrimaryButton label="Pay now" onPress={() => void payForOrder(lastOrder.orderId)} disabled={loading} />
-                  ) : null}
-                  {lastOrder.canCancel ? (
-                    <SecondaryButton
-                      label="Cancel order"
-                      onPress={() =>
-                        Alert.alert("Cancel order?", "The store will be notified.", [
-                          { text: "Keep order", style: "cancel" },
-                          { text: "Cancel order", style: "destructive", onPress: () => void cancelOrder(lastOrder.orderId) },
-                        ])
-                      }
-                    />
-                  ) : null}
-                  {lastOrder.canRequestReturn ? (
-                    <PrimaryButton
-                      label="Return order"
-                      onPress={() =>
-                        Alert.alert(
-                          "Return this order?",
-                          "Choose how you want your refund. Wallet credit can be used on your next order.",
-                          [
-                            { text: "Keep order", style: "cancel" },
-                            {
-                              text: "Refund to wallet",
-                              onPress: () => void requestReturn(lastOrder.orderId, true),
-                            },
-                            {
-                              text: "Refund to bank/card",
-                              onPress: () => void requestReturn(lastOrder.orderId, false),
-                            },
-                          ]
-                        )
-                      }
-                      disabled={loading}
-                    />
-                  ) : null}
-                  <SecondaryButton label="All orders" onPress={() => void loadMyOrders()} />
-                </ButtonRow>
-              </Card>
+              <OrderDetailsScreen
+                order={lastOrder}
+                loading={loading}
+                onPayOrder={(orderId) => void payForOrder(orderId)}
+                onCancelOrder={(orderId) => void cancelOrder(orderId)}
+                onRequestReturn={(orderId, toWallet) => void requestReturn(orderId, toWallet)}
+                onShowAllOrders={() => void loadMyOrders()}
+              />
             ) : null}
 
             {screen === "pickupVisits" ? (
-              <Card>
-                <Text style={typography.label}>History</Text>
-                <SectionTitle>My orders</SectionTitle>
-                <Text style={typography.body}>Tap an order for live details. Status refreshes every few seconds.</Text>
-                {myOrders.length === 0 ? (
-                  <EmptyState message="No orders yet." />
-                ) : (
-                  myOrders.map((order) => (
-                    <View key={order.orderId} style={{ gap: 10, marginBottom: 12 }}>
-                      <VisitCard
-                        storeName={`${order.storeName} · ${FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"}`}
-                        when={formatVisitWhen(order.plannedPickupAtUtc ?? order.deliveryEtaUtc ?? order.placedAtUtc)}
-                        status={order.statusLabel}
-                        items={order.items}
-                        onPress={() => void openOrderDetails(order.orderId)}
-                      />
-                      <Text style={typography.body}>
-                        {formatAud(order.totalAmount)}
-                        {order.paymentRequired
-                          ? ` · ${PAYMENT_STATUS_LABELS[order.paymentStatus] ?? "Payment pending"}`
-                          : ""}
-                      </Text>
-                      <ButtonRow>
-                        <SecondaryButton label="Details" onPress={() => void openOrderDetails(order.orderId)} compact />
-                        {order.paymentRequired && order.paymentStatus !== 2 && order.statusLabel !== "Cancelled" ? (
-                          <PrimaryButton label="Pay now" onPress={() => void payForOrder(order.orderId)} disabled={loading} />
-                        ) : null}
-                        {order.canCancel ? (
-                          <SecondaryButton
-                            label="Cancel"
-                            compact
-                            onPress={() =>
-                              Alert.alert("Cancel order?", "The store will be notified.", [
-                                { text: "Keep", style: "cancel" },
-                                { text: "Cancel", style: "destructive", onPress: () => void cancelOrder(order.orderId) },
-                              ])
-                            }
-                          />
-                        ) : null}
-                      </ButtonRow>
-                    </View>
-                  ))
-                )}
-              </Card>
+              <PickupVisitsScreen
+                orders={myOrders}
+                loading={loading}
+                onOpenOrderDetails={(orderId) => void openOrderDetails(orderId)}
+                onPayOrder={(orderId) => void payForOrder(orderId)}
+                onCancelOrder={(orderId) => void cancelOrder(orderId)}
+              />
             ) : null}
           </ScreenBody>
         )}
-
         {!showAuth ? <HelpSupport /> : null}
       </ScrollView>
 

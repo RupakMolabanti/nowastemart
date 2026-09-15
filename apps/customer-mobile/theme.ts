@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
 
-/** Consumer app — light palette with brand gold. */
+/** Consumer app — warm cream + gold shop palette. */
 export const colors = {
   bg: "#FFFFFF",
   bgSoft: "#FBF8F1",
@@ -12,32 +12,41 @@ export const colors = {
 
   border: "#E8E0D0",
   borderStrong: "#D4C9B4",
-  borderAccent: "rgba(212, 175, 90, 0.45)",
+  borderAccent: "rgba(212, 175, 90, 0.4)",
 
   text: "#1A1814",
   textSoft: "#5C564C",
   muted: "#8A8376",
 
   primary: "#D4AF5A",
-  primaryBright: "#F0D78C",
+  primaryBright: "#E8C56E",
   primaryMuted: "#B8943F",
-  primaryDim: "rgba(212, 175, 90, 0.16)",
-  primaryDimStrong: "rgba(212, 175, 90, 0.28)",
+  primaryDim: "rgba(212, 175, 90, 0.14)",
+  primaryDimStrong: "rgba(212, 175, 90, 0.24)",
 
   deal: "#EA580C",
   dealBright: "#F97316",
   dealDim: "rgba(234, 88, 12, 0.12)",
   dealBorder: "rgba(234, 88, 12, 0.28)",
 
-  teal: "#B8943F",
-  tealDim: "rgba(184, 148, 63, 0.14)",
+  clearance: "#0D9488",
+  clearanceDim: "rgba(13, 148, 136, 0.12)",
+  clearanceBorder: "rgba(13, 148, 136, 0.28)",
+
+  teal: "#0D9488",
+  tealDim: "rgba(13, 148, 136, 0.12)",
 
   onPrimary: "#1A1814",
 
-  success: "#B8943F",
-  successDim: "rgba(184, 148, 63, 0.14)",
+  /** Semantic — never use gold for success */
+  success: "#15803D",
+  successDim: "rgba(21, 128, 61, 0.12)",
+  warning: "#B45309",
+  warningDim: "rgba(180, 83, 9, 0.12)",
   error: "#DC2626",
-  errorDim: "rgba(220, 38, 38, 0.08)",
+  errorDim: "rgba(220, 38, 38, 0.1)",
+  info: "#0369A1",
+  infoDim: "rgba(3, 105, 161, 0.12)",
 
   shadow: "#1A1814",
 };
@@ -45,49 +54,49 @@ export const colors = {
 export const spacing = {
   xs: 6,
   sm: 10,
-  md: 16,
-  lg: 22,
+  md: 14,
+  lg: 20,
   xl: 28,
 };
 
 export const radii = {
-  sm: 10,
-  md: 14,
-  lg: 20,
+  sm: 8,
+  md: 12,
+  lg: 16,
   pill: 999,
 };
 
 export const shadows = {
   card: {
     shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
     elevation: 2,
   },
   nav: {
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
     elevation: 8,
   },
 };
 
 export const typography = {
   display: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: "700" as const,
-    letterSpacing: -0.5,
+    letterSpacing: -0.4,
     color: colors.text,
   },
   title: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: "700" as const,
     color: colors.text,
   },
   section: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: "600" as const,
     color: colors.text,
   },
@@ -104,9 +113,9 @@ export const typography = {
   label: {
     fontSize: 10,
     fontWeight: "700" as const,
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
     textTransform: "uppercase" as const,
-    color: colors.primary,
+    color: colors.primaryMuted,
   },
 };
 

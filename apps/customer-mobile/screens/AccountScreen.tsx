@@ -1,0 +1,235 @@
+import React from "react";
+import { Alert, Text, View } from "react-native";
+import {
+  ButtonRow,
+  Card,
+  EmptyState,
+  PremiumInput,
+  PrimaryButton,
+  SecondaryButton,
+  SectionTitle,
+} from "../components/ui";
+import { formatAud } from "../lib/currency";
+import type { NormalizedAccountProfile, NormalizedAddress } from "../lib/normalize";
+import { colors, typography } from "../theme";
+
+type AccountScreenProps = {
+  accountProfile: NormalizedAccountProfile | null;
+  editingProfile: boolean;
+  profileFullName: string;
+  profilePhone: string;
+  savedAddresses: NormalizedAddress[];
+  accountShowAddressForm: boolean;
+  editingAddressId: string | null;
+  addressLabel: string;
+  deliveryLine1: string;
+  deliveryLine2: string;
+  deliveryCity: string;
+  deliveryPostal: string;
+  deliveryPhone: string;
+  deliveryLat: number | null;
+  locatingDelivery: boolean;
+  saveAddressAsDefault: boolean;
+  walletBalance: number;
+  loading: boolean;
+  onProfileFullNameChange: (value: string) => void;
+  onProfilePhoneChange: (value: string) => void;
+  onStartEditProfile: () => void;
+  onCancelEditProfile: () => void;
+  onSaveProfile: () => void;
+  onStartEditAddress: (address: NormalizedAddress) => void;
+  onDeleteAddress: (addressId: string) => void;
+  onToggleAddressForm: () => void;
+  onStartNewAddress: () => void;
+  onAddressLabelChange: (value: string) => void;
+  onDeliveryLine1Change: (value: string) => void;
+  onDeliveryLine2Change: (value: string) => void;
+  onDeliveryCityChange: (value: string) => void;
+  onDeliveryPostalChange: (value: string) => void;
+  onDeliveryPhoneChange: (value: string) => void;
+  onUseMyLocation: () => void;
+  onToggleSaveAsDefault: () => void;
+  onSaveAddress: () => void;
+  onEnableNotifications: () => void;
+  onLogout: () => void;
+  onDeleteAccount: () => void;
+};
+
+export function AccountScreen({
+  accountProfile,
+  editingProfile,
+  profileFullName,
+  profilePhone,
+  savedAddresses,
+  accountShowAddressForm,
+  editingAddressId,
+  addressLabel,
+  deliveryLine1,
+  deliveryLine2,
+  deliveryCity,
+  deliveryPostal,
+  deliveryPhone,
+  deliveryLat,
+  locatingDelivery,
+  saveAddressAsDefault,
+  walletBalance,
+  loading,
+  onProfileFullNameChange,
+  onProfilePhoneChange,
+  onStartEditProfile,
+  onCancelEditProfile,
+  onSaveProfile,
+  onStartEditAddress,
+  onDeleteAddress,
+  onToggleAddressForm,
+  onStartNewAddress,
+  onAddressLabelChange,
+  onDeliveryLine1Change,
+  onDeliveryLine2Change,
+  onDeliveryCityChange,
+  onDeliveryPostalChange,
+  onDeliveryPhoneChange,
+  onUseMyLocation,
+  onToggleSaveAsDefault,
+  onSaveAddress,
+  onEnableNotifications,
+  onLogout,
+  onDeleteAccount,
+}: AccountScreenProps) {
+  return (
+    <>
+      <Card>
+        <Text style={typography.label}>Account</Text>
+        <SectionTitle>Profile</SectionTitle>
+        {accountProfile ? (
+          editingProfile ? (
+            <>
+              <PremiumInput
+                value={profileFullName}
+                onChangeText={onProfileFullNameChange}
+                placeholder="Full name"
+                autoCapitalize="words"
+              />
+              <PremiumInput
+                value={profilePhone}
+                onChangeText={onProfilePhoneChange}
+                placeholder="Phone (optional)"
+                keyboardType="phone-pad"
+              />
+              <Text style={typography.caption}>Email: {accountProfile.email}</Text>
+              <ButtonRow>
+                <PrimaryButton label="Save profile" onPress={onSaveProfile} disabled={loading} />
+                <SecondaryButton label="Cancel" onPress={onCancelEditProfile} />
+              </ButtonRow>
+            </>
+          ) : (
+            <>
+              <Text style={{ ...typography.label, fontSize: 18 }}>{accountProfile.fullName}</Text>
+              <Text style={typography.body}>{accountProfile.email}</Text>
+              <Text style={typography.body}>
+                {accountProfile.phoneNumber ? accountProfile.phoneNumber : "No phone on file"}
+              </Text>
+              <ButtonRow>
+                <SecondaryButton label="Edit profile" onPress={onStartEditProfile} />
+              </ButtonRow>
+            </>
+          )
+        ) : (
+          <EmptyState title="Loading profile" hint="Fetching your account details…" />
+        )}
+      </Card>
+
+      <Card>
+        <Text style={typography.label}>Addresses</Text>
+        <SectionTitle>Saved addresses</SectionTitle>
+        {savedAddresses.length > 0 ? (
+          savedAddresses.map((address) => (
+            <View key={address.addressId} style={{ gap: 6, marginBottom: 12 }}>
+              <Text style={typography.label}>
+                {address.isDefault ? "★ " : ""}
+                {address.label}
+              </Text>
+              <Text style={typography.body}>
+                {address.line1}
+                {address.line2 ? `, ${address.line2}` : ""}
+              </Text>
+              <Text style={typography.body}>
+                {address.city} {address.postalCode}
+              </Text>
+              {address.phone ? <Text style={typography.caption}>{address.phone}</Text> : null}
+              <ButtonRow>
+                <SecondaryButton label="Edit" onPress={() => onStartEditAddress(address)} compact />
+                <SecondaryButton
+                  label="Delete"
+                  onPress={() =>
+                    Alert.alert("Delete address?", "This cannot be undone.", [
+                      { text: "Cancel", style: "cancel" },
+                      { text: "Delete", style: "destructive", onPress: () => onDeleteAddress(address.addressId) },
+                    ])
+                  }
+                  compact
+                />
+              </ButtonRow>
+            </View>
+          ))
+        ) : (
+          <EmptyState title="No addresses" hint="Add a home or work address for faster checkout." />
+        )}
+        <ButtonRow>
+          <SecondaryButton
+            label={accountShowAddressForm ? "Hide form" : editingAddressId ? "Editing…" : "Add address"}
+            onPress={onToggleAddressForm}
+          />
+        </ButtonRow>
+        {accountShowAddressForm ? (
+          <>
+            <PremiumInput value={addressLabel} onChangeText={onAddressLabelChange} placeholder="Label (Home, Work…)" />
+            <SecondaryButton
+              label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
+              onPress={onUseMyLocation}
+              active={deliveryLat != null}
+              disabled={locatingDelivery}
+            />
+            <PremiumInput value={deliveryLine1} onChangeText={onDeliveryLine1Change} placeholder="Street address" />
+            <PremiumInput value={deliveryLine2} onChangeText={onDeliveryLine2Change} placeholder="Unit / apartment (optional)" />
+            <PremiumInput value={deliveryCity} onChangeText={onDeliveryCityChange} placeholder="City" />
+            <PremiumInput value={deliveryPostal} onChangeText={onDeliveryPostalChange} placeholder="Postcode" />
+            <PremiumInput
+              value={deliveryPhone}
+              onChangeText={onDeliveryPhoneChange}
+              placeholder="Contact phone"
+              keyboardType="phone-pad"
+            />
+            <SecondaryButton
+              label={saveAddressAsDefault ? "★ Default address" : "Set as default"}
+              onPress={onToggleSaveAsDefault}
+              active={saveAddressAsDefault}
+            />
+            <ButtonRow>
+              <PrimaryButton label="Save address" onPress={onSaveAddress} disabled={loading} />
+            </ButtonRow>
+          </>
+        ) : null}
+      </Card>
+
+      <Card>
+        <SectionTitle>Wallet & settings</SectionTitle>
+        <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim, marginBottom: 8 }}>
+          <Text style={typography.label}>Wallet balance</Text>
+          <Text style={{ ...typography.label, fontSize: 22 }}>{formatAud(walletBalance)}</Text>
+          <Text style={typography.caption}>Return credit stays here and can be applied on your next order.</Text>
+        </View>
+        <ButtonRow>
+          <PrimaryButton label="Enable order notifications" onPress={onEnableNotifications} disabled={loading} />
+        </ButtonRow>
+        <ButtonRow>
+          <PrimaryButton label="Sign out" onPress={onLogout} disabled={loading} />
+          <SecondaryButton label="Delete account" onPress={onDeleteAccount} disabled={loading} />
+        </ButtonRow>
+        <Text style={{ ...typography.caption, marginTop: 8 }}>
+          Permanently deleting your account is required for App Store compliance.
+        </Text>
+      </Card>
+    </>
+  );
+}

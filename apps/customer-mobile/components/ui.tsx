@@ -17,11 +17,17 @@ import { displayProductCode } from "../lib/normalize";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_MARK, SUPPORT_EMAIL } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
-export function AmbientBackground() {
+/** Soft cream wash for shopping; auth keeps warm orbs unless `subtle`. */
+export function AmbientBackground({ subtle }: { subtle?: boolean } = {}) {
+  if (subtle) {
+    return (
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgSoft }]} pointerEvents="none" />
+    );
+  }
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <View style={[styles.orb, styles.orbNavy]} />
-      <View style={[styles.orb, styles.orbSky]} />
+      <View style={[styles.orb, styles.orbGold]} />
+      <View style={[styles.orb, styles.orbWarm]} />
     </View>
   );
 }
@@ -133,10 +139,13 @@ export function ButtonRow({ children }: { children: React.ReactNode }) {
   return <View style={styles.buttonRow}>{children}</View>;
 }
 
-export function StatusBanner({ type, message }: { type: "notice" | "error"; message: string }) {
+export type StatusTone = "notice" | "success" | "warning" | "error" | "info";
+
+export function StatusBanner({ type, message }: { type: StatusTone; message: string }) {
+  const tone = type === "notice" ? "success" : type;
   return (
-    <View style={[styles.banner, type === "error" ? styles.bannerError : styles.bannerNotice]}>
-      <Text style={[styles.bannerText, type === "error" ? styles.errorText : styles.noticeText]}>
+    <View style={[styles.banner, styles[`banner_${tone}` as keyof typeof styles] as object]}>
+      <Text style={[styles.bannerText, styles[`text_${tone}` as keyof typeof styles] as object]}>
         {message}
       </Text>
     </View>
@@ -147,10 +156,30 @@ export function LoadingSpinner() {
   return <ActivityIndicator color={colors.primary} size="small" />;
 }
 
-export function EmptyState({ message }: { message: string }) {
+export function EmptyState({
+  title,
+  message,
+  hint,
+  actionLabel,
+  onAction,
+}: {
+  title?: string;
+  /** @deprecated Prefer `hint` — kept for call-site compatibility */
+  message?: string;
+  hint?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const body = hint ?? message;
   return (
     <View style={styles.emptyState}>
-      <Text style={typography.body}>{message}</Text>
+      {title ? <Text style={styles.emptyTitle}>{title}</Text> : null}
+      {body ? <Text style={typography.body}>{body}</Text> : null}
+      {actionLabel && onAction ? (
+        <View style={{ marginTop: spacing.sm }}>
+          <SecondaryButton label={actionLabel} onPress={onAction} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -167,7 +196,9 @@ export function ProductImage({ uri, size = 72 }: { uri?: string; size?: number }
           width: size,
           height: size,
           borderRadius: radii.sm,
-          backgroundColor: "#E8EEF7",
+          backgroundColor: colors.bgMuted,
+          borderWidth: 1,
+          borderColor: colors.border,
         }}
       />
     );
@@ -302,7 +333,7 @@ export function OfferCard({
         {outOfStock ? (
           <SecondaryButton
             label={watching ? "Watching" : "Notify me"}
-            onPress={onNotifyMe}
+            onPress={() => onNotifyMe?.()}
             compact
             active={watching}
           />
@@ -629,19 +660,21 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     opacity: 0.2,
   },
-  orbNavy: {
-    width: 300,
-    height: 300,
-    top: -100,
-    right: -80,
+  orbGold: {
+    width: 260,
+    height: 260,
+    top: -90,
+    right: -70,
     backgroundColor: colors.primaryBright,
+    opacity: 0.35,
   },
-  orbSky: {
-    width: 240,
-    height: 240,
-    bottom: 100,
-    left: -90,
-    backgroundColor: colors.teal,
+  orbWarm: {
+    width: 200,
+    height: 200,
+    bottom: 80,
+    left: -70,
+    backgroundColor: colors.dealBright,
+    opacity: 0.18,
   },
   hero: {
     backgroundColor: colors.bgSurface,
@@ -657,20 +690,20 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   brandMark: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
+    width: 44,
+    height: 44,
+    borderRadius: radii.md,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
   brandMarkText: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "700",
     color: colors.onPrimary,
   },
   brandTitle: {
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: "700",
     color: colors.text,
     letterSpacing: -0.3,
@@ -683,10 +716,10 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.bgSurface,
-    borderRadius: radii.lg,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
+    padding: spacing.md,
     gap: spacing.sm,
     ...shadows.card,
   },
@@ -698,7 +731,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 15,
+    fontSize: 14,
   },
   btnPrimary: {
     backgroundColor: colors.primary,
@@ -718,23 +751,24 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: 12,
+    paddingVertical: 11,
     paddingHorizontal: 14,
     minWidth: 72,
     alignItems: "center",
   },
   btnSecondaryText: {
-    color: colors.primaryMuted,
+    color: colors.textSoft,
     fontWeight: "600",
     fontSize: 14,
   },
   btnCompact: {
-    minWidth: 56,
+    minWidth: 48,
     paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   btnPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.9,
+    transform: [{ scale: 0.985 }],
   },
   btnSecondaryPressed: {
     backgroundColor: colors.primaryDim,
@@ -745,7 +779,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderAccent,
   },
   btnSecondaryTextActive: {
-    color: colors.primary,
+    color: colors.primaryMuted,
   },
   btnDisabled: {
     opacity: 0.5,
@@ -761,17 +795,27 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderWidth: 1,
   },
-  bannerNotice: {
+  banner_success: {
     backgroundColor: colors.successDim,
-    borderColor: colors.borderAccent,
+    borderColor: "rgba(21, 128, 61, 0.28)",
   },
-  bannerError: {
+  banner_warning: {
+    backgroundColor: colors.warningDim,
+    borderColor: "rgba(180, 83, 9, 0.28)",
+  },
+  banner_error: {
     backgroundColor: colors.errorDim,
-    borderColor: "rgba(220, 38, 38, 0.25)",
+    borderColor: "rgba(220, 38, 38, 0.28)",
+  },
+  banner_info: {
+    backgroundColor: colors.infoDim,
+    borderColor: "rgba(3, 105, 161, 0.28)",
   },
   bannerText: { fontSize: 13, lineHeight: 18 },
-  noticeText: { color: colors.success },
-  errorText: { color: colors.error },
+  text_success: { color: colors.success },
+  text_warning: { color: colors.warning },
+  text_error: { color: colors.error },
+  text_info: { color: colors.info },
   offerCard: {
     backgroundColor: colors.bgSurface,
     borderRadius: radii.md,
@@ -796,7 +840,15 @@ const styles = StyleSheet.create({
     fontFamily: "monospace",
   },
   emptyState: {
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.sm,
+    alignItems: "flex-start",
+    gap: spacing.xs,
+  },
+  emptyTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
   },
   lineItem: {
     backgroundColor: colors.bgSurface,
@@ -969,7 +1021,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.sm,
   },
   navPillActive: {
-    backgroundColor: colors.primaryDim,
+    backgroundColor: colors.bgMuted,
+    borderWidth: 1,
+    borderColor: colors.borderAccent,
   },
   navLabel: {
     fontSize: 11,
@@ -977,7 +1031,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   navLabelActive: {
-    color: colors.primary,
+    color: colors.text,
     fontWeight: "700",
   },
   cartSummary: {

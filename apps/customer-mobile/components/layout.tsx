@@ -56,7 +56,7 @@ export function AuthHero() {
         <Text style={styles.authLogoText}>{CUSTOMER_BRAND_MARK}</Text>
       </View>
       <Text style={styles.authTitle}>{CUSTOMER_APP_NAME}</Text>
-      <Text style={styles.authTagline}>Save on near-expiry groceries near you</Text>
+      <Text style={styles.authTagline}>Warm deals on groceries near you</Text>
     </View>
   );
 }

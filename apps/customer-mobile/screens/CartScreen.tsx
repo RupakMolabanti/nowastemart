@@ -1,0 +1,350 @@
+import React from "react";
+import { Alert, Text } from "react-native";
+import {
+  ButtonRow,
+  Card,
+  CartItemRow,
+  CartSummary,
+  EmptyState,
+  PremiumInput,
+  PrimaryButton,
+  SecondaryButton,
+  SectionTitle,
+} from "../components/ui";
+import { formatAud } from "../lib/currency";
+import {
+  FULFILLMENT_LABELS,
+  PAYMENT_LABELS,
+  type FulfillmentOption,
+  type NormalizedAddress,
+  type NormalizedCartItem,
+} from "../lib/normalize";
+import { colors, typography } from "../theme";
+
+type CartScreenProps = {
+  cart: { storeName: string; items: NormalizedCartItem[]; subtotal: number } | null;
+  fulfillmentOptions: FulfillmentOption[];
+  fulfillmentType: number;
+  paymentMethod: number;
+  pickupDate: string;
+  pickupTime: string;
+  pickupNotes: string;
+  savedAddresses: NormalizedAddress[];
+  selectedAddressId: string | null;
+  showAddressForm: boolean;
+  editingAddressId: string | null;
+  addressLabel: string;
+  deliveryLine1: string;
+  deliveryLine2: string;
+  deliveryCity: string;
+  deliveryPostal: string;
+  deliveryPhone: string;
+  deliveryLat: number | null;
+  deliveryLng: number | null;
+  locatingDelivery: boolean;
+  saveAddressAsDefault: boolean;
+  walletBalance: number;
+  useWalletCredit: boolean;
+  loading: boolean;
+  onFulfillmentChange: (type: number, paymentMethod: number) => void;
+  onPickupDateChange: (value: string) => void;
+  onPickupTimeChange: (value: string) => void;
+  onPickupNotesChange: (value: string) => void;
+  onApplyAddress: (address: NormalizedAddress) => void;
+  onStartEditAddress: (address: NormalizedAddress) => void;
+  onDeleteAddress: (addressId: string) => void;
+  onToggleAddressForm: () => void;
+  onStartNewAddress: () => void;
+  onAddressLabelChange: (value: string) => void;
+  onDeliveryLine1Change: (value: string) => void;
+  onDeliveryLine2Change: (value: string) => void;
+  onDeliveryCityChange: (value: string) => void;
+  onDeliveryPostalChange: (value: string) => void;
+  onDeliveryPhoneChange: (value: string) => void;
+  onUseMyLocation: () => void;
+  onToggleSaveAsDefault: () => void;
+  onSaveAddress: () => void;
+  onPaymentMethodChange: (method: number) => void;
+  onToggleWalletCredit: () => void;
+  onUpdateQuantity: (productId: string, quantity: number) => void;
+  onRemoveFromCart: (productId: string) => void;
+  onPlaceOrder: () => void;
+};
+
+export function CartScreen({
+  cart,
+  fulfillmentOptions,
+  fulfillmentType,
+  paymentMethod,
+  pickupDate,
+  pickupTime,
+  pickupNotes,
+  savedAddresses,
+  selectedAddressId,
+  showAddressForm,
+  editingAddressId,
+  addressLabel,
+  deliveryLine1,
+  deliveryLine2,
+  deliveryCity,
+  deliveryPostal,
+  deliveryPhone,
+  deliveryLat,
+  deliveryLng,
+  locatingDelivery,
+  saveAddressAsDefault,
+  walletBalance,
+  useWalletCredit,
+  loading,
+  onFulfillmentChange,
+  onPickupDateChange,
+  onPickupTimeChange,
+  onPickupNotesChange,
+  onApplyAddress,
+  onStartEditAddress,
+  onDeleteAddress,
+  onToggleAddressForm,
+  onAddressLabelChange,
+  onDeliveryLine1Change,
+  onDeliveryLine2Change,
+  onDeliveryCityChange,
+  onDeliveryPostalChange,
+  onDeliveryPhoneChange,
+  onUseMyLocation,
+  onToggleSaveAsDefault,
+  onSaveAddress,
+  onPaymentMethodChange,
+  onToggleWalletCredit,
+  onUpdateQuantity,
+  onRemoveFromCart,
+  onPlaceOrder,
+}: CartScreenProps) {
+  const activeFulfillment = fulfillmentOptions.find((o) => o.type === fulfillmentType);
+  const hasItems = Boolean(cart && cart.items.length > 0);
+  const blockReason = fulfillmentOptions.find((o) => o.type === fulfillmentType && !o.available)?.blockReason;
+
+  return (
+    <>
+      <Card>
+        <Text style={typography.label}>Items</Text>
+        <SectionTitle>{cart?.storeName ? `From ${cart.storeName}` : "Your order"}</SectionTitle>
+        <Text style={typography.body}>One store per cart — pickup or delivery from that store only.</Text>
+        {!hasItems ? (
+          <EmptyState title="Your list is empty" hint="Add deals from Home, Deals, or Search." />
+        ) : (
+          cart!.items.map((item) => (
+            <CartItemRow
+              key={item.productId}
+              name={item.productName}
+              barcode={item.barcode}
+              sku={item.sku}
+              unitPrice={item.unitPrice}
+              discountedUnitPrice={item.discountedUnitPrice}
+              quantity={item.quantity}
+              imageUrl={item.imageUrl}
+              onIncrease={() => onUpdateQuantity(item.productId, item.quantity + 1)}
+              onDecrease={() => onUpdateQuantity(item.productId, item.quantity - 1)}
+              onRemove={() => onRemoveFromCart(item.productId)}
+            />
+          ))
+        )}
+      </Card>
+
+      {hasItems ? (
+        <Card>
+          <Text style={typography.label}>Fulfillment</Text>
+          <SectionTitle>How do you want it?</SectionTitle>
+          {fulfillmentOptions.length > 0 ? (
+            <>
+              {fulfillmentOptions.map((option) => (
+                <SecondaryButton
+                  key={option.type}
+                  label={`${FULFILLMENT_LABELS[option.type] ?? "Option"}${option.deliveryFee ? ` · ${formatAud(option.deliveryFee)} fee` : option.deliveryFee === 0 && option.type !== 0 ? " · Free delivery" : ""}${option.available ? "" : " (unavailable)"}`}
+                  onPress={() => {
+                    if (!option.available) return;
+                    onFulfillmentChange(option.type, option.allowedPaymentMethods[0] ?? 0);
+                  }}
+                  active={fulfillmentType === option.type}
+                />
+              ))}
+              {blockReason ? (
+                <Text style={{ color: colors.warning, marginTop: 6 }}>{blockReason}</Text>
+              ) : null}
+            </>
+          ) : (
+            <EmptyState title="Loading options" hint="Fulfillment options will appear shortly." />
+          )}
+
+          {fulfillmentType === 0 ? (
+            <>
+              <Text style={typography.label}>When will you collect?</Text>
+              <PremiumInput value={pickupDate} onChangeText={onPickupDateChange} placeholder="YYYY-MM-DD" />
+              <PremiumInput value={pickupTime} onChangeText={onPickupTimeChange} placeholder="HH:MM (24h)" />
+              <Text style={typography.body}>Pay in store when you collect — no online payment for pickup.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={typography.label}>Delivery address</Text>
+              {savedAddresses.length > 0 ? (
+                <>
+                  <Text style={typography.body}>Saved addresses</Text>
+                  {savedAddresses.map((address) => (
+                    <React.Fragment key={address.addressId}>
+                      <SecondaryButton
+                        label={`${address.isDefault ? "★ " : ""}${address.label} — ${address.line1}, ${address.city}`}
+                        onPress={() => onApplyAddress(address)}
+                        active={selectedAddressId === address.addressId}
+                      />
+                      <ButtonRow>
+                        <SecondaryButton label="Edit" onPress={() => onStartEditAddress(address)} compact />
+                        <SecondaryButton
+                          label="Delete"
+                          onPress={() =>
+                            Alert.alert("Delete address?", "This cannot be undone.", [
+                              { text: "Cancel", style: "cancel" },
+                              { text: "Delete", style: "destructive", onPress: () => onDeleteAddress(address.addressId) },
+                            ])
+                          }
+                          compact
+                        />
+                      </ButtonRow>
+                    </React.Fragment>
+                  ))}
+                </>
+              ) : (
+                <Text style={typography.body}>No saved addresses yet — add one below or use GPS.</Text>
+              )}
+              <ButtonRow>
+                <SecondaryButton
+                  label={showAddressForm ? "Hide form" : editingAddressId ? "Editing…" : "Add address"}
+                  onPress={onToggleAddressForm}
+                />
+              </ButtonRow>
+              {showAddressForm || savedAddresses.length === 0 || !selectedAddressId ? (
+                <>
+                  <PremiumInput value={addressLabel} onChangeText={onAddressLabelChange} placeholder="Label (Home, Work…)" />
+                  <SecondaryButton
+                    label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
+                    onPress={onUseMyLocation}
+                    active={deliveryLat != null}
+                    disabled={locatingDelivery}
+                  />
+                  {deliveryLat != null ? (
+                    <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
+                      GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
+                    </Text>
+                  ) : (
+                    <Text style={typography.body}>We need your precise location to check the store&apos;s delivery radius.</Text>
+                  )}
+                  <PremiumInput value={deliveryLine1} onChangeText={onDeliveryLine1Change} placeholder="Street address" />
+                  <PremiumInput value={deliveryLine2} onChangeText={onDeliveryLine2Change} placeholder="Apt / unit (optional)" />
+                  <PremiumInput value={deliveryCity} onChangeText={onDeliveryCityChange} placeholder="City" />
+                  <PremiumInput value={deliveryPostal} onChangeText={onDeliveryPostalChange} placeholder="Postcode" />
+                  <PremiumInput
+                    value={deliveryPhone}
+                    onChangeText={onDeliveryPhoneChange}
+                    placeholder="Phone (04XX XXX XXX)"
+                    keyboardType="phone-pad"
+                  />
+                  <SecondaryButton
+                    label={saveAddressAsDefault ? "★ Default address" : "Set as default"}
+                    onPress={onToggleSaveAsDefault}
+                    active={saveAddressAsDefault}
+                  />
+                  <PrimaryButton
+                    label={editingAddressId ? "Update address" : "Save address"}
+                    onPress={onSaveAddress}
+                    disabled={loading}
+                  />
+                </>
+              ) : (
+                <>
+                  <Text style={{ ...typography.body, color: colors.muted }}>
+                    {[deliveryLine1, deliveryLine2, deliveryCity, deliveryPostal].filter(Boolean).join(", ")}
+                    {deliveryPhone ? ` · ${deliveryPhone}` : ""}
+                  </Text>
+                  {deliveryLat == null ? (
+                    <SecondaryButton
+                      label={locatingDelivery ? "Getting location…" : "Use my location (required)"}
+                      onPress={onUseMyLocation}
+                      disabled={locatingDelivery}
+                    />
+                  ) : (
+                    <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
+                      GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
+                    </Text>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          <PremiumInput value={pickupNotes} onChangeText={onPickupNotesChange} placeholder="Optional note for the store" multiline />
+        </Card>
+      ) : null}
+
+      {hasItems ? (
+        <Card>
+          <Text style={typography.label}>Pay</Text>
+          <SectionTitle>Review & place order</SectionTitle>
+          {fulfillmentType !== 0 ? (
+            <>
+              <Text style={typography.label}>Payment</Text>
+              {(activeFulfillment?.allowedPaymentMethods ?? []).map((pm) => (
+                <SecondaryButton
+                  key={pm}
+                  label={PAYMENT_LABELS[pm] ?? "Payment"}
+                  onPress={() => onPaymentMethodChange(pm)}
+                  active={paymentMethod === pm}
+                />
+              ))}
+              {fulfillmentType === 2 ? (
+                <Text style={typography.body}>
+                  Courier delivery — the store will arrange drop-off. Partner booking is coming soon; you can still place the order now.
+                </Text>
+              ) : null}
+              {fulfillmentType === 1 ? (
+                <Text style={typography.body}>Store delivery — the supermarket delivers to your address.</Text>
+              ) : null}
+              {walletBalance > 0 ? (
+                <>
+                  <Text style={typography.label}>Wallet</Text>
+                  <Text style={typography.body}>
+                    Available credit: {formatAud(walletBalance)}. Apply it to reduce what you pay now.
+                  </Text>
+                  <SecondaryButton
+                    label={useWalletCredit ? `Using wallet (${formatAud(walletBalance)})` : "Don't use wallet"}
+                    onPress={onToggleWalletCredit}
+                    active={useWalletCredit}
+                  />
+                </>
+              ) : null}
+            </>
+          ) : null}
+          <CartSummary
+            subtotal={cart!.subtotal}
+            deliveryFee={
+              fulfillmentOptions.find((o) => o.type === fulfillmentType && o.available)?.deliveryFee
+              ?? fulfillmentOptions.find((o) => o.type === fulfillmentType)?.deliveryFee
+              ?? 0
+            }
+            fulfillmentLabel={FULFILLMENT_LABELS[fulfillmentType] ?? "Fulfillment"}
+            paymentLabel={PAYMENT_LABELS[paymentMethod] ?? undefined}
+            addressSummary={
+              fulfillmentType === 0
+                ? undefined
+                : [deliveryLine1, deliveryCity, deliveryPostal].filter(Boolean).join(", ") || undefined
+            }
+            itemCount={cart!.items.reduce((sum, item) => sum + item.quantity, 0)}
+          />
+          <ButtonRow>
+            <PrimaryButton
+              label="Place order"
+              onPress={onPlaceOrder}
+              disabled={loading || !fulfillmentOptions.some((o) => o.type === fulfillmentType && o.available)}
+            />
+          </ButtonRow>
+        </Card>
+      ) : null}
+    </>
+  );
+}

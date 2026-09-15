@@ -1,0 +1,94 @@
+import React from "react";
+import { Alert, Text } from "react-native";
+import {
+  ButtonRow,
+  Card,
+  PrimaryButton,
+  SecondaryButton,
+  SectionTitle,
+  VisitCard,
+} from "../components/ui";
+import { formatAud } from "../lib/currency";
+import {
+  formatVisitWhen,
+  FULFILLMENT_LABELS,
+  PAYMENT_LABELS,
+  PAYMENT_STATUS_LABELS,
+  type NormalizedOrder,
+} from "../lib/normalize";
+import { typography } from "../theme";
+
+type ScheduleConfirmScreenProps = {
+  order: NormalizedOrder;
+  loading: boolean;
+  onPayOrder: (orderId: string) => void;
+  onCancelOrder: (orderId: string) => void;
+  onOpenOrderDetails: (orderId: string) => void;
+  onBrowseDeals: () => void;
+};
+
+export function ScheduleConfirmScreen({
+  order,
+  loading,
+  onPayOrder,
+  onCancelOrder,
+  onOpenOrderDetails,
+  onBrowseDeals,
+}: ScheduleConfirmScreenProps) {
+  return (
+    <Card>
+      <Text style={typography.label}>Confirmed</Text>
+      <SectionTitle>{order.fulfillmentType !== 0 ? "Order placed" : "Visit confirmed"}</SectionTitle>
+      <Text style={typography.body}>
+        {order.paymentRequired
+          ? order.paymentStatus === 2
+            ? "Payment received. The store will prepare your order."
+            : "Pay online now to confirm your order."
+          : order.fulfillmentType !== 0
+            ? "The store has been notified and will prepare your delivery."
+            : "The store has been notified. Pay and collect your items when you arrive."}
+      </Text>
+      <Text style={typography.body}>
+        Status: {order.statusLabel} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} ·{" "}
+        {PAYMENT_LABELS[order.paymentMethod] ?? "Payment"} · {formatAud(order.totalAmount)}
+        {order.deliveryFee > 0 || order.platformFeeAmount > 0
+          ? ` (incl.${order.deliveryFee > 0 ? ` ${formatAud(order.deliveryFee)} delivery` : ""}${order.platformFeeAmount > 0 ? ` ${formatAud(order.platformFeeAmount)} service fee` : ""})`
+          : ""}
+      </Text>
+      {order.paymentRequired ? (
+        <Text style={typography.body}>
+          Payment status: {PAYMENT_STATUS_LABELS[order.paymentStatus] ?? "Pending"}
+        </Text>
+      ) : null}
+      <VisitCard
+        storeName={order.storeName}
+        when={formatVisitWhen(order.plannedPickupAtUtc ?? order.deliveryEtaUtc ?? order.placedAtUtc)}
+        status={order.statusLabel}
+        items={order.items}
+        onPress={() => onOpenOrderDetails(order.orderId)}
+      />
+      <ButtonRow>
+        {order.paymentRequired && order.paymentStatus !== 2 ? (
+          <PrimaryButton
+            label={loading ? "Opening payment…" : "Pay now"}
+            onPress={() => onPayOrder(order.orderId)}
+            disabled={loading}
+          />
+        ) : null}
+        {order.canCancel ? (
+          <SecondaryButton
+            label="Cancel order"
+            onPress={() =>
+              Alert.alert("Cancel order?", "The store will be notified.", [
+                { text: "Keep order", style: "cancel" },
+                { text: "Cancel order", style: "destructive", onPress: () => onCancelOrder(order.orderId) },
+              ])
+            }
+          />
+        ) : null}
+        <PrimaryButton label="Order details" onPress={() => onOpenOrderDetails(order.orderId)} />
+        <SecondaryButton label="Browse deals" onPress={onBrowseDeals} />
+      </ButtonRow>
+    </Card>
+  );
+}
