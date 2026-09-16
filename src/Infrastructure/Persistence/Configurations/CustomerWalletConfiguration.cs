@@ -10,11 +10,15 @@ public sealed class CustomerWalletConfiguration : IEntityTypeConfiguration<Custo
     {
         builder.ToTable("CustomerWallets");
         builder.HasKey(x => x.Id);
-        builder.HasIndex(x => x.CustomerId).IsUnique();
+        builder.HasIndex(x => new { x.CustomerId, x.StoreId }).IsUnique();
         builder.Property(x => x.Balance).HasPrecision(18, 2);
         builder.HasOne(x => x.Customer)
             .WithMany()
             .HasForeignKey(x => x.CustomerId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne(x => x.Store)
+            .WithMany()
+            .HasForeignKey(x => x.StoreId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

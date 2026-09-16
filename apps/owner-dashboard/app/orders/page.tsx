@@ -70,6 +70,8 @@ type FulfillmentSettings = {
   AllowCashOnDelivery?: boolean;
   minExpiryBufferHoursForDelivery?: number;
   MinExpiryBufferHoursForDelivery?: number;
+  storeDeliveryDescription?: string;
+  StoreDeliveryDescription?: string;
 };
 
 function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -78,7 +80,9 @@ function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T
 
 const FULFILLMENT = ["Pickup", "Store delivery", "Courier"];
 const PAYMENT = ["Pay in store", "COD", "Online"];
-const STATUSES = ["Placed", "Processing", "ReadyForPickup", "OutForDelivery", "Delivered", "Cancelled", "Confirmed", "Returned"];
+const STATUSES = ["Placed", "Processing", "ReadyForPickup", "OutForDelivery", "Delivered", "Cancelled", "Confirmed", "Returned", "Unavailable"];
+
+const DELIVERY_PREF = ["Hand to me", "Leave at door", "Ring doorbell", "Call on arrival", "Custom"];
 
 export default function OrdersPage() {
   const [token, setToken] = useState<string | null>(null);
@@ -177,6 +181,31 @@ export default function OrdersPage() {
     }
   }
 
+  async function markUnavailable(orderId: string) {
+    const reason = window.prompt(
+      "Cancel / not available — customer gets store credit for this shop.\nOptional reason for your records:",
+      ""
+    );
+    if (reason === null) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch(`/api/orders/${orderId}/unavailable`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: reason.trim() || null }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        report(body?.message ?? body?.title ?? `Could not mark unavailable (${res.status})`, "error");
+        return;
+      }
+      report("Order marked unavailable — store credit added to the customer wallet for this store.", "success");
+      await loadOrders();
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function markPaid(orderId: string) {
     setLoading(true);
     try {
@@ -215,6 +244,8 @@ export default function OrdersPage() {
         thirdPartyDeliveryEtaHours: pick(settings as Record<string, unknown>, "thirdPartyDeliveryEtaHours", "ThirdPartyDeliveryEtaHours") ?? 1,
         allowCashOnDelivery: pick(settings as Record<string, unknown>, "allowCashOnDelivery", "AllowCashOnDelivery") ?? true,
         minExpiryBufferHoursForDelivery: pick(settings as Record<string, unknown>, "minExpiryBufferHoursForDelivery", "MinExpiryBufferHoursForDelivery") ?? 24,
+        storeDeliveryDescription:
+          pick<string>(settings as Record<string, unknown>, "storeDeliveryDescription", "StoreDeliveryDescription") ?? null,
       };
       const res = await apiFetch(`/api/stores/${storeId}/fulfillment`, {
         method: "PATCH",
@@ -568,6 +599,19 @@ export default function OrdersPage() {
                       />{" "}
                       Allow cash on delivery
                     </label>
+                    <label style={{ gridColumn: "1 / -1" }}>
+                      Delivery description (shown to customers)
+                      <textarea
+                        className="input"
+                        rows={4}
+                        value={
+                          pick<string>(settings as Record<string, unknown>, "storeDeliveryDescription", "StoreDeliveryDescription") ??
+                          ""
+                        }
+                        onChange={(e) => setSettings({ ...settings, storeDeliveryDescription: e.target.value })}
+                        placeholder="e.g. We deliver within 5 km, Tue–Sat 9am–6pm. Short-dated items only while stock lasts."
+                      />
+                    </label>
                   </div>
                 )}
                 <button type="submit" className="btn" disabled={loading}>
@@ -646,6 +690,18 @@ export default function OrdersPage() {
                           Note: {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes")}
                         </p>
                       ) : null}
+                      {(() => {
+                        const pref = pick<number>(order as Record<string, unknown>, "deliveryPreference", "DeliveryPreference");
+                        const prefNote = pick<string>(order as Record<string, unknown>, "deliveryPreferenceNote", "DeliveryPreferenceNote");
+                        if (pref == null) return null;
+                        const label = DELIVERY_PREF[pref] ?? "Delivery";
+                        return (
+                          <p className="muted" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                            Delivery: {label}
+                            {prefNote ? ` — ${prefNote}` : ""}
+                          </p>
+                        );
+                      })()}
                       </div>
                     </div>
                     <div className="ops-row-actions">
@@ -684,8 +740,11 @@ export default function OrdersPage() {
                           ) : null}
                         </>
                       )}
+                      <button type="button" className="btn-secondary" onClick={() => void markUnavailable(orderId)}>
+                        Cancel / NA (store credit)
+                      </button>
                       <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Cancelled")}>
-                        Cancel
+                        Cancel (no credit)
                       </button>
                     </div>
                   </div>

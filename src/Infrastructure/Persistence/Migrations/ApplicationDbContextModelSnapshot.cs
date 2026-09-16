@@ -200,12 +200,17 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CustomerId")
+                    b.HasIndex("StoreId");
+
+                    b.HasIndex("CustomerId", "StoreId")
                         .IsUnique();
 
                     b.ToTable("CustomerWallets", (string)null);
@@ -385,6 +390,13 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("DeliveryPreference")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DeliveryPreferenceNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<decimal>("DiscountAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -445,6 +457,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(128)");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("UnavailableCreditAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
@@ -1331,6 +1347,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<int>("PostersUsedThisMonth")
                         .HasColumnType("integer");
 
+                    b.Property<string>("StoreDeliveryDescription")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.Property<bool>("StoreDeliveryEnabled")
                         .HasColumnType("boolean");
 
@@ -1854,7 +1874,15 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Supermarket.Domain.Entities.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.Navigation("Customer");
+
+                    b.Navigation("Store");
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.InventoryItem", b =>

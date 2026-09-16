@@ -120,7 +120,11 @@ public sealed class OrderService : IOrderService
                 payments));
         }
 
-        return new FulfillmentOptionsDto(store.Id, store.Name, options);
+        return new FulfillmentOptionsDto(
+            store.Id,
+            store.Name,
+            string.IsNullOrWhiteSpace(store.StoreDeliveryDescription) ? null : store.StoreDeliveryDescription.Trim(),
+            options);
     }
 
     public async Task<CustomerOrderDto> PlaceOrderAsync(
@@ -157,6 +161,12 @@ public sealed class OrderService : IOrderService
                 throw new InvalidOperationException("A contact phone number is required for delivery.");
             if (!CustomerAddressService.IsValidPhone(phone))
                 throw new InvalidOperationException("Enter a valid phone number (e.g. 04XX XXX XXX or +61…).");
+
+            if (request.DeliveryPreference is null)
+                throw new InvalidOperationException("Choose how you want the order delivered.");
+            if (request.DeliveryPreference == DeliveryPreference.Custom &&
+                string.IsNullOrWhiteSpace(request.DeliveryPreferenceNote))
+                throw new InvalidOperationException("Enter your custom delivery instructions.");
         }
 
         var customerId = _currentUser.UserId;
@@ -246,6 +256,14 @@ public sealed class OrderService : IOrderService
                 ? now.AddHours(etaHours)
                 : null,
             CustomerNotes = string.IsNullOrWhiteSpace(request.CustomerNotes) ? null : request.CustomerNotes.Trim(),
+            DeliveryPreference = request.FulfillmentType is FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery
+                ? request.DeliveryPreference
+                : null,
+            DeliveryPreferenceNote = request.FulfillmentType is FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery
+                ? string.IsNullOrWhiteSpace(request.DeliveryPreferenceNote)
+                    ? null
+                    : request.DeliveryPreferenceNote.Trim()
+                : null,
             ThirdPartyProvider = request.FulfillmentType == FulfillmentType.ThirdPartyDelivery ? "manual" : null
         };
 
@@ -253,6 +271,7 @@ public sealed class OrderService : IOrderService
         {
             var applied = await _wallet.DebitAsync(
                 customerId,
+                store.Id,
                 total,
                 $"Applied to order at {store.Name}",
                 order.Id,
@@ -370,7 +389,9 @@ public sealed class OrderService : IOrderService
         if (status.HasValue)
             query = query.Where(o => o.Status == status.Value);
         else
-            query = query.Where(o => o.Status != OrderStatus.Delivered && o.Status != OrderStatus.Cancelled);
+            query = query.Where(o => o.Status != OrderStatus.Delivered
+                && o.Status != OrderStatus.Cancelled
+                && o.Status != OrderStatus.Unavailable);
 
         var orders = await query
             .OrderByDescending(o => o.PlacedAtUtc)
@@ -412,6 +433,59 @@ public sealed class OrderService : IOrderService
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(order, notes, cancellationToken);
+        return ToOwnerDto(order);
+    }
+
+    public async Task<OwnerOrderDto> MarkUnavailableAsync(
+        Guid orderId,
+        MarkOrderUnavailableRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _db.Orders
+            .Include(o => o.Items)
+            .Include(o => o.Customer)
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        await _storeScope.EnsureCanAccessStoreAsync(order.StoreId, cancellationToken);
+
+        if (order.Status is OrderStatus.Delivered or OrderStatus.Cancelled or OrderStatus.Returned or OrderStatus.Unavailable)
+            throw new InvalidOperationException("This order can no longer be marked unavailable.");
+
+        var creditAmount = order.TotalAmount;
+        if (creditAmount <= 0)
+            throw new InvalidOperationException("Nothing to credit on this order.");
+
+        await _wallet.CreditAsync(
+            order.CustomerId,
+            order.StoreId,
+            creditAmount,
+            $"Store credit — order could not be fulfilled ({order.Store.Name})",
+            order.Id,
+            cancellationToken);
+
+        order.UnavailableCreditAmount = creditAmount;
+        order.RefundedToWallet = true;
+        order.Status = OrderStatus.Unavailable;
+        if (order.PaymentStatus is PaymentStatus.Paid or PaymentStatus.Pending)
+            order.PaymentStatus = PaymentStatus.Refunded;
+
+        var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+        var note = reason is null
+            ? $"Unavailable — A${creditAmount:0.00} store credit issued"
+            : $"Unavailable — {reason} — A${creditAmount:0.00} store credit issued";
+        order.StatusHistory.Add(new OrderStatusHistory
+        {
+            Status = OrderStatus.Unavailable,
+            Notes = note
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await NotifyCustomerStatusAsync(
+            order,
+            $"A${creditAmount:0.00} was added to your wallet for {order.Store.Name}. Use it on your next order from this store.",
+            cancellationToken);
         return ToOwnerDto(order);
     }
 
@@ -478,6 +552,7 @@ public sealed class OrderService : IOrderService
         {
             await _wallet.CreditAsync(
                 order.CustomerId,
+                order.StoreId,
                 refundAmount,
                 $"Return credit for order at {order.Store.Name}",
                 order.Id,
@@ -498,6 +573,7 @@ public sealed class OrderService : IOrderService
             {
                 await _wallet.CreditAsync(
                     order.CustomerId,
+                    order.StoreId,
                     order.WalletAmountApplied,
                     $"Wallet restored on bank-refund return ({order.Store.Name})",
                     order.Id,
@@ -837,6 +913,7 @@ public sealed class OrderService : IOrderService
             {string.Join(Environment.NewLine, itemLines)}
             {(string.IsNullOrWhiteSpace(customerContact) ? "" : $"{Environment.NewLine}Contact: {customerContact}")}
             {(string.IsNullOrWhiteSpace(order.CustomerNotes) ? "" : $"{Environment.NewLine}Note: {order.CustomerNotes}")}
+            {(order.DeliveryPreference is null ? "" : $"{Environment.NewLine}Delivery: {FormatDeliveryPreference(order)}")}
             """.Trim();
 
         _db.Notifications.Add(new Notification
@@ -915,13 +992,16 @@ public sealed class OrderService : IOrderService
             order.PlannedPickupAtUtc,
             order.DeliveryEtaUtc,
             order.CustomerNotes,
+            order.DeliveryPreference,
+            order.DeliveryPreferenceNote,
             address,
             items,
             order.PaymentStatus == PaymentStatus.Pending,
             CanRequestReturn: order.Status == OrderStatus.Delivered
                 && !order.RefundedToWallet
                 && order.PaymentStatus is PaymentStatus.Paid or PaymentStatus.NotRequired,
-            order.RefundedToWallet);
+            order.RefundedToWallet,
+            order.UnavailableCreditAmount);
     }
 
     internal static OwnerOrderDto ToOwnerDto(Order order)
@@ -946,7 +1026,10 @@ public sealed class OrderService : IOrderService
             customerDto.PlannedPickupAtUtc,
             customerDto.DeliveryEtaUtc,
             customerDto.CustomerNotes,
+            customerDto.DeliveryPreference,
+            customerDto.DeliveryPreferenceNote,
             customerDto.DeliveryAddress,
+            customerDto.UnavailableCreditAmount,
             order.Customer.FullName,
             order.Customer.Email,
             order.Customer.PhoneNumber,
@@ -967,4 +1050,20 @@ public sealed class OrderService : IOrderService
     }
 
     private static double DegreesToRadians(double degrees) => degrees * Math.PI / 180;
+
+    private static string FormatDeliveryPreference(Order order)
+    {
+        var label = order.DeliveryPreference switch
+        {
+            DeliveryPreference.HandToMe => "Hand to me",
+            DeliveryPreference.LeaveAtDoor => "Leave at door",
+            DeliveryPreference.RingDoorbell => "Ring doorbell",
+            DeliveryPreference.CallOnArrival => "Call on arrival",
+            DeliveryPreference.Custom => "Custom",
+            _ => "Delivery"
+        };
+        if (!string.IsNullOrWhiteSpace(order.DeliveryPreferenceNote))
+            return $"{label} — {order.DeliveryPreferenceNote.Trim()}";
+        return label;
+    }
 }

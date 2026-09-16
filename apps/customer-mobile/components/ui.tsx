@@ -11,13 +11,14 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Image } from "expo-image";
+import { Ionicons } from "@expo/vector-icons";
 import { formatAud } from "../lib/currency";
 import { calculatePlatformFee } from "../lib/platformFee";
 import { displayProductCode } from "../lib/normalize";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_MARK, SUPPORT_EMAIL } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
-/** Soft mint wash on shop screens; light green orbs on auth. */
+/** Tinted page wash; auth adds soft amber orbs on top. */
 export function AmbientBackground({ subtle }: { subtle?: boolean } = {}) {
   if (subtle) {
     return (
@@ -25,7 +26,7 @@ export function AmbientBackground({ subtle }: { subtle?: boolean } = {}) {
     );
   }
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.bgSoft }]} pointerEvents="none">
       <View style={[styles.orb, styles.orbMint]} />
       <View style={[styles.orb, styles.orbLeaf]} />
     </View>
@@ -188,6 +189,48 @@ export function LoadMoreButton({ label, onPress, disabled }: { label: string; on
   return <SecondaryButton label={label} onPress={onPress} disabled={disabled} />;
 }
 
+export function PaginationBar({
+  page,
+  hasMore,
+  loading,
+  onPrev,
+  onNext,
+}: {
+  page: number;
+  hasMore: boolean;
+  loading?: boolean;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <View style={styles.pager}>
+      <Pressable
+        onPress={onPrev}
+        disabled={loading || page <= 1}
+        style={({ pressed }) => [
+          styles.pagerBtn,
+          (loading || page <= 1) && styles.pagerBtnDisabled,
+          pressed && page > 1 && !loading && { opacity: 0.85 },
+        ]}
+      >
+        <Text style={styles.pagerBtnText}>Prev</Text>
+      </Pressable>
+      <Text style={styles.pagerLabel}>Page {page}</Text>
+      <Pressable
+        onPress={onNext}
+        disabled={loading || !hasMore}
+        style={({ pressed }) => [
+          styles.pagerBtn,
+          (loading || !hasMore) && styles.pagerBtnDisabled,
+          pressed && hasMore && !loading && { opacity: 0.85 },
+        ]}
+      >
+        <Text style={styles.pagerBtnText}>Next</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export function ProductImage({ uri, size = 72 }: { uri?: string; size?: number }) {
   if (!uri) {
     return (
@@ -250,6 +293,20 @@ export function CartQtyControls({
   );
 }
 
+/** Soften ALL-CAPS catalog names for shop cards. */
+function toShopTitle(name: string) {
+  const raw = name.trim();
+  if (!raw) return raw;
+  const letters = raw.replace(/[^A-Za-z]/g, "");
+  const upperRatio = letters.length ? raw.replace(/[^A-Z]/g, "").length / letters.length : 0;
+  if (upperRatio < 0.6) return raw;
+  return raw
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(" ");
+}
+
 export function OfferCard({
   name,
   storeName,
@@ -264,6 +321,7 @@ export function OfferCard({
   imageUrl,
   cartQty = 0,
   watching,
+  compact,
   onDetails,
   onAddCart,
   onIncrease,
@@ -284,6 +342,8 @@ export function OfferCard({
   imageUrl?: string;
   cartQty?: number;
   watching?: boolean;
+  /** Vertical commerce card (Blinkit / Swiggy style) */
+  compact?: boolean;
   onDetails: () => void;
   onAddCart: () => void;
   onIncrease?: () => void;
@@ -295,6 +355,84 @@ export function OfferCard({
   const hasDeal = discountPercent > 0;
   const inCart = cartQty > 0;
   const price = hasDeal ? discountedPrice : originalPrice;
+  const displayName = toShopTitle(name);
+
+  if (compact) {
+    return (
+      <Pressable
+        onPress={onDetails}
+        style={({ pressed }) => [styles.shopCard, outOfStock && styles.offerCardOos, pressed && { opacity: 0.92 }]}
+      >
+        <View style={styles.shopImageWrap}>
+          {imageUrl ? (
+            <Image
+              source={{ uri: imageUrl }}
+              style={styles.shopImage}
+              contentFit="cover"
+              cachePolicy="memory-disk"
+              recyclingKey={imageUrl}
+              transition={100}
+            />
+          ) : (
+            <View style={[styles.shopImage, styles.shopImagePlaceholder]} />
+          )}
+          {hasDeal && !outOfStock ? (
+            <View style={styles.shopBadge}>
+              <Text style={styles.shopBadgeText}>{discountPercent}% OFF</Text>
+            </View>
+          ) : null}
+          {isDamaged ? (
+            <View style={[styles.shopBadge, styles.shopBadgeClearance]}>
+              <Text style={styles.shopBadgeClearanceText}>Imperfect</Text>
+            </View>
+          ) : null}
+          {!outOfStock ? (
+            <View style={styles.shopAddWrap}>
+              {inCart && onIncrease && onDecrease ? (
+                <View style={styles.shopQty}>
+                  <Pressable onPress={onDecrease} hitSlop={8} style={styles.shopQtyBtn}>
+                    <Text style={styles.shopQtyBtnText}>−</Text>
+                  </Pressable>
+                  <Text style={styles.shopQtyVal}>{cartQty}</Text>
+                  <Pressable onPress={onIncrease} hitSlop={8} style={styles.shopQtyBtn}>
+                    <Text style={styles.shopQtyBtnText}>+</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={(e) => {
+                    e?.stopPropagation?.();
+                    onAddCart();
+                  }}
+                  style={styles.shopAddBtn}
+                >
+                  <Text style={styles.shopAddBtnText}>ADD</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : onNotifyMe ? (
+            <Pressable onPress={onNotifyMe} style={[styles.shopAddBtn, styles.shopNotifyBtn]}>
+              <Text style={styles.shopNotifyText}>{watching ? "ON" : "Notify"}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <View style={styles.shopBody}>
+          <Text style={styles.shopName} numberOfLines={2}>
+            {displayName}
+          </Text>
+          <Text style={styles.shopMeta} numberOfLines={1}>
+            {toShopTitle(storeName)}
+            {!outOfStock && expiryLabel ? ` · ${expiryLabel}` : outOfStock ? " · Out of stock" : ""}
+          </Text>
+          <View style={styles.shopPriceRow}>
+            <Text style={styles.shopPrice}>{formatAud(price)}</Text>
+            {hasDeal && !outOfStock ? <Text style={styles.shopWas}>{formatAud(originalPrice)}</Text> : null}
+          </View>
+        </View>
+      </Pressable>
+    );
+  }
+
   return (
     <View style={[styles.offerCard, outOfStock && styles.offerCardOos]}>
       <View style={styles.offerHeaderRow}>
@@ -317,9 +455,9 @@ export function OfferCard({
             ) : null}
           </View>
           <Text style={styles.offerName} numberOfLines={2}>
-            {name}
+            {displayName}
           </Text>
-          <Text style={styles.offerStore}>{storeName}</Text>
+          <Text style={styles.offerStore}>{toShopTitle(storeName)}</Text>
           <ProductCodeRow barcode={barcode} sku={sku} />
         </View>
       </View>
@@ -390,10 +528,10 @@ export function BottomNav({
   onOrders: () => void;
 }) {
   const items = [
-    { key: "home" as const, label: "Home", onPress: onHome },
-    { key: "deals" as const, label: "Deals", onPress: onDeals },
-    { key: "list" as const, label: "Cart", onPress: onList },
-    { key: "orders" as const, label: "Orders", onPress: onOrders },
+    { key: "home" as const, label: "Home", icon: "home-outline" as const, iconActive: "home" as const, onPress: onHome },
+    { key: "deals" as const, label: "Deals", icon: "pricetag-outline" as const, iconActive: "pricetag" as const, onPress: onDeals },
+    { key: "list" as const, label: "Cart", icon: "cart-outline" as const, iconActive: "cart" as const, onPress: onList },
+    { key: "orders" as const, label: "Orders", icon: "receipt-outline" as const, iconActive: "receipt" as const, onPress: onOrders },
   ];
 
   return (
@@ -403,6 +541,11 @@ export function BottomNav({
         return (
           <Pressable key={item.key} onPress={item.onPress} style={styles.navItem}>
             <View style={[styles.navPill, isActive && styles.navPillActive]}>
+              <Ionicons
+                name={isActive ? item.iconActive : item.icon}
+                size={20}
+                color={isActive ? colors.primary : colors.muted}
+              />
               <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>{item.label}</Text>
             </View>
           </Pressable>
@@ -667,18 +810,18 @@ const styles = StyleSheet.create({
     top: -100,
     right: -80,
     backgroundColor: colors.primaryBright,
-    opacity: 0.22,
+    opacity: 0.28,
   },
   orbLeaf: {
     width: 200,
     height: 200,
     bottom: 60,
     left: -60,
-    backgroundColor: colors.teal,
-    opacity: 0.14,
+    backgroundColor: colors.chrome,
+    opacity: 0.12,
   },
   hero: {
-    backgroundColor: colors.bgSurface,
+    backgroundColor: colors.bgElevated,
     borderRadius: radii.lg,
     padding: spacing.lg,
     borderWidth: 1,
@@ -694,14 +837,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radii.md,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.chrome,
     alignItems: "center",
     justifyContent: "center",
   },
   brandMarkText: {
     fontSize: 22,
     fontWeight: "700",
-    color: colors.onPrimary,
+    color: colors.primary,
   },
   brandTitle: {
     fontSize: 24,
@@ -716,7 +859,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   card: {
-    backgroundColor: colors.bgSurface,
+    backgroundColor: colors.bgElevated,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -790,6 +933,39 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: spacing.sm,
   },
+  pager: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.md,
+    marginTop: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  pagerBtn: {
+    backgroundColor: colors.bgMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minWidth: 72,
+    alignItems: "center",
+  },
+  pagerBtnDisabled: {
+    opacity: 0.4,
+  },
+  pagerBtnText: {
+    color: colors.text,
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  pagerLabel: {
+    color: colors.textSoft,
+    fontWeight: "700",
+    fontSize: 14,
+    minWidth: 72,
+    textAlign: "center",
+  },
   banner: {
     borderRadius: radii.sm,
     paddingVertical: 10,
@@ -818,7 +994,7 @@ const styles = StyleSheet.create({
   text_error: { color: colors.error },
   text_info: { color: colors.info },
   offerCard: {
-    backgroundColor: colors.bgSurface,
+    backgroundColor: colors.bgElevated,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
@@ -858,7 +1034,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   lineItem: {
-    backgroundColor: colors.bgSurface,
+    backgroundColor: colors.bgElevated,
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
@@ -1004,17 +1180,154 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textDecorationLine: "line-through",
   },
-  bottomNav: {
-    position: "absolute",
-    left: spacing.md,
-    right: spacing.md,
-    bottom: spacing.md,
-    flexDirection: "row",
-    backgroundColor: colors.bgSurface,
-    borderRadius: radii.lg,
+  shopCard: {
+    backgroundColor: colors.bgElevated,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 6,
+    overflow: "hidden",
+    padding: 0,
+    ...shadows.card,
+  },
+  shopImageWrap: {
+    width: "100%",
+    aspectRatio: 1,
+    overflow: "hidden",
+    backgroundColor: colors.bgSoft,
+    position: "relative",
+  },
+  shopImage: {
+    width: "100%",
+    height: "100%",
+  },
+  shopImagePlaceholder: {
+    backgroundColor: colors.bgMuted,
+  },
+  shopBody: {
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 10,
+    gap: 3,
+  },
+  shopBadge: {
+    position: "absolute",
+    top: 8,
+    left: 8,
+    backgroundColor: colors.deal,
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  shopBadgeText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  shopBadgeClearance: {
+    left: undefined,
+    right: 8,
+    backgroundColor: colors.clearance,
+  },
+  shopBadgeClearanceText: {
+    color: "#fff",
+    fontSize: 9,
+    fontWeight: "700",
+  },
+  shopAddWrap: {
+    position: "absolute",
+    right: 8,
+    bottom: 8,
+  },
+  shopAddBtn: {
+    backgroundColor: colors.primary,
+    borderWidth: 0,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    minWidth: 54,
+    alignItems: "center",
+    ...shadows.card,
+  },
+  shopAddBtnText: {
+    color: colors.onPrimary,
+    fontWeight: "800",
+    fontSize: 12,
+    letterSpacing: 0.5,
+  },
+  shopNotifyBtn: {
+    backgroundColor: colors.bgElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    minWidth: 54,
+  },
+  shopNotifyText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.textSoft,
+  },
+  shopQty: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
+  shopQtyBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  shopQtyBtnText: {
+    color: colors.onPrimary,
+    fontWeight: "800",
+    fontSize: 14,
+  },
+  shopQtyVal: {
+    color: colors.onPrimary,
+    fontWeight: "800",
+    fontSize: 12,
+    minWidth: 16,
+    textAlign: "center",
+  },
+  shopName: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+    lineHeight: 17,
+    minHeight: 34,
+  },
+  shopMeta: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 14,
+  },
+  shopPriceRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
+    marginTop: 2,
+  },
+  shopPrice: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  shopWas: {
+    color: colors.muted,
+    fontSize: 11,
+    textDecorationLine: "line-through",
+  },
+  bottomNav: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: "row",
+    backgroundColor: colors.bgElevated,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: 6,
+    paddingBottom: 10,
+    paddingHorizontal: 4,
     justifyContent: "space-between",
     ...shadows.nav,
   },
@@ -1025,21 +1338,20 @@ const styles = StyleSheet.create({
   navPill: {
     width: "100%",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 6,
+    gap: 2,
     borderRadius: radii.sm,
   },
   navPillActive: {
-    backgroundColor: colors.primaryDim,
-    borderWidth: 1,
-    borderColor: colors.borderAccent,
+    backgroundColor: "transparent",
   },
   navLabel: {
-    fontSize: 11,
+    fontSize: 10,
     color: colors.muted,
     fontWeight: "600",
   },
   navLabelActive: {
-    color: colors.primaryMuted,
+    color: colors.primary,
     fontWeight: "700",
   },
   cartSummary: {

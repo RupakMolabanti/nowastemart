@@ -34,6 +34,11 @@ public static class CustomerOrderNotificationCopy
             OrderStatus.Delivered => (
                 "Delivered",
                 $"Your order from {storeName} has been delivered."),
+            OrderStatus.Unavailable => (
+                "Order unavailable",
+                string.IsNullOrWhiteSpace(notes)
+                    ? $"{storeName} could not fulfil your order. Store credit was added to your wallet for this shop."
+                    : notes),
             _ => (
                 "Order update",
                 $"Your order from {storeName} is now {order.Status}.")

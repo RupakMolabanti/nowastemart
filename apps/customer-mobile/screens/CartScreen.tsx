@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Alert, Text } from "react-native";
 import {
   ButtonRow,
@@ -19,6 +19,7 @@ import {
   type NormalizedAddress,
   type NormalizedCartItem,
 } from "../lib/normalize";
+import { DELIVERY_PREFERENCE_OPTIONS } from "../lib/deliveryPrefs";
 import { colors, typography } from "../theme";
 
 type CartScreenProps = {
@@ -43,8 +44,10 @@ type CartScreenProps = {
   deliveryLng: number | null;
   locatingDelivery: boolean;
   saveAddressAsDefault: boolean;
-  walletBalance: number;
-  useWalletCredit: boolean;
+  deliveryDescription: string | null;
+  deliveryPreference: number;
+  deliveryPreferenceNote: string;
+  walletBalance: number;  useWalletCredit: boolean;
   loading: boolean;
   onFulfillmentChange: (type: number, paymentMethod: number) => void;
   onPickupDateChange: (value: string) => void;
@@ -64,6 +67,8 @@ type CartScreenProps = {
   onUseMyLocation: () => void;
   onToggleSaveAsDefault: () => void;
   onSaveAddress: () => void;
+  onDeliveryPreferenceChange: (value: number) => void;
+  onDeliveryPreferenceNoteChange: (value: string) => void;
   onPaymentMethodChange: (method: number) => void;
   onToggleWalletCredit: () => void;
   onUpdateQuantity: (productId: string, quantity: number) => void;
@@ -93,6 +98,9 @@ export function CartScreen({
   deliveryLng,
   locatingDelivery,
   saveAddressAsDefault,
+  deliveryDescription,
+  deliveryPreference,
+  deliveryPreferenceNote,
   walletBalance,
   useWalletCredit,
   loading,
@@ -114,8 +122,9 @@ export function CartScreen({
   onToggleSaveAsDefault,
   onSaveAddress,
   onPaymentMethodChange,
-  onToggleWalletCredit,
-  onUpdateQuantity,
+  onDeliveryPreferenceChange,
+  onDeliveryPreferenceNoteChange,
+  onToggleWalletCredit,  onUpdateQuantity,
   onRemoveFromCart,
   onPlaceOrder,
 }: CartScreenProps) {
@@ -184,6 +193,26 @@ export function CartScreen({
             </>
           ) : (
             <>
+              {deliveryDescription ? (
+                <Text style={{ ...typography.body, marginBottom: 8 }}>{deliveryDescription}</Text>
+              ) : null}
+              <Text style={typography.label}>Delivery instructions</Text>
+              {DELIVERY_PREFERENCE_OPTIONS.map((opt) => (
+                <SecondaryButton
+                  key={opt.value}
+                  label={opt.label}
+                  onPress={() => onDeliveryPreferenceChange(opt.value)}
+                  active={deliveryPreference === opt.value}
+                />
+              ))}
+              {deliveryPreference === 4 ? (
+                <PremiumInput
+                  value={deliveryPreferenceNote}
+                  onChangeText={onDeliveryPreferenceNoteChange}
+                  placeholder="Describe where to leave the order, gate codes, etc."
+                  multiline
+                />
+              ) : null}
               <Text style={typography.label}>Delivery address</Text>
               {savedAddresses.length > 0 ? (
                 <>
@@ -309,7 +338,7 @@ export function CartScreen({
                 <>
                   <Text style={typography.label}>Wallet</Text>
                   <Text style={typography.body}>
-                    Available credit: {formatAud(walletBalance)}. Apply it to reduce what you pay now.
+                    Store credit for this shop: {formatAud(walletBalance)}. Applies only at this store.
                   </Text>
                   <SecondaryButton
                     label={useWalletCredit ? `Using wallet (${formatAud(walletBalance)})` : "Don't use wallet"}
@@ -348,3 +377,4 @@ export function CartScreen({
     </>
   );
 }
+

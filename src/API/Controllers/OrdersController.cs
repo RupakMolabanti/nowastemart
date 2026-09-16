@@ -36,4 +36,20 @@ public sealed class OrdersController : ControllerBase
         [FromBody] MarkOrderPaymentRequest request,
         CancellationToken cancellationToken)
         => Ok(await _orders.MarkPaymentReceivedAsync(orderId, request, cancellationToken));
+
+    [HttpPost("{orderId:guid}/unavailable")]
+    public async Task<IActionResult> MarkUnavailable(
+        Guid orderId,
+        [FromBody] MarkOrderUnavailableRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _orders.MarkUnavailableAsync(orderId, request, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 }

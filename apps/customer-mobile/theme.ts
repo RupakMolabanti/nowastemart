@@ -1,33 +1,40 @@
 import { StyleSheet } from "react-native";
 
-/** Consumer app — fresh market: mint wash + deep green + coral deals. */
+/** Consumer app — B: slate + amber on white canvas. */
 export const colors = {
+  /** Clean white page */
   bg: "#FFFFFF",
-  bgSoft: "#F3FAF6",
-  bgMuted: "#E8F5EE",
+  bgSoft: "#FFFFFF",
+  bgMuted: "#F1F5F9",
   bgDeep: "#FFFFFF",
+  /** Cards on white */
   bgSurface: "#FFFFFF",
-  bgElevated: "#F3FAF6",
-  bgInput: "#F0F7F3",
+  bgElevated: "#FFFFFF",
+  bgInput: "#F8FAFC",
 
-  border: "#D7E8DE",
-  borderStrong: "#B8D4C4",
-  borderAccent: "rgba(21, 128, 61, 0.35)",
+  border: "#E2E8F0",
+  borderStrong: "#CBD5E1",
+  borderAccent: "rgba(245, 158, 11, 0.45)",
 
-  text: "#14201A",
-  textSoft: "#3D5248",
-  muted: "#6B8176",
+  text: "#0F172A",
+  textSoft: "#334155",
+  muted: "#64748B",
 
-  primary: "#15803D",
-  primaryBright: "#22C55E",
-  primaryMuted: "#166534",
-  primaryDim: "rgba(21, 128, 61, 0.12)",
-  primaryDimStrong: "rgba(21, 128, 61, 0.22)",
+  /** Slate chrome */
+  chrome: "#1E293B",
+  onChrome: "#FFFFFF",
 
-  deal: "#F04336",
-  dealBright: "#FB7185",
-  dealDim: "rgba(240, 67, 54, 0.12)",
-  dealBorder: "rgba(240, 67, 54, 0.28)",
+  /** Amber CTAs */
+  primary: "#F59E0B",
+  primaryBright: "#FBBF24",
+  primaryMuted: "#D97706",
+  primaryDim: "rgba(245, 158, 11, 0.16)",
+  primaryDimStrong: "rgba(245, 158, 11, 0.3)",
+
+  deal: "#DC2626",
+  dealBright: "#F87171",
+  dealDim: "rgba(220, 38, 38, 0.12)",
+  dealBorder: "rgba(220, 38, 38, 0.28)",
 
   clearance: "#0F766E",
   clearanceDim: "rgba(15, 118, 110, 0.12)",
@@ -36,7 +43,7 @@ export const colors = {
   teal: "#0F766E",
   tealDim: "rgba(15, 118, 110, 0.12)",
 
-  onPrimary: "#FFFFFF",
+  onPrimary: "#0F172A",
 
   success: "#15803D",
   successDim: "rgba(21, 128, 61, 0.12)",
@@ -47,7 +54,7 @@ export const colors = {
   info: "#0369A1",
   infoDim: "rgba(3, 105, 161, 0.12)",
 
-  shadow: "#14201A",
+  shadow: "#0F172A",
 };
 
 export const spacing = {
@@ -69,16 +76,16 @@ export const shadows = {
   card: {
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.08,
     shadowRadius: 10,
-    elevation: 2,
+    elevation: 3,
   },
   nav: {
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.1,
     shadowRadius: 12,
-    elevation: 8,
+    elevation: 10,
   },
 };
 
@@ -138,9 +145,9 @@ export const shared = StyleSheet.create({
   },
   feedScroll: {
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: 120,
-    gap: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: 100,
+    gap: spacing.md,
   },
   center: {
     flex: 1,

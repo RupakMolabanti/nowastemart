@@ -301,8 +301,10 @@ public sealed class CustomerController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpGet("wallet")]
-    public async Task<ActionResult<CustomerWalletDto>> GetWallet(CancellationToken cancellationToken)
-        => Ok(await _wallet.GetMineAsync(cancellationToken));
+    public async Task<ActionResult<CustomerWalletDto>> GetWallet(
+        [FromQuery] Guid? storeId,
+        CancellationToken cancellationToken)
+        => Ok(await _wallet.GetMineAsync(storeId, cancellationToken));
 
     [Authorize(Roles = "Customer")]
     [HttpPost("push-token")]

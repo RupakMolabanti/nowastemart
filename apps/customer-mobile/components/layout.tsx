@@ -141,7 +141,7 @@ export function ScreenBody({ children, style }: { children: React.ReactNode; sty
 
 const styles = StyleSheet.create({
   topBar: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.chrome,
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   topBarBackText: {
-    color: colors.onPrimary,
+    color: colors.onChrome,
     fontSize: 20,
     fontWeight: "600",
   },
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.15)",
+    backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -185,12 +185,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   topBarTitle: {
-    color: colors.onPrimary,
+    color: colors.onChrome,
     fontSize: 18,
     fontWeight: "700",
   },
   topBarSubtitle: {
-    color: "rgba(255,255,255,0.82)",
+    color: "rgba(255,255,255,0.8)",
     fontSize: 12,
     lineHeight: 16,
   },
@@ -201,10 +201,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radii.pill,
-    backgroundColor: "rgba(255,255,255,0.12)",
+    backgroundColor: "rgba(255,255,255,0.15)",
   },
   signOutText: {
-    color: colors.onPrimary,
+    color: colors.onChrome,
     fontSize: 12,
     fontWeight: "600",
   },
@@ -217,13 +217,13 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 18,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.chrome,
     alignItems: "center",
     justifyContent: "center",
     ...shadows.card,
   },
   authLogoText: {
-    color: colors.onPrimary,
+    color: colors.primary,
     fontSize: 32,
     fontWeight: "700",
   },
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   searchModeTextActive: {
-    color: colors.primary,
+    color: colors.primaryMuted,
   },
   searchInputRow: {
     flexDirection: "row",

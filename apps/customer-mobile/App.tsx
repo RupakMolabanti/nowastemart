@@ -409,6 +409,12 @@ function AppRoot() {
   const [paymentMethod, setPaymentMethod] = useState(0);
   const [useWalletCredit, setUseWalletCredit] = useState(true);
   const [walletBalance, setWalletBalance] = useState(0);
+  const [storeWalletBalances, setStoreWalletBalances] = useState<
+    { storeId: string; storeName: string; balance: number }[]
+  >([]);
+  const [deliveryDescription, setDeliveryDescription] = useState<string | null>(null);
+  const [deliveryPreference, setDeliveryPreference] = useState(1);
+  const [deliveryPreferenceNote, setDeliveryPreferenceNote] = useState("");
   const [fulfillmentOptions, setFulfillmentOptions] = useState<FulfillmentOption[]>([]);
   const [deliveryLine1, setDeliveryLine1] = useState("");
   const [deliveryLine2, setDeliveryLine2] = useState("");
@@ -537,6 +543,8 @@ function AppRoot() {
     if (screen === "home") {
       void loadHome(1, false);
       void loadHomeBanners();
+      void loadDeals(1, false);
+      void loadCategories();
     }
     if (screen === "deals") void loadDeals(1, false);
     if (screen === "imperfectSale") void loadImperfectSale(1, false);
@@ -552,6 +560,11 @@ function AppRoot() {
       preserveSelection: true,
     });
   }, [accessToken, cartStoreId, screen, deliveryLat, deliveryLng, fulfillmentType]);
+
+  useEffect(() => {
+    if (!accessToken || !cartStoreId || screen !== "shoppingList") return;
+    void loadWallet(cartStoreId);
+  }, [accessToken, cartStoreId, screen]);
 
   useEffect(() => {
     if (!accessToken || screen !== "account") return;
@@ -1653,6 +1666,8 @@ function AppRoot() {
     const optionsRaw = pick<unknown[]>(body, "options", "Options") ?? [];
     const options = optionsRaw.map(normalizeFulfillmentOption);
     setFulfillmentOptions(options);
+    const desc = str(body, "deliveryDescription", "DeliveryDescription");
+    setDeliveryDescription(desc || null);
     if (!opts?.preserveSelection) {
       const firstAvailable = options.find((o) => o.available);
       if (firstAvailable) {
@@ -1746,6 +1761,10 @@ function AppRoot() {
           setError('Tap "Use my location" so we can confirm delivery is in range.');
           return;
         }
+        if (deliveryPreference === 4 && !deliveryPreferenceNote.trim()) {
+          setError("Enter your custom delivery instructions.");
+          return;
+        }
       }
 
       const res = await authedFetch(`/api/customer/orders`, {
@@ -1769,6 +1788,9 @@ function AppRoot() {
                 },
           customerNotes: pickupNotes.trim() || null,
           useWalletCredit,
+          deliveryPreference: fulfillmentType === 0 ? null : deliveryPreference,
+          deliveryPreferenceNote:
+            fulfillmentType === 0 ? null : deliveryPreferenceNote.trim() || null,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -1911,12 +1933,21 @@ function AppRoot() {
     }
   }
 
-  async function loadWallet() {
+  async function loadWallet(forStoreId?: string) {
     try {
-      const res = await authedFetch("/api/customer/wallet", { method: "GET" });
+      const qs = forStoreId ? `?storeId=${encodeURIComponent(forStoreId)}` : "";
+      const res = await authedFetch(`/api/customer/wallet${qs}`, { method: "GET" });
       if (!res.ok) return;
       const body = await res.json().catch(() => ({}));
       setWalletBalance(num(body, "balance", "Balance"));
+      const balancesRaw = pick<unknown[]>(body, "storeBalances", "StoreBalances") ?? [];
+      setStoreWalletBalances(
+        balancesRaw.map((row) => ({
+          storeId: str(row, "storeId", "StoreId"),
+          storeName: str(row, "storeName", "StoreName"),
+          balance: num(row, "balance", "Balance"),
+        }))
+      );
     } catch {
       /* non-blocking */
     }
@@ -2083,14 +2114,14 @@ function AppRoot() {
     [cartQtyByProduct, stockWatchProductIds]
   );
 
-  function loadMoreCurrentList() {
-    const next = listPage + 1;
-    if (screen === "home") void loadHome(next, true);
-    else if (screen === "deals") void loadDeals(next, true);
-    else if (screen === "imperfectSale") void loadImperfectSale(next, true);
+  function goToListPage(page: number) {
+    const next = Math.max(1, page);
+    if (screen === "home") void loadHome(next, false);
+    else if (screen === "deals") void loadDeals(next, false);
+    else if (screen === "imperfectSale") void loadImperfectSale(next, false);
     else if (screen === "storeCatalog")
-      void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, true);
-    else void runSearch(next, true);
+      void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, false);
+    else void runSearch(next, false);
   }
 
   const productInStockOffers = productDetails?.offers.filter((o) => o.availableQuantity > 0) ?? [];
@@ -2182,6 +2213,7 @@ function AppRoot() {
                 locatingDelivery={locatingDelivery}
                 saveAddressAsDefault={saveAddressAsDefault}
                 walletBalance={walletBalance}
+                storeWalletBalances={storeWalletBalances}
                 loading={loading}
                 onProfileFullNameChange={setProfileFullName}
                 onProfilePhoneChange={setProfilePhone}
@@ -2222,16 +2254,15 @@ function AppRoot() {
 
             {screen === "home" ? (
               <HomeScreen
-                searchMode={searchMode}
                 search={search}
-                storeSearch={storeSearch}
                 banners={homeBanners}
                 offers={currentList}
+                dealTeasers={groupCatalogOffers(dealItems).slice(0, 10)}
+                categories={categories}
                 loading={loading}
+                page={listPage}
                 hasMore={listHasMore}
-                onModeChange={setSearchMode}
                 onSearchChange={setSearch}
-                onStoreSearchChange={setStoreSearch}
                 onSubmitSearch={submitCatalogSearch}
                 onScan={() => {
                   setSearchMode("products");
@@ -2240,7 +2271,13 @@ function AppRoot() {
                 onBannerPress={onBannerPress}
                 onOpenDeals={() => setScreen("deals")}
                 onOpenImperfect={() => setScreen("imperfectSale")}
-                onLoadMore={loadMoreCurrentList}
+                onOpenCategory={(name) => {
+                  setSearchMode("products");
+                  setSelectedCategory(name);
+                  setScreen("search");
+                  void runSearch(1, false, "", name);
+                }}
+                onPageChange={goToListPage}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2249,8 +2286,9 @@ function AppRoot() {
               <DealsScreen
                 offers={currentList}
                 loading={loading}
+                page={listPage}
                 hasMore={listHasMore}
-                onLoadMore={loadMoreCurrentList}
+                onPageChange={goToListPage}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2261,8 +2299,9 @@ function AppRoot() {
                 linkedOnly={storeCatalogLinkedOnly}
                 offers={currentList}
                 loading={loading}
+                page={listPage}
                 hasMore={listHasMore}
-                onLoadMore={loadMoreCurrentList}
+                onPageChange={goToListPage}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2271,8 +2310,9 @@ function AppRoot() {
               <ImperfectSaleScreen
                 offers={currentList}
                 loading={loading}
+                page={listPage}
                 hasMore={listHasMore}
-                onLoadMore={loadMoreCurrentList}
+                onPageChange={goToListPage}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2304,7 +2344,8 @@ function AppRoot() {
                   setNotice(null);
                 }}
                 onOpenStore={(storeId) => void openStoreDetails(storeId)}
-                onLoadMore={loadMoreCurrentList}
+                page={listPage}
+                onPageChange={goToListPage}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2379,6 +2420,9 @@ function AppRoot() {
                 deliveryLng={deliveryLng}
                 locatingDelivery={locatingDelivery}
                 saveAddressAsDefault={saveAddressAsDefault}
+                deliveryDescription={deliveryDescription}
+                deliveryPreference={deliveryPreference}
+                deliveryPreferenceNote={deliveryPreferenceNote}
                 walletBalance={walletBalance}
                 useWalletCredit={useWalletCredit}
                 loading={loading}
@@ -2386,6 +2430,8 @@ function AppRoot() {
                   setFulfillmentType(type);
                   setPaymentMethod(pm);
                 }}
+                onDeliveryPreferenceChange={setDeliveryPreference}
+                onDeliveryPreferenceNoteChange={setDeliveryPreferenceNote}
                 onPickupDateChange={setPickupDate}
                 onPickupTimeChange={setPickupTime}
                 onPickupNotesChange={setPickupNotes}

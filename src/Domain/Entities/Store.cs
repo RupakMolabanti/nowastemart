@@ -36,6 +36,9 @@ public sealed class Store : AuditableEntity
     /// <summary>Minimum hours between expected delivery and item expiry (short-dated rule).</summary>
     public int MinExpiryBufferHoursForDelivery { get; set; } = 24;
 
+    /// <summary>Shown to customers when choosing delivery (hours, fees, how you deliver).</summary>
+    public string? StoreDeliveryDescription { get; set; }
+
     /// <summary>Invoice AI reads used in the current calendar month (UTC).</summary>
     public int InvoiceReadsUsedThisMonth { get; set; }
 

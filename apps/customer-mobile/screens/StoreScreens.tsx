@@ -79,8 +79,9 @@ type StoreCatalogScreenProps = {
   linkedOnly: boolean;
   offers: OfferFeedOffer[];
   loading: boolean;
+  page: number;
   hasMore: boolean;
-  onLoadMore: () => void;
+  onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
 };
 
@@ -89,8 +90,9 @@ export function StoreCatalogScreen({
   linkedOnly,
   offers,
   loading,
+  page,
   hasMore,
-  onLoadMore,
+  onPageChange,
   offerHandlers,
 }: StoreCatalogScreenProps) {
   return (
@@ -103,8 +105,9 @@ export function StoreCatalogScreen({
       <OfferFeed
         offers={offers}
         loading={loading}
+        page={page}
         hasMore={hasMore}
-        onLoadMore={onLoadMore}
+        onPageChange={onPageChange}
         emptyTitle="Nothing in stock"
         emptyMessage={
           linkedOnly

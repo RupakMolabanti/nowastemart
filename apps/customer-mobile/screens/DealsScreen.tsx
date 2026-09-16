@@ -1,33 +1,39 @@
 import React from "react";
-import { FeedHeader } from "../components/layout";
+import { Text, View, StyleSheet } from "react-native";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
+import { colors } from "../theme";
 
 type DealsScreenProps = {
   offers: OfferFeedOffer[];
   loading: boolean;
+  page: number;
   hasMore: boolean;
-  onLoadMore: () => void;
+  onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
 };
 
-export function DealsScreen({ offers, loading, hasMore, onLoadMore, offerHandlers }: DealsScreenProps) {
+export function DealsScreen({ offers, loading, page, hasMore, onPageChange, offerHandlers }: DealsScreenProps) {
   return (
-    <>
-      <FeedHeader
-        label="Offers"
-        title="Deals near you"
-        description="Fresh supermarket specials available right now."
-      />
+    <View style={styles.wrap}>
+      <Text style={styles.title}>Deals near you</Text>
+      <Text style={styles.sub}>Specials selling now at nearby stores.</Text>
       <OfferFeed
         offers={offers}
+        grid
         loading={loading}
+        page={page}
         hasMore={hasMore}
-        loadMoreLabel="More deals"
-        onLoadMore={onLoadMore}
+        onPageChange={onPageChange}
         emptyTitle="No deals right now"
-        emptyMessage={loading ? "Loading deals…" : "No deals right now. Check back soon."}
+        emptyMessage={loading ? "Loading deals..." : "No deals right now. Check back soon."}
         {...offerHandlers}
       />
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  wrap: { gap: 10 },
+  title: { fontSize: 20, fontWeight: "800", color: colors.text },
+  sub: { fontSize: 13, color: colors.muted, marginBottom: 4 },
+});

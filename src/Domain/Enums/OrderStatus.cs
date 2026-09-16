@@ -9,5 +9,7 @@ public enum OrderStatus
     Delivered = 4,
     Cancelled = 5,
     Confirmed = 6,
-    Returned = 7
+    Returned = 7,
+    /// <summary>Owner could not fulfill (stock/delivery) — customer credited at this store.</summary>
+    Unavailable = 8,
 }

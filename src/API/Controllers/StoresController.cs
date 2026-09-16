@@ -7,6 +7,7 @@ using Supermarket.Application.Common.Models;
 using Supermarket.Application.Stores.Models;
 using Supermarket.Application.Suppliers.Interfaces;
 using Supermarket.Application.Suppliers.Models;
+using Supermarket.Application.Wallet.Interfaces;
 using Supermarket.Domain.Entities;
 
 namespace Supermarket.Api.Controllers;
@@ -20,17 +21,20 @@ public sealed class StoresController : ControllerBase
     private readonly IStoreScopeService _storeScope;
     private readonly IStoreProvisioningService _storeProvisioning;
     private readonly IStoreSupplierService _suppliers;
+    private readonly ICustomerWalletService _wallet;
 
     public StoresController(
         IApplicationDbContext db,
         IStoreScopeService storeScope,
         IStoreProvisioningService storeProvisioning,
-        IStoreSupplierService suppliers)
+        IStoreSupplierService suppliers,
+        ICustomerWalletService wallet)
     {
         _db = db;
         _storeScope = storeScope;
         _storeProvisioning = storeProvisioning;
         _suppliers = suppliers;
+        _wallet = wallet;
     }
 
     [HttpGet]
@@ -129,10 +133,17 @@ public sealed class StoresController : ControllerBase
         store.ThirdPartyDeliveryEtaHours = Math.Max(1, request.ThirdPartyDeliveryEtaHours);
         store.AllowCashOnDelivery = request.AllowCashOnDelivery;
         store.MinExpiryBufferHoursForDelivery = Math.Max(0, request.MinExpiryBufferHoursForDelivery);
+        store.StoreDeliveryDescription = string.IsNullOrWhiteSpace(request.StoreDeliveryDescription)
+            ? null
+            : request.StoreDeliveryDescription.Trim();
 
         await _db.SaveChangesAsync(cancellationToken);
         return Ok(ToFulfillmentDto(store));
     }
+
+    [HttpGet("{storeId:guid}/customer-credits")]
+    public async Task<IActionResult> ListCustomerCredits(Guid storeId, CancellationToken cancellationToken)
+        => Ok(await _wallet.ListStoreCreditsAsync(storeId, cancellationToken));
 
     [HttpGet("{storeId:guid}/suppliers")]
     public async Task<ActionResult<IReadOnlyList<StoreSupplierDto>>> ListSuppliers(
@@ -189,5 +200,6 @@ public sealed class StoresController : ControllerBase
             store.StoreDeliveryEtaHours,
             store.ThirdPartyDeliveryEtaHours,
             store.AllowCashOnDelivery,
-            store.MinExpiryBufferHoursForDelivery);
+            store.MinExpiryBufferHoursForDelivery,
+            store.StoreDeliveryDescription);
 }

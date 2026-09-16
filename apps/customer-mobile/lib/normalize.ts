@@ -222,6 +222,9 @@ export type NormalizedOrder = {
   plannedPickupAtUtc?: string;
   deliveryEtaUtc?: string;
   customerNotes?: string;
+  deliveryPreference?: number;
+  deliveryPreferenceNote?: string;
+  unavailableCreditAmount: number;
   paymentRequired: boolean;
   canCancel: boolean;
   deliveryAddress?: {
@@ -250,6 +253,7 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   Delivered: "Delivered",
   Cancelled: "Cancelled",
   Returned: "Returned",
+  Unavailable: "Unavailable — store credit issued",
   "0": "Placed",
   "1": "Preparing",
   "2": "Ready for pickup",
@@ -258,7 +262,22 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   "5": "Cancelled",
   "6": "Accepted",
   "7": "Returned",
+  "8": "Unavailable — store credit issued",
 };
+
+export type StoreWalletBalance = {
+  storeId: string;
+  storeName: string;
+  balance: number;
+};
+
+export function normalizeStoreWalletBalance(raw: unknown): StoreWalletBalance {
+  return {
+    storeId: str(raw, "storeId", "StoreId"),
+    storeName: str(raw, "storeName", "StoreName"),
+    balance: num(raw, "balance", "Balance"),
+  };
+}
 
 export function orderStatusLabel(status: string | number): string {
   const key = String(status);
@@ -297,6 +316,12 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     plannedPickupAtUtc: str(raw, "plannedPickupAtUtc", "PlannedPickupAtUtc") || undefined,
     deliveryEtaUtc: str(raw, "deliveryEtaUtc", "DeliveryEtaUtc") || undefined,
     customerNotes: str(raw, "customerNotes", "CustomerNotes") || undefined,
+    deliveryPreference:
+      pick(raw, "deliveryPreference", "DeliveryPreference") == null
+        ? undefined
+        : num(raw, "deliveryPreference", "DeliveryPreference"),
+    deliveryPreferenceNote: str(raw, "deliveryPreferenceNote", "DeliveryPreferenceNote") || undefined,
+    unavailableCreditAmount: num(raw, "unavailableCreditAmount", "UnavailableCreditAmount"),
     paymentRequired: Boolean(pick(raw, "paymentRequired", "PaymentRequired")),
     canCancel: canCancelOrder(status),
     deliveryAddress: addressRaw

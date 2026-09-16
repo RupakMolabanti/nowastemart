@@ -13,6 +13,7 @@ type SearchScreenProps = {
   selectedCategory: string | null;
   searchOffers: OfferFeedOffer[];
   loading: boolean;
+  page: number;
   hasMore: boolean;
   storeSearchResults: NormalizedStore[];
   nearbyStores: NormalizedStore[];
@@ -24,7 +25,7 @@ type SearchScreenProps = {
   onBrowseCategory: (name: string) => void;
   onClearCategory: () => void;
   onOpenStore: (storeId: string) => void;
-  onLoadMore: () => void;
+  onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
 };
 
@@ -36,6 +37,7 @@ export function SearchScreen({
   selectedCategory,
   searchOffers,
   loading,
+  page,
   hasMore,
   storeSearchResults,
   nearbyStores,
@@ -47,7 +49,7 @@ export function SearchScreen({
   onBrowseCategory,
   onClearCategory,
   onOpenStore,
-  onLoadMore,
+  onPageChange,
   offerHandlers,
 }: SearchScreenProps) {
   const stores = storeSearchResults.length > 0 ? storeSearchResults : nearbyStores;
@@ -78,7 +80,7 @@ export function SearchScreen({
             </View>
           ) : null}
           {selectedCategory ? (
-            <SecondaryButton label={`Clear “${selectedCategory}”`} onPress={onClearCategory} />
+            <SecondaryButton label={`Clear "${selectedCategory}"`} onPress={onClearCategory} />
           ) : null}
           {searchOffers.length > 0 || loading || selectedCategory ? (
             <>
@@ -86,35 +88,37 @@ export function SearchScreen({
               <OfferFeed
                 offers={searchOffers}
                 loading={loading}
+                page={page}
                 hasMore={hasMore}
-                onLoadMore={onLoadMore}
+                onPageChange={onPageChange}
                 emptyTitle="No matches"
                 emptyMessage="Search by name, category, or EAN barcode."
                 {...offerHandlers}
               />
             </>
           ) : (
-            <EmptyState
-              title="Find products"
-              hint="Search products by name, or tap Scan."
-            />
+            <EmptyState title="Find products" hint="Search products by name, or tap Scan." />
           )}
         </>
-      ) : stores.length === 0 ? (
-        <EmptyState title="Find stores" hint="Search stores by name or suburb." />
       ) : (
-        stores.map((store) => (
-          <StoreCard
-            key={store.storeId}
-            name={store.name}
-            city={store.city}
-            address={store.addressLine1}
-            distanceKm={store.distanceKm}
-            openStatus={store.openStatus}
-            todayHours={store.todayHours}
-            onPress={() => onOpenStore(store.storeId)}
-          />
-        ))
+        <>
+          {stores.length > 0 ? (
+            stores.map((store) => (
+              <StoreCard
+                key={store.storeId}
+                name={store.name}
+                city={store.city}
+                address={store.addressLine1}
+                distanceKm={store.distanceKm}
+                openStatus={store.openStatus}
+                todayHours={store.todayHours}
+                onPress={() => onOpenStore(store.storeId)}
+              />
+            ))
+          ) : (
+            <EmptyState title="Find stores" hint="Search stores by name or suburb." />
+          )}
+        </>
       )}
     </>
   );

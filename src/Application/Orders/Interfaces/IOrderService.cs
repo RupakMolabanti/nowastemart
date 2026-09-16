@@ -46,4 +46,9 @@ public interface IOrderService
         Guid orderId,
         MarkOrderPaymentRequest request,
         CancellationToken cancellationToken = default);
+
+    Task<OwnerOrderDto> MarkUnavailableAsync(
+        Guid orderId,
+        MarkOrderUnavailableRequest request,
+        CancellationToken cancellationToken = default);
 }

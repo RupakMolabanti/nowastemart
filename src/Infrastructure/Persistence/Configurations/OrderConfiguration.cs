@@ -30,6 +30,8 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(x => x.DeliveryCity).HasMaxLength(100);
         builder.Property(x => x.DeliveryPostalCode).HasMaxLength(20);
         builder.Property(x => x.DeliveryPhone).HasMaxLength(32);
+        builder.Property(x => x.DeliveryPreferenceNote).HasMaxLength(500);
+        builder.Property(x => x.UnavailableCreditAmount).HasPrecision(18, 2);
         builder.Property(x => x.ThirdPartyProvider).HasMaxLength(64);
         builder.Property(x => x.ThirdPartyQuoteId).HasMaxLength(128);
         builder.Property(x => x.ThirdPartyTrackingId).HasMaxLength(128);

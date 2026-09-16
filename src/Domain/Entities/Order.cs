@@ -49,6 +49,12 @@ public sealed class Order : AuditableEntity
     public double? DeliveryLatitude { get; set; }
     public double? DeliveryLongitude { get; set; }
 
+    public DeliveryPreference? DeliveryPreference { get; set; }
+    public string? DeliveryPreferenceNote { get; set; }
+
+    /// <summary>Store credit issued when marked unavailable (AUD).</summary>
+    public decimal UnavailableCreditAmount { get; set; }
+
     public DateTime? PayInStoreReceivedAtUtc { get; set; }
     public string? ThirdPartyProvider { get; set; }
     public string? ThirdPartyQuoteId { get; set; }

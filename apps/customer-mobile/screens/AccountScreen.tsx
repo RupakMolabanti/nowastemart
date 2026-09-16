@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Alert, Text, View } from "react-native";
 import {
   ButtonRow,
@@ -31,6 +31,7 @@ type AccountScreenProps = {
   locatingDelivery: boolean;
   saveAddressAsDefault: boolean;
   walletBalance: number;
+  storeWalletBalances: { storeId: string; storeName: string; balance: number }[];
   loading: boolean;
   onProfileFullNameChange: (value: string) => void;
   onProfilePhoneChange: (value: string) => void;
@@ -73,6 +74,7 @@ export function AccountScreen({
   locatingDelivery,
   saveAddressAsDefault,
   walletBalance,
+  storeWalletBalances,
   loading,
   onProfileFullNameChange,
   onProfilePhoneChange,
@@ -215,9 +217,20 @@ export function AccountScreen({
       <Card>
         <SectionTitle>Wallet & settings</SectionTitle>
         <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim, marginBottom: 8 }}>
-          <Text style={typography.label}>Wallet balance</Text>
-          <Text style={{ ...typography.label, fontSize: 22 }}>{formatAud(walletBalance)}</Text>
-          <Text style={typography.caption}>Return credit stays here and can be applied on your next order.</Text>
+          <Text style={typography.label}>Store wallet credit</Text>
+          {storeWalletBalances.length > 0 ? (
+            storeWalletBalances.map((w) => (
+              <View key={w.storeId} style={{ marginTop: 6 }}>
+                <Text style={typography.body}>{w.storeName}</Text>
+                <Text style={{ ...typography.label, fontSize: 20 }}>{formatAud(w.balance)}</Text>
+              </View>
+            ))
+          ) : (
+            <Text style={{ ...typography.label, fontSize: 22 }}>{formatAud(walletBalance)}</Text>
+          )}
+          <Text style={typography.caption}>
+            Credit from returns or cancelled orders is kept per store and only applies on your next order from that same shop.
+          </Text>
         </View>
         <ButtonRow>
           <PrimaryButton label="Enable order notifications" onPress={onEnableNotifications} disabled={loading} />

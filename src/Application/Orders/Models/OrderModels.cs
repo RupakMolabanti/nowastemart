@@ -18,7 +18,9 @@ public sealed record PlaceOrderRequest(
     DateTime? PlannedPickupAtUtc,
     DeliveryAddressDto? DeliveryAddress,
     string? CustomerNotes,
-    bool UseWalletCredit = false);
+    bool UseWalletCredit = false,
+    DeliveryPreference? DeliveryPreference = null,
+    string? DeliveryPreferenceNote = null);
 
 public sealed record CustomerOrderItemDto(
     Guid ProductId,
@@ -47,11 +49,14 @@ public sealed record CustomerOrderDto(
     DateTime? PlannedPickupAtUtc,
     DateTime? DeliveryEtaUtc,
     string? CustomerNotes,
+    DeliveryPreference? DeliveryPreference,
+    string? DeliveryPreferenceNote,
     DeliveryAddressDto? DeliveryAddress,
     IReadOnlyList<CustomerOrderItemDto> Items,
     bool PaymentRequired,
     bool CanRequestReturn,
-    bool RefundedToWallet);
+    bool RefundedToWallet,
+    decimal UnavailableCreditAmount);
 
 public sealed record FulfillmentOptionDto(
     FulfillmentType Type,
@@ -64,7 +69,11 @@ public sealed record FulfillmentOptionDto(
 public sealed record FulfillmentOptionsDto(
     Guid StoreId,
     string StoreName,
+    string? DeliveryDescription,
     IReadOnlyList<FulfillmentOptionDto> Options);
+
+public sealed record MarkOrderUnavailableRequest(
+    string? Reason);
 
 public sealed record UpdateOrderStatusRequest(
     OrderStatus Status,
@@ -95,7 +104,10 @@ public sealed record OwnerOrderDto(
     DateTime? PlannedPickupAtUtc,
     DateTime? DeliveryEtaUtc,
     string? CustomerNotes,
+    DeliveryPreference? DeliveryPreference,
+    string? DeliveryPreferenceNote,
     DeliveryAddressDto? DeliveryAddress,
+    decimal UnavailableCreditAmount,
     string? CustomerFullName,
     string? CustomerEmail,
     string? CustomerPhone,

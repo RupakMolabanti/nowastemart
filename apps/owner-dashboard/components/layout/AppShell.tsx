@@ -53,6 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/", label: "Overview", icon: LayoutDashboard },
       { href: "/orders", label: "Orders", icon: ShoppingBag },
+      { href: "/store-credits", label: "Store credits", icon: CreditCard },
       { href: "/alerts", label: "Alerts", icon: Bell, fullOnly: true },
       { href: "/todos", label: "To-do", icon: CheckSquare, fullOnly: true },
     ],

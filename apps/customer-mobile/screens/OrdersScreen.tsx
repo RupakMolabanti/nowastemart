@@ -1,4 +1,4 @@
-import React from "react";
+﻿import React from "react";
 import { Alert, Text, View } from "react-native";
 import {
   ButtonRow,
@@ -11,6 +11,7 @@ import {
   VisitCard,
 } from "../components/ui";
 import { formatAud } from "../lib/currency";
+import { formatDeliveryPreference } from "../lib/deliveryPrefs";
 import { formatVisitWhen, FULFILLMENT_LABELS, PAYMENT_LABELS, PAYMENT_STATUS_LABELS, type NormalizedOrder } from "../lib/normalize";
 import { typography } from "../theme";
 
@@ -116,6 +117,16 @@ export function OrderDetailsScreen({
         </Text>
       ) : null}
       {order.customerNotes ? <Text style={typography.body}>Note: {order.customerNotes}</Text> : null}
+      {formatDeliveryPreference(order.deliveryPreference, order.deliveryPreferenceNote) ? (
+        <Text style={typography.body}>
+          Delivery: {formatDeliveryPreference(order.deliveryPreference, order.deliveryPreferenceNote)}
+        </Text>
+      ) : null}
+      {order.unavailableCreditAmount > 0 ? (
+        <Text style={typography.body}>
+          Store credit issued: {formatAud(order.unavailableCreditAmount)} (use at {order.storeName})
+        </Text>
+      ) : null}
       <Text style={typography.label}>Items</Text>
       {order.items.map((item) => (
         <Text key={`${item.productId}-${item.productName}`} style={typography.body}>
@@ -190,3 +201,4 @@ export function OrderDetailsScreen({
     </Card>
   );
 }
+
