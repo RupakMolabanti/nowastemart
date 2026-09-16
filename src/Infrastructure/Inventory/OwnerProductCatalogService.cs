@@ -462,6 +462,77 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         return (await GetProductAsync(storeId, productId, cancellationToken))!;
     }
 
+    public async Task<OwnerProductDto> UpdateProductAsync(
+        Guid storeId,
+        Guid productId,
+        string? category,
+        int? quantity,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        if (category is null && quantity is null)
+            throw new InvalidOperationException("Provide category and/or quantity to update.");
+
+        if (quantity is < 0)
+            throw new InvalidOperationException("Quantity cannot be negative.");
+
+        var product = await _db.Products
+            .Include(p => p.InventoryItems)
+            .FirstOrDefaultAsync(p => p.Id == productId && p.StoreId == storeId && p.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Product not found.");
+
+        if (!string.IsNullOrWhiteSpace(category))
+            product.Category = category.Trim();
+
+        if (quantity is int targetQty)
+        {
+            var lots = product.InventoryItems
+                .OrderBy(i => i.ExpiryDate)
+                .ThenBy(i => i.CreatedAtUtc)
+                .ToList();
+
+            var current = lots.Sum(i => Math.Max(0, i.Quantity));
+            if (lots.Count == 0)
+            {
+                _db.Inventory.Add(CreatePresenceCatalogLot(product, targetQty, product.UnitPrice));
+            }
+            else if (targetQty == current)
+            {
+                // no-op
+            }
+            else if (targetQty > current)
+            {
+                var primary = lots.FirstOrDefault(i => i.LotNumber == PresenceCatalogLotNumber) ?? lots[0];
+                var delta = targetQty - current;
+                primary.Quantity += delta;
+                primary.LastReportedStockQuantity = primary.Quantity;
+            }
+            else
+            {
+                var remainingToRemove = current - targetQty;
+                foreach (var lot in lots)
+                {
+                    if (remainingToRemove <= 0)
+                        break;
+                    var removable = Math.Max(0, lot.Quantity - lot.ReservedQuantity);
+                    if (removable <= 0)
+                        continue;
+                    var take = Math.Min(removable, remainingToRemove);
+                    lot.Quantity -= take;
+                    lot.LastReportedStockQuantity = lot.Quantity;
+                    remainingToRemove -= take;
+                }
+
+                if (remainingToRemove > 0)
+                    throw new InvalidOperationException("Cannot reduce quantity below reserved stock.");
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+        return (await GetProductAsync(storeId, productId, cancellationToken))!;
+    }
+
     public const string PresenceCatalogLotNumber = "PRESENCE";
 
     private static InventoryItem CreatePresenceCatalogLot(Product product, int quantity, decimal unitPrice) =>

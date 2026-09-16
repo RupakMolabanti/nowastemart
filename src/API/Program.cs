@@ -112,9 +112,17 @@ builder.Services.AddCors(options =>
 });
 builder.Services.AddRateLimiter(options =>
 {
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { message = "Too many requests. Wait a minute and try again.", title = "Rate limit exceeded" },
+            token);
+    };
     options.AddFixedWindowLimiter("auth", policy =>
     {
-        policy.PermitLimit = 10;
+        policy.PermitLimit = 30;
         policy.Window = TimeSpan.FromMinutes(1);
         policy.QueueLimit = 0;
     });

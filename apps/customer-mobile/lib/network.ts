@@ -30,6 +30,9 @@ export function describeHttpError(status: number, fallback?: string): string {
   if (status === 0) return "No internet connection. Check Wi‑Fi or mobile data.";
   if (status === 404) return fallback ?? "Not found.";
   if (status === 408 || status === 504) return "The request timed out. Try again on a stronger connection.";
+  if (status === 429 || status === 503) {
+    return "Too many requests — wait about a minute, then try again. If you were stuck on a failed session, refresh the page first.";
+  }
   if (status >= 500) return "Server unavailable right now. Please try again shortly.";
   return fallback ?? `Request failed (${status}).`;
 }

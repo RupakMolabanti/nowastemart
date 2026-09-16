@@ -19,6 +19,52 @@ export function num(obj: unknown, ...keys: string[]): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** API uses JsonStringEnumConverter — accept "StoreDelivery" or 1. */
+export function enumNum(
+  obj: unknown,
+  keys: string[],
+  nameMap: Record<string, number>
+): number {
+  const value = pick<number | string>(obj, ...keys);
+  if (value == null || value === "") return 0;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  const asNumber = Number(value);
+  if (Number.isFinite(asNumber) && String(value).trim() !== "") return asNumber;
+  const mapped = nameMap[String(value)];
+  return mapped ?? 0;
+}
+
+const FULFILLMENT_TYPE_NAMES: Record<string, number> = {
+  StorePickup: 0,
+  storePickup: 0,
+  StoreDelivery: 1,
+  storeDelivery: 1,
+  ThirdPartyDelivery: 2,
+  thirdPartyDelivery: 2,
+};
+
+const PAYMENT_METHOD_NAMES: Record<string, number> = {
+  PayInStore: 0,
+  payInStore: 0,
+  CashOnDelivery: 1,
+  cashOnDelivery: 1,
+  OnlineCard: 2,
+  onlineCard: 2,
+};
+
+const DELIVERY_PREFERENCE_NAMES: Record<string, number> = {
+  HandToMe: 0,
+  handToMe: 0,
+  LeaveAtDoor: 1,
+  leaveAtDoor: 1,
+  RingDoorbell: 2,
+  ringDoorbell: 2,
+  CallOnArrival: 3,
+  callOnArrival: 3,
+  Custom: 4,
+  custom: 4,
+};
+
 export function displayProductCode(barcode?: string | null, sku?: string | null) {
   const code = (barcode ?? "").trim() || (sku ?? "").trim();
   return code || "—";
@@ -191,12 +237,22 @@ export type FulfillmentOption = {
 export function normalizeFulfillmentOption(raw: unknown): FulfillmentOption {
   const paymentsRaw = pick<unknown[]>(raw, "allowedPaymentMethods", "AllowedPaymentMethods") ?? [];
   return {
-    type: num(raw, "type", "Type"),
+    type: enumNum(raw, ["type", "Type"], FULFILLMENT_TYPE_NAMES),
     available: Boolean(pick(raw, "available", "Available")),
     blockReason: str(raw, "blockReason", "BlockReason") || undefined,
-    deliveryFee: num(raw, "deliveryFee", "DeliveryFee") || undefined,
+    deliveryFee: (() => {
+      const fee = pick<number | string>(raw, "deliveryFee", "DeliveryFee");
+      if (fee == null || fee === "") return undefined;
+      const n = Number(fee);
+      return Number.isFinite(n) ? n : undefined;
+    })(),
     etaHours: num(raw, "etaHours", "EtaHours") || undefined,
-    allowedPaymentMethods: paymentsRaw.map((p) => Number(p)),
+    allowedPaymentMethods: paymentsRaw.map((p) => {
+      if (typeof p === "number") return p;
+      const n = Number(p);
+      if (Number.isFinite(n) && String(p).trim() !== "") return n;
+      return PAYMENT_METHOD_NAMES[String(p)] ?? 0;
+    }),
   };
 }
 
@@ -218,6 +274,8 @@ export type NormalizedOrder = {
   amountDue: number;
   canRequestReturn: boolean;
   refundedToWallet: boolean;
+  returnRequestStatus?: string;
+  returnRequestReason?: string;
   placedAtUtc: string;
   plannedPickupAtUtc?: string;
   deliveryEtaUtc?: string;
@@ -254,6 +312,7 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   Cancelled: "Cancelled",
   Returned: "Returned",
   Unavailable: "Unavailable — store credit issued",
+  ReturnRequested: "Return under review",
   "0": "Placed",
   "1": "Preparing",
   "2": "Ready for pickup",
@@ -263,6 +322,7 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   "6": "Accepted",
   "7": "Returned",
   "8": "Unavailable — store credit issued",
+  "9": "Return under review",
 };
 
 export type StoreWalletBalance = {
@@ -298,8 +358,8 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     orderId: str(raw, "orderId", "OrderId"),
     storeId: str(raw, "storeId", "StoreId"),
     storeName: str(raw, "storeName", "StoreName"),
-    fulfillmentType: num(raw, "fulfillmentType", "FulfillmentType"),
-    paymentMethod: num(raw, "paymentMethod", "PaymentMethod"),
+    fulfillmentType: enumNum(raw, ["fulfillmentType", "FulfillmentType"], FULFILLMENT_TYPE_NAMES),
+    paymentMethod: enumNum(raw, ["paymentMethod", "PaymentMethod"], PAYMENT_METHOD_NAMES),
     paymentStatus: num(raw, "paymentStatus", "PaymentStatus"),
     status,
     statusLabel: orderStatusLabel(status),
@@ -312,6 +372,11 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     amountDue: num(raw, "amountDue", "AmountDue"),
     canRequestReturn: Boolean(pick(raw, "canRequestReturn", "CanRequestReturn")),
     refundedToWallet: Boolean(pick(raw, "refundedToWallet", "RefundedToWallet")),
+    returnRequestStatus: (() => {
+      const v = pick<string | number>(raw, "returnRequestStatus", "ReturnRequestStatus");
+      return v == null ? undefined : String(v);
+    })(),
+    returnRequestReason: str(raw, "returnRequestReason", "ReturnRequestReason") || undefined,
     placedAtUtc: str(raw, "placedAtUtc", "PlacedAtUtc"),
     plannedPickupAtUtc: str(raw, "plannedPickupAtUtc", "PlannedPickupAtUtc") || undefined,
     deliveryEtaUtc: str(raw, "deliveryEtaUtc", "DeliveryEtaUtc") || undefined,
@@ -319,7 +384,7 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     deliveryPreference:
       pick(raw, "deliveryPreference", "DeliveryPreference") == null
         ? undefined
-        : num(raw, "deliveryPreference", "DeliveryPreference"),
+        : enumNum(raw, ["deliveryPreference", "DeliveryPreference"], DELIVERY_PREFERENCE_NAMES),
     deliveryPreferenceNote: str(raw, "deliveryPreferenceNote", "DeliveryPreferenceNote") || undefined,
     unavailableCreditAmount: num(raw, "unavailableCreditAmount", "UnavailableCreditAmount"),
     paymentRequired: Boolean(pick(raw, "paymentRequired", "PaymentRequired")),

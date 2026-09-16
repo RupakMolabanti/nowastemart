@@ -1,12 +1,76 @@
 import * as Location from "expo-location";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 
 export type LocationFixResult =
   | { ok: true; latitude: number; longitude: number; accuracy?: number | null }
   | { ok: false; reason: "services_disabled" | "permission_denied" | "unavailable" | "inaccurate"; message: string };
 
+export type GeocodeResult =
+  | { ok: true; latitude: number; longitude: number }
+  | { ok: false; message: string };
+
 export async function openAppSettings() {
   await Linking.openSettings();
+}
+
+/** Resolve lat/lng for a delivery destination (home), not the phone's current GPS. */
+export async function geocodeDeliveryAddress(parts: {
+  line1: string;
+  line2?: string | null;
+  city: string;
+  postalCode: string;
+}): Promise<GeocodeResult> {
+  const line1 = parts.line1.trim();
+  const city = parts.city.trim();
+  const postalCode = parts.postalCode.trim();
+  if (!line1 || !city || !postalCode) {
+    return { ok: false, message: "Enter street, city, and postcode so we can check delivery range." };
+  }
+
+  const query = [line1, parts.line2?.trim(), city, postalCode, "Australia"]
+    .filter((p) => p && String(p).length > 0)
+    .join(", ");
+
+  try {
+    const results = await Location.geocodeAsync(query);
+    const hit = results[0];
+    if (hit && Number.isFinite(hit.latitude) && Number.isFinite(hit.longitude)) {
+      return { ok: true, latitude: hit.latitude, longitude: hit.longitude };
+    }
+  } catch {
+    // Native geocoder unavailable (common on web) — try public fallback below.
+  }
+
+  try {
+    const url = `https://photon.komoot.io/api/?limit=1&lang=en&q=${encodeURIComponent(query)}`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      return { ok: false, message: "Could not look up that address. Check the details and try again." };
+    }
+    const body = (await res.json().catch(() => null)) as {
+      features?: { geometry?: { coordinates?: number[] } }[];
+    } | null;
+    const coords = body?.features?.[0]?.geometry?.coordinates;
+    if (coords && coords.length >= 2) {
+      const longitude = Number(coords[0]);
+      const latitude = Number(coords[1]);
+      if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+        return { ok: true, latitude, longitude };
+      }
+    }
+    return {
+      ok: false,
+      message: "We could not find that address. Check spelling, or try a nearby street number.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message:
+        Platform.OS === "web"
+          ? "Address lookup failed. Check your connection, or try again in a moment."
+          : "Address lookup failed. Check the address and try again.",
+    };
+  }
 }
 
 export async function getLocationFix(options?: {

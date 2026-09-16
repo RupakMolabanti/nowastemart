@@ -35,6 +35,8 @@ export default function InventoryPage() {
   const [result, setResult] = useState("");
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<InventoryTab>("pending");
+  const [expiryDrafts, setExpiryDrafts] = useState<Record<string, string>>({});
+  const [savingExpiryId, setSavingExpiryId] = useState<string | null>(null);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -69,6 +71,56 @@ export default function InventoryPage() {
       document.getElementById("pending-expiry")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }, [pending]);
+
+  async function savePendingExpiry(item: PendingItem) {
+    if (!storeId) return;
+    const rowId = item.inventoryItemId ?? item.InventoryItemId ?? "";
+    const barcode = (item.barcode ?? item.Barcode ?? "").trim();
+    const sku = (item.sku ?? item.Sku ?? "").trim();
+    const expiryDate = (expiryDrafts[rowId] ?? "").trim();
+    if (!expiryDate) {
+      setResult("Pick an expiry date first.");
+      return;
+    }
+    if (!barcode && !sku) {
+      setResult("This row has no barcode or SKU to set expiry.");
+      return;
+    }
+
+    setSavingExpiryId(rowId);
+    setResult("");
+    try {
+      const endpoint = barcode ? "/api/inventory/set-expiry-by-barcode" : "/api/inventory/set-expiry-by-sku";
+      const body = barcode
+        ? { storeId, barcode, expiryDate }
+        : { storeId, sku, expiryDate };
+      const res = await apiFetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setResult(String(json.message ?? json.title ?? `Could not set expiry (${res.status})`));
+        return;
+      }
+      const discountPct = json.discountPercent ?? json.DiscountPercent;
+      const name = item.productName ?? item.ProductName ?? (barcode || sku);
+      setResult(
+        discountPct != null
+          ? `Expiry set for ${name} — ${discountPct}% discount applied.`
+          : `Expiry set for ${name}.`
+      );
+      setExpiryDrafts((prev) => {
+        const next = { ...prev };
+        delete next[rowId];
+        return next;
+      });
+      refreshPending();
+    } finally {
+      setSavingExpiryId(null);
+    }
+  }
 
   async function overrideDiscount() {
     setLoading(true);
@@ -174,18 +226,45 @@ export default function InventoryPage() {
                     <th>EAN / SKU</th>
                     <th>Name</th>
                     <th>Qty</th>
+                    <th>Expiry</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
                   {pending.map((p) => {
+                    const rowId = p.inventoryItemId ?? p.InventoryItemId ?? "";
                     const itemCode = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "";
                     const name = p.productName ?? p.ProductName ?? itemCode;
                     const qty = p.quantity ?? p.Quantity ?? 0;
+                    const saving = savingExpiryId === rowId;
                     return (
-                      <tr key={p.inventoryItemId ?? p.InventoryItemId ?? itemCode}>
+                      <tr key={rowId || itemCode}>
                         <td>{itemCode || "—"}</td>
                         <td>{name}</td>
                         <td>{qty}</td>
+                        <td>
+                          <input
+                            className="input"
+                            type="date"
+                            style={{ maxWidth: 160 }}
+                            value={expiryDrafts[rowId] ?? ""}
+                            onChange={(e) =>
+                              setExpiryDrafts((prev) => ({ ...prev, [rowId]: e.target.value }))
+                            }
+                            disabled={saving}
+                          />
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="btn"
+                            style={{ padding: "6px 10px", fontSize: 12 }}
+                            disabled={saving || !expiryDrafts[rowId]}
+                            onClick={() => void savePendingExpiry(p)}
+                          >
+                            {saving ? "Saving…" : "Save"}
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}

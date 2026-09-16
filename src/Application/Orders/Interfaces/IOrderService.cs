@@ -31,6 +31,20 @@ public interface IOrderService
         RequestOrderReturnRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<OwnerReturnRequestDto>> ListPendingReturnsAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
+
+    Task<OwnerReturnRequestDto> ApproveReturnAsync(
+        Guid returnRequestId,
+        ReviewReturnRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<OwnerReturnRequestDto> RejectReturnAsync(
+        Guid returnRequestId,
+        ReviewReturnRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<OwnerOrderDto>> ListForStoreAsync(
         Guid storeId,
         FulfillmentType? fulfillmentType = null,

@@ -33,6 +33,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+    public DbSet<OrderReturnRequest> OrderReturnRequests => Set<OrderReturnRequest>();
 
     public DbSet<CustomerWallet> CustomerWallets => Set<CustomerWallet>();
     public DbSet<WalletLedgerEntry> WalletLedgerEntries => Set<WalletLedgerEntry>();

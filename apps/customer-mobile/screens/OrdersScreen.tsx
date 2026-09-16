@@ -1,5 +1,6 @@
-﻿import React from "react";
-import { Alert, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Alert, Image, Text, TextInput, View } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import {
   ButtonRow,
   Card,
@@ -12,7 +13,13 @@ import {
 } from "../components/ui";
 import { formatAud } from "../lib/currency";
 import { formatDeliveryPreference } from "../lib/deliveryPrefs";
-import { formatVisitWhen, FULFILLMENT_LABELS, PAYMENT_LABELS, PAYMENT_STATUS_LABELS, type NormalizedOrder } from "../lib/normalize";
+import {
+  formatVisitWhen,
+  FULFILLMENT_LABELS,
+  PAYMENT_LABELS,
+  PAYMENT_STATUS_LABELS,
+  type NormalizedOrder,
+} from "../lib/normalize";
 import { typography } from "../theme";
 
 type PickupVisitsScreenProps = {
@@ -78,14 +85,28 @@ export function PickupVisitsScreen({
   );
 }
 
+export type ReturnSubmitOpts = {
+  reason: string;
+  photoUri: string;
+  refundToWallet: boolean;
+};
+
 type OrderDetailsScreenProps = {
   order: NormalizedOrder;
   loading: boolean;
   onPayOrder: (orderId: string) => void;
   onCancelOrder: (orderId: string) => void;
-  onRequestReturn: (orderId: string, toWallet: boolean) => void;
+  onRequestReturn: (orderId: string, opts: ReturnSubmitOpts) => void;
   onShowAllOrders: () => void;
 };
+
+const RETURN_REASONS = [
+  "Damaged / spoiled",
+  "Wrong item",
+  "Missing items",
+  "Quality issue",
+  "Other",
+];
 
 export function OrderDetailsScreen({
   order,
@@ -95,6 +116,51 @@ export function OrderDetailsScreen({
   onRequestReturn,
   onShowAllOrders,
 }: OrderDetailsScreenProps) {
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [reason, setReason] = useState(RETURN_REASONS[0]);
+  const [customReason, setCustomReason] = useState("");
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [refundToWallet, setRefundToWallet] = useState(true);
+  const isCod = order.paymentMethod === 1;
+  const pendingReturn =
+    order.returnRequestStatus === "Pending" ||
+    order.returnRequestStatus === "0" ||
+    order.statusLabel === "Return under review";
+
+  async function pickPhoto() {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      Alert.alert("Photos needed", "Allow photo access to attach return evidence.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.7,
+      allowsEditing: true,
+    });
+    if (!result.canceled && result.assets[0]?.uri) {
+      setPhotoUri(result.assets[0].uri);
+    }
+  }
+
+  function submitReturn() {
+    const finalReason =
+      reason === "Other" ? customReason.trim() : reason;
+    if (finalReason.length < 3) {
+      Alert.alert("Reason required", "Please describe why you are returning this order.");
+      return;
+    }
+    if (!photoUri) {
+      Alert.alert("Photo required", "Add a photo of the items you want to return.");
+      return;
+    }
+    onRequestReturn(order.orderId, {
+      reason: finalReason,
+      photoUri,
+      refundToWallet: isCod ? true : refundToWallet,
+    });
+  }
+
   return (
     <Card>
       <Text style={typography.label}>Live status</Text>
@@ -127,10 +193,16 @@ export function OrderDetailsScreen({
           Store credit issued: {formatAud(order.unavailableCreditAmount)} (use at {order.storeName})
         </Text>
       ) : null}
+      {pendingReturn ? (
+        <Text style={typography.body}>
+          Return under review
+          {order.returnRequestReason ? ` — ${order.returnRequestReason}` : ""}. The store will approve or reject soon.
+        </Text>
+      ) : null}
       <Text style={typography.label}>Items</Text>
       {order.items.map((item) => (
         <Text key={`${item.productId}-${item.productName}`} style={typography.body}>
-          • {item.productName} × {item.quantity}
+          · {item.productName} x {item.quantity}
           {item.discountedUnitPrice > 0 || item.unitPrice > 0
             ? ` · ${formatAud((item.discountedUnitPrice || item.unitPrice) * item.quantity)}`
             : ""}
@@ -164,6 +236,68 @@ export function OrderDetailsScreen({
       ) : (
         <Text style={typography.body}>Status updates refresh automatically while this screen is open.</Text>
       )}
+
+      {returnOpen ? (
+        <View style={{ gap: 10, marginTop: 12 }}>
+          <Text style={typography.label}>Return request</Text>
+          <Text style={typography.body}>Choose a reason and attach a photo. The store must approve before credit is issued.</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {RETURN_REASONS.map((r) => (
+              <SecondaryButton
+                key={r}
+                label={r}
+                compact
+                onPress={() => setReason(r)}
+              />
+            ))}
+          </View>
+          <Text style={typography.body}>Selected: {reason}</Text>
+          {reason === "Other" ? (
+            <TextInput
+              value={customReason}
+              onChangeText={setCustomReason}
+              placeholder="Describe the issue"
+              style={{
+                borderWidth: 1,
+                borderColor: "#CBD5E1",
+                borderRadius: 8,
+                padding: 10,
+                minHeight: 72,
+                textAlignVertical: "top",
+              }}
+              multiline
+            />
+          ) : null}
+          {!isCod ? (
+            <View style={{ gap: 8 }}>
+              <Text style={typography.body}>Refund to:</Text>
+              <ButtonRow>
+                <SecondaryButton
+                  label={refundToWallet ? "Wallet ✓" : "Wallet"}
+                  compact
+                  onPress={() => setRefundToWallet(true)}
+                />
+                <SecondaryButton
+                  label={!refundToWallet ? "Bank/card ✓" : "Bank/card"}
+                  compact
+                  onPress={() => setRefundToWallet(false)}
+                />
+              </ButtonRow>
+            </View>
+          ) : (
+            <Text style={typography.body}>COD returns credit your store wallet after approval.</Text>
+          )}
+          {photoUri ? (
+            <Image source={{ uri: photoUri }} style={{ width: "100%", height: 160, borderRadius: 8 }} />
+          ) : null}
+          <ButtonRow>
+            <SecondaryButton label={photoUri ? "Change photo" : "Add photo"} onPress={() => void pickPhoto()} />
+            <PrimaryButton label="Submit return" onPress={submitReturn} disabled={loading} />
+            <SecondaryButton label="Cancel" onPress={() => setReturnOpen(false)} />
+          </ButtonRow>
+        </View>
+      ) : null}
+
       <ButtonRow>
         {order.paymentRequired && order.paymentStatus !== 2 && order.statusLabel !== "Cancelled" ? (
           <PrimaryButton label="Pay now" onPress={() => onPayOrder(order.orderId)} disabled={loading} />
@@ -179,26 +313,11 @@ export function OrderDetailsScreen({
             }
           />
         ) : null}
-        {order.canRequestReturn ? (
-          <PrimaryButton
-            label="Return order"
-            onPress={() =>
-              Alert.alert(
-                "Return this order?",
-                "Choose how you want your refund. Wallet credit can be used on your next order.",
-                [
-                  { text: "Keep order", style: "cancel" },
-                  { text: "Refund to wallet", onPress: () => onRequestReturn(order.orderId, true) },
-                  { text: "Refund to bank/card", onPress: () => onRequestReturn(order.orderId, false) },
-                ]
-              )
-            }
-            disabled={loading}
-          />
+        {order.canRequestReturn && !returnOpen ? (
+          <PrimaryButton label="Return order" onPress={() => setReturnOpen(true)} disabled={loading} />
         ) : null}
         <SecondaryButton label="All orders" onPress={onShowAllOrders} />
       </ButtonRow>
     </Card>
   );
 }
-

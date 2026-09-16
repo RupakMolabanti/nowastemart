@@ -304,32 +304,68 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
       }
 
       let added = 0;
+      let skippedNoCode = 0;
+      let skippedNotFound = 0;
+      let skippedQty = 0;
+
       for (const row of suggestions) {
         const qty = row.suggestedOrderQty ?? row.SuggestedOrderQty ?? 0;
-        if (qty <= 0) continue;
+        if (qty <= 0) {
+          skippedQty += 1;
+          continue;
+        }
 
-        const code = (row.barcode ?? row.Barcode ?? "").trim();
-        if (!code) continue;
+        const barcode = (row.barcode ?? row.Barcode ?? "").trim();
+        const sku = (row.sku ?? row.Sku ?? "").trim();
+        const codes = [barcode, sku].filter(Boolean);
+        if (codes.length === 0) {
+          skippedNoCode += 1;
+          continue;
+        }
 
-        const lookupRes = await apiFetch(
-          `/api/products/by-barcode?storeId=${encodeURIComponent(storeId)}&code=${encodeURIComponent(code)}`,
-        );
-        if (!lookupRes.ok) continue;
+        let product: ProductFields | undefined;
+        for (const code of codes) {
+          const lookupRes = await apiFetch(
+            `/api/products/by-barcode?storeId=${encodeURIComponent(storeId)}&code=${encodeURIComponent(code)}`,
+          );
+          if (!lookupRes.ok) continue;
+          const lookupBody = (await lookupRes.json().catch(() => ({}))) as Record<string, unknown>;
+          const match = (lookupBody.product ?? lookupBody.Product) as ProductFields | undefined;
+          if (match) {
+            product = match;
+            break;
+          }
+        }
 
-        const lookupBody = (await lookupRes.json().catch(() => ({}))) as Record<string, unknown>;
-        const product = (lookupBody.product ?? lookupBody.Product) as ProductFields | undefined;
-        if (!product) continue;
+        if (!product) {
+          skippedNotFound += 1;
+          continue;
+        }
 
         upsertLine(product, qty);
         added += 1;
       }
 
       if (added === 0) {
-        setError("Could not match reorder suggestions to catalog products.");
+        const parts = [
+          skippedNoCode ? `${skippedNoCode} missing code` : null,
+          skippedNotFound ? `${skippedNotFound} not in catalog` : null,
+          skippedQty ? `${skippedQty} zero qty` : null,
+        ].filter(Boolean);
+        setError(`Could not import suggestions${parts.length ? ` (${parts.join(", ")})` : "."}`);
         return;
       }
 
-      setSuccess(`Imported ${added} product(s) from Analytics reorder suggestions.`);
+      const skipParts = [
+        skippedNoCode ? `${skippedNoCode} no code` : null,
+        skippedNotFound ? `${skippedNotFound} not in catalog` : null,
+        skippedQty ? `${skippedQty} zero qty` : null,
+      ].filter(Boolean);
+      setSuccess(
+        `Imported ${added} product(s) from reorder suggestions` +
+          (skipParts.length ? ` · skipped ${skipParts.join(", ")}` : "") +
+          "."
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Import failed.");
     } finally {
@@ -563,7 +599,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 16 }}>
           <button
-            className="btn-secondary"
+            className="btn"
             type="button"
             disabled={!storeId || importLoading}
             onClick={() => void importFromReorderSuggestions()}

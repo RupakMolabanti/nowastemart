@@ -295,6 +295,39 @@ export function PromoPosterBuilder({
     }
   }
 
+  async function onPromoteToBanner() {
+    if (!posterBlob || !selectedStoreId) return;
+    if (!selectedProductId) {
+      setStatus("Select a product first so the banner can link to it.");
+      return;
+    }
+    setGenerating(true);
+    setStatus("");
+    try {
+      const form = new FormData();
+      form.append("image", posterBlob, `${productName || "poster"}.png`);
+      form.append("title", productName.trim() || "Promotion");
+      form.append("sortOrder", "0");
+      form.append("productIds", selectedProductId);
+      const res = await apiFetch(`/api/stores/${selectedStoreId}/banners`, { method: "POST", body: form });
+      const body = (await res.json().catch(() => ({}))) as { message?: string; title?: string };
+      if (!res.ok) {
+        const msg = body.message ?? body.title ?? `Could not promote (${res.status})`;
+        setStatus(
+          msg.includes("5") || msg.toLowerCase().includes("banner")
+            ? `${msg} Manage banners at /banners to free a slot.`
+            : msg
+        );
+        return;
+      }
+      setStatus("Poster promoted to app banner — open Banners to review.");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Promote failed.");
+    } finally {
+      setGenerating(false);
+    }
+  }
+
   const previewOriginal = Number(originalPrice);
   const previewSale = parseOptionalPrice(salePrice);
   const showSuggestedHint =
@@ -583,6 +616,14 @@ export function PromoPosterBuilder({
               </button>
               <button type="button" className="btn" onClick={onWhatsApp}>
                 Share on WhatsApp
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void onPromoteToBanner()}
+                disabled={generating || !selectedProductId}
+              >
+                Promote to app banner
               </button>
             </div>
 

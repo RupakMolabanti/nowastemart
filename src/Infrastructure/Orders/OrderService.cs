@@ -351,7 +351,20 @@ public sealed class OrderService : IOrderService
             .Take(50)
             .ToListAsync(cancellationToken);
 
-        return orders.Select(o => ToCustomerDto(o, o.Store.Name)).ToList();
+        var orderIds = orders.Select(o => o.Id).ToList();
+        var returns = await _db.OrderReturnRequests.AsNoTracking()
+            .Where(r => orderIds.Contains(r.OrderId))
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+        var returnByOrder = returns
+            .GroupBy(r => r.OrderId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        return orders.Select(o =>
+        {
+            returnByOrder.TryGetValue(o.Id, out var ret);
+            return ToCustomerDto(o, o.Store.Name, ret?.Status, ret?.Reason);
+        }).ToList();
     }
 
     public async Task<CustomerOrderDto> GetMyOrderAsync(
@@ -366,7 +379,12 @@ public sealed class OrderService : IOrderService
             .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == _currentUser.UserId, cancellationToken)
             ?? throw new InvalidOperationException("Order not found.");
 
-        return ToCustomerDto(order, order.Store.Name);
+        var ret = await _db.OrderReturnRequests.AsNoTracking()
+            .Where(r => r.OrderId == orderId)
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return ToCustomerDto(order, order.Store.Name, ret?.Status, ret?.Reason);
     }
 
     public async Task<IReadOnlyList<OwnerOrderDto>> ListForStoreAsync(
@@ -391,7 +409,9 @@ public sealed class OrderService : IOrderService
         else
             query = query.Where(o => o.Status != OrderStatus.Delivered
                 && o.Status != OrderStatus.Cancelled
-                && o.Status != OrderStatus.Unavailable);
+                && o.Status != OrderStatus.Unavailable
+                && o.Status != OrderStatus.Returned
+                && o.Status != OrderStatus.ReturnRequested);
 
         var orders = await query
             .OrderByDescending(o => o.PlacedAtUtc)
@@ -450,7 +470,11 @@ public sealed class OrderService : IOrderService
 
         await _storeScope.EnsureCanAccessStoreAsync(order.StoreId, cancellationToken);
 
-        if (order.Status is OrderStatus.Delivered or OrderStatus.Cancelled or OrderStatus.Returned or OrderStatus.Unavailable)
+        if (order.PaymentMethod == PaymentMethod.CashOnDelivery)
+            throw new InvalidOperationException(
+                "COD orders cannot be cancelled with store credit. Ask the customer to submit a photo return after delivery, or use Cancel (no credit).");
+
+        if (order.Status is OrderStatus.Delivered or OrderStatus.Cancelled or OrderStatus.Returned or OrderStatus.Unavailable or OrderStatus.ReturnRequested)
             throw new InvalidOperationException("This order can no longer be marked unavailable.");
 
         var creditAmount = order.TotalAmount;
@@ -528,6 +552,12 @@ public sealed class OrderService : IOrderService
     {
         EnsureCustomer();
 
+        var reason = (request.Reason ?? "").Trim();
+        if (reason.Length < 3)
+            throw new InvalidOperationException("Please provide a short reason for the return.");
+        if (string.IsNullOrWhiteSpace(request.ImageUrl))
+            throw new InvalidOperationException("A photo of the returned items is required.");
+
         var order = await _db.Orders
             .Include(o => o.Items)
                 .ThenInclude(i => i.Product)
@@ -538,17 +568,94 @@ public sealed class OrderService : IOrderService
         if (order.Status != OrderStatus.Delivered)
             throw new InvalidOperationException("Only delivered orders can be returned.");
 
-        if (order.Status == OrderStatus.Returned || order.RefundedToWallet)
+        if (order.RefundedToWallet)
             throw new InvalidOperationException("This order was already returned.");
+
+        var existingPending = await _db.OrderReturnRequests.AnyAsync(
+            r => r.OrderId == orderId && r.Status == ReturnRequestStatus.Pending,
+            cancellationToken);
+        if (existingPending)
+            throw new InvalidOperationException("A return request is already pending for this order.");
 
         if (order.PaymentStatus is not PaymentStatus.Paid and not PaymentStatus.NotRequired)
             throw new InvalidOperationException("This order cannot be returned until it is paid.");
 
+        // COD always wallets on approve; card customers may choose bank.
+        var refundToWallet = order.PaymentMethod == PaymentMethod.CashOnDelivery || request.RefundToWallet;
+
+        var returnRequest = new OrderReturnRequest
+        {
+            OrderId = order.Id,
+            StoreId = order.StoreId,
+            CustomerId = order.CustomerId,
+            Reason = reason,
+            ImageUrl = request.ImageUrl.Trim(),
+            RefundToWallet = refundToWallet,
+            Status = ReturnRequestStatus.Pending
+        };
+        _db.OrderReturnRequests.Add(returnRequest);
+
+        order.Status = OrderStatus.ReturnRequested;
+        order.StatusHistory.Add(new OrderStatusHistory
+        {
+            Status = OrderStatus.ReturnRequested,
+            Notes = $"Return requested — {reason}"
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await NotifyCustomerStatusAsync(
+            order,
+            "Return submitted — the store will review your photo and reason.",
+            cancellationToken);
+
+        return ToCustomerDto(order, order.Store.Name, ReturnRequestStatus.Pending, reason);
+    }
+
+    public async Task<IReadOnlyList<OwnerReturnRequestDto>> ListPendingReturnsAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var rows = await _db.OrderReturnRequests.AsNoTracking()
+            .Include(r => r.Order).ThenInclude(o => o.Customer)
+            .Include(r => r.Store)
+            .Where(r => r.StoreId == storeId && r.Status == ReturnRequestStatus.Pending)
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        return rows.Select(ToOwnerReturnDto).ToList();
+    }
+
+    public async Task<OwnerReturnRequestDto> ApproveReturnAsync(
+        Guid returnRequestId,
+        ReviewReturnRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var row = await _db.OrderReturnRequests
+            .Include(r => r.Order).ThenInclude(o => o.Items).ThenInclude(i => i.Product)
+            .Include(r => r.Order).ThenInclude(o => o.Customer)
+            .Include(r => r.Order).ThenInclude(o => o.Store)
+            .Include(r => r.Store)
+            .FirstOrDefaultAsync(r => r.Id == returnRequestId, cancellationToken)
+            ?? throw new InvalidOperationException("Return request not found.");
+
+        await _storeScope.EnsureCanAccessStoreAsync(row.StoreId, cancellationToken);
+
+        if (row.Status != ReturnRequestStatus.Pending)
+            throw new InvalidOperationException("This return request was already reviewed.");
+
+        var order = row.Order;
         var refundAmount = order.TotalAmount;
         if (refundAmount <= 0)
             throw new InvalidOperationException("Nothing to refund on this order.");
 
-        if (request.RefundToWallet)
+        var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        var isCod = order.PaymentMethod == PaymentMethod.CashOnDelivery;
+        var toWallet = isCod || row.RefundToWallet;
+
+        if (toWallet)
         {
             await _wallet.CreditAsync(
                 order.CustomerId,
@@ -559,16 +666,16 @@ public sealed class OrderService : IOrderService
                 cancellationToken);
             order.RefundedToWallet = true;
             order.PaymentStatus = PaymentStatus.Refunded;
-            order.Status = OrderStatus.Returned;
             order.StatusHistory.Add(new OrderStatusHistory
             {
                 Status = OrderStatus.Returned,
-                Notes = $"Returned — A${refundAmount:0.00} credited to wallet"
+                Notes = notes is null
+                    ? $"Return approved — A${refundAmount:0.00} credited to wallet"
+                    : $"Return approved — {notes} — A${refundAmount:0.00} credited to wallet"
             });
         }
         else
         {
-            // Bank/card refund is handled manually by the store for now; restore any wallet that was spent.
             if (order.WalletAmountApplied > 0)
             {
                 await _wallet.CreditAsync(
@@ -580,22 +687,73 @@ public sealed class OrderService : IOrderService
                     cancellationToken);
             }
 
-            order.Status = OrderStatus.Returned;
             order.StatusHistory.Add(new OrderStatusHistory
             {
                 Status = OrderStatus.Returned,
-                Notes = "Returned — customer requested refund to bank/card (pending store processing)"
+                Notes = notes is null
+                    ? "Return approved — bank/card refund pending store processing"
+                    : $"Return approved — {notes} — bank/card refund pending"
             });
         }
+
+        order.Status = OrderStatus.Returned;
+        row.Status = ReturnRequestStatus.Approved;
+        row.ReviewerNotes = notes;
+        row.ReviewedAtUtc = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(
             order,
-            request.RefundToWallet
-                ? $"A${refundAmount:0.00} was added to your NoWasteMart wallet."
-                : "Return requested — the store will process your bank/card refund.",
+            toWallet
+                ? $"Return approved — A${refundAmount:0.00} was added to your wallet for {order.Store.Name}."
+                : "Return approved — the store will process your bank/card refund.",
             cancellationToken);
-        return ToCustomerDto(order, order.Store.Name);
+
+        return ToOwnerReturnDto(row);
+    }
+
+    public async Task<OwnerReturnRequestDto> RejectReturnAsync(
+        Guid returnRequestId,
+        ReviewReturnRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var row = await _db.OrderReturnRequests
+            .Include(r => r.Order).ThenInclude(o => o.Items).ThenInclude(i => i.Product)
+            .Include(r => r.Order).ThenInclude(o => o.Customer)
+            .Include(r => r.Order).ThenInclude(o => o.Store)
+            .Include(r => r.Store)
+            .FirstOrDefaultAsync(r => r.Id == returnRequestId, cancellationToken)
+            ?? throw new InvalidOperationException("Return request not found.");
+
+        await _storeScope.EnsureCanAccessStoreAsync(row.StoreId, cancellationToken);
+
+        if (row.Status != ReturnRequestStatus.Pending)
+            throw new InvalidOperationException("This return request was already reviewed.");
+
+        var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        row.Status = ReturnRequestStatus.Rejected;
+        row.ReviewerNotes = notes;
+        row.ReviewedAtUtc = DateTime.UtcNow;
+
+        var order = row.Order;
+        order.Status = OrderStatus.Delivered;
+        order.StatusHistory.Add(new OrderStatusHistory
+        {
+            Status = OrderStatus.Delivered,
+            Notes = notes is null
+                ? "Return request rejected — order remains delivered"
+                : $"Return request rejected — {notes}"
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+        await NotifyCustomerStatusAsync(
+            order,
+            notes is null
+                ? "Your return request was not approved. Contact the store if you need help."
+                : $"Your return request was not approved: {notes}",
+            cancellationToken);
+
+        return ToOwnerReturnDto(row);
     }
 
     private async Task NotifyCustomerStatusAsync(Order order, string? notes, CancellationToken cancellationToken)
@@ -948,7 +1106,11 @@ public sealed class OrderService : IOrderService
         }
     }
 
-    internal static CustomerOrderDto ToCustomerDto(Order order, string storeName)
+    internal static CustomerOrderDto ToCustomerDto(
+        Order order,
+        string storeName,
+        ReturnRequestStatus? returnRequestStatus = null,
+        string? returnRequestReason = null)
     {
         var items = order.Items
             .Select(i => new CustomerOrderItemDto(
@@ -999,9 +1161,35 @@ public sealed class OrderService : IOrderService
             order.PaymentStatus == PaymentStatus.Pending,
             CanRequestReturn: order.Status == OrderStatus.Delivered
                 && !order.RefundedToWallet
-                && order.PaymentStatus is PaymentStatus.Paid or PaymentStatus.NotRequired,
+                && order.PaymentStatus is PaymentStatus.Paid or PaymentStatus.NotRequired
+                && returnRequestStatus != ReturnRequestStatus.Pending,
             order.RefundedToWallet,
-            order.UnavailableCreditAmount);
+            order.UnavailableCreditAmount,
+            returnRequestStatus,
+            returnRequestReason);
+    }
+
+    private static OwnerReturnRequestDto ToOwnerReturnDto(OrderReturnRequest row)
+    {
+        var order = row.Order;
+        var customer = order.Customer;
+        return new OwnerReturnRequestDto(
+            row.Id,
+            row.OrderId,
+            row.StoreId,
+            row.Store?.Name ?? order.Store?.Name ?? "Store",
+            row.CustomerId,
+            customer?.FullName,
+            customer?.Email,
+            customer?.PhoneNumber,
+            row.Reason,
+            row.ImageUrl,
+            row.RefundToWallet,
+            row.Status,
+            order.PaymentMethod,
+            order.TotalAmount,
+            row.CreatedAtUtc,
+            row.ReviewerNotes);
     }
 
     internal static OwnerOrderDto ToOwnerDto(Order order)

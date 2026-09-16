@@ -12,4 +12,6 @@ public enum OrderStatus
     Returned = 7,
     /// <summary>Owner could not fulfill (stock/delivery) — customer credited at this store.</summary>
     Unavailable = 8,
+    /// <summary>Customer submitted a photo return request awaiting manager review.</summary>
+    ReturnRequested = 9,
 }

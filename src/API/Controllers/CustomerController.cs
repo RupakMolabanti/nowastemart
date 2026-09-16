@@ -40,6 +40,12 @@ public sealed class CustomerController : ControllerBase
     private readonly ICustomerWalletService _wallet;
     private readonly IStoreBannerService _banners;
     private readonly ICurrentUser _currentUser;
+    private readonly IImageStorageService _imageStorage;
+
+    private static readonly HashSet<string> AllowedReturnImageTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"
+    };
 
     public CustomerController(
         ICustomerCatalogService service,
@@ -52,7 +58,8 @@ public sealed class CustomerController : ControllerBase
         ICustomerPushService customerPush,
         ICustomerWalletService wallet,
         IStoreBannerService banners,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IImageStorageService imageStorage)
     {
         _service = service;
         _commerce = commerce;
@@ -65,6 +72,7 @@ public sealed class CustomerController : ControllerBase
         _wallet = wallet;
         _banners = banners;
         _currentUser = currentUser;
+        _imageStorage = imageStorage;
     }
 
     [HttpGet("home")]
@@ -284,14 +292,38 @@ public sealed class CustomerController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpPost("orders/{orderId:guid}/return")]
+    [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult<CustomerOrderDto>> RequestReturn(
         Guid orderId,
-        [FromBody] RequestOrderReturnRequest request,
-        CancellationToken cancellationToken)
+        [FromForm] string reason,
+        [FromForm] bool refundToWallet = true,
+        IFormFile? photo = null,
+        CancellationToken cancellationToken = default)
     {
         try
         {
-            return Ok(await _orders.RequestReturnAsync(orderId, request, cancellationToken));
+            if (photo is null || photo.Length == 0)
+                return BadRequest(new { message = "A photo of the returned items is required." });
+
+            if (photo.Length > 8 * 1024 * 1024)
+                return BadRequest(new { message = "Photo must be 8 MB or smaller." });
+
+            var contentType = string.IsNullOrWhiteSpace(photo.ContentType) ? "" : photo.ContentType;
+            var extension = Path.GetExtension(photo.FileName ?? "").ToLowerInvariant();
+            var looksLikeImage =
+                AllowedReturnImageTypes.Contains(contentType) ||
+                extension is ".jpg" or ".jpeg" or ".png" or ".webp" or ".gif";
+            if (!looksLikeImage)
+                return BadRequest(new { message = "Upload a JPG, PNG, WEBP, or GIF photo." });
+
+            await using var stream = photo.OpenReadStream();
+            var fileName = string.IsNullOrWhiteSpace(photo.FileName) ? "return.jpg" : photo.FileName;
+            var imageUrl = await _imageStorage.UploadProductImageAsync(stream, fileName, cancellationToken);
+
+            return Ok(await _orders.RequestReturnAsync(
+                orderId,
+                new RequestOrderReturnRequest(reason, imageUrl, refundToWallet),
+                cancellationToken));
         }
         catch (InvalidOperationException ex)
         {

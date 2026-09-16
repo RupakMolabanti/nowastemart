@@ -32,6 +32,10 @@ public sealed record CreateSimpleProductBody(
 public sealed record SetProductAvailabilityBody(
     bool IsInStock);
 
+public sealed record UpdateProductBody(
+    string? Category = null,
+    int? Quantity = null);
+
 [ApiController]
 [Route("api/[controller]")]
 [Authorize(Roles = "Owner,Admin")]
@@ -204,6 +208,29 @@ public sealed class ProductsController : ControllerBase
                 storeId,
                 productId,
                 body.IsInStock,
+                cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message, title = ex.Message });
+        }
+    }
+
+    [HttpPatch("{productId:guid}")]
+    public async Task<IActionResult> UpdateProduct(
+        Guid productId,
+        [FromQuery] Guid storeId,
+        [FromBody] UpdateProductBody body,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        try
+        {
+            return Ok(await _products.UpdateProductAsync(
+                storeId,
+                productId,
+                body.Category,
+                body.Quantity,
                 cancellationToken));
         }
         catch (InvalidOperationException ex)

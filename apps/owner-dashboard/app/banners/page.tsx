@@ -431,7 +431,7 @@ export default function BannersPage() {
                     </button>
                     <button
                       type="button"
-                      className="btn secondary"
+                      className="btn-secondary"
                       onClick={() => setEditingBannerId(null)}
                       disabled={loading}
                     >
@@ -441,7 +441,7 @@ export default function BannersPage() {
                 ) : (
                   <button
                     type="button"
-                    className="btn secondary"
+                    className="btn-secondary"
                     onClick={() => {
                       setEditingBannerId(id);
                       setEditSelectedIds(ids);
@@ -451,10 +451,10 @@ export default function BannersPage() {
                     Edit products
                   </button>
                 )}
-                <button type="button" className="btn secondary" onClick={() => void toggleActive(banner)} disabled={loading}>
+                <button type="button" className="btn-secondary" onClick={() => void toggleActive(banner)} disabled={loading}>
                   {active ? "Hide" : "Show"}
                 </button>
-                <button type="button" className="btn secondary" onClick={() => void removeBanner(banner)} disabled={loading}>
+                <button type="button" className="btn-secondary" onClick={() => void removeBanner(banner)} disabled={loading}>
                   Remove
                 </button>
               </div>

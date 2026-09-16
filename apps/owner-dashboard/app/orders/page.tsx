@@ -19,12 +19,12 @@ type OrderItem = {
 type OrderRow = {
   orderId?: string;
   OrderId?: string;
-  fulfillmentType?: number;
-  FulfillmentType?: number;
-  paymentMethod?: number;
-  PaymentMethod?: number;
-  paymentStatus?: number;
-  PaymentStatus?: number;
+  fulfillmentType?: number | string;
+  FulfillmentType?: number | string;
+  paymentMethod?: number | string;
+  PaymentMethod?: number | string;
+  paymentStatus?: number | string;
+  PaymentStatus?: number | string;
   status?: string;
   Status?: string;
   totalAmount?: number;
@@ -45,6 +45,10 @@ type OrderRow = {
   CustomerNotes?: string;
   payInStoreReceivedAtUtc?: string;
   PayInStoreReceivedAtUtc?: string;
+  deliveryPreference?: number | string;
+  DeliveryPreference?: number | string;
+  deliveryPreferenceNote?: string;
+  DeliveryPreferenceNote?: string;
   items?: OrderItem[];
   Items?: OrderItem[];
 };
@@ -78,9 +82,87 @@ function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T
   return (obj[camel] ?? obj[pascal]) as T | undefined;
 }
 
+/** API uses JsonStringEnumConverter — accept "StorePickup" or 0. */
+function enumNum(value: unknown, nameMap: Record<string, number>): number {
+  if (value == null || value === "") return 0;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  const asNumber = Number(value);
+  if (Number.isFinite(asNumber) && String(value).trim() !== "" && !Number.isNaN(asNumber) && String(value).match(/^-?\d+$/)) {
+    return asNumber;
+  }
+  const mapped = nameMap[String(value)];
+  return mapped ?? 0;
+}
+
+const FULFILLMENT_NAMES: Record<string, number> = {
+  StorePickup: 0,
+  storePickup: 0,
+  StoreDelivery: 1,
+  storeDelivery: 1,
+  ThirdPartyDelivery: 2,
+  thirdPartyDelivery: 2,
+};
+
+const PAYMENT_METHOD_NAMES: Record<string, number> = {
+  PayInStore: 0,
+  payInStore: 0,
+  CashOnDelivery: 1,
+  cashOnDelivery: 1,
+  OnlineCard: 2,
+  onlineCard: 2,
+};
+
+const PAYMENT_STATUS_NAMES: Record<string, number> = {
+  NotRequired: 0,
+  notRequired: 0,
+  Pending: 1,
+  pending: 1,
+  Paid: 2,
+  paid: 2,
+  Failed: 3,
+  failed: 3,
+  Refunded: 4,
+  refunded: 4,
+};
+
+const DELIVERY_PREF_NAMES: Record<string, number> = {
+  HandToMe: 0,
+  handToMe: 0,
+  LeaveAtDoor: 1,
+  leaveAtDoor: 1,
+  RingDoorbell: 2,
+  ringDoorbell: 2,
+  CallOnArrival: 3,
+  callOnArrival: 3,
+  Custom: 4,
+  custom: 4,
+};
+
+function fulfillmentTypeOf(order: OrderRow): number {
+  return enumNum(pick(order as Record<string, unknown>, "fulfillmentType", "FulfillmentType"), FULFILLMENT_NAMES);
+}
+
+function paymentMethodOf(order: OrderRow): number {
+  return enumNum(pick(order as Record<string, unknown>, "paymentMethod", "PaymentMethod"), PAYMENT_METHOD_NAMES);
+}
+
+function paymentStatusOf(order: OrderRow): number {
+  return enumNum(pick(order as Record<string, unknown>, "paymentStatus", "PaymentStatus"), PAYMENT_STATUS_NAMES);
+}
+
+function statusOf(order: OrderRow): string {
+  const raw = pick<string | number>(order as Record<string, unknown>, "status", "Status");
+  return raw == null ? "Placed" : String(raw);
+}
+
+function deliveryPrefOf(order: OrderRow): number | undefined {
+  const raw = pick(order as Record<string, unknown>, "deliveryPreference", "DeliveryPreference");
+  if (raw == null || raw === "") return undefined;
+  return enumNum(raw, DELIVERY_PREF_NAMES);
+}
+
 const FULFILLMENT = ["Pickup", "Store delivery", "Courier"];
 const PAYMENT = ["Pay in store", "COD", "Online"];
-const STATUSES = ["Placed", "Processing", "ReadyForPickup", "OutForDelivery", "Delivered", "Cancelled", "Confirmed", "Returned", "Unavailable"];
 
 const DELIVERY_PREF = ["Hand to me", "Leave at door", "Ring doorbell", "Call on arrival", "Custom"];
 
@@ -94,6 +176,7 @@ export default function OrdersPage() {
   const [status, setStatus] = useState("");
   const [statusTone, setStatusTone] = useState<"success" | "error" | "info">("info");
   const [loading, setLoading] = useState(false);
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -163,7 +246,7 @@ export default function OrdersPage() {
   }
 
   async function updateStatus(orderId: string, nextStatus: string) {
-    setLoading(true);
+    setBusyOrderId(orderId);
     try {
       const res = await apiFetch(`/api/orders/${orderId}/status`, {
         method: "PATCH",
@@ -175,9 +258,10 @@ export default function OrdersPage() {
         report(body?.message ?? body?.title ?? `Update failed (${res.status})`, "error");
         return;
       }
+      report(`Status → ${nextStatus}`, "success");
       await loadOrders();
     } finally {
-      setLoading(false);
+      setBusyOrderId(null);
     }
   }
 
@@ -187,7 +271,7 @@ export default function OrdersPage() {
       ""
     );
     if (reason === null) return;
-    setLoading(true);
+    setBusyOrderId(orderId);
     try {
       const res = await apiFetch(`/api/orders/${orderId}/unavailable`, {
         method: "POST",
@@ -202,12 +286,12 @@ export default function OrdersPage() {
       report("Order marked unavailable — store credit added to the customer wallet for this store.", "success");
       await loadOrders();
     } finally {
-      setLoading(false);
+      setBusyOrderId(null);
     }
   }
 
   async function markPaid(orderId: string) {
-    setLoading(true);
+    setBusyOrderId(orderId);
     try {
       const res = await apiFetch(`/api/orders/${orderId}/payment`, {
         method: "POST",
@@ -219,9 +303,10 @@ export default function OrdersPage() {
         report(body?.message ?? body?.title ?? `Payment update failed (${res.status})`, "error");
         return;
       }
+      report("Payment recorded.", "success");
       await loadOrders();
     } finally {
-      setLoading(false);
+      setBusyOrderId(null);
     }
   }
 
@@ -263,15 +348,9 @@ export default function OrdersPage() {
     }
   }
 
-  const deliveryOrders = useMemo(
-    () => orders.filter((o) => (pick<number>(o as Record<string, unknown>, "fulfillmentType", "FulfillmentType") ?? 0) !== 0),
-    [orders]
-  );
+  const deliveryOrders = useMemo(() => orders.filter((o) => fulfillmentTypeOf(o) !== 0), [orders]);
 
-  const pickupOrders = useMemo(
-    () => orders.filter((o) => (pick<number>(o as Record<string, unknown>, "fulfillmentType", "FulfillmentType") ?? 0) === 0),
-    [orders]
-  );
+  const pickupOrders = useMemo(() => orders.filter((o) => fulfillmentTypeOf(o) === 0), [orders]);
 
   const visibleOrders = filter === "pickup" ? pickupOrders : filter === "delivery" ? deliveryOrders : orders;
 
@@ -294,12 +373,8 @@ export default function OrdersPage() {
     [visibleOrders, selectedIds]
   );
 
-  const pickupSelected = selectedOrders.filter(
-    (o) => (pick<number>(o as Record<string, unknown>, "fulfillmentType", "FulfillmentType") ?? 0) === 0
-  );
-  const deliverySelected = selectedOrders.filter(
-    (o) => (pick<number>(o as Record<string, unknown>, "fulfillmentType", "FulfillmentType") ?? 0) !== 0
-  );
+  const pickupSelected = selectedOrders.filter((o) => fulfillmentTypeOf(o) === 0);
+  const deliverySelected = selectedOrders.filter((o) => fulfillmentTypeOf(o) !== 0);
 
   function toggleSelectAllVisible() {
     if (allVisibleSelected) {
@@ -636,10 +711,10 @@ export default function OrdersPage() {
           <div className="ops-list">
             {visibleOrders.map((order) => {
               const orderId = pick<string>(order as Record<string, unknown>, "orderId", "OrderId") ?? "";
-              const ft = pick<number>(order as Record<string, unknown>, "fulfillmentType", "FulfillmentType") ?? 0;
-              const pm = pick<number>(order as Record<string, unknown>, "paymentMethod", "PaymentMethod") ?? 0;
-              const ps = pick<number>(order as Record<string, unknown>, "paymentStatus", "PaymentStatus") ?? 0;
-              const st = pick<string>(order as Record<string, unknown>, "status", "Status") ?? "Placed";
+              const ft = fulfillmentTypeOf(order);
+              const pm = paymentMethodOf(order);
+              const ps = paymentStatusOf(order);
+              const st = statusOf(order);
               const items = pick<OrderItem[]>(order as Record<string, unknown>, "items", "Items") ?? [];
               const when =
                 pick<string>(order as Record<string, unknown>, "plannedPickupAtUtc", "PlannedPickupAtUtc") ??
@@ -648,6 +723,10 @@ export default function OrdersPage() {
               const paid = Boolean(pick(order as Record<string, unknown>, "payInStoreReceivedAtUtc", "PayInStoreReceivedAtUtc"));
               const fee = pick<number>(order as Record<string, unknown>, "platformFeeAmount", "PlatformFeeAmount");
               const checked = selectedIds.includes(orderId);
+              const rowBusy = busyOrderId === orderId;
+              const isCod = pm === 1;
+              const isDelivered = st === "Delivered" || st === "5";
+              const showCodMarkPaid = isCod && isDelivered && !paid && ps !== 2;
 
               return (
                 <article key={orderId} className="ops-row">
@@ -658,6 +737,7 @@ export default function OrdersPage() {
                         checked={checked}
                         onChange={() => toggleSelectOne(orderId)}
                         aria-label={`Select order ${orderId}`}
+                        disabled={rowBusy}
                       />
                       <div>
                       <strong>
@@ -691,7 +771,7 @@ export default function OrdersPage() {
                         </p>
                       ) : null}
                       {(() => {
-                        const pref = pick<number>(order as Record<string, unknown>, "deliveryPreference", "DeliveryPreference");
+                        const pref = deliveryPrefOf(order);
                         const prefNote = pick<string>(order as Record<string, unknown>, "deliveryPreferenceNote", "DeliveryPreferenceNote");
                         if (pref == null) return null;
                         const label = DELIVERY_PREF[pref] ?? "Delivery";
@@ -707,43 +787,45 @@ export default function OrdersPage() {
                     <div className="ops-row-actions">
                       {ft === 0 ? (
                         <>
-                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "ReadyForPickup")}>
+                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "ReadyForPickup")}>
                             Ready
                           </button>
-                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Delivered")}>
+                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Delivered")}>
                             Picked up
                           </button>
                           {!paid && pm === 0 ? (
-                            <button type="button" className="btn" onClick={() => void markPaid(orderId)}>
+                            <button type="button" className="btn" disabled={rowBusy} onClick={() => void markPaid(orderId)}>
                               Payment received
                             </button>
                           ) : null}
                         </>
                       ) : (
                         <>
-                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Confirmed")}>
+                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Confirmed")}>
                             Confirm
                           </button>
-                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Processing")}>
+                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Processing")}>
                             Preparing
                           </button>
-                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "OutForDelivery")}>
+                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "OutForDelivery")}>
                             Out for delivery
                           </button>
-                          <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Delivered")}>
+                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Delivered")}>
                             Delivered
                           </button>
-                          {ps === 1 ? (
-                            <button type="button" className="btn" onClick={() => void markPaid(orderId)}>
+                          {ps === 1 || showCodMarkPaid ? (
+                            <button type="button" className="btn" disabled={rowBusy} onClick={() => void markPaid(orderId)}>
                               Mark paid
                             </button>
                           ) : null}
                         </>
                       )}
-                      <button type="button" className="btn-secondary" onClick={() => void markUnavailable(orderId)}>
-                        Cancel / NA (store credit)
-                      </button>
-                      <button type="button" className="btn-secondary" onClick={() => void updateStatus(orderId, "Cancelled")}>
+                      {!isCod ? (
+                        <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void markUnavailable(orderId)}>
+                          Cancel / NA (store credit)
+                        </button>
+                      ) : null}
+                      <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Cancelled")}>
                         Cancel (no credit)
                       </button>
                     </div>

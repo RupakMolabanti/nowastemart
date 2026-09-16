@@ -30,6 +30,7 @@ public interface IApplicationDbContext
     DbSet<Order> Orders { get; }
     DbSet<OrderItem> OrderItems { get; }
     DbSet<OrderStatusHistory> OrderStatusHistories { get; }
+    DbSet<OrderReturnRequest> OrderReturnRequests { get; }
 
     DbSet<CustomerWallet> CustomerWallets { get; }
     DbSet<WalletLedgerEntry> WalletLedgerEntries { get; }

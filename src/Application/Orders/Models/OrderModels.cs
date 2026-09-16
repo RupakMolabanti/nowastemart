@@ -56,7 +56,9 @@ public sealed record CustomerOrderDto(
     bool PaymentRequired,
     bool CanRequestReturn,
     bool RefundedToWallet,
-    decimal UnavailableCreditAmount);
+    decimal UnavailableCreditAmount,
+    ReturnRequestStatus? ReturnRequestStatus,
+    string? ReturnRequestReason);
 
 public sealed record FulfillmentOptionDto(
     FulfillmentType Type,
@@ -83,7 +85,30 @@ public sealed record MarkOrderPaymentRequest(
     bool Received);
 
 public sealed record RequestOrderReturnRequest(
-    bool RefundToWallet);
+    string Reason,
+    string ImageUrl,
+    bool RefundToWallet = true);
+
+public sealed record OwnerReturnRequestDto(
+    Guid ReturnRequestId,
+    Guid OrderId,
+    Guid StoreId,
+    string StoreName,
+    Guid CustomerId,
+    string? CustomerFullName,
+    string? CustomerEmail,
+    string? CustomerPhone,
+    string Reason,
+    string ImageUrl,
+    bool RefundToWallet,
+    ReturnRequestStatus Status,
+    PaymentMethod PaymentMethod,
+    decimal TotalAmount,
+    DateTime RequestedAtUtc,
+    string? ReviewerNotes);
+
+public sealed record ReviewReturnRequest(
+    string? Notes);
 
 public sealed record OwnerOrderDto(
     Guid OrderId,

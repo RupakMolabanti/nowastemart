@@ -36,7 +36,7 @@ import {
 } from "./screens";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
-import { getLocationFix, openAppSettings } from "./lib/location";
+import { getLocationFix, geocodeDeliveryAddress, openAppSettings } from "./lib/location";
 import {
   normalizeAccountProfile,
   normalizeAddress,
@@ -439,6 +439,8 @@ function AppRoot() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** One shared refresh so parallel 401s don't hammer /auth/refresh and trip rate limits. */
+  const refreshInFlightRef = React.useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
     async function init() {
@@ -591,6 +593,7 @@ function AppRoot() {
   }
 
   async function clearTokens() {
+    refreshInFlightRef.current = null;
     setAccessToken(null);
     setRefreshToken(null);
     await AsyncStorage.removeItem("accessToken");
@@ -600,26 +603,62 @@ function AppRoot() {
     setCartStoreId("");
   }
 
-  async function authedFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
-    const headers: Record<string, string> = {
-      ...(init.headers as Record<string, string>),
-      "Content-Type": "application/json",
-    };
-    if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-    const res = await resilientFetch(`${API}${path}`, { ...init, headers });
-    if (res.status !== 401 || !retry || !refreshToken) return res;
+  async function tryRefreshSession(currentRefresh: string): Promise<boolean> {
+    if (!refreshInFlightRef.current) {
+      refreshInFlightRef.current = (async () => {
+        try {
+          const refreshRes = await resilientFetch(`${API}/api/auth/refresh`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refreshToken: currentRefresh }),
+          });
+          if (!refreshRes.ok) {
+            await clearTokens();
+            setError(null);
+            setNotice("Session expired — please sign in again.");
+            setScreen("login");
+            return false;
+          }
+          await saveTokens((await refreshRes.json()) as AuthResponse);
+          return true;
+        } catch {
+          await clearTokens();
+          setScreen("login");
+          return false;
+        } finally {
+          refreshInFlightRef.current = null;
+        }
+      })();
+    }
+    return refreshInFlightRef.current;
+  }
 
-    const refreshRes = await resilientFetch(`${API}/api/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (!refreshRes.ok) {
+  async function authedFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
+    const incoming = (init.headers as Record<string, string>) ?? {};
+    const headers: Record<string, string> = { ...incoming };
+    const isFormData =
+      typeof FormData !== "undefined" && init.body instanceof FormData;
+    if (!isFormData && !headers["Content-Type"] && !headers["content-type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+    if (isFormData) {
+      delete headers["Content-Type"];
+      delete headers["content-type"];
+    }
+    const token = accessToken ?? (await AsyncStorage.getItem("accessToken"));
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await resilientFetch(`${API}${path}`, { ...init, headers });
+    if (res.status !== 401 || !retry) return res;
+
+    const currentRefresh = refreshToken ?? (await AsyncStorage.getItem("refreshToken"));
+    if (!currentRefresh) {
       await clearTokens();
       setScreen("login");
       return res;
     }
-    await saveTokens((await refreshRes.json()) as AuthResponse);
+
+    const refreshed = await tryRefreshSession(currentRefresh);
+    if (!refreshed) return res;
     return authedFetch(path, init, false);
   }
 
@@ -1442,6 +1481,7 @@ function AppRoot() {
       setError("Add a product first to start your list.");
       return;
     }
+    setScreen("shoppingList");
     setLoading(true);
     setError(null);
     try {
@@ -1449,14 +1489,14 @@ function AppRoot() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(`Shopping list load failed (${res.status})`);
-        setScreen("shoppingList");
         return;
       }
       applyCartBody(body);
       await loadFulfillmentOptions(cartStoreId);
       await loadAddresses();
-      await loadWallet();
-      setScreen("shoppingList");
+      await loadWallet(cartStoreId);
+    } catch (err) {
+      setError(describeCaughtError(err));
     } finally {
       setLoading(false);
     }
@@ -1547,6 +1587,54 @@ function AppRoot() {
     setShowAddressForm(false);
     setAccountShowAddressForm(false);
     setSaveAddressAsDefault(address.isDefault);
+    if (address.latitude == null || address.longitude == null) {
+      void locateDeliveryAddress({
+        line1: address.line1,
+        line2: address.line2,
+        city: address.city,
+        postalCode: address.postalCode,
+        quiet: true,
+      });
+    }
+  }
+
+  function clearDeliveryCoordinates() {
+    setDeliveryLat(null);
+    setDeliveryLng(null);
+  }
+
+  async function locateDeliveryAddress(opts?: {
+    line1?: string;
+    line2?: string | null;
+    city?: string;
+    postalCode?: string;
+    quiet?: boolean;
+  }): Promise<{ ok: true; latitude: number; longitude: number } | { ok: false }> {
+    setLocatingDelivery(true);
+    if (!opts?.quiet) setError(null);
+    try {
+      const result = await geocodeDeliveryAddress({
+        line1: opts?.line1 ?? deliveryLine1,
+        line2: opts?.line2 ?? deliveryLine2,
+        city: opts?.city ?? deliveryCity,
+        postalCode: opts?.postalCode ?? deliveryPostal,
+      });
+      if (!result.ok) {
+        if (!opts?.quiet) setError(result.message);
+        return { ok: false };
+      }
+      setDeliveryLat(result.latitude);
+      setDeliveryLng(result.longitude);
+      if (!opts?.quiet) {
+        setNotice("Delivery address located — we use this pin to check the store's delivery radius.");
+      }
+      return { ok: true, latitude: result.latitude, longitude: result.longitude };
+    } catch (err) {
+      if (!opts?.quiet) setError(describeCaughtError(err));
+      return { ok: false };
+    } finally {
+      setLocatingDelivery(false);
+    }
   }
 
   function startNewAddress(forAccount = false) {
@@ -1719,11 +1807,11 @@ function AppRoot() {
           if (place.postalCode) setDeliveryPostal(place.postalCode);
         }
       } catch {
-        setNotice("Location captured — enter street details if the address looks wrong.");
+        setNotice("Current location captured — enter street details if the address looks wrong.");
         return;
       }
 
-      setNotice("Location captured — check your address looks correct.");
+      setNotice("Using where you are now as the delivery pin. Edit the address if home is different.");
     } catch (err) {
       setError(describeCaughtError(err));
     } finally {
@@ -1740,6 +1828,9 @@ function AppRoot() {
     setError(null);
     try {
       let plannedPickupAtUtc: string | null = null;
+      let orderLat = deliveryLat;
+      let orderLng = deliveryLng;
+
       if (fulfillmentType === 0) {
         const planned = new Date(`${pickupDate}T${pickupTime}:00`);
         if (Number.isNaN(planned.getTime())) {
@@ -1757,9 +1848,16 @@ function AppRoot() {
           setError(phoneError);
           return;
         }
-        if (deliveryLat == null || deliveryLng == null) {
-          setError('Tap "Use my location" so we can confirm delivery is in range.');
-          return;
+        if (orderLat == null || orderLng == null) {
+          const located = await locateDeliveryAddress({ quiet: false });
+          if (!located.ok) {
+            setError(
+              'Enter your home delivery address, then tap "Locate this address" so we can check the store radius.'
+            );
+            return;
+          }
+          orderLat = located.latitude;
+          orderLng = located.longitude;
         }
         if (deliveryPreference === 4 && !deliveryPreferenceNote.trim()) {
           setError("Enter your custom delivery instructions.");
@@ -1783,8 +1881,8 @@ function AppRoot() {
                   city: deliveryCity.trim(),
                   postalCode: deliveryPostal.trim(),
                   phone: deliveryPhone.trim(),
-                  latitude: deliveryLat,
-                  longitude: deliveryLng,
+                  latitude: orderLat,
+                  longitude: orderLng,
                 },
           customerNotes: pickupNotes.trim() || null,
           useWalletCredit,
@@ -1953,13 +2051,29 @@ function AppRoot() {
     }
   }
 
-  async function requestReturn(orderId: string, refundToWallet: boolean) {
+  async function requestReturn(
+    orderId: string,
+    opts: { reason: string; photoUri: string; refundToWallet: boolean }
+  ) {
     setLoading(true);
     setError(null);
     try {
+      const form = new FormData();
+      form.append("reason", opts.reason.trim());
+      form.append("refundToWallet", String(opts.refundToWallet));
+      const name = opts.photoUri.split("/").pop() || "return.jpg";
+      const ext = name.includes(".") ? name.split(".").pop()?.toLowerCase() : "jpg";
+      const mime =
+        ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "image/jpeg";
+      form.append("photo", {
+        uri: opts.photoUri,
+        name: name.includes(".") ? name : `return.${ext || "jpg"}`,
+        type: mime,
+      } as unknown as Blob);
+
       const res = await authedFetch(`/api/customer/orders/${orderId}/return`, {
         method: "POST",
-        body: JSON.stringify({ refundToWallet }),
+        body: form,
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -1970,11 +2084,7 @@ function AppRoot() {
       setLastOrder(order);
       setMyOrders((prev) => prev.map((o) => (o.orderId === order.orderId ? order : o)));
       await loadWallet();
-      setNotice(
-        refundToWallet
-          ? "Return complete — credit was added to your wallet."
-          : "Return requested — the store will process a bank/card refund."
-      );
+      setNotice("Return submitted — the store will review your photo and reason.");
       setScreen("orderDetails");
     } catch (err) {
       setError(describeCaughtError(err));
@@ -2448,12 +2558,25 @@ function AppRoot() {
                 }}
                 onStartNewAddress={startNewAddress}
                 onAddressLabelChange={setAddressLabel}
-                onDeliveryLine1Change={setDeliveryLine1}
-                onDeliveryLine2Change={setDeliveryLine2}
-                onDeliveryCityChange={setDeliveryCity}
-                onDeliveryPostalChange={setDeliveryPostal}
+                onDeliveryLine1Change={(v) => {
+                  clearDeliveryCoordinates();
+                  setDeliveryLine1(v);
+                }}
+                onDeliveryLine2Change={(v) => {
+                  clearDeliveryCoordinates();
+                  setDeliveryLine2(v);
+                }}
+                onDeliveryCityChange={(v) => {
+                  clearDeliveryCoordinates();
+                  setDeliveryCity(v);
+                }}
+                onDeliveryPostalChange={(v) => {
+                  clearDeliveryCoordinates();
+                  setDeliveryPostal(v);
+                }}
                 onDeliveryPhoneChange={setDeliveryPhone}
                 onUseMyLocation={() => void useMyLocationForDelivery()}
+                onLocateDeliveryAddress={() => void locateDeliveryAddress()}
                 onToggleSaveAsDefault={() => setSaveAddressAsDefault((v) => !v)}
                 onSaveAddress={() => void saveCurrentAddress()}
                 onPaymentMethodChange={setPaymentMethod}
@@ -2497,7 +2620,7 @@ function AppRoot() {
                 loading={loading}
                 onPayOrder={(orderId) => void payForOrder(orderId)}
                 onCancelOrder={(orderId) => void cancelOrder(orderId)}
-                onRequestReturn={(orderId, toWallet) => void requestReturn(orderId, toWallet)}
+                onRequestReturn={(orderId, opts) => void requestReturn(orderId, opts)}
                 onShowAllOrders={() => void loadMyOrders()}
               />
             ) : null}

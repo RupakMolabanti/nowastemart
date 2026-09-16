@@ -77,6 +77,9 @@ export default function ProductsPage() {
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [uploadTarget, setUploadTarget] = useState<{ id: string; name: string } | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [savingEditId, setSavingEditId] = useState<string | null>(null);
+  const [categoryDrafts, setCategoryDrafts] = useState<Record<string, string>>({});
+  const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [newCategory, setNewCategory] = useState("General");
   const [newPrice, setNewPrice] = useState("0");
@@ -357,6 +360,83 @@ export default function ProductsPage() {
     }
   }
 
+  async function saveProductEdits(productId: string) {
+    if (!storeId || !productId) return;
+    const product = products.find((p) => productIdOf(p) === productId);
+    if (!product) return;
+
+    const currentCategory = product.category ?? product.Category ?? "";
+    const currentQty = product.stockOnHand ?? product.StockOnHand ?? 0;
+    const nextCategory = (categoryDrafts[productId] ?? currentCategory).trim();
+    const qtyRaw = qtyDrafts[productId];
+    const nextQty = qtyRaw != null && qtyRaw !== "" ? Number(qtyRaw) : currentQty;
+
+    const categoryChanged = nextCategory !== currentCategory;
+    const qtyChanged = qtyRaw != null && qtyRaw !== "" && Number.isFinite(nextQty) && nextQty !== currentQty;
+
+    if (!categoryChanged && !qtyChanged) {
+      setStatus("No changes to save.");
+      return;
+    }
+    if (qtyChanged && (!Number.isFinite(nextQty) || nextQty < 0 || !Number.isInteger(nextQty))) {
+      setError("Quantity must be a whole number ≥ 0.");
+      return;
+    }
+
+    setSavingEditId(productId);
+    setError(null);
+    try {
+      const payload: { category?: string; quantity?: number } = {};
+      if (categoryChanged) payload.category = nextCategory || "General";
+      if (qtyChanged) payload.quantity = nextQty;
+
+      const res = await apiFetch(
+        `/api/products/${productId}?storeId=${encodeURIComponent(storeId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+      const body = (await res.json().catch(() => ({}))) as ProductRow;
+      if (!res.ok) {
+        setError(formatApiError(body as Record<string, unknown>, `Could not save product (${res.status})`));
+        return;
+      }
+      setProducts((prev) =>
+        prev.map((p) =>
+          productIdOf(p) === productId
+            ? {
+                ...p,
+                ...body,
+                category: body.category ?? body.Category ?? nextCategory,
+                Category: body.category ?? body.Category ?? nextCategory,
+                stockOnHand: body.stockOnHand ?? body.StockOnHand ?? nextQty,
+                StockOnHand: body.stockOnHand ?? body.StockOnHand ?? nextQty,
+                isInStock: body.isInStock ?? body.IsInStock ?? (body.stockOnHand ?? body.StockOnHand ?? nextQty) > 0,
+                IsInStock: body.isInStock ?? body.IsInStock ?? (body.stockOnHand ?? body.StockOnHand ?? nextQty) > 0,
+              }
+            : p
+        )
+      );
+      setCategoryDrafts((prev) => {
+        const next = { ...prev };
+        delete next[productId];
+        return next;
+      });
+      setQtyDrafts((prev) => {
+        const next = { ...prev };
+        delete next[productId];
+        return next;
+      });
+      setStatus("Product updated.");
+    } catch {
+      setError("Could not save product changes.");
+    } finally {
+      setSavingEditId(null);
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   if (!token) {
@@ -543,6 +623,7 @@ export default function ProductsPage() {
                 <th>Product</th>
                 <th>EAN / SKU</th>
                 <th>Category</th>
+                <th>Qty</th>
                 <th>Price</th>
                 <th>Stock</th>
                 <th>Actions</th>
@@ -561,7 +642,13 @@ export default function ProductsPage() {
                 const imageUrl = p.imageUrl ?? p.ImageUrl;
                 const uploading = uploadingId === id;
                 const toggling = togglingId === id;
+                const savingEdit = savingEditId === id;
                 const checked = selectedIds.includes(id);
+                const categoryValue = categoryDrafts[id] ?? category;
+                const qtyValue = qtyDrafts[id] ?? String(stock);
+                const dirty =
+                  categoryValue.trim() !== category ||
+                  (qtyDrafts[id] != null && qtyDrafts[id] !== String(stock));
 
                 return (
                   <tr key={id}>
@@ -598,7 +685,29 @@ export default function ProductsPage() {
                       </div>
                     </td>
                     <td className="muted">{code}</td>
-                    <td className="muted">{category || "—"}</td>
+                    <td>
+                      <input
+                        className="input"
+                        style={{ maxWidth: 140, padding: "6px 8px", fontSize: 12 }}
+                        value={categoryValue}
+                        onChange={(e) =>
+                          setCategoryDrafts((prev) => ({ ...prev, [id]: e.target.value }))
+                        }
+                        disabled={savingEdit}
+                        aria-label={`Category for ${name}`}
+                      />
+                    </td>
+                    <td>
+                      <input
+                        className="input"
+                        style={{ maxWidth: 72, padding: "6px 8px", fontSize: 12 }}
+                        value={qtyValue}
+                        onChange={(e) => setQtyDrafts((prev) => ({ ...prev, [id]: e.target.value }))}
+                        inputMode="numeric"
+                        disabled={savingEdit}
+                        aria-label={`Quantity for ${name}`}
+                      />
+                    </td>
                     <td>{formatAud(price)}</td>
                     <td>
                       <span className={inStock ? "success" : "error"} style={{ fontWeight: 600 }}>
@@ -607,6 +716,15 @@ export default function ProductsPage() {
                     </td>
                     <td>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="btn"
+                          style={{ padding: "6px 10px", fontSize: 12 }}
+                          disabled={savingEdit || !dirty}
+                          onClick={() => void saveProductEdits(id)}
+                        >
+                          {savingEdit ? "…" : "Save"}
+                        </button>
                         <button
                           type="button"
                           className="btn"

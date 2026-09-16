@@ -65,6 +65,7 @@ type CartScreenProps = {
   onDeliveryPostalChange: (value: string) => void;
   onDeliveryPhoneChange: (value: string) => void;
   onUseMyLocation: () => void;
+  onLocateDeliveryAddress: () => void;
   onToggleSaveAsDefault: () => void;
   onSaveAddress: () => void;
   onDeliveryPreferenceChange: (value: number) => void;
@@ -119,6 +120,7 @@ export function CartScreen({
   onDeliveryPostalChange,
   onDeliveryPhoneChange,
   onUseMyLocation,
+  onLocateDeliveryAddress,
   onToggleSaveAsDefault,
   onSaveAddress,
   onPaymentMethodChange,
@@ -251,24 +253,32 @@ export function CartScreen({
               </ButtonRow>
               {showAddressForm || savedAddresses.length === 0 || !selectedAddressId ? (
                 <>
-                  <PremiumInput value={addressLabel} onChangeText={onAddressLabelChange} placeholder="Label (Home, Work…)" />
+                  <PremiumInput value={addressLabel} onChangeText={onAddressLabelChange} placeholder="Label (Home, Work)" />
+                  <Text style={typography.body}>
+                    Enter the home address where items should be delivered. We check the store radius against that address, not where your phone is now.
+                  </Text>
+                  <PremiumInput value={deliveryLine1} onChangeText={onDeliveryLine1Change} placeholder="Street address" />
+                  <PremiumInput value={deliveryLine2} onChangeText={onDeliveryLine2Change} placeholder="Apt / unit (optional)" />
+                  <PremiumInput value={deliveryCity} onChangeText={onDeliveryCityChange} placeholder="City" />
+                  <PremiumInput value={deliveryPostal} onChangeText={onDeliveryPostalChange} placeholder="Postcode" />
                   <SecondaryButton
-                    label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
-                    onPress={onUseMyLocation}
+                    label={locatingDelivery ? "Looking up address..." : deliveryLat != null ? "Address located - update pin" : "Locate this address"}
+                    onPress={onLocateDeliveryAddress}
                     active={deliveryLat != null}
                     disabled={locatingDelivery}
                   />
                   {deliveryLat != null ? (
                     <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
-                      GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
+                      Delivery pin: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
                     </Text>
                   ) : (
-                    <Text style={typography.body}>We need your precise location to check the store&apos;s delivery radius.</Text>
+                    <Text style={typography.body}>Tap Locate this address after entering home details.</Text>
                   )}
-                  <PremiumInput value={deliveryLine1} onChangeText={onDeliveryLine1Change} placeholder="Street address" />
-                  <PremiumInput value={deliveryLine2} onChangeText={onDeliveryLine2Change} placeholder="Apt / unit (optional)" />
-                  <PremiumInput value={deliveryCity} onChangeText={onDeliveryCityChange} placeholder="City" />
-                  <PremiumInput value={deliveryPostal} onChangeText={onDeliveryPostalChange} placeholder="Postcode" />
+                  <SecondaryButton
+                    label={locatingDelivery ? "Getting location..." : "Use where I am now (optional)"}
+                    onPress={onUseMyLocation}
+                    disabled={locatingDelivery}
+                  />
                   <PremiumInput
                     value={deliveryPhone}
                     onChangeText={onDeliveryPhoneChange}
@@ -294,13 +304,13 @@ export function CartScreen({
                   </Text>
                   {deliveryLat == null ? (
                     <SecondaryButton
-                      label={locatingDelivery ? "Getting location…" : "Use my location (required)"}
-                      onPress={onUseMyLocation}
+                      label={locatingDelivery ? "Getting location…" : "Locate this address"}
+                      onPress={onLocateDeliveryAddress}
                       disabled={locatingDelivery}
                     />
                   ) : (
                     <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
-                      GPS: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
+                      Delivery pin: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
                     </Text>
                   )}
                 </>
@@ -377,4 +387,5 @@ export function CartScreen({
     </>
   );
 }
+
 

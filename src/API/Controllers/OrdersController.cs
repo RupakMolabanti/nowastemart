@@ -52,4 +52,57 @@ public sealed class OrdersController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    [HttpGet("returns")]
+    public async Task<IActionResult> ListReturns(
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _orders.ListPendingReturnsAsync(storeId, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("returns/{returnRequestId:guid}/approve")]
+    public async Task<IActionResult> ApproveReturn(
+        Guid returnRequestId,
+        [FromBody] ReviewReturnRequest? request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _orders.ApproveReturnAsync(
+                returnRequestId,
+                request ?? new ReviewReturnRequest(null),
+                cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPost("returns/{returnRequestId:guid}/reject")]
+    public async Task<IActionResult> RejectReturn(
+        Guid returnRequestId,
+        [FromBody] ReviewReturnRequest? request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _orders.RejectReturnAsync(
+                returnRequestId,
+                request ?? new ReviewReturnRequest(null),
+                cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 }

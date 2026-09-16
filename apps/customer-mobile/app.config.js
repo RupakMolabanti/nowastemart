@@ -45,6 +45,8 @@ module.exports = {
           "Find participating supermarkets near you and confirm delivery to your address.",
         NSUserNotificationsUsageDescription:
           "Get alerts when your order is accepted, preparing, out for delivery, or delivered.",
+        NSPhotoLibraryUsageDescription:
+          "Allow Inficart to attach a photo when you request a return.",
       },
     },
     plugins: [
@@ -52,6 +54,12 @@ module.exports = {
         "expo-camera",
         {
           cameraPermission: "Allow Inficart to scan product barcodes.",
+        },
+      ],
+      [
+        "expo-image-picker",
+        {
+          photosPermission: "Allow Inficart to attach a photo when you request a return.",
         },
       ],
       [
