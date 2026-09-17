@@ -320,11 +320,7 @@ public sealed class OrderService : IOrderService
             });
         }
 
-        order.StatusHistory.Add(new OrderStatusHistory
-        {
-            Status = OrderStatus.Placed,
-            Notes = "Order placed"
-        });
+        AppendStatusHistory(order, OrderStatus.Placed, "Order placed");
 
         _db.Orders.Add(order);
 
@@ -445,11 +441,7 @@ public sealed class OrderService : IOrderService
 
         order.Status = request.Status;
         var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
-        order.StatusHistory.Add(new OrderStatusHistory
-        {
-            Status = request.Status,
-            Notes = notes
-        });
+        AppendStatusHistory(order, request.Status, notes);
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(order, notes, cancellationToken);
@@ -499,11 +491,7 @@ public sealed class OrderService : IOrderService
         var note = reason is null
             ? $"Unavailable — A${creditAmount:0.00} store credit issued"
             : $"Unavailable — {reason} — A${creditAmount:0.00} store credit issued";
-        order.StatusHistory.Add(new OrderStatusHistory
-        {
-            Status = OrderStatus.Unavailable,
-            Notes = note
-        });
+        AppendStatusHistory(order, OrderStatus.Unavailable, note);
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(
@@ -534,11 +522,7 @@ public sealed class OrderService : IOrderService
 
         const string notes = "Cancelled by customer";
         order.Status = OrderStatus.Cancelled;
-        order.StatusHistory.Add(new OrderStatusHistory
-        {
-            Status = OrderStatus.Cancelled,
-            Notes = notes
-        });
+        AppendStatusHistory(order, OrderStatus.Cancelled, notes);
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(order, notes, cancellationToken);
@@ -596,11 +580,7 @@ public sealed class OrderService : IOrderService
         _db.OrderReturnRequests.Add(returnRequest);
 
         order.Status = OrderStatus.ReturnRequested;
-        order.StatusHistory.Add(new OrderStatusHistory
-        {
-            Status = OrderStatus.ReturnRequested,
-            Notes = $"Return requested — {reason}"
-        });
+        AppendStatusHistory(order, OrderStatus.ReturnRequested, $"Return requested — {reason}");
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(
@@ -666,13 +646,12 @@ public sealed class OrderService : IOrderService
                 cancellationToken);
             order.RefundedToWallet = true;
             order.PaymentStatus = PaymentStatus.Refunded;
-            order.StatusHistory.Add(new OrderStatusHistory
-            {
-                Status = OrderStatus.Returned,
-                Notes = notes is null
+            AppendStatusHistory(
+                order,
+                OrderStatus.Returned,
+                notes is null
                     ? $"Return approved — A${refundAmount:0.00} credited to wallet"
-                    : $"Return approved — {notes} — A${refundAmount:0.00} credited to wallet"
-            });
+                    : $"Return approved — {notes} — A${refundAmount:0.00} credited to wallet");
         }
         else
         {
@@ -687,13 +666,12 @@ public sealed class OrderService : IOrderService
                     cancellationToken);
             }
 
-            order.StatusHistory.Add(new OrderStatusHistory
-            {
-                Status = OrderStatus.Returned,
-                Notes = notes is null
+            AppendStatusHistory(
+                order,
+                OrderStatus.Returned,
+                notes is null
                     ? "Return approved — bank/card refund pending store processing"
-                    : $"Return approved — {notes} — bank/card refund pending"
-            });
+                    : $"Return approved — {notes} — bank/card refund pending");
         }
 
         order.Status = OrderStatus.Returned;
@@ -737,13 +715,12 @@ public sealed class OrderService : IOrderService
 
         var order = row.Order;
         order.Status = OrderStatus.Delivered;
-        order.StatusHistory.Add(new OrderStatusHistory
-        {
-            Status = OrderStatus.Delivered,
-            Notes = notes is null
+        AppendStatusHistory(
+            order,
+            OrderStatus.Delivered,
+            notes is null
                 ? "Return request rejected — order remains delivered"
-                : $"Return request rejected — {notes}"
-        });
+                : $"Return request rejected — {notes}");
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(
@@ -906,6 +883,17 @@ public sealed class OrderService : IOrderService
 
         if (!allowed && next != order.Status)
             throw new InvalidOperationException($"Status {next} is not valid for {order.FulfillmentType}.");
+    }
+
+    private void AppendStatusHistory(Order order, OrderStatus status, string? notes)
+    {
+        // Always insert via DbSet — StatusHistory is often not loaded, so navigation.Add can NRE.
+        _db.OrderStatusHistories.Add(new OrderStatusHistory
+        {
+            OrderId = order.Id,
+            Status = status,
+            Notes = notes
+        });
     }
 
     private sealed record OrderLineBuild(
@@ -1194,7 +1182,8 @@ public sealed class OrderService : IOrderService
 
     internal static OwnerOrderDto ToOwnerDto(Order order)
     {
-        var customerDto = ToCustomerDto(order, order.Store.Name);
+        var storeName = order.Store?.Name ?? "Store";
+        var customerDto = ToCustomerDto(order, storeName);
         return new OwnerOrderDto(
             customerDto.OrderId,
             customerDto.StoreId,
@@ -1218,9 +1207,9 @@ public sealed class OrderService : IOrderService
             customerDto.DeliveryPreferenceNote,
             customerDto.DeliveryAddress,
             customerDto.UnavailableCreditAmount,
-            order.Customer.FullName,
-            order.Customer.Email,
-            order.Customer.PhoneNumber,
+            order.Customer?.FullName,
+            order.Customer?.Email,
+            order.Customer?.PhoneNumber,
             order.PayInStoreReceivedAtUtc,
             customerDto.Items);
     }

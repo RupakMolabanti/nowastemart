@@ -50,7 +50,16 @@ public sealed class ExceptionHandlingMiddleware
         context.Response.ContentType = "application/json";
         context.Response.StatusCode = (int)status;
 
-        var payload = new { title, status = (int)status, errors };
+        var payload = new
+        {
+            title,
+            message = title,
+            detail = status == HttpStatusCode.InternalServerError
+                ? $"{exception.GetType().Name}: {exception.Message}"
+                : null,
+            status = (int)status,
+            errors
+        };
         await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
     }
 }

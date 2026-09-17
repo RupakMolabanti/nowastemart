@@ -255,7 +255,7 @@ export default function OrdersPage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        report(body?.message ?? body?.title ?? `Update failed (${res.status})`, "error");
+                report(body?.message ?? body?.title ?? body?.detail ?? `Update failed (${res.status})`, "error");
         return;
       }
       report(`Status → ${nextStatus}`, "success");
