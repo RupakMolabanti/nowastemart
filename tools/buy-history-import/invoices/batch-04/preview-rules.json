@@ -1,0 +1,23 @@
+{
+    "status":  "preview",
+    "invoices":  [
+                     {
+                         "date":  "2026-08-04",
+                         "pages":  "1-2",
+                         "supplier":  "KG Foods",
+                         "invoice":  "SINMEL260807123",
+                         "note":  "page1 prices need OCR from photo for full import"
+                     },
+                     {
+                         "date":  "2026-07-02",
+                         "pages":  "1-3",
+                         "supplier":  "Chetak Melbourne",
+                         "invoice":  "323250",
+                         "note":  "page3 may be missing from upload; skip QTY SHIPPED=0"
+                     }
+                 ],
+    "rules":  {
+                  "chetak":  "QTY SHIPPED * (N) in description; unitCost = UNIT PRICE / N; skip shipped 0",
+                  "kg":  "CTN/SL * last X N in name; unitCost = netPri / N"
+              }
+}
