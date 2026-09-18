@@ -1,0 +1,1313 @@
+{
+  "status": "approved",
+  "lineCount": 157,
+  "note": "NOT written to DB.",
+  "requests": [
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Amba Foods",
+      "invoiceNumber": "AMBA-PARTIAL-20260213",
+      "receivedAtUtc": "2026-02-13T00:00:00Z",
+      "lines": [
+        {
+          "name": "Masala Mix Makhana Wirsa 80gm",
+          "quantity": 24,
+          "unitCostPrice": 4,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "P-00592"
+        },
+        {
+          "name": "Periperi Makhana Wirsa 80gm",
+          "quantity": 24,
+          "unitCostPrice": 4,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "P-00590"
+        },
+        {
+          "name": "Pudina Mint Makhana Wirsa 80gm",
+          "quantity": 24,
+          "unitCostPrice": 4,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "P-00595"
+        },
+        {
+          "name": "Tomato Tangy Makhana Wirsa 80gm",
+          "quantity": 24,
+          "unitCostPrice": 4,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "P-00591"
+        },
+        {
+          "name": "SANDWICH TRIANGLE CHAM CHAM PINK 1 KG (TH)",
+          "quantity": 5,
+          "unitCostPrice": 18,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "P-00791"
+        },
+        {
+          "name": "SANDWICH TRIANGLE CHAM CHAM YELLOW 1 KG (TH)",
+          "quantity": 5,
+          "unitCostPrice": 18,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "P-00790"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Chetak Melbourne",
+      "invoiceNumber": "324142",
+      "receivedAtUtc": "2026-08-13T00:00:00Z",
+      "lines": [
+        {
+          "name": "Deep Sna Puri For Bhel 340g",
+          "quantity": 15,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS 202"
+        },
+        {
+          "name": "Hamdard Roohafza 750ml (I)",
+          "quantity": 12,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS R20I"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Chetak Melbourne",
+      "invoiceNumber": "324151",
+      "receivedAtUtc": "2026-08-13T00:00:00Z",
+      "lines": [
+        {
+          "name": "Bhagwati Dudhi Thepla 8Pcs",
+          "quantity": 24,
+          "unitCostPrice": 2.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BHDT"
+        },
+        {
+          "name": "Bhagwati Methi Thepla 8Pcs",
+          "quantity": 24,
+          "unitCostPrice": 2.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BHMT"
+        },
+        {
+          "name": "Bhagwati Palak Thepla 8Pcs",
+          "quantity": 24,
+          "unitCostPrice": 2.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BHPT"
+        },
+        {
+          "name": "Deep Bre F.P.Bhatura20Pcs",
+          "quantity": 8,
+          "unitCostPrice": 7.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR36"
+        },
+        {
+          "name": "Deep Bre Methi Paratha 5 pc",
+          "quantity": 24,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR15"
+        },
+        {
+          "name": "Deep FP AlooParatha16PC",
+          "quantity": 16,
+          "unitCostPrice": 9.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR39"
+        },
+        {
+          "name": "Deep Bre FPPaneerParatha16P",
+          "quantity": 16,
+          "unitCostPrice": 11.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR37"
+        },
+        {
+          "name": "Deep F S Jumbo Samosa 15pc",
+          "quantity": 40,
+          "unitCostPrice": 10,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS IJPS"
+        },
+        {
+          "name": "Deep IQF Fro.Mango Pulp400g",
+          "quantity": 24,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ99"
+        },
+        {
+          "name": "Deep IQF Mango Pulp 850g",
+          "quantity": 12,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ97"
+        },
+        {
+          "name": "Deep IQF Arvi 340g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ35"
+        },
+        {
+          "name": "Deep IQF Kantola 340g",
+          "quantity": 24,
+          "unitCostPrice": 2.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ17"
+        },
+        {
+          "name": "Deep IQF Karela RingCut340g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ18"
+        },
+        {
+          "name": "Deep IQF Methi Blocks 340g",
+          "quantity": 24,
+          "unitCostPrice": 2.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ19"
+        },
+        {
+          "name": "Deep IQF Suran 340g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ27"
+        },
+        {
+          "name": "Deep IQF SuratiUndhiuMx340g",
+          "quantity": 24,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ31"
+        },
+        {
+          "name": "Deep SI 8PlnDosa w/PodiPWD",
+          "quantity": 24,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DSPD"
+        },
+        {
+          "name": "Deep SI OnionRavaMasalaDos",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS URM"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Chetak Melbourne",
+      "invoiceNumber": "324467",
+      "receivedAtUtc": "2026-08-27T00:00:00Z",
+      "lines": [
+        {
+          "name": "Deep F A Daabeli w/ Sev 8pc",
+          "quantity": 12,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DDA"
+        },
+        {
+          "name": "Deep F A Patra 400g",
+          "quantity": 24,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DF11"
+        },
+        {
+          "name": "Deep F A PatraVata Slice1Kg",
+          "quantity": 20,
+          "unitCostPrice": 4.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DF14"
+        },
+        {
+          "name": "Deep F S 30Punj.Cockt.Samos",
+          "quantity": 12,
+          "unitCostPrice": 5.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS 30MPS"
+        },
+        {
+          "name": "Deep F S Cktl.Dal Smsa 50pc",
+          "quantity": 24,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS I5C"
+        },
+        {
+          "name": "Deep F S CktlPotatoSmsa50pc",
+          "quantity": 24,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS I5P"
+        },
+        {
+          "name": "Deep F S Del.Samo.w/Chut680",
+          "quantity": 12,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DDSC"
+        },
+        {
+          "name": "Deep F S Easy Bake Smsa354g",
+          "quantity": 18,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS CZ5P"
+        },
+        {
+          "name": "Deep F S Onion Pakora 283g",
+          "quantity": 24,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DF13"
+        },
+        {
+          "name": "Deep Fro CorianderChtny283g",
+          "quantity": 12,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS FC12"
+        },
+        {
+          "name": "Deep Fro GreenChiliChutney",
+          "quantity": 12,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS FC16"
+        },
+        {
+          "name": "Deep Fro Mint Chutney 283g",
+          "quantity": 12,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS FC13"
+        },
+        {
+          "name": "Deep IQF Tur.YellowHaldi340g",
+          "quantity": 24,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ89"
+        },
+        {
+          "name": "Deep IQF ShreddedCoconut340",
+          "quantity": 48,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ42"
+        },
+        {
+          "name": "Deep IQF Amla 340g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ73"
+        },
+        {
+          "name": "Deep IQF Chikoo Slices340g",
+          "quantity": 24,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ13"
+        },
+        {
+          "name": "Deep IQF GreenMango340g",
+          "quantity": 48,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ98"
+        },
+        {
+          "name": "Deep IQF Jamun 340g",
+          "quantity": 24,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ93"
+        },
+        {
+          "name": "Deep IQF Green Peas 340g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ88"
+        },
+        {
+          "name": "Deep IQF Green Peas 907g",
+          "quantity": 12,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ63"
+        },
+        {
+          "name": "Deep IQF Karela RingCut340g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ18"
+        },
+        {
+          "name": "Deep IQF Methi Blocks 340g",
+          "quantity": 24,
+          "unitCostPrice": 2.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ19"
+        },
+        {
+          "name": "Deep IQF Tindora 340g",
+          "quantity": 48,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ32"
+        },
+        {
+          "name": "Deep IQF Tindora 680g",
+          "quantity": 12,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ38"
+        },
+        {
+          "name": "Deep IQF Tuvar Lilva 340g",
+          "quantity": 48,
+          "unitCostPrice": 2.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ45"
+        },
+        {
+          "name": "Deep IQF Tuvar Lilva 680g",
+          "quantity": 12,
+          "unitCostPrice": 4.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ26"
+        },
+        {
+          "name": "Deep IQF Val Papdi 340g",
+          "quantity": 48,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ34"
+        },
+        {
+          "name": "Deep SI Masala Dosa 4pc",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS UMD"
+        },
+        {
+          "name": "Deep SI Mendu Vada 8pc",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS UMV"
+        },
+        {
+          "name": "Deep SI OnionRavaMasalaDos",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS URM"
+        },
+        {
+          "name": "Deep Pas Garlic Paste 283g",
+          "quantity": 12,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS P23"
+        },
+        {
+          "name": "Deep Pas GarlicPaste723g",
+          "quantity": 12,
+          "unitCostPrice": 7.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "TRY P23L"
+        },
+        {
+          "name": "Deep Pas GingerGrlicPast283",
+          "quantity": 12,
+          "unitCostPrice": 2.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "TRY P84"
+        },
+        {
+          "name": "Deep SI By.who.redchilli20",
+          "quantity": 20,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BY1"
+        },
+        {
+          "name": "Deep SI Byadgi ChiliPwd200",
+          "quantity": 20,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS K121"
+        },
+        {
+          "name": "Deep Spi Cumin Seeds 200g",
+          "quantity": 20,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS S55"
+        },
+        {
+          "name": "Deep Spi Cumin Seeds 400g",
+          "quantity": 20,
+          "unitCostPrice": 6.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS S15"
+        },
+        {
+          "name": "Deep Spi Cumin Seeds 800g",
+          "quantity": 10,
+          "unitCostPrice": 11.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS S145"
+        },
+        {
+          "name": "Deep Upv UpvasRajgaroFlr800",
+          "quantity": 10,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS UP15"
+        },
+        {
+          "name": "Vandevi Vandevi Hing 100g",
+          "quantity": 10,
+          "unitCostPrice": 2.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "PK S20"
+        },
+        {
+          "name": "Vandevi Vandevi-Hing 49g",
+          "quantity": 20,
+          "unitCostPrice": 1.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "PK S24"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Keshav Sweets",
+      "invoiceNumber": "005159",
+      "receivedAtUtc": "2026-08-25T00:00:00Z",
+      "lines": [
+        {
+          "name": "Milk Badam",
+          "quantity": 10,
+          "unitCostPrice": 2.6,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Kesar Badam",
+          "quantity": 10,
+          "unitCostPrice": 2.6,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Brahmi Badam",
+          "quantity": 10,
+          "unitCostPrice": 2.6,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Mango Lassi",
+          "quantity": 10,
+          "unitCostPrice": 2.6,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Dosa Batter 1kg",
+          "quantity": 6,
+          "unitCostPrice": 5.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Dosa Batter 2kg",
+          "quantity": 6,
+          "unitCostPrice": 10.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Swastik Imports",
+      "invoiceNumber": "00002289",
+      "receivedAtUtc": "2026-07-23T00:00:00Z",
+      "lines": [
+        {
+          "name": "JAIN MAGGI NOODLE 70GM",
+          "quantity": 96,
+          "unitCostPrice": 0.65,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "OTH000222"
+        },
+        {
+          "name": "MASALA MAMRA 500GM X 20 OOSHA",
+          "quantity": 20,
+          "unitCostPrice": 2.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "GRO000167"
+        },
+        {
+          "name": "MASALA MAMRA PERIPERI 500X20 OOSHA",
+          "quantity": 20,
+          "unitCostPrice": 2.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "GRO000165"
+        },
+        {
+          "name": "MASALA MAMRA TANGY 500 GM X 20 OOSHA",
+          "quantity": 20,
+          "unitCostPrice": 2.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "GRO000166"
+        },
+        {
+          "name": "GREEN CHILLI 200GM X 20 SGB",
+          "quantity": 40,
+          "unitCostPrice": 2.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 021"
+        },
+        {
+          "name": "GULKAND 300GM X 24 SWASTIK",
+          "quantity": 24,
+          "unitCostPrice": 2.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "M000160"
+        },
+        {
+          "name": "TUTTI FRUITY MIX 500GM X 12",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "M001625"
+        },
+        {
+          "name": "TUTTI FRUITI GREEN 500GM X 12",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "M000198"
+        },
+        {
+          "name": "TUTTI FRUITI ORANGE 500GM X 12",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "M000201"
+        },
+        {
+          "name": "TUTTI FRUITI RED 500GM X 12",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "M000199"
+        },
+        {
+          "name": "TUTTI FRUTI YELLOW 500GM X 12",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "M000200"
+        },
+        {
+          "name": "KELA WAFER MASALA 300GM X 8 SAMRAT",
+          "quantity": 16,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SAM 021"
+        },
+        {
+          "name": "RATLAMI HOT 400GM X 15 SAMRAT",
+          "quantity": 15,
+          "unitCostPrice": 3.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SAM 035"
+        },
+        {
+          "name": "POTATO CHIPS CREAM AND ONION 180GMX10 SAMRAT",
+          "quantity": 10,
+          "unitCostPrice": 1.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SAM 049"
+        },
+        {
+          "name": "POTATO CHIPS MASALA 180GM X 10",
+          "quantity": 10,
+          "unitCostPrice": 1.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SAM 047"
+        },
+        {
+          "name": "POTATO CHIPS SALTED 180GM X 10 SAMRAT",
+          "quantity": 10,
+          "unitCostPrice": 1.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SAM 046"
+        },
+        {
+          "name": "POTATO CHIPS TOMATO 180GM X 10",
+          "quantity": 10,
+          "unitCostPrice": 1.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SAM 048"
+        },
+        {
+          "name": "DRY COCONUT WHOLE 200GM X 20",
+          "quantity": 40,
+          "unitCostPrice": 3.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "GRO000828"
+        },
+        {
+          "name": "SWASTIK KHICHIYA RANGE 400GM 5 types",
+          "quantity": 125,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "PAP001371"
+        },
+        {
+          "name": "ASARIO 200GM",
+          "quantity": 20,
+          "unitCostPrice": 1.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000754"
+        },
+        {
+          "name": "BLACK CARDAMOM 50GM X20",
+          "quantity": 20,
+          "unitCostPrice": 3.45,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S001621"
+        },
+        {
+          "name": "GREEN CARDAMOM PODS 50GMS",
+          "quantity": 20,
+          "unitCostPrice": 6.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000861"
+        },
+        {
+          "name": "GREEN CARDAMOM PODS 200GMS",
+          "quantity": 20,
+          "unitCostPrice": 19,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000860"
+        },
+        {
+          "name": "GREEN CARDAMOM PODS 100GMS",
+          "quantity": 20,
+          "unitCostPrice": 9.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000859"
+        },
+        {
+          "name": "BLACK PEPPER CRACKED 200GM NO4",
+          "quantity": 20,
+          "unitCostPrice": 6.4,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000762"
+        },
+        {
+          "name": "BLACK PEPPER CRACKED 500GM NO4",
+          "quantity": 20,
+          "unitCostPrice": 15.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S001399"
+        },
+        {
+          "name": "BLACK SALT PWDR 200GMS",
+          "quantity": 20,
+          "unitCostPrice": 1.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000772"
+        },
+        {
+          "name": "BLACK SALT PWDR 1KG",
+          "quantity": 20,
+          "unitCostPrice": 3.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000771"
+        },
+        {
+          "name": "CHARMAGAZ 500GM",
+          "quantity": 20,
+          "unitCostPrice": 11.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000778"
+        },
+        {
+          "name": "CINNAMON BARK 200GMS X 20",
+          "quantity": 20,
+          "unitCostPrice": 3.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000791"
+        },
+        {
+          "name": "CINNAMON STICKS 100GM",
+          "quantity": 20,
+          "unitCostPrice": 2.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S001444"
+        },
+        {
+          "name": "MUSTARD SEEDS YELLOW 200GM",
+          "quantity": 20,
+          "unitCostPrice": 1.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000886"
+        },
+        {
+          "name": "CRUSHED MUSTARD 200GMS X 20",
+          "quantity": 20,
+          "unitCostPrice": 1.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000813"
+        },
+        {
+          "name": "FENUGREEK SEEDS 200GMS X 20",
+          "quantity": 20,
+          "unitCostPrice": 1.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000847"
+        },
+        {
+          "name": "FENUGREEK SEEDS 500GMS X 20",
+          "quantity": 20,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000848"
+        },
+        {
+          "name": "FENEL LUCKNOWI 500GMS X 20",
+          "quantity": 20,
+          "unitCostPrice": 7.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000838"
+        },
+        {
+          "name": "FENNEL SEEDS 200GMS X 20",
+          "quantity": 20,
+          "unitCostPrice": 2.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000842"
+        },
+        {
+          "name": "FENNEL SEEDS 500GMS X 20",
+          "quantity": 20,
+          "unitCostPrice": 7.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000843"
+        },
+        {
+          "name": "GINGER PWDR 200GM",
+          "quantity": 20,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000708"
+        },
+        {
+          "name": "GINGER PWDR 500GM",
+          "quantity": 20,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000709"
+        },
+        {
+          "name": "HIMALAYAN PINK SALT 1KG X 20",
+          "quantity": 20,
+          "unitCostPrice": 3.01,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000198"
+        },
+        {
+          "name": "PANCHPURAN 200GM",
+          "quantity": 20,
+          "unitCostPrice": 1.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000891"
+        },
+        {
+          "name": "TUKMARIA 200GM",
+          "quantity": 20,
+          "unitCostPrice": 2.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000948"
+        },
+        {
+          "name": "HORSE GRAM 1KG X 10",
+          "quantity": 24,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "LEN001118"
+        },
+        {
+          "name": "SP DATE & TAM CHUTNEY 1KG X 6",
+          "quantity": 6,
+          "unitCostPrice": 5.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S/C001576"
+        },
+        {
+          "name": "SP DATE & TAM CHUTNEY 400 X 24",
+          "quantity": 12,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S/C001462"
+        },
+        {
+          "name": "TANDOORI PASTE 1KG X 6 SWASTIK",
+          "quantity": 6,
+          "unitCostPrice": 8.05,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "PAS 025V"
+        },
+        {
+          "name": "SP PREMIUM MANGO CHUTNEY 450GM X 12",
+          "quantity": 12,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S/C001580"
+        },
+        {
+          "name": "SP MANGO CHUTNEY 450X12",
+          "quantity": 12,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S/C001579"
+        },
+        {
+          "name": "MANGO CHILLI CHUTNEY 1KG X 6",
+          "quantity": 6,
+          "unitCostPrice": 7.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S/C001582"
+        },
+        {
+          "name": "SP MANGO NEW CHUTNEY 450X12",
+          "quantity": 12,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S/C001579"
+        },
+        {
+          "name": "GREEN CARDAMOM SEEDS 100",
+          "quantity": 20,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "000362"
+        },
+        {
+          "name": "CARDAMOM PWDR 200GMS",
+          "quantity": 30,
+          "unitCostPrice": 7.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S000775"
+        },
+        {
+          "name": "FAFDA 340GM X 8 SGB",
+          "quantity": 16,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 044"
+        },
+        {
+          "name": "MORI PAPDI 340GM X 8 SGB",
+          "quantity": 16,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 054"
+        },
+        {
+          "name": "MASALA PAPDI 340GM X 8 SGB",
+          "quantity": 16,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 055"
+        },
+        {
+          "name": "BANANA MARI LONG 200GM X 16 SGB",
+          "quantity": 16,
+          "unitCostPrice": 2.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 004"
+        },
+        {
+          "name": "BANANA CHILLY LONG 200GM X 16 SGB",
+          "quantity": 16,
+          "unitCostPrice": 2.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 002"
+        },
+        {
+          "name": "BHADRAN MUNG 400GM X 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 3.65,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 005"
+        },
+        {
+          "name": "YELLOW BANANA CHIPS 200GM X 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 2.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 079"
+        },
+        {
+          "name": "LASAN BHAKARWADI 400GM X 30 SGB",
+          "quantity": 30,
+          "unitCostPrice": 3.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 007"
+        },
+        {
+          "name": "NADIYADI CHAVANU 400GM X 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 011"
+        },
+        {
+          "name": "NADIYADI WITH SPOON 400GM X 12 SGB",
+          "quantity": 12,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 077"
+        },
+        {
+          "name": "DRY KACHORI 400GM x 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 3.65,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 017"
+        },
+        {
+          "name": "FARALI BISCUIT 200GM X 28 SGB",
+          "quantity": 28,
+          "unitCostPrice": 2.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 018"
+        },
+        {
+          "name": "TAMARIND PASTE 400GM X 12",
+          "quantity": 12,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "PAS 035"
+        },
+        {
+          "name": "TAMARIND PASTE 1KG X 6",
+          "quantity": 6,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "PAS 036"
+        },
+        {
+          "name": "SEV MAMRA(SPICY) 300G X 12 SGB",
+          "quantity": 12,
+          "unitCostPrice": 2.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 075"
+        },
+        {
+          "name": "BIKANERI PAPAD 200GM X 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 043"
+        },
+        {
+          "name": "BOMBAY MIX 400GM X 16 SGB",
+          "quantity": 16,
+          "unitCostPrice": 3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 035"
+        },
+        {
+          "name": "RATLAMI SEV 400 X 16 SGB",
+          "quantity": 16,
+          "unitCostPrice": 3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 028"
+        },
+        {
+          "name": "MALABARI SEV 300GM X 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 2.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 086"
+        },
+        {
+          "name": "SING BHUJIA MARI 300GMX 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 2.55,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 029"
+        },
+        {
+          "name": "SING BHUJIA MASALA300GMX20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 2.55,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 030"
+        },
+        {
+          "name": "MINI CHAKRI 200GM X 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 1.99,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 041"
+        },
+        {
+          "name": "BHEL MIX 700gm x 8 SGB",
+          "quantity": 8,
+          "unitCostPrice": 5.2,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 050"
+        },
+        {
+          "name": "PATLA GATHIYA 300 GM X 16 SGB",
+          "quantity": 20,
+          "unitCostPrice": 2.35,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 076"
+        },
+        {
+          "name": "PAPAD POHA CHEVDO 300GM X20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 082"
+        },
+        {
+          "name": "SUKO LILO CHEVDO 300GM X 20 SGB",
+          "quantity": 20,
+          "unitCostPrice": 3.15,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 084"
+        },
+        {
+          "name": "NYLON POHA CHEVDO 300GMX20SGB",
+          "quantity": 20,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "SGB 083"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Aaha Food",
+      "invoiceNumber": "INV00000925",
+      "receivedAtUtc": "2026-08-15T00:00:00Z",
+      "lines": [
+        {
+          "name": "Tangy Tomato 150g x 20pc",
+          "quantity": 20,
+          "unitCostPrice": 2.8,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "ATS01"
+        },
+        {
+          "name": "Tubes Chili 150g x 20pc",
+          "quantity": 20,
+          "unitCostPrice": 2.8,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "ATS03"
+        },
+        {
+          "name": "Party Mix 150g x 20pc",
+          "quantity": 20,
+          "unitCostPrice": 2.8,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "ATS13"
+        },
+        {
+          "name": "Nepali Style Dhungree 140g x 20pc",
+          "quantity": 20,
+          "unitCostPrice": 2.8,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "ATS11"
+        }
+      ]
+    }
+  ]
+}
