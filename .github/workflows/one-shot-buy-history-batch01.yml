@@ -20,12 +20,12 @@ jobs:
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
 
       - name: Resolve connection string
-        id: db
         run: |
           set -euo pipefail
-          CS=$(az webapp config connection-string list -n nowastemart-api -g $(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv) --query "[?name=='DefaultConnection' || name=='ConnectionStrings:DefaultConnection'].connectionString | [0]" -o tsv)
+          RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
+          CS=$(az webapp config appsettings list -n nowastemart-api -g "$RG" --query "[?name=='ConnectionStrings__DefaultConnection'].value | [0]" -o tsv)
           if [ -z "$CS" ]; then
-            CS=$(az webapp config appsettings list -n nowastemart-api -g $(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv) --query "[?name=='ConnectionStrings__DefaultConnection'].value | [0]" -o tsv)
+            CS=$(az webapp config connection-string list -n nowastemart-api -g "$RG" --query "[0].connectionString" -o tsv)
           fi
           if [ -z "$CS" ]; then
             echo "Could not resolve DefaultConnection" >&2
@@ -41,77 +41,15 @@ jobs:
       - name: Apply migrations
         run: |
           dotnet tool install --global dotnet-ef --version 9.*
+          export PATH="$PATH:$HOME/.dotnet/tools"
           dotnet ef database update --project src/Infrastructure/Supermarket.Infrastructure.csproj --startup-project src/API/Supermarket.Api.csproj
 
-      - name: Import approved batch via Npgsql
-        run: |
-          python3 - <<'PY'
-          import json, os, re, hashlib, uuid
-          from datetime import datetime, timezone
-          import subprocess, sys
-          subprocess.check_call([sys.executable, "-m", "pip", "install", "psycopg[binary]", "-q"])
-          import psycopg
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-          cs = os.environ["ConnectionStrings__DefaultConnection"]
-          def g(k):
-              m = re.search(rf"(?i){k}=([^;]+)", cs)
-              return m.group(1) if m else None
-          conn = psycopg.connect(
-              host=g("Host"),
-              port=g("Port") or "5432",
-              dbname=g("Database"),
-              user=g("Username") or g("User Id"),
-              password=g("Password"),
-              sslmode="require",
-          )
-          path = "tools/buy-history-import/invoices/batch-01/approved-import.json"
-          data = json.load(open(path))
-          email = "absupermarket198@gmail.com"
-          with conn, conn.cursor() as cur:
-              cur.execute('SELECT "Id" FROM "Users" WHERE lower("Email")=lower(%s) AND "Role"=1 AND "IsActive"', (email,))
-              owner = cur.fetchone()
-              if not owner:
-                  raise SystemExit(f"Owner not found: {email}")
-              cur.execute('SELECT "Id","Name" FROM "Stores" WHERE "OwnerId"=%s AND "IsActive" ORDER BY "CreatedAtUtc" LIMIT 1', (owner[0],))
-              store = cur.fetchone()
-              if not store:
-                  raise SystemExit("No active store for owner")
-              store_id, store_name = store
-              print(f"STORE {store_id} {store_name}")
-              saved = created = 0
-              for req in data["requests"]:
-                  supplier = req["supplierName"]
-                  invoice = req.get("invoiceNumber")
-                  received = req.get("receivedAtUtc") or datetime.now(timezone.utc).isoformat()
-                  cur.execute('''SELECT 1 FROM "StoreSuppliers" WHERE "StoreId"=%s AND lower("Name")=lower(%s) AND "IsActive"''', (store_id, supplier))
-                  if cur.fetchone() is None:
-                      cur.execute('''INSERT INTO "StoreSuppliers" ("Id","StoreId","Name","IsActive","CreatedAtUtc") VALUES (%s,%s,%s,true,now())''', (str(uuid.uuid4()), store_id, supplier))
-                  for line in req["lines"]:
-                      name = line["name"].strip()
-                      qty = int(line["quantity"])
-                      cost = float(line["unitCostPrice"])
-                      sku = line.get("sku")
-                      product_id = None
-                      if sku:
-                          cur.execute('''SELECT "Id" FROM "Products" WHERE "StoreId"=%s AND "Sku"=%s AND "IsActive"''', (store_id, sku))
-                          row = cur.fetchone()
-                          if row: product_id = row[0]
-                      if product_id is None:
-                          cur.execute('''SELECT "Id" FROM "Products" WHERE "StoreId"=%s AND lower("Name")=lower(%s) AND "IsActive"''', (store_id, name))
-                          row = cur.fetchone()
-                          if row: product_id = row[0]
-                      if product_id is None:
-                          h = hashlib.sha256(f"{name}|{sku}".lower().encode()).digest()
-                          n = int.from_bytes(h[:8], "little") % 10_000_000_000
-                          barcode = f"2{n:012d}"
-                          product_id = str(uuid.uuid4())
-                          price = max(0.01, round(cost * 1.25, 2))
-                          cur.execute('''INSERT INTO "Products" ("Id","StoreId","Barcode","Sku","Name","Category","UnitPrice","IsActive","CreatedAtUtc") VALUES (%s,%s,%s,%s,%s,'General',%s,true,now())''',
-                                      (product_id, store_id, barcode, sku, name, price))
-                          created += 1
-                      cur.execute('''INSERT INTO "StockReceipts" ("Id","StoreId","ProductId","InventoryItemId","SupplierName","InvoiceNumber","Quantity","UnitCostPrice","ExpiryDate","ReceivedAtUtc","CreatedAtUtc")
-                                     VALUES (%s,%s,%s,NULL,%s,%s,%s,%s,(CURRENT_DATE + INTERVAL '2 years')::date,%s::timestamptz,now())''',
-                                  (str(uuid.uuid4()), store_id, product_id, supplier, invoice, qty, cost, received))
-                      saved += 1
-              print(f"SAVED={saved} CREATED_PRODUCTS={created}")
-          PY
+      - name: Import approved batch
+        run: |
+          pip install "psycopg[binary]==3.2.9"
+          python tools/buy-history-import/import_batch01.py
