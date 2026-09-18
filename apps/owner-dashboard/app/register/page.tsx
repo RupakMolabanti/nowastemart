@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SUPPORT_EMAIL, OWNER_APP_TAGLINE } from "../../lib/brand";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
+const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com";
 
 export default function RegisterPage() {
   const router = useRouter();

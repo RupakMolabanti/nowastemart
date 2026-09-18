@@ -18,19 +18,25 @@ apps/
 
 ## Local setup
 
-1. Copy `.env.example` values to your local environment (or set env vars directly).
-2. Set `ConnectionStrings__DefaultConnection` to a PostgreSQL connection string (local or Azure).
-3. Run from repo root:
+**Default:** run the frontends against production API + Azure Postgres (`nwm-postgres-prod`). Neon is retired.
+
+1. Ensure `apps/owner-dashboard/.env.local` and `apps/customer-mobile/.env` use:
+   - `NEXT_PUBLIC_API_BASE_URL=https://api.nowastemart.com`
+   - `EXPO_PUBLIC_API_BASE_URL=https://api.nowastemart.com`
+2. From repo root:
 
 ```bash
 npm run dev
 ```
 
-This starts API + owner dashboard + customer mobile together.
+This starts owner dashboard + customer mobile only (both hit prod).
+
+Optional local API (`npm run dev:api` / `npm run dev:services`) needs the **Azure prod** connection string in user-secrets or env (`ConnectionStrings__DefaultConnection`), plus your IP allowed on the Postgres firewall. Do not use Neon.
 
 ## API quick links
 
-- Swagger: `http://localhost:5080/swagger`
+- Production: https://api.nowastemart.com/swagger
+- Local (only if `dev:api` is configured): `http://localhost:5080/swagger`
 - Health: `GET /api/health`
 
 ## Free-first operations
@@ -53,4 +59,4 @@ This starts API + owner dashboard + customer mobile together.
 
 Deployments run via GitHub Actions (`.github/workflows/`). The dashboard build must set `NEXT_PUBLIC_API_BASE_URL=https://api.nowastemart.com` at build time. Apex marketing deploys from `apps/www` via `.github/workflows/azure-static-web-apps-www.yml` (secret `AZURE_STATIC_WEB_APPS_API_TOKEN_WWW`). Create the SWA with `scripts/create-www-static-web-app.ps1`, then add the custom domain `nowastemart.com` / `www` in Azure. Set App Store / Play URLs in `apps/www/config.js` when the customer app is public.
 
-Database migration from Neon: `scripts/migrate-neon-to-azure.ps1`
+Neon is retired. Historical one-off migration script (if needed): `scripts/migrate-neon-to-azure.ps1`.

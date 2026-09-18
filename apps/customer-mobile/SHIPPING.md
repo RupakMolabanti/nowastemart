@@ -35,7 +35,7 @@ Confirm production API is baked into builds (already in `eas.json`):
 
 - `EXPO_PUBLIC_API_BASE_URL=https://api.nowastemart.com`
 
-Local Expo Go still defaults to `http://localhost:5080` via `.env` / `.env.example`.
+Local Expo Go also uses production API via `.env` / `.env.example` (`https://api.nowastemart.com`). Neon is retired.
 
 ## Build for internal testing
 
@@ -54,7 +54,7 @@ Profiles:
 |---------------|----------------------------------------|
 | `preview`     | TestFlight + Play Internal (store AAB) |
 | `production`  | Public store release later             |
-| `development` | Dev client + localhost API             |
+| `development` | Dev client + production API            |
 
 ## iOS to TestFlight
 

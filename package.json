@@ -4,8 +4,10 @@
   "version": "1.0.0",
   "scripts": {
     "setup": "npm --prefix apps/owner-dashboard install && npm --prefix apps/customer-mobile install",
+    "dev": "npm run setup && npm run dev:apps",
+    "dev:apps": "concurrently -k -n owner,mobile -c green,magenta \"npm --prefix apps/owner-dashboard run dev\" \"npm --prefix apps/customer-mobile run start\"",
+    "dev:api": "dotnet run --project src/API",
     "dev:services": "concurrently -k -n api,owner,mobile -c cyan,green,magenta \"dotnet run --project src/API\" \"npm --prefix apps/owner-dashboard run dev\" \"npm --prefix apps/customer-mobile run start\"",
-    "dev": "npm run setup && npm run dev:services",
     "mobile:web": "npm --prefix apps/customer-mobile run web"
   },
   "devDependencies": {

@@ -34,7 +34,7 @@ public static class PostgresConnectionStringNormalizer
         var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
         var database = uri.AbsolutePath.TrimStart('/');
         if (string.IsNullOrWhiteSpace(database))
-            database = "neondb";
+            database = "nowastemart";
 
         var builder = new NpgsqlConnectionStringBuilder
         {
@@ -60,7 +60,8 @@ public static class PostgresConnectionStringNormalizer
         {
             throw new InvalidOperationException(
                 "ConnectionStrings:DefaultConnection is not valid Npgsql format. " +
-                "In Neon, copy the .NET connection string (not the postgres:// URI). " +
+                "Use the Azure Database for PostgreSQL .NET connection string " +
+                "(Host=nwm-postgres-prod.postgres.database.azure.com;Database=nowastemart;...). " +
                 "Use one line with no quotes.",
                 ex);
         }

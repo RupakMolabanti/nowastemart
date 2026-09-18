@@ -16,7 +16,7 @@ var config = new ConfigurationBuilder()
 var connectionString = config.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString) || connectionString.Contains("REPLACE_ME", StringComparison.OrdinalIgnoreCase))
 {
-    Console.Error.WriteLine("Set ConnectionStrings__DefaultConnection or update src/API/appsettings.json with your Neon connection string.");
+    Console.Error.WriteLine("Set ConnectionStrings__DefaultConnection to the Azure prod Postgres connection string.");
     return 1;
 }
 

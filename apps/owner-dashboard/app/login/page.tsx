@@ -7,7 +7,7 @@ import { PasswordField } from "../../components/auth/PasswordField";
 import { setTokens } from "../../lib/api";
 import { OWNER_APP_TAGLINE, SUPPORT_EMAIL } from "../../lib/brand";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
+const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com";
 
 export default function LoginPage() {
   const router = useRouter();

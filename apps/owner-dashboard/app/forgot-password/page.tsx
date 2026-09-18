@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
+const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");

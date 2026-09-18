@@ -62,7 +62,7 @@ import { createOrderCheckout, presentNativePayment, refreshOrder } from "./lib/s
 
 installGlobalErrorHandlers();
 
-const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:5080";
+const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com";
 const PAGE_SIZE = 20;
 const ORDER_POLL_MS = 15000;
 const STRIPE_MERCHANT_ID = "merchant.com.nowastemart.customer";
