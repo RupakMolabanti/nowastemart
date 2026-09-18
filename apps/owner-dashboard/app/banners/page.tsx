@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../lib/api";
 
@@ -74,6 +75,7 @@ function bannerProductLabels(banner: BannerRow): string[] {
 }
 
 export default function BannersPage() {
+  const searchParams = useSearchParams();
   const [token, setToken] = useState<string | null>(null);
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
@@ -91,6 +93,12 @@ export default function BannersPage() {
   useEffect(() => {
     setToken(getAccessToken());
   }, []);
+
+  useEffect(() => {
+    if (searchParams.get("promoted") === "1") {
+      setStatus("Poster promoted — new banner is listed below.");
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (!token) return;
@@ -120,7 +128,7 @@ export default function BannersPage() {
         return;
       }
       setBanners((await res.json()) as BannerRow[]);
-      setStatus("");
+      setStatus((prev) => (prev.startsWith("Poster promoted") ? prev : ""));
     } finally {
       setLoading(false);
     }

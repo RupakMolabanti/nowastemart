@@ -462,6 +462,10 @@ public sealed class OrderService : IOrderService
 
         await _storeScope.EnsureCanAccessStoreAsync(order.StoreId, cancellationToken);
 
+        if (order.FulfillmentType == FulfillmentType.StorePickup)
+            throw new InvalidOperationException(
+                "Click and collect orders cannot be cancelled with store credit. Use Cancel (no credit) instead.");
+
         if (order.PaymentMethod == PaymentMethod.CashOnDelivery)
             throw new InvalidOperationException(
                 "COD orders cannot be cancelled with store credit. Ask the customer to submit a photo return after delivery, or use Cancel (no credit).");

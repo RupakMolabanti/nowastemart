@@ -395,6 +395,7 @@ function AppRoot() {
   } | null>(null);
 
   const [lastOrder, setLastOrder] = useState<NormalizedOrder | null>(null);
+  const [openReturnOnDetails, setOpenReturnOnDetails] = useState(false);
   const [myOrders, setMyOrders] = useState<NormalizedOrder[]>([]);
 
   const [pickupDate, setPickupDate] = useState(() => {
@@ -633,7 +634,12 @@ function AppRoot() {
     return refreshInFlightRef.current;
   }
 
-  async function authedFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
+  async function authedFetch(
+    path: string,
+    init: RequestInit = {},
+    retry = true,
+    timeoutMs = 20000
+  ): Promise<Response> {
     const incoming = (init.headers as Record<string, string>) ?? {};
     const headers: Record<string, string> = { ...incoming };
     const isFormData =
@@ -647,7 +653,7 @@ function AppRoot() {
     }
     const token = accessToken ?? (await AsyncStorage.getItem("accessToken"));
     if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await resilientFetch(`${API}${path}`, { ...init, headers });
+    const res = await resilientFetch(`${API}${path}`, { ...init, headers }, timeoutMs);
     if (res.status !== 401 || !retry) return res;
 
     const currentRefresh = refreshToken ?? (await AsyncStorage.getItem("refreshToken"));
@@ -659,7 +665,7 @@ function AppRoot() {
 
     const refreshed = await tryRefreshSession(currentRefresh);
     if (!refreshed) return res;
-    return authedFetch(path, init, false);
+    return authedFetch(path, init, false, timeoutMs);
   }
 
   function applyCartBody(body: unknown) {
@@ -1994,13 +2000,14 @@ function AppRoot() {
     }
   }
 
-  async function openOrderDetails(orderId: string) {
+  async function openOrderDetails(orderId: string, opts?: { openReturn?: boolean }) {
     setLoading(true);
     setError(null);
     try {
       const body = await refreshOrder(authedFetch, orderId);
       const order = normalizeOrder(body);
       setLastOrder(order);
+      setOpenReturnOnDetails(Boolean(opts?.openReturn) && order.canRequestReturn);
       setScreen("orderDetails");
     } catch (err) {
       setError(describeCaughtError(err));
@@ -2055,6 +2062,13 @@ function AppRoot() {
     orderId: string,
     opts: { reason: string; photoUri: string; refundToWallet: boolean }
   ) {
+    if (Platform.OS === "web") {
+      Alert.alert(
+        "Use the phone app",
+        "Return photos must be submitted from the mobile app or Expo Go."
+      );
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -2071,23 +2085,37 @@ function AppRoot() {
         type: mime,
       } as unknown as Blob);
 
-      const res = await authedFetch(`/api/customer/orders/${orderId}/return`, {
-        method: "POST",
-        body: form,
-      });
+      const res = await authedFetch(
+        `/api/customer/orders/${orderId}/return`,
+        {
+          method: "POST",
+          body: form,
+        },
+        true,
+        60000
+      );
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body?.message ?? body?.title ?? describeHttpError(res.status, `Return failed (${res.status})`));
+        const msg =
+          body?.message ??
+          body?.detail ??
+          body?.title ??
+          describeHttpError(res.status, `Return failed (${res.status})`);
+        setError(msg);
+        Alert.alert("Return failed", String(msg));
         return;
       }
       const order = normalizeOrder(body);
       setLastOrder(order);
       setMyOrders((prev) => prev.map((o) => (o.orderId === order.orderId ? order : o)));
+      setOpenReturnOnDetails(false);
       await loadWallet();
       setNotice("Return submitted — the store will review your photo and reason.");
       setScreen("orderDetails");
     } catch (err) {
-      setError(describeCaughtError(err));
+      const msg = describeCaughtError(err);
+      setError(msg);
+      Alert.alert("Return failed", msg);
     } finally {
       setLoading(false);
     }
@@ -2618,10 +2646,14 @@ function AppRoot() {
               <OrderDetailsScreen
                 order={lastOrder}
                 loading={loading}
+                initialReturnOpen={openReturnOnDetails}
                 onPayOrder={(orderId) => void payForOrder(orderId)}
                 onCancelOrder={(orderId) => void cancelOrder(orderId)}
                 onRequestReturn={(orderId, opts) => void requestReturn(orderId, opts)}
-                onShowAllOrders={() => void loadMyOrders()}
+                onShowAllOrders={() => {
+                  setOpenReturnOnDetails(false);
+                  void loadMyOrders();
+                }}
               />
             ) : null}
 
@@ -2629,7 +2661,7 @@ function AppRoot() {
               <PickupVisitsScreen
                 orders={myOrders}
                 loading={loading}
-                onOpenOrderDetails={(orderId) => void openOrderDetails(orderId)}
+                onOpenOrderDetails={(orderId, opts) => void openOrderDetails(orderId, opts)}
                 onPayOrder={(orderId) => void payForOrder(orderId)}
                 onCancelOrder={(orderId) => void cancelOrder(orderId)}
               />

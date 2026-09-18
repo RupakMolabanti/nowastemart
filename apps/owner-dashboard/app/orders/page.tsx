@@ -180,6 +180,7 @@ export default function OrdersPage() {
   const [showSettings, setShowSettings] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -194,6 +195,32 @@ export default function OrdersPage() {
     if (!token || !storeId) return;
     void loadOrders();
     void loadSettings();
+  }, [token, storeId, filter]);
+
+  useEffect(() => {
+    if (!token || !storeId) return;
+
+    function refreshIfVisible() {
+      if (document.visibilityState === "hidden") return;
+      void loadOrders({ silent: true });
+    }
+
+    const intervalId = window.setInterval(refreshIfVisible, 15000);
+
+    function onVisibility() {
+      if (document.visibilityState === "visible") refreshIfVisible();
+    }
+    function onFocus() {
+      refreshIfVisible();
+    }
+
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [token, storeId, filter]);
 
   useEffect(() => {
@@ -223,20 +250,31 @@ export default function OrdersPage() {
     if (id) setStoreId(id);
   }
 
-  async function loadOrders() {
-    setLoading(true);
-    report("");
+  async function loadOrders(opts?: { silent?: boolean }) {
+    const silent = Boolean(opts?.silent);
+    if (!silent) {
+      setLoading(true);
+      report("");
+    }
     try {
       const params = new URLSearchParams({ storeId });
       if (filter === "pickup") params.set("fulfillmentType", "0");
       const res = await apiFetch(`/api/orders?${params}`);
       if (!res.ok) {
-        report(`Could not load orders (${res.status})`, "error");
+        if (!silent) report(`Could not load orders (${res.status})`, "error");
         return;
       }
-      setOrders((await res.json()) as OrderRow[]);
+      const list = (await res.json()) as OrderRow[];
+      setOrders(list);
+      setLastUpdatedAt(Date.now());
+      const alive = new Set(
+        list
+          .map((o) => pick<string>(o as Record<string, unknown>, "orderId", "OrderId") ?? "")
+          .filter(Boolean)
+      );
+      setSelectedIds((prev) => prev.filter((id) => alive.has(id)));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -487,6 +525,7 @@ export default function OrdersPage() {
             </button>
             <span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>
               {visibleOrders.length} order{visibleOrders.length === 1 ? "" : "s"}
+              {lastUpdatedAt ? " · Updated just now" : ""}
             </span>
           </div>
 
@@ -496,24 +535,14 @@ export default function OrdersPage() {
             <div className="bulk-bar">
               <span className="bulk-bar-count">{selectedIds.length} selected</span>
               {pickupSelected.length > 0 ? (
-                <>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={bulkBusy}
-                    onClick={() => void bulkUpdateStatus("ReadyForPickup", pickupSelected)}
-                  >
-                    Ready ({pickupSelected.length})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={bulkBusy}
-                    onClick={() => void bulkUpdateStatus("Delivered", pickupSelected)}
-                  >
-                    Picked up ({pickupSelected.length})
-                  </button>
-                </>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={bulkBusy}
+                  onClick={() => void bulkUpdateStatus("Delivered", pickupSelected)}
+                >
+                  Picked up ({pickupSelected.length})
+                </button>
               ) : null}
               {deliverySelected.length > 0 ? (
                 <>
@@ -786,19 +815,9 @@ export default function OrdersPage() {
                     </div>
                     <div className="ops-row-actions">
                       {ft === 0 ? (
-                        <>
-                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "ReadyForPickup")}>
-                            Ready
-                          </button>
-                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Delivered")}>
-                            Picked up
-                          </button>
-                          {!paid && pm === 0 ? (
-                            <button type="button" className="btn" disabled={rowBusy} onClick={() => void markPaid(orderId)}>
-                              Payment received
-                            </button>
-                          ) : null}
-                        </>
+                        <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Delivered")}>
+                          Picked up
+                        </button>
                       ) : (
                         <>
                           <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Confirmed")}>
@@ -820,7 +839,7 @@ export default function OrdersPage() {
                           ) : null}
                         </>
                       )}
-                      {!isCod ? (
+                      {!isCod && ft !== 0 ? (
                         <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void markUnavailable(orderId)}>
                           Cancel / NA (store credit)
                         </button>

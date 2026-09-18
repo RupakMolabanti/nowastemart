@@ -98,6 +98,28 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         return new OwnerProductListResponse(storeId, page, pageSize, totalCount, items);
     }
 
+    public async Task<IReadOnlyList<string>> ListCategoriesAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var raw = await _db.Products.AsNoTracking()
+            .Where(p => p.StoreId == storeId && p.IsActive && p.Category != null && p.Category != "")
+            .Select(p => p.Category!)
+            .ToListAsync(cancellationToken);
+
+        var set = new SortedSet<string>(StringComparer.OrdinalIgnoreCase) { "General" };
+        foreach (var c in raw)
+        {
+            var trimmed = c.Trim();
+            if (trimmed.Length > 0)
+                set.Add(trimmed);
+        }
+
+        return set.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     public async Task<OwnerProductDto?> GetProductAsync(
         Guid storeId,
         Guid productId,

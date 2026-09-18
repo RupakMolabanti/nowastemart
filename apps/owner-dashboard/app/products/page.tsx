@@ -88,6 +88,7 @@ export default function ProductsPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [categories, setCategories] = useState<string[]>(["General"]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -104,6 +105,24 @@ export default function ProductsPage() {
       if (first) setStoreId(first);
     });
   }, [token]);
+
+  useEffect(() => {
+    if (!token || !storeId) return;
+    let cancelled = false;
+    (async () => {
+      const res = await apiFetch(`/api/products/categories?storeId=${encodeURIComponent(storeId)}`);
+      if (!res.ok || cancelled) return;
+      const body = (await res.json().catch(() => [])) as string[];
+      const list = Array.isArray(body) ? body.filter((c) => typeof c === "string" && c.trim()) : [];
+      if (!list.includes("General")) list.unshift("General");
+      if (!cancelled) setCategories(list);
+    })().catch(() => {
+      if (!cancelled) setCategories(["General"]);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, storeId]);
 
   const loadProducts = useCallback(async () => {
     if (!token || !storeId) return;
@@ -478,12 +497,17 @@ export default function ProductsPage() {
             </label>
             <label>
               Category
-              <input
+              <select
                 className="input"
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value)}
-                placeholder="General"
-              />
+              >
+                {(categories.includes(newCategory) ? categories : [newCategory, ...categories]).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               Price (A$)
@@ -686,16 +710,25 @@ export default function ProductsPage() {
                     </td>
                     <td className="muted">{code}</td>
                     <td>
-                      <input
+                      <select
                         className="input"
-                        style={{ maxWidth: 140, padding: "6px 8px", fontSize: 12 }}
+                        style={{ maxWidth: 160, padding: "6px 8px", fontSize: 12 }}
                         value={categoryValue}
                         onChange={(e) =>
                           setCategoryDrafts((prev) => ({ ...prev, [id]: e.target.value }))
                         }
                         disabled={savingEdit}
                         aria-label={`Category for ${name}`}
-                      />
+                      >
+                        {(categories.includes(categoryValue) || !categoryValue
+                          ? categories
+                          : [categoryValue, ...categories]
+                        ).map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td>
                       <input

@@ -94,6 +94,15 @@ public sealed class ProductsController : ControllerBase
             cancellationToken));
     }
 
+    [HttpGet("categories")]
+    public async Task<IActionResult> ListCategories(
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+        return Ok(await _products.ListCategoriesAsync(storeId, cancellationToken));
+    }
+
     [HttpGet("by-barcode")]
     public async Task<IActionResult> GetByBarcode(
         [FromQuery] Guid storeId,

@@ -13,6 +13,13 @@ public interface IOwnerProductCatalogService
         bool outOfStockOnly = false,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Distinct non-empty categories for active products in the store (in- or out-of-stock), always including General.
+    /// </summary>
+    Task<IReadOnlyList<string>> ListCategoriesAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
+
     Task<OwnerProductDto?> GetProductAsync(
         Guid storeId,
         Guid productId,

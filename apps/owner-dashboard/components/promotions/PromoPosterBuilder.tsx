@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
@@ -42,6 +44,7 @@ export function PromoPosterBuilder({
   token: string;
   variant?: "promo" | "clearance";
 }) {
+  const router = useRouter();
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState("");
   const [search, setSearch] = useState("");
@@ -310,17 +313,17 @@ export function PromoPosterBuilder({
       form.append("sortOrder", "0");
       form.append("productIds", selectedProductId);
       const res = await apiFetch(`/api/stores/${selectedStoreId}/banners`, { method: "POST", body: form });
-      const body = (await res.json().catch(() => ({}))) as { message?: string; title?: string };
+      const body = (await res.json().catch(() => ({}))) as { message?: string; title?: string; detail?: string };
       if (!res.ok) {
-        const msg = body.message ?? body.title ?? `Could not promote (${res.status})`;
+        const msg = body.message ?? body.detail ?? body.title ?? `Could not promote (${res.status})`;
         setStatus(
           msg.includes("5") || msg.toLowerCase().includes("banner")
-            ? `${msg} Manage banners at /banners to free a slot.`
+            ? `${msg} Free a slot on the Banners page.`
             : msg
         );
         return;
       }
-      setStatus("Poster promoted to app banner — open Banners to review.");
+      router.push("/banners?promoted=1");
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Promote failed.");
     } finally {
@@ -602,7 +605,14 @@ export function PromoPosterBuilder({
           {generating ? "Generating poster…" : "Generate poster"}
         </button>
 
-        {status ? <p className={status.includes("Failed") || status.includes("Enter") || status.includes("failed") ? "error" : "success"}>{status}</p> : null}
+        {status ? (
+          <p className={status.includes("Failed") || status.includes("Enter") || status.includes("failed") || status.includes("Could not") ? "error" : "success"}>
+            {status}{" "}
+            {(status.includes("slot") || status.toLowerCase().includes("banner")) && status.includes("Free") ? (
+              <Link href="/banners">Open Banners</Link>
+            ) : null}
+          </p>
+        ) : null}
       </div>
 
       <div className="panel promo-preview-card">

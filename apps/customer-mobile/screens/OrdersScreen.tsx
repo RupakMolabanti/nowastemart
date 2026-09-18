@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Alert, Image, Text, TextInput, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Alert, Image, Linking, Platform, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import {
   ButtonRow,
@@ -25,7 +25,7 @@ import { typography } from "../theme";
 type PickupVisitsScreenProps = {
   orders: NormalizedOrder[];
   loading: boolean;
-  onOpenOrderDetails: (orderId: string) => void;
+  onOpenOrderDetails: (orderId: string, opts?: { openReturn?: boolean }) => void;
   onPayOrder: (orderId: string) => void;
   onCancelOrder: (orderId: string) => void;
 };
@@ -62,6 +62,14 @@ export function PickupVisitsScreen({
             </Text>
             <ButtonRow>
               <SecondaryButton label="Details" onPress={() => onOpenOrderDetails(order.orderId)} compact />
+              {order.canRequestReturn ? (
+                <SecondaryButton
+                  label="Return"
+                  compact
+                  onPress={() => onOpenOrderDetails(order.orderId, { openReturn: true })}
+                  disabled={loading}
+                />
+              ) : null}
               {order.paymentRequired && order.paymentStatus !== 2 && order.statusLabel !== "Cancelled" ? (
                 <PrimaryButton label="Pay now" onPress={() => onPayOrder(order.orderId)} disabled={loading} />
               ) : null}
@@ -94,6 +102,7 @@ export type ReturnSubmitOpts = {
 type OrderDetailsScreenProps = {
   order: NormalizedOrder;
   loading: boolean;
+  initialReturnOpen?: boolean;
   onPayOrder: (orderId: string) => void;
   onCancelOrder: (orderId: string) => void;
   onRequestReturn: (orderId: string, opts: ReturnSubmitOpts) => void;
@@ -108,15 +117,35 @@ const RETURN_REASONS = [
   "Other",
 ];
 
+function returnGatingHint(order: NormalizedOrder): string | null {
+  if (order.canRequestReturn) return null;
+  const label = (order.statusLabel || "").toLowerCase();
+  if (label.includes("cancel") || label.includes("return")) return null;
+  if (label.includes("deliver") || label.includes("picked") || label.includes("complete")) {
+    return "Returns need the order marked Delivered and paid (or pay-in-store not required).";
+  }
+  if (
+    label.includes("out for") ||
+    label.includes("ready") ||
+    label.includes("process") ||
+    label.includes("confirm") ||
+    label.includes("prepar")
+  ) {
+    return "Return available after the order is Delivered and paid.";
+  }
+  return null;
+}
+
 export function OrderDetailsScreen({
   order,
   loading,
+  initialReturnOpen = false,
   onPayOrder,
   onCancelOrder,
   onRequestReturn,
   onShowAllOrders,
 }: OrderDetailsScreenProps) {
-  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(initialReturnOpen && order.canRequestReturn);
   const [reason, setReason] = useState(RETURN_REASONS[0]);
   const [customReason, setCustomReason] = useState("");
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -126,26 +155,74 @@ export function OrderDetailsScreen({
     order.returnRequestStatus === "Pending" ||
     order.returnRequestStatus === "0" ||
     order.statusLabel === "Return under review";
+  const gatingHint = returnGatingHint(order);
+  const finalReason = reason === "Other" ? customReason.trim() : reason;
+  const canSubmitReturn = finalReason.length >= 3 && Boolean(photoUri);
+
+  useEffect(() => {
+    if (initialReturnOpen && order.canRequestReturn) {
+      setReturnOpen(true);
+    }
+  }, [initialReturnOpen, order.canRequestReturn, order.orderId]);
 
   async function pickPhoto() {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) {
-      Alert.alert("Photos needed", "Allow photo access to attach return evidence.");
+    if (Platform.OS === "web") {
+      Alert.alert(
+        "Use the phone app",
+        "Return photos must be submitted from the mobile app or Expo Go — not the web preview."
+      );
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.7,
-      allowsEditing: true,
-    });
-    if (!result.canceled && result.assets[0]?.uri) {
-      setPhotoUri(result.assets[0].uri);
+
+    try {
+      let result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+        allowsEditing: false,
+      });
+
+      if (!result.canceled && result.assets[0]?.uri) {
+        setPhotoUri(result.assets[0].uri);
+        return;
+      }
+
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const limited =
+        "accessPrivileges" in perm &&
+        (perm as { accessPrivileges?: string }).accessPrivileges === "limited";
+      if (!(perm.granted || limited)) {
+        Alert.alert(
+          "Photos needed",
+          "Allow photo access to attach return evidence.",
+          [
+            { text: "Not now", style: "cancel" },
+            { text: "Open Settings", onPress: () => void Linking.openSettings() },
+          ]
+        );
+        return;
+      }
+
+      result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.7,
+        allowsEditing: false,
+      });
+      if (!result.canceled && result.assets[0]?.uri) {
+        setPhotoUri(result.assets[0].uri);
+      }
+    } catch {
+      Alert.alert("Could not open photos", "Try again or choose a different photo.");
     }
   }
 
   function submitReturn() {
-    const finalReason =
-      reason === "Other" ? customReason.trim() : reason;
+    if (Platform.OS === "web") {
+      Alert.alert(
+        "Use the phone app",
+        "Return photos must be submitted from the mobile app or Expo Go."
+      );
+      return;
+    }
     if (finalReason.length < 3) {
       Alert.alert("Reason required", "Please describe why you are returning this order.");
       return;
@@ -199,6 +276,7 @@ export function OrderDetailsScreen({
           {order.returnRequestReason ? ` — ${order.returnRequestReason}` : ""}. The store will approve or reject soon.
         </Text>
       ) : null}
+      {gatingHint ? <Text style={typography.body}>{gatingHint}</Text> : null}
       <Text style={typography.label}>Items</Text>
       {order.items.map((item) => (
         <Text key={`${item.productId}-${item.productName}`} style={typography.body}>
@@ -292,7 +370,11 @@ export function OrderDetailsScreen({
           ) : null}
           <ButtonRow>
             <SecondaryButton label={photoUri ? "Change photo" : "Add photo"} onPress={() => void pickPhoto()} />
-            <PrimaryButton label="Submit return" onPress={submitReturn} disabled={loading} />
+            <PrimaryButton
+              label="Submit return"
+              onPress={submitReturn}
+              disabled={loading || !canSubmitReturn}
+            />
             <SecondaryButton label="Cancel" onPress={() => setReturnOpen(false)} />
           </ButtonRow>
         </View>
