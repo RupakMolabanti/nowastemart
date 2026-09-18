@@ -1,0 +1,999 @@
+{
+  "status": "approved",
+  "lineCount": 123,
+  "note": "Taj INV-77705 page 1/11 only; Chetak 323860 partial pages",
+  "requests": [
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Taj Indian Foods",
+      "invoiceNumber": "INV-77705",
+      "receivedAtUtc": "2026-07-12T00:00:00Z",
+      "lines": [
+        {
+          "name": "ALOO MASALA CHIPS 24 PKT",
+          "quantity": 24,
+          "unitCostPrice": 2.45,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "PICKLE MIXED 6 JAR 908 G",
+          "quantity": 6,
+          "unitCostPrice": 8.4,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "PICKLE AMLA 6 JAR 908 G",
+          "quantity": 6,
+          "unitCostPrice": 9.45,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "PICKLE RED CHILLI 6 JAR 908 G",
+          "quantity": 6,
+          "unitCostPrice": 8.4,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "BLACK AAM PAPAD 18 Pkt 1 ctn",
+          "quantity": 18,
+          "unitCostPrice": 3.79,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "PICKLE GOBHI GAJAR 6 JAR",
+          "quantity": 6,
+          "unitCostPrice": 8.4,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "PICKLE GREEN CHILLI 6 JAR 908 G",
+          "quantity": 6,
+          "unitCostPrice": 8.4,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "DHAGA MISRI THREAD 25 Pkt",
+          "quantity": 25,
+          "unitCostPrice": 2.63,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "PICKLE MANGO 6JAR 908G",
+          "quantity": 6,
+          "unitCostPrice": 8.4,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "MANCHURIAN BALLS 1KG 8 PKT",
+          "quantity": 8,
+          "unitCostPrice": 14.44,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "COCKTAIL ALOO TIKKI 1.6KG 6 PKT",
+          "quantity": 12,
+          "unitCostPrice": 16.45,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "KULCHEY CHOLLEY 24 Pce 320 G",
+          "quantity": 24,
+          "unitCostPrice": 4.9,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "CORN CUTLETS 12 Pkt 340g",
+          "quantity": 12,
+          "unitCostPrice": 4.55,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "WRAP PANEER TIKKA 24 Pce 1 ctn",
+          "quantity": 24,
+          "unitCostPrice": 3.53,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "CORIANDER KULCHA 8 PKT 240g",
+          "quantity": 24,
+          "unitCostPrice": 2.89,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "PANEER ALOO TIKKI 12 Pkt 580 g",
+          "quantity": 36,
+          "unitCostPrice": 10.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "WRAP SHAMMI KEBAB 24 Pce 1 ctn",
+          "quantity": 24,
+          "unitCostPrice": 3.53,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "WRAP SOYA CHOP MASALA 24 Pkt 1CTN",
+          "quantity": 24,
+          "unitCostPrice": 3.53,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "WRAP MIX VEG 24 Pkt 1 ctn",
+          "quantity": 24,
+          "unitCostPrice": 3.53,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "SMALL PACK SPRING ROLL 12PKT 370G",
+          "quantity": 12,
+          "unitCostPrice": 5.08,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "ONION KACHORI 20 PKT 400 G",
+          "quantity": 20,
+          "unitCostPrice": 6.3,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "VEG SHAMMI KEBAB 12 PKT 300G",
+          "quantity": 12,
+          "unitCostPrice": 5.6,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Global Best Foods",
+      "invoiceNumber": "19906",
+      "receivedAtUtc": "2026-07-17T00:00:00Z",
+      "lines": [
+        {
+          "name": "CHEF'S TASTY CHOICE CLASSIC 20 KG",
+          "quantity": 25,
+          "unitCostPrice": 54,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CTC20KG"
+        },
+        {
+          "name": "CHEF'S TASTY CHOICE CLASSIC 5KG*4pcs MASTER BOX",
+          "quantity": 40,
+          "unitCostPrice": 14,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CTC05KG"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Chetak Melbourne",
+      "invoiceNumber": "323860",
+      "receivedAtUtc": "2026-07-31T00:00:00Z",
+      "lines": [
+        {
+          "name": "Bhagwati Methi Thepla FP32P",
+          "quantity": 8,
+          "unitCostPrice": 8.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BHMTF"
+        },
+        {
+          "name": "Bhagwati Org.Class.Handvo31",
+          "quantity": 12,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BHDC"
+        },
+        {
+          "name": "Bhagwati Surti Khaman311g",
+          "quantity": 12,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BKH"
+        },
+        {
+          "name": "Bhagwati Vata Patra 454g",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BPV"
+        },
+        {
+          "name": "Bhagwati Vata Patra 454g",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BPV"
+        },
+        {
+          "name": "Deep Bre Tandoori Naan 16PC",
+          "quantity": 40,
+          "unitCostPrice": 6.88,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR16"
+        },
+        {
+          "name": "Deep Bre FmlyPk 20PcParatha",
+          "quantity": 40,
+          "unitCostPrice": 7.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR31"
+        },
+        {
+          "name": "Deep Bre FmlyPk 20PcParatha",
+          "quantity": 8,
+          "unitCostPrice": 7.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR31"
+        },
+        {
+          "name": "Deep Bre FPPaneerParatha16P",
+          "quantity": 16,
+          "unitCostPrice": 9.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR37"
+        },
+        {
+          "name": "Deep Bre GobiParatha FP16P",
+          "quantity": 16,
+          "unitCostPrice": 11.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR66"
+        },
+        {
+          "name": "Deep F A FP Dahi Vada 30pcs",
+          "quantity": 8,
+          "unitCostPrice": 6.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS 30HDV"
+        },
+        {
+          "name": "Deep F A PotatoOnionPuff6PC",
+          "quantity": 12,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DP11"
+        },
+        {
+          "name": "Deep F B Aloo Tikki 400Gm",
+          "quantity": 18,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DBA1"
+        },
+        {
+          "name": "Deep F B AlooTikkiTang.Chili",
+          "quantity": 18,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DBA8"
+        },
+        {
+          "name": "Deep F B SpiVegizZingyburger",
+          "quantity": 18,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DBA10"
+        },
+        {
+          "name": "Deep F B SpicyVeggiBurger4p",
+          "quantity": 18,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DBA3"
+        },
+        {
+          "name": "Deep F B SpicyVeggiBurger14P",
+          "quantity": 6,
+          "unitCostPrice": 12.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DBA3L"
+        },
+        {
+          "name": "Deep F B VeggiMasalaPattie7",
+          "quantity": 18,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DBA4"
+        },
+        {
+          "name": "Deep F S 30Punj.Cockt.Samos",
+          "quantity": 12,
+          "unitCostPrice": 5.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS 30MPS"
+        },
+        {
+          "name": "Deep F S 70Punj.Cockt.Samos",
+          "quantity": 8,
+          "unitCostPrice": 10.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS 70MPS"
+        },
+        {
+          "name": "Deep F S Del.Samo.w/Chut680",
+          "quantity": 12,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DDSC"
+        },
+        {
+          "name": "Deep F S Jumbo Punjbi 8pc",
+          "quantity": 40,
+          "unitCostPrice": 5.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS JPS"
+        },
+        {
+          "name": "Deep F S Moong Dl Kachori70",
+          "quantity": 6,
+          "unitCostPrice": 5.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS IMDK"
+        },
+        {
+          "name": "Deep F S Spinach Pakora283g",
+          "quantity": 24,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DF12"
+        },
+        {
+          "name": "Deep Fro CoconutChutney283g",
+          "quantity": 12,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS FC11"
+        },
+        {
+          "name": "Deep Fro PaniPuri Pani283g",
+          "quantity": 12,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS FC15"
+        },
+        {
+          "name": "Deep Fro KR Aloo Tikki 200g",
+          "quantity": 48,
+          "unitCostPrice": 2.96,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS KRAT"
+        },
+        {
+          "name": "Deep Fro KR TawaPaneer200g",
+          "quantity": 48,
+          "unitCostPrice": 2.96,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS KRTP"
+        },
+        {
+          "name": "Deep Fro KRPaneerChilli200g",
+          "quantity": 48,
+          "unitCostPrice": 2.96,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS KRPC"
+        },
+        {
+          "name": "Deep IQF LargeShredCoconut",
+          "quantity": 48,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ87"
+        },
+        {
+          "name": "Deep IQF ShreddedCoconut340",
+          "quantity": 48,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ42"
+        },
+        {
+          "name": "Deep IQF ShreddedCoconut680",
+          "quantity": 24,
+          "unitCostPrice": 5.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ41"
+        },
+        {
+          "name": "Deep IQF Chikoo Slices340g",
+          "quantity": 24,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ13"
+        },
+        {
+          "name": "Deep IQF Jamun 340g",
+          "quantity": 24,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ93"
+        },
+        {
+          "name": "Deep IQF Mango Pulp 850g",
+          "quantity": 12,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ97"
+        },
+        {
+          "name": "Deep IQF Green Chana 340g",
+          "quantity": 24,
+          "unitCostPrice": 2.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ49"
+        },
+        {
+          "name": "Deep IQF Baby Bhindi 340g",
+          "quantity": 48,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ11"
+        },
+        {
+          "name": "Deep IQF Bhindi Cut 340g",
+          "quantity": 120,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ12"
+        },
+        {
+          "name": "Deep IQF Bhindi Cut 680g",
+          "quantity": 24,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ37"
+        },
+        {
+          "name": "Deep IQF Bhindi Cut 907g",
+          "quantity": 24,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ55"
+        },
+        {
+          "name": "Deep IQF Drumsticks 340g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ14"
+        },
+        {
+          "name": "Deep IQF Garlic Clove 340gm",
+          "quantity": 24,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ6"
+        },
+        {
+          "name": "Deep IQF Green Peas 907g",
+          "quantity": 12,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ63"
+        },
+        {
+          "name": "Deep IQF Methi Blocks 340g",
+          "quantity": 48,
+          "unitCostPrice": 2.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ19"
+        },
+        {
+          "name": "Deep IQF Methi Chopped 283g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ72"
+        },
+        {
+          "name": "Deep IQF Palak 340g",
+          "quantity": 24,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ39"
+        },
+        {
+          "name": "Deep IQF SuratiUndhiuMix340g",
+          "quantity": 24,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ31"
+        },
+        {
+          "name": "Deep Dal ToorDal Oily1.81kg",
+          "quantity": 10,
+          "unitCostPrice": 8.15,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS L11"
+        },
+        {
+          "name": "Deep Dal ToorDal Oily3.63kg",
+          "quantity": 5,
+          "unitCostPrice": 15.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS L96"
+        },
+        {
+          "name": "Deep Udad Dal 907g",
+          "quantity": 20,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS L16"
+        },
+        {
+          "name": "Deep Dal Udad Dal Chlka907g",
+          "quantity": 20,
+          "unitCostPrice": 3.35,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS L65"
+        },
+        {
+          "name": "Deep Dal Udad Dal3.63kg",
+          "quantity": 5,
+          "unitCostPrice": 12.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS L97"
+        },
+        {
+          "name": "Deep Dal UdadDalChilkal.8kg",
+          "quantity": 10,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS L66"
+        },
+        {
+          "name": "Deep Flo Bajri Flour 907g",
+          "quantity": 20,
+          "unitCostPrice": 2.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS F29"
+        },
+        {
+          "name": "Deep Flo Besan 1.81kg",
+          "quantity": 10,
+          "unitCostPrice": 6.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS F35"
+        },
+        {
+          "name": "Deep Flo Besan Flour 907g",
+          "quantity": 20,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS F56"
+        },
+        {
+          "name": "Deep Flo Corn Flour 907g",
+          "quantity": 20,
+          "unitCostPrice": 2.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS F44"
+        },
+        {
+          "name": "Deep Flo 5StarPre.Atta1.81k",
+          "quantity": 20,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS F14"
+        },
+        {
+          "name": "Deep Flo 5StarPre.Atta4.53k",
+          "quantity": 16,
+          "unitCostPrice": 10.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS F15"
+        },
+        {
+          "name": "Deep Flo MultiGrainFlour9.0",
+          "quantity": 6,
+          "unitCostPrice": 19.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS F97"
+        },
+        {
+          "name": "Deep Flo RoastedUpmaMix907g",
+          "quantity": 20,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS F77"
+        },
+        {
+          "name": "Deep Kha Jeera khari 200g",
+          "quantity": 24,
+          "unitCostPrice": 2.4,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BS33"
+        },
+        {
+          "name": "Deep Kha Masala Khari 400g",
+          "quantity": 18,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BS38"
+        },
+        {
+          "name": "Deep Kha Methi Khari 400g",
+          "quantity": 18,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BS36"
+        },
+        {
+          "name": "Deep Kha Original Khari400g",
+          "quantity": 18,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BS32"
+        },
+        {
+          "name": "Deep Kha jeera Khari 400g",
+          "quantity": 18,
+          "unitCostPrice": 4.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BS34"
+        },
+        {
+          "name": "Deep SI MysoreMurmura300g",
+          "quantity": 24,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS K68"
+        },
+        {
+          "name": "Deep SI By.who.redchilli20",
+          "quantity": 20,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BY.r1"
+        },
+        {
+          "name": "Deep SI Byadgi ChiliPwd200",
+          "quantity": 20,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS K121"
+        },
+        {
+          "name": "Deep Spi Black Salt 100g",
+          "quantity": 20,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS S63S"
+        },
+        {
+          "name": "Deep Spi Dry Dates 200g",
+          "quantity": 40,
+          "unitCostPrice": 0.65,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS S102"
+        },
+        {
+          "name": "Deep Spi Sendhav Salt 100g",
+          "quantity": 20,
+          "unitCostPrice": 2.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS S112"
+        },
+        {
+          "name": "Deep Spi Sendhav Salt 100g",
+          "quantity": 20,
+          "unitCostPrice": 0.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS S112"
+        },
+        {
+          "name": "Deep IQF Tindora 340g",
+          "quantity": 48,
+          "unitCostPrice": 1.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ32"
+        },
+        {
+          "name": "Deep IQF Tindora 680g",
+          "quantity": 12,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ38"
+        },
+        {
+          "name": "Deep IQF Tuver Lilva 680gm",
+          "quantity": 12,
+          "unitCostPrice": 4.3,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DIQ26"
+        },
+        {
+          "name": "Deep SI Masala Dosa 4pc",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS UMD"
+        },
+        {
+          "name": "Deep SI MysoreMasalaDosa4pc",
+          "quantity": 12,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS UMM"
+        },
+        {
+          "name": "Bansi Gr Dalia Split 400g",
+          "quantity": 20,
+          "unitCostPrice": 2.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G18"
+        },
+        {
+          "name": "Bansi Gr Jaggery 900g",
+          "quantity": 24,
+          "unitCostPrice": 4.1,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G30"
+        },
+        {
+          "name": "Bansi Gr Kolh. Murmura 400g",
+          "quantity": 20,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "BAG K62"
+        },
+        {
+          "name": "Bansi Gr Kolh. Murmura 908g",
+          "quantity": 10,
+          "unitCostPrice": 8.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "BAG K69"
+        },
+        {
+          "name": "Bansi Gr Murmura 453.5g",
+          "quantity": 20,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "BAG G13P"
+        },
+        {
+          "name": "Bansi Gr Murmura 908g",
+          "quantity": 10,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "BAG G139"
+        },
+        {
+          "name": "Bansi Gr Poha SuperThin907g",
+          "quantity": 20,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G19PT"
+        },
+        {
+          "name": "Bansi Gr Poha Thick 1.81kg",
+          "quantity": 10,
+          "unitCostPrice": 5.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G144L"
+        },
+        {
+          "name": "Bansi Gr Poha Thick 907g",
+          "quantity": 20,
+          "unitCostPrice": 2.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G14PT"
+        },
+        {
+          "name": "Bansi Gr Poha Thin 1.81kg",
+          "quantity": 20,
+          "unitCostPrice": 5.9,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G16B"
+        },
+        {
+          "name": "Bansi Gr Poha Thin 907g",
+          "quantity": 20,
+          "unitCostPrice": 3.75,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G16PT"
+        },
+        {
+          "name": "Bansi Gr Tamrind Slab 200g",
+          "quantity": 50,
+          "unitCostPrice": 1.38,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G55"
+        },
+        {
+          "name": "Bansi Gr Tamrind Slab 400g",
+          "quantity": 25,
+          "unitCostPrice": 2.2,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G54"
+        },
+        {
+          "name": "Bansi Gr Wheat Murmura 454g",
+          "quantity": 20,
+          "unitCostPrice": 3.54,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G191"
+        },
+        {
+          "name": "Bansi Sn Fen. PenutGajak400g",
+          "quantity": 24,
+          "unitCostPrice": 2.08,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BP51"
+        },
+        {
+          "name": "Bansi Sn RoastedChana400g",
+          "quantity": 20,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G27"
+        },
+        {
+          "name": "Bansi Sn Rst MslaChana400g",
+          "quantity": 20,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G51"
+        },
+        {
+          "name": "Bansi Sn Rst. GulabiChana400",
+          "quantity": 20,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G53"
+        },
+        {
+          "name": "Bansi Sn Rstd SaltVatana200",
+          "quantity": 20,
+          "unitCostPrice": 1.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS G45"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Malabar Foods",
+      "invoiceNumber": "SO-26-03626",
+      "receivedAtUtc": "2026-08-17T00:00:00Z",
+      "lines": [
+        {
+          "name": "Malabar Porotta (8x1816g) (Long Pouch)",
+          "quantity": 24,
+          "unitCostPrice": 10.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Rose Kaima Rice (5Kg x 4)",
+          "quantity": 8,
+          "unitCostPrice": 26.8,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        }
+      ]
+    }
+  ]
+}
