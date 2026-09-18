@@ -23,7 +23,7 @@ email = "absupermarket198@gmail.com"
 
 with conn, conn.cursor() as cur:
     cur.execute(
-        'SELECT "Id" FROM "Users" WHERE lower("Email")=lower(%s) AND "Role"=1 AND "IsActive"',
+        'SELECT "Id" FROM "Users" WHERE lower("Email")=lower(%s) AND "Role"::text IN ('1','Owner') AND "IsActive" = true',
         (email,),
     )
     owner = cur.fetchone()
