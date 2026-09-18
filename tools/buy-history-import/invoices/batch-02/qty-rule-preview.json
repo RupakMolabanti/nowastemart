@@ -1,0 +1,132 @@
+{
+    "rule":  "When unit is CTN/SL/carton/sleeve: sellableQty = printedQty * last \u0027x N\u0027 in product name; unitCost = netPrice / that N",
+    "kgFoodsExpanded":  [
+                            {
+                                "sku":  "NA-R02",
+                                "name":  "NANAK Kesar Rasmalai 850g X 10",
+                                "ctnQty":  1,
+                                "packsPer":  10,
+                                "qty":  10,
+                                "unitCost":  14.75,
+                                "note":  "1 × 10 = 10 units; cost 147.5/10 = 14.75"
+                            },
+                            {
+                                "sku":  "CHAP30",
+                                "name":  "KT Chappatis 40g X 30pc X 6",
+                                "ctnQty":  2,
+                                "packsPer":  6,
+                                "qty":  12,
+                                "unitCost":  7.88,
+                                "note":  "2 × 6 = 12 units; cost 47.31/6 = 7.88"
+                            },
+                            {
+                                "sku":  "ROTI30",
+                                "name":  "KT Roti Paratha 65g X 30pc X 4",
+                                "ctnQty":  6,
+                                "packsPer":  4,
+                                "qty":  24,
+                                "unitCost":  11.35,
+                                "note":  "6 × 4 = 24 units; cost 45.41/4 = 11.35"
+                            },
+                            {
+                                "sku":  "ROTIW30",
+                                "name":  "KT Wholemeal Roti Paratha 30pc X 4",
+                                "ctnQty":  6,
+                                "packsPer":  4,
+                                "qty":  24,
+                                "unitCost":  11.35,
+                                "note":  "6 × 4 = 24 units; cost 45.41/4 = 11.35"
+                            },
+                            {
+                                "sku":  "MDH1-B03",
+                                "name":  "MDH Butter Chicken Masala 100g X 10",
+                                "ctnQty":  1,
+                                "packsPer":  10,
+                                "qty":  10,
+                                "unitCost":  2.2,
+                                "note":  "1 × 10 = 10 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-D01",
+                                "name":  "MDH Dahi Wada Raita Masala 100g X 10",
+                                "ctnQty":  1,
+                                "packsPer":  10,
+                                "qty":  10,
+                                "unitCost":  2.2,
+                                "note":  "1 × 10 = 10 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-G01",
+                                "name":  "MDH Garam Masala 100g X 10",
+                                "ctnQty":  2,
+                                "packsPer":  10,
+                                "qty":  20,
+                                "unitCost":  2.2,
+                                "note":  "2 × 10 = 20 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-M02",
+                                "name":  "MDH Meat Curry Masala 100g X 10",
+                                "ctnQty":  2,
+                                "packsPer":  10,
+                                "qty":  20,
+                                "unitCost":  2.2,
+                                "note":  "2 × 10 = 20 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-P02",
+                                "name":  "MDH Pani Puri Masala 100g X 10",
+                                "ctnQty":  2,
+                                "packsPer":  10,
+                                "qty":  20,
+                                "unitCost":  2.2,
+                                "note":  "2 × 10 = 20 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-R01",
+                                "name":  "MDH Rajma Masala 100g X 10",
+                                "ctnQty":  1,
+                                "packsPer":  10,
+                                "qty":  10,
+                                "unitCost":  2.2,
+                                "note":  "1 × 10 = 10 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-S04",
+                                "name":  "MDH Sindhi Biryani 100g X 10",
+                                "ctnQty":  1,
+                                "packsPer":  10,
+                                "qty":  10,
+                                "unitCost":  2.2,
+                                "note":  "1 × 10 = 10 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-T01",
+                                "name":  "MDH Tandoori BBQ Masala 100g X 10",
+                                "ctnQty":  1,
+                                "packsPer":  10,
+                                "qty":  10,
+                                "unitCost":  2.2,
+                                "note":  "1 × 10 = 10 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-T02",
+                                "name":  "MDH Tava Fry Masala 100g X 10",
+                                "ctnQty":  2,
+                                "packsPer":  10,
+                                "qty":  20,
+                                "unitCost":  2.2,
+                                "note":  "2 × 10 = 20 units; cost 22/10 = 2.2"
+                            },
+                            {
+                                "sku":  "MDH1-K2",
+                                "name":  "MDH Kasuri Methi Leaves 100g X 5",
+                                "ctnQty":  6,
+                                "packsPer":  5,
+                                "qty":  30,
+                                "unitCost":  3.6,
+                                "note":  "6 × 5 = 30 units; cost 18/5 = 3.6"
+                            }
+                        ],
+    "example":  "30pc x 6 with 2 CTN =\u003e qty 12, unitCost = netPri/6"
+}

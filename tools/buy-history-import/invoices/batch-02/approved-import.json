@@ -1,0 +1,1069 @@
+{
+    "lineCount":  145,
+    "status":  "approved",
+    "qtyRule":  "CTN/SL * last xN in name; unitCost = net/packs",
+    "requests":  [
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "sku":  "NA-R02",
+                                           "createIfMissing":  true,
+                                           "name":  "NANAK Kesar Rasmalai 850g X 10",
+                                           "quantity":  10,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  14.75
+                                       },
+                                       {
+                                           "sku":  "CHAP30",
+                                           "createIfMissing":  true,
+                                           "name":  "KT Chappatis 40g X 30pc X 6",
+                                           "quantity":  12,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  7.88
+                                       },
+                                       {
+                                           "sku":  "ROTI30",
+                                           "createIfMissing":  true,
+                                           "name":  "KT Roti Paratha 65g X 30pc X 4",
+                                           "quantity":  24,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  11.35
+                                       },
+                                       {
+                                           "sku":  "ROTIW30",
+                                           "createIfMissing":  true,
+                                           "name":  "KT Wholemeal Roti Paratha 30pc X 4",
+                                           "quantity":  24,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  11.35
+                                       },
+                                       {
+                                           "sku":  "MDH1-B03",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Butter Chicken Masala 100g X 10",
+                                           "quantity":  10,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-D01",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Dahi Wada Raita Masala 100g X 10",
+                                           "quantity":  10,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-G01",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Garam Masala 100g X 10",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-M02",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Meat Curry Masala 100g X 10",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-P02",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Pani Puri Masala 100g X 10",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-R01",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Rajma Masala 100g X 10",
+                                           "quantity":  10,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-S04",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Sindhi Biryani 100g X 10",
+                                           "quantity":  10,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-T01",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Tandoori BBQ Masala 100g X 10",
+                                           "quantity":  10,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-T02",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Tava Fry Masala 100g X 10",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.2
+                                       },
+                                       {
+                                           "sku":  "MDH1-K2",
+                                           "createIfMissing":  true,
+                                           "name":  "MDH Kasuri Methi Leaves 100g X 5",
+                                           "quantity":  30,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  3.6
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-03-04T00:00:00Z",
+                         "invoiceNumber":  "SINMEL260385260",
+                         "supplierName":  "KG Foods"
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                                           "unitCostPrice":  17.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  2,
+                                           "name":  "Sharma\u0027s Kitchen Yoghurt 5kg",
+                                           "unitCostPrice":  17.95,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  8,
+                                           "name":  "Sharma\u0027s Kitchen Yoghurt 2kg",
+                                           "unitCostPrice":  8.25,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  8,
+                                           "name":  "Sharma\u0027s Kitchen Yoghurt 1kg",
+                                           "unitCostPrice":  4.75,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-09-10T00:00:00Z",
+                         "invoiceNumber":  "41891",
+                         "supplierName":  "SPG International"
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  2,
+                                           "name":  "Fresh Big Paneer Block 1kg",
+                                           "unitCostPrice":  60,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  2,
+                                           "name":  "Fresh Small Paneer Block 350g",
+                                           "unitCostPrice":  60,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Small Pack Silver Leaves 1 Outer (10 pkt)",
+                                           "unitCostPrice":  16.8,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "NG Bhelpuri 150g",
+                                           "unitCostPrice":  1.51,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Besan Laddoo 400g",
+                                           "unitCostPrice":  4.49,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "NG Bhelpuri 300g",
+                                           "unitCostPrice":  3.02,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Dry Petha 400g",
+                                           "unitCostPrice":  4.1,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Tin Rasmalai 1kg",
+                                           "unitCostPrice":  4.86,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Tin White Rashbari 1kg",
+                                           "unitCostPrice":  4.86,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  96,
+                                           "name":  "Tin Gulabjamun 1kg",
+                                           "unitCostPrice":  4.86,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "NG Sabji Pakoda 350g",
+                                           "unitCostPrice":  2.79,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "NG Mini Bakarwardi 150g",
+                                           "unitCostPrice":  1.34,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "NG Chekakulu 150g",
+                                           "unitCostPrice":  1.34,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "NG Kaju Kashmiri 200g",
+                                           "unitCostPrice":  2.43,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "NG Moorukulu 150g",
+                                           "unitCostPrice":  1.34,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "NG Roasted Chana 200g",
+                                           "unitCostPrice":  1.68,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "H Patisa 500g",
+                                           "unitCostPrice":  6.46,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "NG Falhari Chiwda 200g",
+                                           "unitCostPrice":  1.68,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  60,
+                                           "name":  "NG Fatafat Bhel 100g",
+                                           "unitCostPrice":  1.26,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  9,
+                                           "name":  "NG Bikaneri Papad 1kg",
+                                           "unitCostPrice":  7.56,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  25,
+                                           "name":  "Chargoond 100g",
+                                           "unitCostPrice":  3.15,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "LK Papdi Chat 1kg",
+                                           "unitCostPrice":  9.45,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  50,
+                                           "name":  "Nylon Sev 400g",
+                                           "unitCostPrice":  3.44,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  25,
+                                           "name":  "Dry Amla Whole 100g",
+                                           "unitCostPrice":  2.63,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  90,
+                                           "name":  "Dalia 1kg",
+                                           "unitCostPrice":  3.88,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Fron Royal Mix Cookies 750g",
+                                           "unitCostPrice":  9.66,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Fron Assorted Cookies 750g",
+                                           "unitCostPrice":  9.66,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  96,
+                                           "name":  "Vege Green Chilli 312g",
+                                           "unitCostPrice":  1.33,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Small Sambar 283g",
+                                           "unitCostPrice":  4.46,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Bhindi Masala Curry 283g",
+                                           "unitCostPrice":  5.25,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  48,
+                                           "name":  "HF Roti Tandoori 360g",
+                                           "unitCostPrice":  3.15,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Small Pack Spring Roll 370g",
+                                           "unitCostPrice":  5.08,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-08-30T00:00:00Z",
+                         "invoiceNumber":  "INV-78686",
+                         "supplierName":  "Taj Indian Foods"
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Long Sev 200g",
+                                           "unitCostPrice":  1.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  80,
+                                           "name":  "Fox Nut Pudina",
+                                           "unitCostPrice":  1.41,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Fox Nut Salted",
+                                           "unitCostPrice":  1.41,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Bhelpuri Chutney 200g",
+                                           "unitCostPrice":  1.41,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Gup Shup 200g",
+                                           "unitCostPrice":  2.1,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Murruku 200g",
+                                           "unitCostPrice":  2.25,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Nimbu Masala 200g",
+                                           "unitCostPrice":  1.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Chakoli 200g",
+                                           "unitCostPrice":  1.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Fox Nut Masala",
+                                           "unitCostPrice":  1.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  80,
+                                           "name":  "Mini Bakar Wadi 200g",
+                                           "unitCostPrice":  1.41,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Fox Nut Pepper \u0026 Salt",
+                                           "unitCostPrice":  1.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Chilly Chatak Lacha 200g",
+                                           "unitCostPrice":  1.41,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Khatta Meetha 200g",
+                                           "unitCostPrice":  2.34,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Samosa 200g",
+                                           "unitCostPrice":  1.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Chanachur 200g",
+                                           "unitCostPrice":  1.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Nimbu Masala 400g",
+                                           "unitCostPrice":  1.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Samosa 400g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Panchrattan 400g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Bhel Puri 400g (Powder)",
+                                           "unitCostPrice":  5.18,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "All In One 400g",
+                                           "unitCostPrice":  3.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Chatpata Muttar 400g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Bhel Puri 700g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Farali Teekha Meetha 400g",
+                                           "unitCostPrice":  6.3,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Bhel Puri Chutney 350g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Nut Cracker 400g",
+                                           "unitCostPrice":  3.44,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Plain Bhujia 400g",
+                                           "unitCostPrice":  4.46,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Chana Jor Garam 400g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Navrattan 400g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Dal Biji 400g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Boondi Salted 400g",
+                                           "unitCostPrice":  3.63,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Khatta Meetha 400g",
+                                           "unitCostPrice":  3.63,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Boondi Masala 400g",
+                                           "unitCostPrice":  3.63,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Farali Plain Mix 400g",
+                                           "unitCostPrice":  3.63,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "(RTE) Dal Makhni 300g",
+                                           "unitCostPrice":  3.62,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "(RTE) Sarson Ka Saag 300g",
+                                           "unitCostPrice":  2.58,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "(RTE) Yellow Dal Tadka 300g",
+                                           "unitCostPrice":  2.58,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "(RTE) Rajmah Raseela 300g",
+                                           "unitCostPrice":  2.58,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "(RTE) Paneer Makhni 300g",
+                                           "unitCostPrice":  2.58,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "(RTE) Palak Paneer 300g",
+                                           "unitCostPrice":  2.58,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "(RTE) Dal Palak 300g",
+                                           "unitCostPrice":  2.58,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Cup Upma 65g",
+                                           "unitCostPrice":  2.1,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "(RTE) Shahi Paneer 300g",
+                                           "unitCostPrice":  2.58,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Moong Dal",
+                                           "unitCostPrice":  7.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg All In One",
+                                           "unitCostPrice":  7.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  8,
+                                           "name":  "Bhel Puri 1kg",
+                                           "unitCostPrice":  7.98,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Bhujia",
+                                           "unitCostPrice":  7.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Navrattan",
+                                           "unitCostPrice":  7.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Plain Bhujia",
+                                           "unitCostPrice":  7.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Aloo Bhujia",
+                                           "unitCostPrice":  7.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Khatta Meetha",
+                                           "unitCostPrice":  7.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Boondi Plain (Salted)",
+                                           "unitCostPrice":  7.9,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Nut Cracker",
+                                           "unitCostPrice":  8.74,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Fron Multigrain Rusk 1kg",
+                                           "unitCostPrice":  9.84,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  25,
+                                           "name":  "Chargoond 100g",
+                                           "unitCostPrice":  3.15,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "1kg Kalkatta Meetha Paan jar",
+                                           "unitCostPrice":  13.65,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "1kg Golgappa",
+                                           "unitCostPrice":  6.83,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "500g Golgappa",
+                                           "unitCostPrice":  3.68,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "250g Kalkatta Meetha Paan",
+                                           "unitCostPrice":  4.73,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Fron Whole Wheat 1kg",
+                                           "unitCostPrice":  9.84,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Fron 400g Rusk",
+                                           "unitCostPrice":  4.54,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Fron 400g Saunf Rusk",
+                                           "unitCostPrice":  4.54,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Fron Gur Rusk 1kg",
+                                           "unitCostPrice":  9.84,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Fron Milk Rusk 1kg",
+                                           "unitCostPrice":  9.84,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Small Punjabi Samosa 650g",
+                                           "unitCostPrice":  7.17,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  16,
+                                           "name":  "Value Cocktail Samosa 1.4kg",
+                                           "unitCostPrice":  13.86,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Small Cocktail Samosa 500g",
+                                           "unitCostPrice":  5.73,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  8,
+                                           "name":  "Value Spring Roll 1.53kg",
+                                           "unitCostPrice":  16.24,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Hot N Spicy Samosa 650g",
+                                           "unitCostPrice":  7.17,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Dal Kachori 420g (Frozen)",
+                                           "unitCostPrice":  6.51,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  8,
+                                           "name":  "Value Tandoori Naan 1.2kg",
+                                           "unitCostPrice":  9.56,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Value Tandoori Naan 1.2kg (bulk)",
+                                           "unitCostPrice":  8.82,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  8,
+                                           "name":  "KW Whole Wheat Paratha VP 25pcs",
+                                           "unitCostPrice":  10.5,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Mint N Paneer Finger",
+                                           "unitCostPrice":  9.28,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Gobi Paratha 400g",
+                                           "unitCostPrice":  4.3,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Paneer Onion Pratha Small 400g",
+                                           "unitCostPrice":  4.3,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Small Homestyle Pratha 360g",
+                                           "unitCostPrice":  2.87,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "KW VP Roti Chapati 24pcs",
+                                           "unitCostPrice":  8.4,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  8,
+                                           "name":  "KW VP Plain Paratha 25pcs",
+                                           "unitCostPrice":  10.5,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Aloo Gobhi Pratha 400g",
+                                           "unitCostPrice":  3.77,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Gujiya 380g",
+                                           "unitCostPrice":  8.22,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Amritsari Kulcha 320g",
+                                           "unitCostPrice":  3.77,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Khaman Dhokla",
+                                           "unitCostPrice":  12.04,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Street Style Coriander Kulcha 975g",
+                                           "unitCostPrice":  7.94,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Kaju Katli Small 340g",
+                                           "unitCostPrice":  11.38,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Kebab Hara Bhara 300g",
+                                           "unitCostPrice":  5.6,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Coriander Kulcha 240g",
+                                           "unitCostPrice":  2.63,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  35,
+                                           "name":  "Small Khatti Meethi Chutney 350g",
+                                           "unitCostPrice":  4.38,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Small Pudina Chutney 300g",
+                                           "unitCostPrice":  4.26,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Panipuri Concentrate 350g",
+                                           "unitCostPrice":  4.56,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Gajar Halwa 283g",
+                                           "unitCostPrice":  7.18,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Aloo Pyaz Pratha Small 400g",
+                                           "unitCostPrice":  3.77,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Small Lachcha Paratha 360g",
+                                           "unitCostPrice":  3.34,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Frozen 1kg Gulab Jamun",
+                                           "unitCostPrice":  9.45,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  16,
+                                           "name":  "Small Phulka Roti 360g",
+                                           "unitCostPrice":  2.39,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  12,
+                                           "name":  "Frz Halwa Moong Dal",
+                                           "unitCostPrice":  7.18,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2024-08-02T00:00:00Z",
+                         "invoiceNumber":  "INV-78114",
+                         "supplierName":  "Taj Indian Foods"
+                     }
+                 ],
+    "mode":  "history-only"
+}
