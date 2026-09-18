@@ -20,6 +20,7 @@ import {
   Store,
   Plug,
   CreditCard,
+  Banknote,
   ArrowUpRight,
   RotateCcw,
 } from "lucide-react";
@@ -89,6 +90,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Store",
     items: [
       { href: "/store/setup", label: "My Store", icon: Store },
+      { href: "/payouts", label: "Payouts", icon: Banknote },
       { href: "/integrations", label: "WooCommerce", icon: Plug, fullOnly: true },
       { href: "/billing", label: "Billing", icon: CreditCard },
     ],

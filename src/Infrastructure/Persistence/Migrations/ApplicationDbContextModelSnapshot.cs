@@ -1420,6 +1420,22 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("StripeConnectAccountId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<bool>("StripeConnectChargesEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("StripeConnectDetailsSubmitted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("StripeConnectPayoutsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("StripeConnectUpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<bool>("ThirdPartyDeliveryEnabled")
                         .HasColumnType("boolean");
 
@@ -1443,6 +1459,8 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.HasIndex("ExternalStoreCode");
 
                     b.HasIndex("OwnerId");
+
+                    b.HasIndex("StripeConnectAccountId");
 
                     b.HasIndex("City", "IsActive");
 

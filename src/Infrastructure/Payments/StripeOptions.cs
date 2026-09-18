@@ -37,6 +37,19 @@ public sealed class StripeOptions
         "https://manager.nowastemart.com/billing?storeId={STORE_ID}";
 
     /// <summary>
+    /// After Connect onboarding, Stripe sends the owner here.
+    /// Use {STORE_ID} placeholder.
+    /// </summary>
+    public string ConnectReturnUrl { get; set; } =
+        "https://manager.nowastemart.com/payouts?storeId={STORE_ID}&connect=return";
+
+    /// <summary>
+    /// If the Account Link expires, Stripe sends the owner here so we can mint a fresh link.
+    /// </summary>
+    public string ConnectRefreshUrl { get; set; } =
+        "https://manager.nowastemart.com/payouts?storeId={STORE_ID}&connect=refresh";
+
+    /// <summary>
     /// Comma/semicolon-separated owner emails that skip Manager subscription (testing).
     /// Also honored when User.BillingExempt is true.
     /// </summary>

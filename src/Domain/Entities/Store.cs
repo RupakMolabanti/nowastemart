@@ -54,6 +54,20 @@ public sealed class Store : AuditableEntity
     /// <summary>When set (and recent), an image backfill job is already running for this store.</summary>
     public DateTime? ImageBackfillStartedAtUtc { get; set; }
 
+    /// <summary>Stripe Connect Express account id (acct_…).</summary>
+    public string? StripeConnectAccountId { get; set; }
+
+    /// <summary>True when the connected account can accept charges (onboarding complete enough).</summary>
+    public bool StripeConnectChargesEnabled { get; set; }
+
+    /// <summary>True when Stripe can pay out to the shop bank account.</summary>
+    public bool StripeConnectPayoutsEnabled { get; set; }
+
+    /// <summary>True when the owner submitted Connect onboarding details.</summary>
+    public bool StripeConnectDetailsSubmitted { get; set; }
+
+    public DateTime? StripeConnectUpdatedAtUtc { get; set; }
+
     public User Owner { get; set; } = null!;
     public WooCommerceStoreConnection? WooCommerceConnection { get; set; }
     public ICollection<Product> Products { get; set; } = [];

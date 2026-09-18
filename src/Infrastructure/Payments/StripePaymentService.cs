@@ -20,6 +20,7 @@ public sealed class StripePaymentService : IPaymentService
     private readonly StripeOptions _options;
     private readonly ICustomerPushService _customerPush;
     private readonly IOwnerBillingService _billing;
+    private readonly IStripeConnectService _connect;
     private readonly ILogger<StripePaymentService> _logger;
 
     public StripePaymentService(
@@ -27,12 +28,14 @@ public sealed class StripePaymentService : IPaymentService
         IOptions<StripeOptions> options,
         ICustomerPushService customerPush,
         IOwnerBillingService billing,
+        IStripeConnectService connect,
         ILogger<StripePaymentService> logger)
     {
         _db = db;
         _options = options.Value;
         _customerPush = customerPush;
         _billing = billing;
+        _connect = connect;
         _logger = logger;
     }
 
@@ -80,8 +83,8 @@ public sealed class StripePaymentService : IPaymentService
         StripeConfiguration.ApiKey = _options.SecretKey;
 
         var amountCents = (long)Math.Round(chargeAmount * 100m, MidpointRounding.AwayFromZero);
-        var sessionService = new SessionService();
-        var session = await sessionService.CreateAsync(new SessionCreateOptions
+        var feeCents = ApplicationFeeCents(order.PlatformFeeAmount, amountCents);
+        var sessionOptions = new SessionCreateOptions
         {
             Mode = "payment",
             SuccessUrl = resolvedSuccess,
@@ -113,7 +116,12 @@ public sealed class StripePaymentService : IPaymentService
                     },
                 },
             ],
-        }, cancellationToken: cancellationToken);
+        };
+
+        ApplyDestinationCharge(sessionOptions, order.Store, feeCents);
+
+        var sessionService = new SessionService();
+        var session = await sessionService.CreateAsync(sessionOptions, cancellationToken: cancellationToken);
 
         if (string.IsNullOrWhiteSpace(session.Url))
             throw new InvalidOperationException("Stripe checkout session could not be created.");
@@ -157,6 +165,7 @@ public sealed class StripePaymentService : IPaymentService
 
         StripeConfiguration.ApiKey = _options.SecretKey;
         var amountCents = (long)Math.Round(chargeAmount * 100m, MidpointRounding.AwayFromZero);
+        var feeCents = ApplicationFeeCents(order.PlatformFeeAmount, amountCents);
         var intentService = new PaymentIntentService();
 
         var email = await _db.Users.AsNoTracking()
@@ -170,7 +179,9 @@ public sealed class StripePaymentService : IPaymentService
             ["store_id"] = order.StoreId.ToString(),
         };
 
-        // Reuse an open PaymentIntent when amount still matches.
+        var connectDestination = ReadyConnectAccountId(order.Store);
+
+        // Reuse an open PaymentIntent when amount still matches and Connect destination is unchanged.
         if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
         {
             try
@@ -183,7 +194,10 @@ public sealed class StripePaymentService : IPaymentService
                     or "requires_confirmation"
                     or "requires_action";
 
-                if (reusable && existing.Amount == amountCents &&
+                var existingDest = existing.TransferData?.DestinationId;
+                var destMatches = string.Equals(existingDest ?? "", connectDestination ?? "", StringComparison.Ordinal);
+
+                if (reusable && existing.Amount == amountCents && destMatches &&
                     !string.IsNullOrWhiteSpace(existing.ClientSecret))
                 {
                     return new OrderPaymentSheetDto(
@@ -207,7 +221,7 @@ public sealed class StripePaymentService : IPaymentService
             }
         }
 
-        var intent = await intentService.CreateAsync(new PaymentIntentCreateOptions
+        var intentOptions = new PaymentIntentCreateOptions
         {
             Amount = amountCents,
             Currency = "aud",
@@ -218,7 +232,10 @@ public sealed class StripePaymentService : IPaymentService
             ReceiptEmail = string.IsNullOrWhiteSpace(email) ? null : email,
             Description = $"NoWasteMart order · {order.Store.Name}",
             Metadata = metadata,
-        }, cancellationToken: cancellationToken);
+        };
+        ApplyDestinationCharge(intentOptions, order.Store, feeCents);
+
+        var intent = await intentService.CreateAsync(intentOptions, cancellationToken: cancellationToken);
 
         if (string.IsNullOrWhiteSpace(intent.ClientSecret))
             throw new InvalidOperationException("Stripe PaymentIntent client secret was missing.");
@@ -354,6 +371,10 @@ public sealed class StripePaymentService : IPaymentService
             case EventTypes.PaymentIntentPaymentFailed:
                 if (stripeEvent.Data.Object is PaymentIntent intent)
                     await MarkOrderPaymentFailedAsync(intent, cancellationToken);
+                break;
+            case EventTypes.AccountUpdated:
+                if (stripeEvent.Data.Object is Account account && !string.IsNullOrWhiteSpace(account.Id))
+                    await _connect.SyncAccountByStripeIdAsync(account.Id, cancellationToken);
                 break;
         }
     }
@@ -506,6 +527,50 @@ public sealed class StripePaymentService : IPaymentService
             : _options.MobileReturnUrlScheme.Trim();
 
         return $"{scheme}://payment/{outcome}?orderId={orderId}";
+    }
+
+    private static string? ReadyConnectAccountId(Domain.Entities.Store store)
+    {
+        if (string.IsNullOrWhiteSpace(store.StripeConnectAccountId) || !store.StripeConnectChargesEnabled)
+            return null;
+        return store.StripeConnectAccountId;
+    }
+
+    private static long ApplicationFeeCents(decimal platformFeeAud, long amountCents)
+    {
+        var feeCents = (long)Math.Round(Math.Max(0m, platformFeeAud) * 100m, MidpointRounding.AwayFromZero);
+        if (amountCents <= 1)
+            return 0;
+        return Math.Clamp(feeCents, 0, amountCents - 1);
+    }
+
+    private static void ApplyDestinationCharge(SessionCreateOptions options, Domain.Entities.Store store, long feeCents)
+    {
+        var destination = ReadyConnectAccountId(store);
+        if (destination is null)
+            return;
+
+        options.PaymentIntentData ??= new SessionPaymentIntentDataOptions();
+        options.PaymentIntentData.TransferData = new SessionPaymentIntentDataTransferDataOptions
+        {
+            Destination = destination,
+        };
+        if (feeCents > 0)
+            options.PaymentIntentData.ApplicationFeeAmount = feeCents;
+    }
+
+    private static void ApplyDestinationCharge(PaymentIntentCreateOptions options, Domain.Entities.Store store, long feeCents)
+    {
+        var destination = ReadyConnectAccountId(store);
+        if (destination is null)
+            return;
+
+        options.TransferData = new PaymentIntentTransferDataOptions
+        {
+            Destination = destination,
+        };
+        if (feeCents > 0)
+            options.ApplicationFeeAmount = feeCents;
     }
 
     private void EnsureConfigured()
