@@ -1,0 +1,555 @@
+{
+    "status":  "approved",
+    "lineCount":  64,
+    "note":  "Chetak 322933 page 1 of 2 only; SPG Idli Rice handwritten skipped (no cost)",
+    "requests":  [
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "Chetak Melbourne",
+                         "invoiceNumber":  "322933",
+                         "receivedAtUtc":  "2026-06-18T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "Bhagwati Palak Thepla 8Pcs",
+                                           "quantity":  24,
+                                           "unitCostPrice":  2.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS BHPT"
+                                       },
+                                       {
+                                           "name":  "Deep Bre FmlyPk 20pcParatha",
+                                           "quantity":  16,
+                                           "unitCostPrice":  7.75,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS BR31"
+                                       },
+                                       {
+                                           "name":  "Deep Bre Rice Roti 10 pcs",
+                                           "quantity":  20,
+                                           "unitCostPrice":  3.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS BR51"
+                                       },
+                                       {
+                                           "name":  "Deep F A FP Dahi Vada 30pcs",
+                                           "quantity":  8,
+                                           "unitCostPrice":  6.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS 30HDV"
+                                       },
+                                       {
+                                           "name":  "Deep IQF ShreddedCoconut340",
+                                           "quantity":  24,
+                                           "unitCostPrice":  3.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS DIQ42"
+                                       },
+                                       {
+                                           "name":  "Deep IQF ShreddedCoconut680",
+                                           "quantity":  12,
+                                           "unitCostPrice":  5.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS DIQ41"
+                                       },
+                                       {
+                                           "name":  "Deep IQF GreenChili(Hot)340",
+                                           "quantity":  48,
+                                           "unitCostPrice":  1.9,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS DIQ43"
+                                       },
+                                       {
+                                           "name":  "Deep IQF Methi Blocks 340g",
+                                           "quantity":  24,
+                                           "unitCostPrice":  2.3,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS DIQ19"
+                                       },
+                                       {
+                                           "name":  "Deep IQF Q.C.GrenChili283g",
+                                           "quantity":  24,
+                                           "unitCostPrice":  2.3,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS DIQ4"
+                                       },
+                                       {
+                                           "name":  "Bansi Gr Punjabi Wadi 500gm",
+                                           "quantity":  12,
+                                           "unitCostPrice":  4.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS BP33L"
+                                       },
+                                       {
+                                           "name":  "Deep Flo Udad Flour 907g",
+                                           "quantity":  20,
+                                           "unitCostPrice":  4.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS F53"
+                                       },
+                                       {
+                                           "name":  "Deep Fru GreenMangoBites220",
+                                           "quantity":  18,
+                                           "unitCostPrice":  2.27,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CAS DFB2"
+                                       }
+                                   ]
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "Amba Foods",
+                         "invoiceNumber":  "SI-26-05224",
+                         "receivedAtUtc":  "2026-06-19T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "Makhana Wirsa 400gm",
+                                           "quantity":  100,
+                                           "unitCostPrice":  13,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00588"
+                                       },
+                                       {
+                                           "name":  "MASALA GUR IN JAR 1KG X 12",
+                                           "quantity":  60,
+                                           "unitCostPrice":  2.75,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00812"
+                                       },
+                                       {
+                                           "name":  "MOTICHOOR LADOO ORANGE 42 GM 1KG (TH)",
+                                           "quantity":  5,
+                                           "unitCostPrice":  13,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00762"
+                                       },
+                                       {
+                                           "name":  "MOTICHOOR LADOO YELLOW 42GM 1KG (TH)",
+                                           "quantity":  5,
+                                           "unitCostPrice":  13,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00761"
+                                       },
+                                       {
+                                           "name":  "Panipuri Wholesale 50Pcs",
+                                           "quantity":  20,
+                                           "unitCostPrice":  6,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00234"
+                                       },
+                                       {
+                                           "name":  "PESI GUR IN JAR 1KG X 12",
+                                           "quantity":  60,
+                                           "unitCostPrice":  2.75,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00816"
+                                       },
+                                       {
+                                           "name":  "PESI GUR IN JAR 2KG X 6",
+                                           "quantity":  30,
+                                           "unitCostPrice":  5.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00815"
+                                       },
+                                       {
+                                           "name":  "Punjab Cham Cham Pink CH(1.362 Kg)",
+                                           "quantity":  6,
+                                           "unitCostPrice":  21.79,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00009"
+                                       },
+                                       {
+                                           "name":  "Punjab Cham Cham Yellow LONG CH(1.362Kg)",
+                                           "quantity":  6,
+                                           "unitCostPrice":  21.79,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00008"
+                                       },
+                                       {
+                                           "name":  "PUNJABI SHAKKAR IN JAR 1KG X 12",
+                                           "quantity":  60,
+                                           "unitCostPrice":  2.75,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00813"
+                                       },
+                                       {
+                                           "name":  "PUNJABI SHAKKAR IN JAR 2KG X 6",
+                                           "quantity":  30,
+                                           "unitCostPrice":  5.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00814"
+                                       },
+                                       {
+                                           "name":  "SANDWICH TRIANGLE CHAM CHAM YELLOW 1 KG (TH)",
+                                           "quantity":  5,
+                                           "unitCostPrice":  18,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00790"
+                                       },
+                                       {
+                                           "name":  "Sohna Mustard Oil PP 5 Litre",
+                                           "quantity":  12,
+                                           "unitCostPrice":  20,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "P-00498"
+                                       }
+                                   ]
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "Sabrini Foods",
+                         "invoiceNumber":  "IS142094",
+                         "receivedAtUtc":  "2026-06-18T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "Chickpea Kabuli (10mm) 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  4.9,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L CPK1001"
+                                       },
+                                       {
+                                           "name":  "Chickpea Tyson 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  1.85,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L CPT01"
+                                       },
+                                       {
+                                           "name":  "Channa Dhall 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  1.85,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L CD01"
+                                       },
+                                       {
+                                           "name":  "Masoor Gota 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  2.35,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L MSD01"
+                                       },
+                                       {
+                                           "name":  "Mung Masoor Mix 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  2.92,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L MMM01"
+                                       },
+                                       {
+                                           "name":  "Mung Dhall (Small) 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  3.05,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L MGI01"
+                                       },
+                                       {
+                                           "name":  "Urid Whole Black 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  3.2,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L UWB01"
+                                       },
+                                       {
+                                           "name":  "Red Kidney Beans Dark 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  3.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L RKD01"
+                                       },
+                                       {
+                                           "name":  "Red Kidney Beans Light 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  3.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L RKL01"
+                                       },
+                                       {
+                                           "name":  "Black Lentils 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  1.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L BL01"
+                                       },
+                                       {
+                                           "name":  "Toor Dhall 2kg / Pattu",
+                                           "quantity":  8,
+                                           "unitCostPrice":  5.7,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L TDI02"
+                                       },
+                                       {
+                                           "name":  "Mung Dhall (Small) 2kg / Pattu",
+                                           "quantity":  8,
+                                           "unitCostPrice":  5.9,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L MGI02"
+                                       },
+                                       {
+                                           "name":  "Channa Dhall 2kg / Pattu",
+                                           "quantity":  8,
+                                           "unitCostPrice":  3.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L CD02"
+                                       },
+                                       {
+                                           "name":  "Red Kidney Beans Light 2kg / Pattu",
+                                           "quantity":  16,
+                                           "unitCostPrice":  7.7,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L RKL02"
+                                       },
+                                       {
+                                           "name":  "Mung Beans Celera 2kg / Pattu",
+                                           "quantity":  16,
+                                           "unitCostPrice":  6.8,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L MBC02"
+                                       },
+                                       {
+                                           "name":  "Red Split Lentils (Aust) 2kg / Pattu",
+                                           "quantity":  16,
+                                           "unitCostPrice":  3.6,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L RLA02"
+                                       },
+                                       {
+                                           "name":  "Chickpea Tyson 2kg / Pattu",
+                                           "quantity":  16,
+                                           "unitCostPrice":  3.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L CPT02"
+                                       },
+                                       {
+                                           "name":  "Chickpea Kabuli (Large) 2kg / Pattu",
+                                           "quantity":  16,
+                                           "unitCostPrice":  9.6,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L CPK1002"
+                                       },
+                                       {
+                                           "name":  "Urid Whole Black 4kg / Pattu",
+                                           "quantity":  4,
+                                           "unitCostPrice":  11.6,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L UWB04"
+                                       },
+                                       {
+                                           "name":  "Chickpea Tyson 4kg / Pattu",
+                                           "quantity":  4,
+                                           "unitCostPrice":  6.75,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L CPT04"
+                                       },
+                                       {
+                                           "name":  "Red Kidney Beans Light 4kg / Pattu",
+                                           "quantity":  4,
+                                           "unitCostPrice":  15.2,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L RKL04"
+                                       },
+                                       {
+                                           "name":  "Red Kidney Beans Dark 4kg / Pattu",
+                                           "quantity":  4,
+                                           "unitCostPrice":  15.2,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L RKD04"
+                                       },
+                                       {
+                                           "name":  "Mung Dhall (Small) 4kg / Pattu",
+                                           "quantity":  4,
+                                           "unitCostPrice":  11.6,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L MGI04"
+                                       },
+                                       {
+                                           "name":  "Semolina Coarse 1kg / Pattu",
+                                           "quantity":  60,
+                                           "unitCostPrice":  2.05,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "F SC01"
+                                       },
+                                       {
+                                           "name":  "Semolina Fine 1kg / Pattu",
+                                           "quantity":  60,
+                                           "unitCostPrice":  2.05,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "F SF01"
+                                       },
+                                       {
+                                           "name":  "Sabudana (Ind) 1kg / Pattu",
+                                           "quantity":  20,
+                                           "unitCostPrice":  2.44,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L SAB01"
+                                       },
+                                       {
+                                           "name":  "Sago Seed (Thai) 500g / Pattu",
+                                           "quantity":  20,
+                                           "unitCostPrice":  2.08,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L SEG005"
+                                       },
+                                       {
+                                           "name":  "Cloves Whole 100g / Pattu",
+                                           "quantity":  20,
+                                           "unitCostPrice":  3.33,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "S CLW001"
+                                       },
+                                       {
+                                           "name":  "Cloves Whole 200g / Pattu",
+                                           "quantity":  24,
+                                           "unitCostPrice":  6.14,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "S CLW002"
+                                       },
+                                       {
+                                           "name":  "Sesame Seed White 1kg / Pattu",
+                                           "quantity":  15,
+                                           "unitCostPrice":  5.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "L SES01"
+                                       },
+                                       {
+                                           "name":  "Amchur Powder 100g / Pattu",
+                                           "quantity":  20,
+                                           "unitCostPrice":  1.49,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "S AMP001"
+                                       },
+                                       {
+                                           "name":  "Anardana Powder 100g / Pattu",
+                                           "quantity":  20,
+                                           "unitCostPrice":  2.58,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "S ANP001"
+                                       },
+                                       {
+                                           "name":  "Ajwain Seed 100g / Pattu",
+                                           "quantity":  20,
+                                           "unitCostPrice":  1.38,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "S AJW001"
+                                       },
+                                       {
+                                           "name":  "Mustard Seed Brown 200g / Pattu",
+                                           "quantity":  24,
+                                           "unitCostPrice":  1.24,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "S MSB002"
+                                       },
+                                       {
+                                           "name":  "Mustard Seed Brown 400g / Pattu",
+                                           "quantity":  24,
+                                           "unitCostPrice":  1.96,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "S MSB004"
+                                       }
+                                   ]
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "SPG International",
+                         "invoiceNumber":  "39401",
+                         "receivedAtUtc":  "2026-07-02T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                                           "quantity":  20,
+                                           "unitCostPrice":  17.9,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Sharma\u0027s Kitchen Yoghurt 2kg",
+                                           "quantity":  16,
+                                           "unitCostPrice":  8.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ]
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "SPG International",
+                         "invoiceNumber":  "39147",
+                         "receivedAtUtc":  "2026-06-25T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                                           "quantity":  21,
+                                           "unitCostPrice":  17.9,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Sharma\u0027s Kitchen Yoghurt 1kg",
+                                           "quantity":  8,
+                                           "unitCostPrice":  4.75,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ]
+                     }
+                 ]
+}
