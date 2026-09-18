@@ -14,10 +14,9 @@ public interface IOwnerProductCatalogService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Categories for the store product select: standard grocery shelves plus any distinct
-    /// non-empty categories already used on active products. Always includes General.
+    /// Hierarchical grocery taxonomy plus any custom categories already used on store products.
     /// </summary>
-    Task<IReadOnlyList<string>> ListCategoriesAsync(
+    Task<ProductCategoriesResponse> ListCategoriesAsync(
         Guid storeId,
         CancellationToken cancellationToken = default);
 

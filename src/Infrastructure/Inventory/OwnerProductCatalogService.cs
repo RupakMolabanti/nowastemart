@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Inventory;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
 using Supermarket.Domain.Entities;
@@ -98,7 +99,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         return new OwnerProductListResponse(storeId, page, pageSize, totalCount, items);
     }
 
-    public async Task<IReadOnlyList<string>> ListCategoriesAsync(
+    public async Task<ProductCategoriesResponse> ListCategoriesAsync(
         Guid storeId,
         CancellationToken cancellationToken = default)
     {
@@ -109,42 +110,59 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             .Select(p => p.Category!)
             .ToListAsync(cancellationToken);
 
-        // Standard supermarket shelves (manager can pick these even before any product uses them).
-        var set = new SortedSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "General",
-            "Fruits",
-            "Vegetables",
-            "Snacks",
-            "Namkeen",
-            "Dairy",
-            "Bakery",
-            "Beverages",
-            "Frozen",
-            "Meat",
-            "Seafood",
-            "Staples",
-            "Rice & Atta",
-            "Pulses",
-            "Spices",
-            "Oils & Ghee",
-            "Sweets",
-            "Instant Food",
-            "Breakfast",
-            "Personal Care",
-            "Household",
-            "Baby Care",
-            "Pet Care",
-        };
+        var groups = CatalogCategoryTaxonomy.Groups
+            .Select(g => new ProductCategoryGroupDto(g.Name, g.Subcategories))
+            .ToList();
 
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var g in CatalogCategoryTaxonomy.Groups)
+        {
+            known.Add(g.Name);
+            foreach (var sub in g.Subcategories)
+                known.Add(CatalogCategoryTaxonomy.Format(g.Name, sub));
+            foreach (var sub in g.Subcategories)
+                known.Add(sub);
+        }
+
+        var customSubs = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var c in raw)
         {
             var trimmed = c.Trim();
-            if (trimmed.Length > 0)
-                set.Add(trimmed);
+            if (trimmed.Length == 0 || known.Contains(trimmed))
+                continue;
+
+            if (CatalogCategoryTaxonomy.TryParse(trimmed, out var parent, out var sub)
+                && CatalogCategoryTaxonomy.Groups.Any(g =>
+                    string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase)))
+            {
+                // Custom subcategory under a known parent — fold into that group below.
+                var matchIdx = groups.FindIndex(g =>
+                    string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase));
+                if (matchIdx >= 0)
+                {
+                    var existing = groups[matchIdx].Subcategories.ToList();
+                    if (!existing.Any(s => string.Equals(s, sub, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        existing.Add(sub);
+                        groups[matchIdx] = new ProductCategoryGroupDto(
+                            groups[matchIdx].Name,
+                            existing.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList());
+                    }
+                }
+                continue;
+            }
+
+            customSubs.Add(trimmed);
         }
 
-        return set.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).ToList();
+        if (customSubs.Count > 0)
+        {
+            groups.Add(new ProductCategoryGroupDto(
+                "Other",
+                customSubs.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList()));
+        }
+
+        return new ProductCategoriesResponse(groups);
     }
 
     public async Task<OwnerProductDto?> GetProductAsync(
