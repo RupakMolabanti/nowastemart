@@ -1,0 +1,346 @@
+{
+    "status":  "approved",
+    "lineCount":  40,
+    "note":  "Taj INV-79071 page 1 of 11 only",
+    "requests":  [
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "Taj Indian Foods",
+                         "invoiceNumber":  "INV-79071",
+                         "receivedAtUtc":  "2026-09-17T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "GIFT PACK MAZEDAR KISSEY 10 PKT",
+                                           "quantity":  30,
+                                           "unitCostPrice":  16.8,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "GIFT PACK MANPASAND DELIGHT 10 PKT",
+                                           "quantity":  50,
+                                           "unitCostPrice":  16.8,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "GIFT PACK MEETHA BHI NAMKEEN BHI 12 Pkt",
+                                           "quantity":  48,
+                                           "unitCostPrice":  14.7,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "GIFT PACK THODHA MEETHA 12 PACK",
+                                           "quantity":  48,
+                                           "unitCostPrice":  14.7,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ]
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "AMMAAS / Bharathma",
+                         "invoiceNumber":  "013829",
+                         "receivedAtUtc":  "2026-06-19T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "Bambino Vermicelli Norml-1kg",
+                                           "quantity":  676,
+                                           "unitCostPrice":  0.11,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "G-BVN1"
+                                       },
+                                       {
+                                           "name":  "Chitti Muthyalu-5kgs",
+                                           "quantity":  80,
+                                           "unitCostPrice":  2.99,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CM05"
+                                       },
+                                       {
+                                           "name":  "Chitti Muthyalu-10kgs",
+                                           "quantity":  10,
+                                           "unitCostPrice":  21.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "CM10"
+                                       },
+                                       {
+                                           "name":  "Tamarind (Seedless)-1 kg",
+                                           "quantity":  400,
+                                           "unitCostPrice":  0.31,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "TA1"
+                                       },
+                                       {
+                                           "name":  "Tamarind (Seedless)-250g",
+                                           "quantity":  625,
+                                           "unitCostPrice":  0.09,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "TA250"
+                                       },
+                                       {
+                                           "name":  "Cast Iron Paniyaram 12 Pits",
+                                           "quantity":  16,
+                                           "unitCostPrice":  4.71,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "15B"
+                                       },
+                                       {
+                                           "name":  "Idly Cooker S/S 6 Plates",
+                                           "quantity":  1,
+                                           "unitCostPrice":  34.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "U-IC6"
+                                       },
+                                       {
+                                           "name":  "BrownTop Millet-1kg",
+                                           "quantity":  16,
+                                           "unitCostPrice":  4.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "MBT1"
+                                       },
+                                       {
+                                           "name":  "Proso Millet-1kg",
+                                           "quantity":  16,
+                                           "unitCostPrice":  4.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "MP1"
+                                       },
+                                       {
+                                           "name":  "Barnyard Millet-1kg",
+                                           "quantity":  16,
+                                           "unitCostPrice":  4.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "MB1"
+                                       },
+                                       {
+                                           "name":  "Foxtail Millet-1kg",
+                                           "quantity":  16,
+                                           "unitCostPrice":  4.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "MF1"
+                                       },
+                                       {
+                                           "name":  "Little Millet-1kg",
+                                           "quantity":  16,
+                                           "unitCostPrice":  4.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "ML1"
+                                       }
+                                   ]
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "A\u0026I Imports",
+                         "invoiceNumber":  "1461",
+                         "receivedAtUtc":  "2026-07-21T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "Carry Bags Large 500Pcs/Ctn",
+                                           "quantity":  2500,
+                                           "unitCostPrice":  0.07,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "HCC-L"
+                                       },
+                                       {
+                                           "name":  "Deep 5-Compartment Tray 200pc/ctn (25pcs x 8)",
+                                           "quantity":  16,
+                                           "unitCostPrice":  6.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "TR5-25 EQUO"
+                                       },
+                                       {
+                                           "name":  "Deep 6-Compartment Tray 200pc/ctn (25pcs x 8)",
+                                           "quantity":  16,
+                                           "unitCostPrice":  11.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "6CP25-8"
+                                       },
+                                       {
+                                           "name":  "10\" 3-Compartment Round Plate 500pc/ctn (25pcs x 20)",
+                                           "quantity":  20,
+                                           "unitCostPrice":  3.75,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "YP10-3-EQUO"
+                                       },
+                                       {
+                                           "name":  "Rectangular 3-Compartment Tray 200pc/ctn (25 Pcs x 8)",
+                                           "quantity":  8,
+                                           "unitCostPrice":  6.25,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "STT93-EQUO"
+                                       },
+                                       {
+                                           "name":  "Wooden Spoon 1000pc/ctn (100 pcs x 10)",
+                                           "quantity":  10,
+                                           "unitCostPrice":  2.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "WS-160"
+                                       },
+                                       {
+                                           "name":  "Wooden Fork 1000pc/ctn (100 pcs x 10)",
+                                           "quantity":  10,
+                                           "unitCostPrice":  2.2,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "WF-160"
+                                       },
+                                       {
+                                           "name":  "12\" Round Plate 250pc/ctn (25 pcs x 10)",
+                                           "quantity":  20,
+                                           "unitCostPrice":  5.2,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "YP12-EQUO"
+                                       },
+                                       {
+                                           "name":  "Thermal Paper Rolls 80x80mm 24 Rolls/Ctn",
+                                           "quantity":  24,
+                                           "unitCostPrice":  1.33,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "TPR8080*70G"
+                                       },
+                                       {
+                                           "name":  "DETPAK Lunch Box With PLA Window Small 200Pc/Ctn",
+                                           "quantity":  200,
+                                           "unitCostPrice":  0.33,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "LBW3- DETPAK"
+                                       },
+                                       {
+                                           "name":  "DETPAK Kraft Lunch Box with window Medium 200Pc/Ctn",
+                                           "quantity":  200,
+                                           "unitCostPrice":  0.35,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "D-L590S0010"
+                                       },
+                                       {
+                                           "name":  "DETPAK Lunch Box With PLA Window Large 200Pc/Ctn",
+                                           "quantity":  200,
+                                           "unitCostPrice":  0.49,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "LBW6- DETPAK"
+                                       },
+                                       {
+                                           "name":  "7\" Sugarcane Round Plate 1000pc/ctn 50 PCs x 20",
+                                           "quantity":  20,
+                                           "unitCostPrice":  3.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "SC7RND-PF"
+                                       },
+                                       {
+                                           "name":  "8oz Bowl 600pc/ctn 50pc x 20",
+                                           "quantity":  20,
+                                           "unitCostPrice":  1.75,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "TW08-EQUO"
+                                       },
+                                       {
+                                           "name":  "8oz SW Paper Cups 1000pc/Ctn (Retail Pack) 40pcs x 25",
+                                           "quantity":  25,
+                                           "unitCostPrice":  2.4,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree",
+                                           "sku":  "PHC8S-EQUO-R"
+                                       }
+                                   ]
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "supplierName":  "Kumars Sweets",
+                         "invoiceNumber":  "6810321",
+                         "receivedAtUtc":  "2024-05-29T00:00:00Z",
+                         "lines":  [
+                                       {
+                                           "name":  "Motichoor Ladoo 1 kg",
+                                           "quantity":  6,
+                                           "unitCostPrice":  34.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Milk Cake Barfi 1 kg",
+                                           "quantity":  6,
+                                           "unitCostPrice":  36.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Kaju Katli 1 kg",
+                                           "quantity":  8,
+                                           "unitCostPrice":  34.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Kaju Pista Roll 1 kg",
+                                           "quantity":  2,
+                                           "unitCostPrice":  37.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Ice cream Barfi 1 kg",
+                                           "quantity":  3,
+                                           "unitCostPrice":  34.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Besan Ladoo 1 kg",
+                                           "quantity":  2,
+                                           "unitCostPrice":  34.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Roasted Kalakand 1 kg",
+                                           "quantity":  2,
+                                           "unitCostPrice":  34.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Anjeer Kalakand 1 kg",
+                                           "quantity":  2,
+                                           "unitCostPrice":  35.95,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "name":  "Malai Roll 1 piece",
+                                           "quantity":  20,
+                                           "unitCostPrice":  2.5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ]
+                     }
+                 ]
+}
