@@ -110,7 +110,8 @@ public sealed class RegistrationInviteTests
             new CompleteRegistrationRequestValidator(),
             new RegisterRequestValidator(),
             new LoginRequestValidator(),
-            new RefreshRequestValidator());
+            new RefreshRequestValidator(),
+            new UpdateCurrentUserRequestValidator());
     }
 
     private static string ExtractTokenFromBody(string body)

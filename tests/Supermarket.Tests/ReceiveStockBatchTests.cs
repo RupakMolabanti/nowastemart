@@ -44,6 +44,7 @@ public sealed class ReceiveStockBatchTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);

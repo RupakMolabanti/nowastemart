@@ -39,6 +39,13 @@ public interface IInventoryService
         ReceiveStockBatchRequest request,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Writes StockReceipts (and optional catalog products) for supplier suggestions without changing on-hand qty.
+    /// </summary>
+    Task<ImportBuyHistoryBatchResult> ImportBuyHistoryBatchAsync(
+        ImportBuyHistoryBatchRequest request,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Dev/testing — assign varied expiry dates in DB only (not pushed to POS/WC).</summary>
     Task<SeedTestExpiryResult> SeedTestExpiryDatesAsync(Guid storeId, CancellationToken cancellationToken = default);
 

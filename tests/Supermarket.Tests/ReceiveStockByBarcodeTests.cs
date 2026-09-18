@@ -55,6 +55,7 @@ public sealed class ReceiveStockByBarcodeTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
@@ -136,6 +137,7 @@ public sealed class ReceiveStockByBarcodeTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);

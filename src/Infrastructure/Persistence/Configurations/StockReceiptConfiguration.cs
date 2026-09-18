@@ -32,6 +32,7 @@ public sealed class StockReceiptConfiguration : IEntityTypeConfiguration<StockRe
         builder.HasOne(r => r.InventoryItem)
             .WithMany()
             .HasForeignKey(r => r.InventoryItemId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .OnDelete(DeleteBehavior.SetNull)
+            .IsRequired(false);
     }
 }

@@ -84,6 +84,7 @@ public sealed class OwnerInventoryAlertTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             email,
             new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
@@ -148,6 +149,7 @@ public sealed class OwnerInventoryAlertTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             email,
             new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);

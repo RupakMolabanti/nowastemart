@@ -13,6 +13,7 @@ using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Inventory;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
+using Supermarket.Application.Inventory.Validation;
 using Supermarket.Application.WooCommerce.Interfaces;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
@@ -1491,6 +1492,243 @@ public sealed class InventoryService : IInventoryService
             if (transaction is not null)
                 await transaction.DisposeAsync();
         }
+    }
+
+    public async Task<ImportBuyHistoryBatchResult> ImportBuyHistoryBatchAsync(
+        ImportBuyHistoryBatchRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await new ImportBuyHistoryBatchRequestValidator().ValidateAndThrowAsync(request, cancellationToken);
+
+        var store = await ResolveBuyHistoryStoreAsync(request, cancellationToken);
+        await _storeScope.EnsureCanAccessStoreAsync(store.Id, cancellationToken);
+
+        if (_db is not DbContext context)
+            throw new InvalidOperationException("Database context is not available.");
+
+        var useTransaction = context.Database.ProviderName != "Microsoft.EntityFrameworkCore.InMemory";
+        var transaction = useTransaction
+            ? await context.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        var errors = new List<string>();
+        var saved = 0;
+        var createdProducts = 0;
+        var defaultReceivedAt = request.ReceivedAtUtc ?? DateTime.UtcNow;
+        if (defaultReceivedAt.Kind == DateTimeKind.Unspecified)
+            defaultReceivedAt = DateTime.SpecifyKind(defaultReceivedAt, DateTimeKind.Utc);
+
+        try
+        {
+            var storeProducts = await _db.Products
+                .Where(p => p.StoreId == store.Id && p.IsActive)
+                .ToListAsync(cancellationToken);
+
+            foreach (var (line, index) in request.Lines.Select((line, index) => (line, index)))
+            {
+                try
+                {
+                    var supplierName = NormalizeSupplierName(line.SupplierName ?? request.SupplierName);
+                    if (supplierName is null)
+                        throw new InvalidOperationException("Supplier name is required for buy-history lines.");
+
+                    await EnsureStoreSupplierAsync(store.Id, supplierName, cancellationToken);
+
+                    var product = await ResolveOrCreateHistoryProductAsync(
+                        store.Id,
+                        storeProducts,
+                        line,
+                        cancellationToken);
+                    if (product.WasCreated)
+                    {
+                        storeProducts.Add(product.Product);
+                        createdProducts++;
+                    }
+
+                    var qty = line.Quantity;
+                    var expiry = line.ExpiryDate ?? DateOnly.FromDateTime(DateTime.UtcNow.AddYears(2));
+                    var receivedAt = line.ReceivedAtUtc ?? defaultReceivedAt;
+                    if (receivedAt.Kind == DateTimeKind.Unspecified)
+                        receivedAt = DateTime.SpecifyKind(receivedAt, DateTimeKind.Utc);
+
+                    _db.StockReceipts.Add(new StockReceipt
+                    {
+                        StoreId = store.Id,
+                        ProductId = product.Product.Id,
+                        InventoryItemId = null,
+                        SupplierName = supplierName,
+                        InvoiceNumber = NormalizeInvoiceNumber(request.InvoiceNumber),
+                        Quantity = qty,
+                        UnitCostPrice = line.UnitCostPrice,
+                        ExpiryDate = expiry,
+                        ReceivedAtUtc = receivedAt
+                    });
+                    saved++;
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"Row {index + 1} ({line.Name}): {ex.Message}");
+                }
+            }
+
+            if (errors.Count > 0)
+            {
+                if (transaction is not null)
+                    await transaction.RollbackAsync(cancellationToken);
+                return new ImportBuyHistoryBatchResult(store.Id, store.Name, 0, 0, errors);
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+                await transaction.CommitAsync(cancellationToken);
+
+            return new ImportBuyHistoryBatchResult(store.Id, store.Name, saved, createdProducts, errors);
+        }
+        catch
+        {
+            if (transaction is not null)
+                await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+        finally
+        {
+            if (transaction is not null)
+                await transaction.DisposeAsync();
+        }
+    }
+
+    private async Task<Store> ResolveBuyHistoryStoreAsync(
+        ImportBuyHistoryBatchRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.StoreId is Guid storeId)
+        {
+            return await _db.Stores.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken)
+                ?? throw new InvalidOperationException("Store not found.");
+        }
+
+        if (_currentUser.Role != UserRole.Admin)
+            throw new InvalidOperationException("Only admins can import buy history by owner email.");
+
+        var email = request.OwnerEmail!.Trim().ToLowerInvariant();
+        var owner = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(
+                u => u.Email.ToLower() == email && u.Role == UserRole.Owner && u.IsActive,
+                cancellationToken)
+            ?? throw new InvalidOperationException($"Owner not found for email {request.OwnerEmail}.");
+
+        var store = await _db.Stores.AsNoTracking()
+            .Where(s => s.OwnerId == owner.Id && s.IsActive)
+            .OrderBy(s => s.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException($"Owner {request.OwnerEmail} has no active store.");
+
+        return store;
+    }
+
+    private async Task EnsureStoreSupplierAsync(
+        Guid storeId,
+        string supplierName,
+        CancellationToken cancellationToken)
+    {
+        var exists = await _db.StoreSuppliers.AnyAsync(
+            s => s.StoreId == storeId && s.IsActive && s.Name.ToLower() == supplierName.ToLower(),
+            cancellationToken);
+        if (exists)
+            return;
+
+        _db.StoreSuppliers.Add(new StoreSupplier
+        {
+            StoreId = storeId,
+            Name = supplierName.Length > 200 ? supplierName[..200] : supplierName,
+            IsActive = true
+        });
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<(Product Product, bool WasCreated)> ResolveOrCreateHistoryProductAsync(
+        Guid storeId,
+        List<Product> storeProducts,
+        ImportBuyHistoryLineRequest line,
+        CancellationToken cancellationToken)
+    {
+        if (line.ProductId is Guid productId)
+        {
+            var byId = storeProducts.FirstOrDefault(p => p.Id == productId)
+                ?? await _db.Products.FirstOrDefaultAsync(
+                    p => p.Id == productId && p.StoreId == storeId && p.IsActive,
+                    cancellationToken);
+            if (byId is not null)
+                return (byId, false);
+            throw new InvalidOperationException("ProductId not found in this store.");
+        }
+
+        var barcodeDigits = string.IsNullOrWhiteSpace(line.Barcode)
+            ? null
+            : BarcodeNormalizer.DigitsOnly(line.Barcode);
+
+        if (!string.IsNullOrWhiteSpace(barcodeDigits) && barcodeDigits.Length >= 8)
+        {
+            var byBarcode = storeProducts.FirstOrDefault(p => p.Barcode == barcodeDigits);
+            if (byBarcode is not null)
+                return (byBarcode, false);
+
+            var existing = await _catalog.GetProductByBarcodeAsync(storeId, barcodeDigits, cancellationToken);
+            if (existing is not null)
+            {
+                var product = await _db.Products.FirstAsync(
+                    p => p.Id == existing.ProductId && p.StoreId == storeId,
+                    cancellationToken);
+                return (product, false);
+            }
+        }
+
+        var name = line.Name.Trim();
+        var byName = CatalogDuplicateMerger.FindExactNameMatch(storeProducts, name);
+        if (byName is not null)
+            return (byName, false);
+
+        if (!line.CreateIfMissing)
+            throw new InvalidOperationException("No matching catalog product. Set CreateIfMissing or ProductId.");
+
+        var barcode = !string.IsNullOrWhiteSpace(barcodeDigits) && barcodeDigits.Length >= 8
+            ? barcodeDigits
+            : BuildSyntheticHistoryBarcode(name, line.Sku);
+
+        if (storeProducts.Any(p => p.Barcode == barcode)
+            || await _db.Products.AnyAsync(p => p.StoreId == storeId && p.Barcode == barcode, cancellationToken))
+        {
+            barcode = BuildSyntheticHistoryBarcode($"{name}|{Guid.NewGuid():N}", line.Sku);
+        }
+
+        var unitPrice = line.UnitPrice is > 0
+            ? line.UnitPrice.Value
+            : Math.Max(0.01m, Math.Round(line.UnitCostPrice * 1.25m, 2));
+        var category = string.IsNullOrWhiteSpace(line.Category) ? "General" : line.Category.Trim();
+
+        var productNew = new Product
+        {
+            StoreId = storeId,
+            Barcode = barcode,
+            Name = name,
+            Category = category,
+            UnitPrice = unitPrice,
+            IsActive = true
+        };
+        ProductCodeResolver.EnsureSku(productNew, line.Sku);
+        ProductCodeResolver.EnsureStockCode(productNew, line.StockCode);
+        _db.Products.Add(productNew);
+        await _db.SaveChangesAsync(cancellationToken);
+        return (productNew, true);
+    }
+
+    private static string BuildSyntheticHistoryBarcode(string name, string? sku)
+    {
+        var input = $"{name}|{sku}".ToLowerInvariant();
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(input));
+        var n = BitConverter.ToUInt64(hash, 0) % 10_000_000_000UL;
+        return $"2{n:D12}";
     }
 
     private async Task TryAutoFillProductImagesAsync(

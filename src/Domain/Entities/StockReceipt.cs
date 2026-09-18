@@ -7,7 +7,8 @@ public sealed class StockReceipt : AuditableEntity
 {
     public Guid StoreId { get; set; }
     public Guid ProductId { get; set; }
-    public Guid InventoryItemId { get; set; }
+    /// <summary>Null for history-only imports (supplier suggestions) that do not change on-hand stock.</summary>
+    public Guid? InventoryItemId { get; set; }
     public string? SupplierName { get; set; }
     public string? InvoiceNumber { get; set; }
     public int Quantity { get; set; }
@@ -17,5 +18,5 @@ public sealed class StockReceipt : AuditableEntity
 
     public Store Store { get; set; } = null!;
     public Product Product { get; set; } = null!;
-    public InventoryItem InventoryItem { get; set; } = null!;
+    public InventoryItem? InventoryItem { get; set; }
 }

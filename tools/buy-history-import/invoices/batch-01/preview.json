@@ -1,0 +1,289 @@
+{
+    "ownerEmail":  "absupermarket198@gmail.com",
+    "invoices":  [
+                     {
+                         "invoiceNumber":  "SO-26-00506",
+                         "printedTotal":  1168.75,
+                         "date":  "2026-02-23",
+                         "supplier":  "Malabar Foods",
+                         "photo":  "01-malabar-SO-26-00506.png",
+                         "handwrittenNote":  "$1160.60 circled (differs from printed total) — using printed line rates",
+                         "lines":  [
+                                       {
+                                           "name":  "Golden Sella Rice (20Kg x 1)",
+                                           "qty":  1,
+                                           "sku":  "IG-005",
+                                           "amount":  69,
+                                           "tax":  "GstFree",
+                                           "unitCost":  69
+                                       },
+                                       {
+                                           "name":  "Premium Rice (5Kg x 4)",
+                                           "qty":  5,
+                                           "sku":  "IG-011",
+                                           "amount":  360,
+                                           "tax":  "GstFree",
+                                           "unitCost":  72
+                                       },
+                                       {
+                                           "name":  "Classic Rice (5Kg x 4)",
+                                           "qty":  5,
+                                           "sku":  "IG-012",
+                                           "amount":  459.75,
+                                           "tax":  "GstFree",
+                                           "unitCost":  91.95
+                                       },
+                                       {
+                                           "name":  "Golden Sella Rice (5Kg x 4)",
+                                           "qty":  4,
+                                           "sku":  "IG-013",
+                                           "amount":  280,
+                                           "tax":  "GstFree",
+                                           "unitCost":  70
+                                       }
+                                   ]
+                     },
+                     {
+                         "handwrittenNote":  "TOTAL: 62 CTN on page A — only 12+26=38 lines visible across photos; more pages may be missing",
+                         "printedTotal":  3555.66,
+                         "pageB_lines":  [
+                                             {
+                                                 "amount":  29,
+                                                 "name":  "Coriander Seeds (Green) 200g (Freshco)",
+                                                 "qty":  20,
+                                                 "unitCost":  1.45
+                                             },
+                                             {
+                                                 "amount":  64.8,
+                                                 "name":  "Coriander Seeds (Green) 1kg (Freshco)",
+                                                 "qty":  10,
+                                                 "unitCost":  6.48
+                                             },
+                                             {
+                                                 "amount":  67.6,
+                                                 "name":  "Coriander Seeds (Green) 500g (Freshco)",
+                                                 "qty":  20,
+                                                 "unitCost":  3.38
+                                             },
+                                             {
+                                                 "amount":  59.6,
+                                                 "name":  "Caraway (Shah Jeera) 500g (Freshco)",
+                                                 "qty":  20,
+                                                 "unitCost":  2.98
+                                             },
+                                             {
+                                                 "amount":  22.4,
+                                                 "name":  "Methi Leaves (Kasoori Methi) 100g (Freshco)",
+                                                 "qty":  20,
+                                                 "unitCost":  1.12
+                                             },
+                                             {
+                                                 "amount":  92.8,
+                                                 "name":  "Cardamom Green 50g (Freshco)",
+                                                 "qty":  20,
+                                                 "unitCost":  4.64
+                                             },
+                                             {
+                                                 "amount":  28.4,
+                                                 "name":  "Cinnamon Stick (Bark) 100g (Freshco)",
+                                                 "qty":  20,
+                                                 "unitCost":  1.42
+                                             },
+                                             {
+                                                 "amount":  73.08,
+                                                 "name":  "Chilli Whole Hot 500g (Freshco)",
+                                                 "qty":  12,
+                                                 "unitCost":  6.09
+                                             },
+                                             {
+                                                 "amount":  27.5,
+                                                 "name":  "Mint Leaves 50g (Uttam)",
+                                                 "qty":  25,
+                                                 "unitCost":  1.1
+                                             },
+                                             {
+                                                 "amount":  20,
+                                                 "name":  "Bay Leaves 50g (Uttam)",
+                                                 "qty":  25,
+                                                 "unitCost":  0.8
+                                             },
+                                             {
+                                                 "amount":  22.42,
+                                                 "name":  "Nutmeg Whole 25g (Freshco)",
+                                                 "qty":  19,
+                                                 "unitCost":  1.18
+                                             },
+                                             {
+                                                 "amount":  53.4,
+                                                 "name":  "White Sesame Natural 1kg (Freshco)",
+                                                 "qty":  10,
+                                                 "unitCost":  5.34
+                                             },
+                                             {
+                                                 "amount":  16.2,
+                                                 "name":  "Dry Curry Leaves 50g (Freshco)",
+                                                 "qty":  20,
+                                                 "unitCost":  0.81
+                                             },
+                                             {
+                                                 "amount":  47.8,
+                                                 "name":  "Fennel Seeds Lucknow 200g (Freshco)",
+                                                 "qty":  20,
+                                                 "unitCost":  2.39
+                                             },
+                                             {
+                                                 "amount":  624,
+                                                 "name":  "Phool Makhana 400g (Freshco)",
+                                                 "qty":  40,
+                                                 "unitCost":  15.6
+                                             },
+                                             {
+                                                 "amount":  625,
+                                                 "name":  "Phool Makhana 300g (Freshco)",
+                                                 "qty":  50,
+                                                 "unitCost":  12.5
+                                             },
+                                             {
+                                                 "amount":  90,
+                                                 "name":  "Phool Makhana 100g (Uttam)",
+                                                 "qty":  20,
+                                                 "unitCost":  4.5
+                                             },
+                                             {
+                                                 "amount":  234,
+                                                 "name":  "Soya Button 400g (Uttam)",
+                                                 "qty":  120,
+                                                 "unitCost":  1.95
+                                             },
+                                             {
+                                                 "amount":  39,
+                                                 "name":  "Soya Wadi 500g (Uttam)",
+                                                 "qty":  20,
+                                                 "unitCost":  1.95
+                                             },
+                                             {
+                                                 "amount":  70,
+                                                 "name":  "Soya Wadi 900g (Uttam)",
+                                                 "qty":  20,
+                                                 "unitCost":  3.5
+                                             },
+                                             {
+                                                 "amount":  279,
+                                                 "name":  "Jeera Sar Rice 5kg (Uttam)",
+                                                 "qty":  20,
+                                                 "unitCost":  13.95
+                                             },
+                                             {
+                                                 "amount":  156,
+                                                 "name":  "Rice Flake Medium 1kg (Uttam)",
+                                                 "qty":  60,
+                                                 "unitCost":  2.6
+                                             },
+                                             {
+                                                 "amount":  32.4,
+                                                 "name":  "Rice Flake Medium 500g (Uttam)",
+                                                 "qty":  24,
+                                                 "unitCost":  1.35
+                                             },
+                                             {
+                                                 "amount":  29.88,
+                                                 "name":  "Kokam Dry 200g (Uttam)",
+                                                 "qty":  12,
+                                                 "unitCost":  2.49
+                                             }
+                                         ],
+                         "pageA_lines":  [
+                                             {
+                                                 "amount":  61,
+                                                 "name":  "Methi (Fenugreek) Leaves 200g (Uttam)",
+                                                 "qty":  25,
+                                                 "unitCost":  2.44
+                                             },
+                                             {
+                                                 "amount":  45.25,
+                                                 "name":  "Cinnamon Quills 100g (Uttam)",
+                                                 "qty":  25,
+                                                 "unitCost":  1.81
+                                             },
+                                             {
+                                                 "amount":  141.6,
+                                                 "name":  "Cinnamon Powder 500g (Uttam)",
+                                                 "qty":  24,
+                                                 "unitCost":  5.9
+                                             },
+                                             {
+                                                 "amount":  63.25,
+                                                 "name":  "Chilli Whole Hot 200g (Uttam)",
+                                                 "qty":  25,
+                                                 "unitCost":  2.53
+                                             },
+                                             {
+                                                 "amount":  85.2,
+                                                 "name":  "Methi (Fenugreek) Leaves 1kg (Uttam)",
+                                                 "qty":  6,
+                                                 "unitCost":  14.2
+                                             },
+                                             {
+                                                 "amount":  29.7,
+                                                 "name":  "Mango Pickle 1kg (Ahmed)",
+                                                 "qty":  6,
+                                                 "unitCost":  4.95
+                                             },
+                                             {
+                                                 "amount":  29.7,
+                                                 "name":  "Mix Pickle Hyderabadi 1kg (Ahmed)",
+                                                 "qty":  6,
+                                                 "unitCost":  4.95
+                                             },
+                                             {
+                                                 "amount":  29.7,
+                                                 "name":  "Mango Pickle Hyderabadi 1kg (Ahmed)",
+                                                 "qty":  6,
+                                                 "unitCost":  4.95
+                                             },
+                                             {
+                                                 "amount":  55.68,
+                                                 "name":  "Vermicelli Falooda 500g (Ahmed)",
+                                                 "qty":  24,
+                                                 "unitCost":  2.32
+                                             },
+                                             {
+                                                 "amount":  21.6,
+                                                 "name":  "Rose Water 250ml Small (Ahmed)",
+                                                 "qty":  12,
+                                                 "unitCost":  1.8
+                                             },
+                                             {
+                                                 "amount":  99,
+                                                 "name":  "Tapal Tea Bags 100pc Danedar",
+                                                 "qty":  20,
+                                                 "unitCost":  4.95
+                                             },
+                                             {
+                                                 "amount":  89.7,
+                                                 "name":  "Tapal Tea Bags 300pc RTB Danedar",
+                                                 "qty":  6,
+                                                 "unitCost":  14.95
+                                             }
+                                         ],
+                         "excludedFreeLines":  [
+                                                   {
+                                                       "name":  "Phool Makhana 100g (Uttam) FREE",
+                                                       "qty":  20,
+                                                       "unitCost":  0
+                                                   },
+                                                   {
+                                                       "name":  "Soya Wadi 500g (Uttam) 10+3 DEAL FREE",
+                                                       "qty":  30,
+                                                       "unitCost":  0
+                                                   }
+                                               ],
+                         "date":  "2026-02-20",
+                         "invoiceNumber":  "V41748",
+                         "supplier":  "Freshco Foods Victoria",
+                         "photo":  "02+03 Freshco V41748 (pages A+B; photo 04 is duplicate of 03)"
+                     }
+                 ],
+    "note":  "NOT written to DB. Qty = invoice Qty column (packets/jars). UnitCost = Rate. Free  lines excluded from import suggestion.",
+    "mode":  "history-only-preview"
+}

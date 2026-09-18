@@ -1243,7 +1243,7 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("ExpiryDate")
                         .HasColumnType("date");
 
-                    b.Property<Guid>("InventoryItemId")
+                    b.Property<Guid?>("InventoryItemId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("InvoiceNumber")
@@ -2181,8 +2181,7 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.HasOne("Supermarket.Domain.Entities.InventoryItem", "InventoryItem")
                         .WithMany()
                         .HasForeignKey("InventoryItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Supermarket.Domain.Entities.Product", "Product")
                         .WithMany()

@@ -121,6 +121,7 @@ public sealed class ShelfVacancyAlertTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             email,
             new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
@@ -179,6 +180,7 @@ public sealed class ShelfVacancyAlertTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             email,
             new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);

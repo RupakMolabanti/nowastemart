@@ -127,6 +127,7 @@ public sealed class OwnerExpiryManagementTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
@@ -336,6 +337,40 @@ internal sealed class FakeCustomerPushService : ICustomerPushService
         => Task.CompletedTask;
 }
 
+internal sealed class FakeCustomerWalletService : Supermarket.Application.Wallet.Interfaces.ICustomerWalletService
+{
+    public Task<Supermarket.Application.Wallet.Models.CustomerWalletDto> GetMineAsync(
+        Guid? storeId = null,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+
+    public Task<decimal> GetBalanceAsync(Guid customerId, Guid storeId, CancellationToken cancellationToken = default)
+        => Task.FromResult(0m);
+
+    public Task<decimal> DebitAsync(
+        Guid customerId,
+        Guid storeId,
+        decimal amount,
+        string reason,
+        Guid? orderId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(0m);
+
+    public Task CreditAsync(
+        Guid customerId,
+        Guid storeId,
+        decimal amount,
+        string reason,
+        Guid? orderId,
+        CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public Task<IReadOnlyList<Supermarket.Application.Wallet.Models.StoreCustomerCreditDto>> ListStoreCreditsAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<Supermarket.Application.Wallet.Models.StoreCustomerCreditDto>>([]);
+}
+
 internal static class CustomerCommerceTestFactory
 {
     public static CustomerCommerceService CreateCustomerCommerce(TestApplicationDbContext db, User customer)
@@ -348,6 +383,7 @@ internal static class CustomerCommerceTestFactory
             new FakeStoreScopeService(),
             email,
             new FakeCustomerPushService(),
+            new FakeCustomerWalletService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OrderService>.Instance);
 
         return new CustomerCommerceService(
@@ -397,6 +433,11 @@ internal sealed class TestApplicationDbContext : DbContext, IApplicationDbContex
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<OrderStatusHistory> OrderStatusHistories => Set<OrderStatusHistory>();
+    public DbSet<OrderReturnRequest> OrderReturnRequests => Set<OrderReturnRequest>();
+    public DbSet<CustomerWallet> CustomerWallets => Set<CustomerWallet>();
+    public DbSet<WalletLedgerEntry> WalletLedgerEntries => Set<WalletLedgerEntry>();
+    public DbSet<StoreBanner> StoreBanners => Set<StoreBanner>();
+    public DbSet<StoreBannerProduct> StoreBannerProducts => Set<StoreBannerProduct>();
     public DbSet<SaleEvent> SaleEvents => Set<SaleEvent>();
     public DbSet<PosSyncLog> PosSyncLogs => Set<PosSyncLog>();
     public DbSet<PosApiCredential> PosApiCredentials => Set<PosApiCredential>();
@@ -416,6 +457,8 @@ internal sealed class TestApplicationDbContext : DbContext, IApplicationDbContex
         modelBuilder.Entity<Order>().HasMany(o => o.Items).WithOne(i => i.Order).HasForeignKey(i => i.OrderId);
         modelBuilder.Entity<Order>().HasMany(o => o.StatusHistory).WithOne(h => h.Order).HasForeignKey(h => h.OrderId);
         modelBuilder.Entity<OwnerTask>().HasOne(t => t.Store).WithMany().HasForeignKey(t => t.StoreId);
+        modelBuilder.Entity<StoreBannerProduct>().HasKey(x => new { x.BannerId, x.ProductId });
+        modelBuilder.Entity<StockReceipt>().Property(r => r.InventoryItemId).IsRequired(false);
 
         base.OnModelCreating(modelBuilder);
     }

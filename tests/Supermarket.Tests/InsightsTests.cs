@@ -47,6 +47,7 @@ public sealed class SlowMovingStockTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);
@@ -102,6 +103,7 @@ public sealed class SlowMovingStockTests
             new ReceiveStockBatchRequestValidator(),
             new OwnerProductCatalogService(db, scope),
             new FakeWooCommerceIntegrationService(),
+            new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
             NullLogger<InventoryService>.Instance);

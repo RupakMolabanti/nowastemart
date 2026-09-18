@@ -84,6 +84,29 @@ public sealed class InventoryController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Import invoice buy history for supplier suggestions only — does not increase stock.
+    /// Admins may pass ownerEmail (e.g. absupermarket198@gmail.com) instead of storeId.
+    /// </summary>
+    [HttpPost("buy-history")]
+    public async Task<IActionResult> ImportBuyHistory(
+        [FromBody] ImportBuyHistoryBatchRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _inventory.ImportBuyHistoryBatchAsync(request, cancellationToken);
+            if (result.Errors.Count > 0)
+                return BadRequest(new { title = "Buy-history import failed.", errors = result.Errors });
+
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+    }
+
     /// <summary>Monthly invoice AI reading usage for the store (30 per calendar month UTC).</summary>
     [HttpGet("invoice/usage")]
     public async Task<IActionResult> GetInvoiceUsage(

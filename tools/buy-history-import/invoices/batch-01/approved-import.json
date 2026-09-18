@@ -1,0 +1,347 @@
+{
+    "lineCount":  40,
+    "status":  "approved",
+    "requests":  [
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "unitCostPrice":  69,
+                                           "name":  "Golden Sella Rice (20Kg x 1)",
+                                           "supplierName":  "Malabar Foods",
+                                           "sku":  "IG-005",
+                                           "quantity":  1,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "unitCostPrice":  72,
+                                           "name":  "Premium Rice (5Kg x 4)",
+                                           "supplierName":  "Malabar Foods",
+                                           "sku":  "IG-011",
+                                           "quantity":  5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "unitCostPrice":  91.95,
+                                           "name":  "Classic Rice (5Kg x 4)",
+                                           "supplierName":  "Malabar Foods",
+                                           "sku":  "IG-012",
+                                           "quantity":  5,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "unitCostPrice":  70,
+                                           "name":  "Golden Sella Rice (5Kg x 4)",
+                                           "supplierName":  "Malabar Foods",
+                                           "sku":  "IG-013",
+                                           "quantity":  4,
+                                           "createIfMissing":  true,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-02-23T00:00:00Z",
+                         "invoiceNumber":  "SO-26-00506",
+                         "supplierName":  "Malabar Foods"
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Methi (Fenugreek) Leaves 200g (Uttam)",
+                                           "quantity":  25,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.44
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Cinnamon Quills 100g (Uttam)",
+                                           "quantity":  25,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.81
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Cinnamon Powder 500g (Uttam)",
+                                           "quantity":  24,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  5.9
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Chilli Whole Hot 200g (Uttam)",
+                                           "quantity":  25,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.53
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Methi (Fenugreek) Leaves 1kg (Uttam)",
+                                           "quantity":  6,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  14.2
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Mango Pickle 1kg (Ahmed)",
+                                           "quantity":  6,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  4.95
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Mix Pickle Hyderabadi 1kg (Ahmed)",
+                                           "quantity":  6,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  4.95
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Mango Pickle Hyderabadi 1kg (Ahmed)",
+                                           "quantity":  6,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  4.95
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Vermicelli Falooda 500g (Ahmed)",
+                                           "quantity":  24,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.32
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Rose Water 250ml Small (Ahmed)",
+                                           "quantity":  12,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.8
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Tapal Tea Bags 100pc Danedar",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  4.95
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Tapal Tea Bags 300pc RTB Danedar",
+                                           "quantity":  6,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  14.95
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Coriander Seeds (Green) 200g (Freshco)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.45
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Coriander Seeds (Green) 1kg (Freshco)",
+                                           "quantity":  10,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  6.48
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Coriander Seeds (Green) 500g (Freshco)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  3.38
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Caraway (Shah Jeera) 500g (Freshco)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.98
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Methi Leaves (Kasoori Methi) 100g (Freshco)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.12
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Cardamom Green 50g (Freshco)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  4.64
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Cinnamon Stick (Bark) 100g (Freshco)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.42
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Chilli Whole Hot 500g (Freshco)",
+                                           "quantity":  12,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  6.09
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Mint Leaves 50g (Uttam)",
+                                           "quantity":  25,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.1
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Bay Leaves 50g (Uttam)",
+                                           "quantity":  25,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.8
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Nutmeg Whole 25g (Freshco)",
+                                           "quantity":  19,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.18
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "White Sesame Natural 1kg (Freshco)",
+                                           "quantity":  10,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  5.34
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Dry Curry Leaves 50g (Freshco)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.81
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Fennel Seeds Lucknow 200g (Freshco)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.39
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Phool Makhana 400g (Freshco)",
+                                           "quantity":  40,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  15.6
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Phool Makhana 300g (Freshco)",
+                                           "quantity":  50,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  12.5
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Phool Makhana 100g (Uttam)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  4.5
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Soya Button 400g (Uttam)",
+                                           "quantity":  120,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.95
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Soya Wadi 500g (Uttam)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.95
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Soya Wadi 900g (Uttam)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  3.5
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Jeera Sar Rice 5kg (Uttam)",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  13.95
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Rice Flake Medium 1kg (Uttam)",
+                                           "quantity":  60,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.6
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Rice Flake Medium 500g (Uttam)",
+                                           "quantity":  24,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.35
+                                       },
+                                       {
+                                           "supplierName":  "Freshco Foods Victoria",
+                                           "createIfMissing":  true,
+                                           "name":  "Kokam Dry 200g (Uttam)",
+                                           "quantity":  12,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.49
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-02-20T00:00:00Z",
+                         "invoiceNumber":  "V41748",
+                         "supplierName":  "Freshco Foods Victoria"
+                     }
+                 ],
+    "mode":  "history-only"
+}

@@ -254,6 +254,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<SetExpiryByBarcodeRequest>, SetExpiryByBarcodeRequestValidator>();
         services.AddScoped<IValidator<ReceiveStockByBarcodeRequest>, ReceiveStockByBarcodeRequestValidator>();
         services.AddScoped<IValidator<ReceiveStockBatchRequest>, ReceiveStockBatchRequestValidator>();
+        services.AddScoped<IValidator<ImportBuyHistoryBatchRequest>, ImportBuyHistoryBatchRequestValidator>();
         services.AddScoped<IValidator<OwnerJoinLeadRequest>, OwnerJoinLeadRequestValidator>();
 
         return services;
