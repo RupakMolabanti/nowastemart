@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../lib/api";
@@ -75,6 +75,20 @@ function bannerProductLabels(banner: BannerRow): string[] {
 }
 
 export default function BannersPage() {
+  return (
+    <Suspense
+      fallback={
+        <section>
+          <PageHeader title="App banners" subtitle="Loading…" />
+        </section>
+      }
+    >
+      <BannersPageContent />
+    </Suspense>
+  );
+}
+
+function BannersPageContent() {
   const searchParams = useSearchParams();
   const [token, setToken] = useState<string | null>(null);
   const [stores, setStores] = useState<AnyStore[]>([]);
