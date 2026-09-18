@@ -109,7 +109,34 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             .Select(p => p.Category!)
             .ToListAsync(cancellationToken);
 
-        var set = new SortedSet<string>(StringComparer.OrdinalIgnoreCase) { "General" };
+        // Standard supermarket shelves (manager can pick these even before any product uses them).
+        var set = new SortedSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "General",
+            "Fruits",
+            "Vegetables",
+            "Snacks",
+            "Namkeen",
+            "Dairy",
+            "Bakery",
+            "Beverages",
+            "Frozen",
+            "Meat",
+            "Seafood",
+            "Staples",
+            "Rice & Atta",
+            "Pulses",
+            "Spices",
+            "Oils & Ghee",
+            "Sweets",
+            "Instant Food",
+            "Breakfast",
+            "Personal Care",
+            "Household",
+            "Baby Care",
+            "Pet Care",
+        };
+
         foreach (var c in raw)
         {
             var trimmed = c.Trim();
