@@ -1,0 +1,544 @@
+{
+    "lineCount":  67,
+    "status":  "approved",
+    "requests":  [
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "sku":  "W-ABS",
+                                           "createIfMissing":  true,
+                                           "name":  "Agarbathi Stand",
+                                           "quantity":  144,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.25
+                                       },
+                                       {
+                                           "sku":  "60424",
+                                           "createIfMissing":  true,
+                                           "name":  "Prestige Weight",
+                                           "quantity":  12,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.95
+                                       },
+                                       {
+                                           "sku":  "60113",
+                                           "createIfMissing":  true,
+                                           "name":  "Prestige Metallic Safety Plug",
+                                           "quantity":  26,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.25
+                                       },
+                                       {
+                                           "sku":  "60006",
+                                           "createIfMissing":  true,
+                                           "name":  "Prestige Pop Juni Gasket 4,5,6L",
+                                           "quantity":  6,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.95
+                                       },
+                                       {
+                                           "sku":  "60005",
+                                           "createIfMissing":  true,
+                                           "name":  "Prestige Gasket Mini",
+                                           "quantity":  6,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.95
+                                       },
+                                       {
+                                           "sku":  "HSS30",
+                                           "createIfMissing":  true,
+                                           "name":  "Hawkins Cooker S Steel-3L (W)",
+                                           "quantity":  3,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  58.28
+                                       },
+                                       {
+                                           "sku":  "HSS50",
+                                           "createIfMissing":  true,
+                                           "name":  "Hawkins Cooker S Steel-5L",
+                                           "quantity":  4,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  67.46
+                                       },
+                                       {
+                                           "sku":  "HSS80",
+                                           "createIfMissing":  true,
+                                           "name":  "Hawkins Cooker S Steel-8L",
+                                           "quantity":  2,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  80.96
+                                       },
+                                       {
+                                           "sku":  "NDT30",
+                                           "createIfMissing":  true,
+                                           "name":  "Futura Dosa Tava 30cm 4.88mm",
+                                           "quantity":  4,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  35.96
+                                       },
+                                       {
+                                           "sku":  "NDT33",
+                                           "createIfMissing":  true,
+                                           "name":  "Futura Dosa Tava 33cm 4.88mm",
+                                           "quantity":  24,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  7.19
+                                       },
+                                       {
+                                           "sku":  "NFT30P",
+                                           "createIfMissing":  true,
+                                           "name":  "Futura NONStick Flat Tawa 30cm",
+                                           "quantity":  4,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  35.96
+                                       },
+                                       {
+                                           "sku":  "NDT28",
+                                           "createIfMissing":  true,
+                                           "name":  "Futura NONStick Flat Tawa 28cm",
+                                           "quantity":  4,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  30.56
+                                       },
+                                       {
+                                           "sku":  "IAD375S",
+                                           "createIfMissing":  true,
+                                           "name":  "Futura Deep FryPan 3.75L W/Lid",
+                                           "quantity":  2,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  43.16
+                                       },
+                                       {
+                                           "sku":  "AD50S",
+                                           "createIfMissing":  true,
+                                           "name":  "Futura Deep FryPan 5L W/SS Lid",
+                                           "quantity":  2,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  48.56
+                                       },
+                                       {
+                                           "sku":  "30710",
+                                           "createIfMissing":  true,
+                                           "name":  "Prestige OmgaSel+OmniTawa-275m",
+                                           "quantity":  2,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  24.26
+                                       },
+                                       {
+                                           "sku":  "30711",
+                                           "createIfMissing":  true,
+                                           "name":  "Prestige OmgaSel+OmniTawa-300m",
+                                           "quantity":  2,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  26.96
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-08-07T00:00:00Z",
+                         "invoiceNumber":  "014005",
+                         "supplierName":  "AMMAAS / Bharathma"
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "sku":  "IR1",
+                                           "createIfMissing":  true,
+                                           "name":  "Idly Rice-1kg",
+                                           "quantity":  256,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.16
+                                       },
+                                       {
+                                           "sku":  "IR5",
+                                           "createIfMissing":  true,
+                                           "name":  "Idly Rice-5 kg",
+                                           "quantity":  80,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.74
+                                       },
+                                       {
+                                           "sku":  "CM25",
+                                           "createIfMissing":  true,
+                                           "name":  "Chitti Muthyalu-25kgs",
+                                           "quantity":  6,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  49.95
+                                       },
+                                       {
+                                           "sku":  "CM05",
+                                           "createIfMissing":  true,
+                                           "name":  "Chitti Muthyalu-5kgs",
+                                           "quantity":  48,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.99
+                                       },
+                                       {
+                                           "sku":  "PRR5",
+                                           "createIfMissing":  true,
+                                           "name":  "Ponni Rice (Raw)-5kg",
+                                           "quantity":  32,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  2.74
+                                       },
+                                       {
+                                           "sku":  "BS1",
+                                           "createIfMissing":  true,
+                                           "name":  "Bansi Sooji (RAVA)-1kg",
+                                           "quantity":  256,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.18
+                                       },
+                                       {
+                                           "sku":  "CIB50",
+                                           "createIfMissing":  true,
+                                           "name":  "Cinnamon Bark-50g",
+                                           "quantity":  900,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.04
+                                       },
+                                       {
+                                           "sku":  "CIB100",
+                                           "createIfMissing":  true,
+                                           "name":  "Cinnamon Bark-100g",
+                                           "quantity":  400,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.11
+                                       },
+                                       {
+                                           "sku":  "G-BM400",
+                                           "createIfMissing":  true,
+                                           "name":  "Bambino Macaroni Bb-400g",
+                                           "quantity":  20,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  1.95
+                                       },
+                                       {
+                                           "sku":  "IR200",
+                                           "createIfMissing":  true,
+                                           "name":  "Indian Raisins-200g",
+                                           "quantity":  900,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.08
+                                       },
+                                       {
+                                           "sku":  "IR500",
+                                           "createIfMissing":  true,
+                                           "name":  "Indian Raisins-500g",
+                                           "quantity":  400,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.30
+                                       },
+                                       {
+                                           "sku":  "SCS200",
+                                           "createIfMissing":  true,
+                                           "name":  "Soya Chunks (Small)-200g",
+                                           "quantity":  400,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.09
+                                       },
+                                       {
+                                           "sku":  "SCS500",
+                                           "createIfMissing":  true,
+                                           "name":  "Soya Chunks (Small)-500g",
+                                           "quantity":  400,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.15
+                                       },
+                                       {
+                                           "sku":  "SCB200",
+                                           "createIfMissing":  true,
+                                           "name":  "Soya Chunks (Big)-200g",
+                                           "quantity":  400,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.09
+                                       },
+                                       {
+                                           "sku":  "G-LH50",
+                                           "createIfMissing":  true,
+                                           "name":  "LG Hing-50g",
+                                           "quantity":  1200,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.10
+                                       },
+                                       {
+                                           "sku":  "G-LH100",
+                                           "createIfMissing":  true,
+                                           "name":  "LG Hing-100g",
+                                           "quantity":  500,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.35
+                                       },
+                                       {
+                                           "sku":  "G-LH500",
+                                           "createIfMissing":  true,
+                                           "name":  "LG Hing-500g",
+                                           "quantity":  100,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.72
+                                       },
+                                       {
+                                           "sku":  "KM100",
+                                           "createIfMissing":  true,
+                                           "name":  "Kasuri Methi-100g",
+                                           "quantity":  400,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.11
+                                       },
+                                       {
+                                           "sku":  "RAF1.8",
+                                           "createIfMissing":  true,
+                                           "name":  "Ragi Flour 1.8kg",
+                                           "quantity":  81,
+                                           "taxType":  "GstFree",
+                                           "unitCostPrice":  0.55
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-08-07T00:00:00Z",
+                         "invoiceNumber":  "014004",
+                         "supplierName":  "AMMAAS / Bharathma"
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  240,
+                                           "name":  "CHITALE BAKARWADI 250g",
+                                           "unitCostPrice":  2.97,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "CHITALE CHAKALI 200G",
+                                           "unitCostPrice":  3.25,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  25,
+                                           "name":  "CHITALE CORNFLAKES CHIVDA 200G",
+                                           "unitCostPrice":  3.25,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  25,
+                                           "name":  "CHITALE SHANKARPALI 200G",
+                                           "unitCostPrice":  2.65,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "SOHUM KHAPALI GAHU ATTA 1000g",
+                                           "unitCostPrice":  7.57,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  28,
+                                           "name":  "SOHUM RAJGIRA LADOO 200g",
+                                           "unitCostPrice":  2.5,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  25,
+                                           "name":  "CHITALE LITE CHIVDA 200G",
+                                           "unitCostPrice":  3.1,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "PRAKASH KOLHAPURI THECHA 50G",
+                                           "unitCostPrice":  2.5,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "SOHUM MODAK PEETH 500G",
+                                           "unitCostPrice":  3.1,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-07-28T00:00:00Z",
+                         "invoiceNumber":  "INV-000031",
+                         "supplierName":  "Trinity Group"
+                     },
+                     {
+                         "ownerEmail":  "absupermarket198@gmail.com",
+                         "lines":  [
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  36,
+                                           "name":  "Bambino Plain Vermicelli 800Gm",
+                                           "unitCostPrice":  3,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  36,
+                                           "name":  "Bambino Vermicelli Roasted 625gm/850gm",
+                                           "unitCostPrice":  3,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  72,
+                                           "name":  "Dabur Hajmola Anardana",
+                                           "unitCostPrice":  1,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  72,
+                                           "name":  "Dabur Hajmola Imli",
+                                           "unitCostPrice":  1,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  72,
+                                           "name":  "Dabur Hajmola Pudina",
+                                           "unitCostPrice":  1,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  72,
+                                           "name":  "Dabur Hajmola Regular",
+                                           "unitCostPrice":  1,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Himalaya Liv 52 Syrup 100 ml",
+                                           "unitCostPrice":  3.75,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  32,
+                                           "name":  "India Gate Golden Sella Rice 5Kg",
+                                           "unitCostPrice":  14.5,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Kayam Churna 100 Gm",
+                                           "unitCostPrice":  3.15,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "MDH Deggi Mirch 100 gm",
+                                           "unitCostPrice":  3,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  72,
+                                           "name":  "Maggi Atta Noodles 290 gm",
+                                           "unitCostPrice":  3,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  10,
+                                           "name":  "Maggi Magic Masala (1x120)",
+                                           "unitCostPrice":  32.5,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  624,
+                                           "name":  "Maggi Masala Noodles 560 gm (8Pack)",
+                                           "unitCostPrice":  2.6,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  50,
+                                           "name":  "Brooms Ekal Soft",
+                                           "unitCostPrice":  3.5,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Parachute Coconut Oil 500 ML",
+                                           "unitCostPrice":  7,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Sehaj Fennel Seeds Sugar Coated (Thin) 200GM",
+                                           "unitCostPrice":  1.8,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Sehaj Fennel Seeds Sugar Coated 200GM",
+                                           "unitCostPrice":  1.75,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  40,
+                                           "name":  "Sehaj Mulethi Whole 100 Gm",
+                                           "unitCostPrice":  2.15,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  24,
+                                           "name":  "Taj Mahal Aroma Tea 1 Kg",
+                                           "unitCostPrice":  13.5,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  240,
+                                           "name":  "Uncle Chips Spicy Treat 48/55 Gm",
+                                           "unitCostPrice":  0.7,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Sehaj Kamarkas Whole 100 gm",
+                                           "unitCostPrice":  2.95,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Sehaj Kamarkas Powder 100 gm",
+                                           "unitCostPrice":  2.75,
+                                           "taxType":  "GstFree"
+                                       },
+                                       {
+                                           "createIfMissing":  true,
+                                           "quantity":  20,
+                                           "name":  "Sehaj Alsi Powder 100 gm",
+                                           "unitCostPrice":  1,
+                                           "taxType":  "GstFree"
+                                       }
+                                   ],
+                         "receivedAtUtc":  "2026-07-14T00:00:00Z",
+                         "invoiceNumber":  "00016585",
+                         "supplierName":  "Singh Imports"
+                     }
+                 ],
+    "mode":  "history-only",
+    "bharathmaRule":  "QTY * number after *; unitCost = netPrice / that number"
+}
