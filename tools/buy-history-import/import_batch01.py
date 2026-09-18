@@ -23,7 +23,13 @@ email = "absupermarket198@gmail.com"
 
 with conn, conn.cursor() as cur:
     cur.execute(
-        'SELECT "Id" FROM "Users" WHERE lower("Email")=lower(%s) AND "Role"::text IN ('1','Owner') AND "IsActive" = true',
+        """
+        SELECT "Id"
+        FROM "Users"
+        WHERE lower("Email") = lower(%s)
+          AND "Role" = 'Owner'
+          AND "IsActive" = true
+        """,
         (email,),
     )
     owner = cur.fetchone()
@@ -31,7 +37,13 @@ with conn, conn.cursor() as cur:
         raise SystemExit(f"Owner not found: {email}")
 
     cur.execute(
-        'SELECT "Id","Name" FROM "Stores" WHERE "OwnerId"=%s AND "IsActive" ORDER BY "CreatedAtUtc" LIMIT 1',
+        """
+        SELECT "Id", "Name"
+        FROM "Stores"
+        WHERE "OwnerId" = %s AND "IsActive" = true
+        ORDER BY "CreatedAtUtc"
+        LIMIT 1
+        """,
         (owner[0],),
     )
     store = cur.fetchone()
@@ -48,12 +60,18 @@ with conn, conn.cursor() as cur:
         received = req.get("receivedAtUtc") or datetime.now(timezone.utc).isoformat()
 
         cur.execute(
-            'SELECT 1 FROM "StoreSuppliers" WHERE "StoreId"=%s AND lower("Name")=lower(%s) AND "IsActive"',
+            """
+            SELECT 1 FROM "StoreSuppliers"
+            WHERE "StoreId" = %s AND lower("Name") = lower(%s) AND "IsActive" = true
+            """,
             (store_id, supplier),
         )
         if cur.fetchone() is None:
             cur.execute(
-                'INSERT INTO "StoreSuppliers" ("Id","StoreId","Name","IsActive","CreatedAtUtc") VALUES (%s,%s,%s,true,now())',
+                """
+                INSERT INTO "StoreSuppliers" ("Id", "StoreId", "Name", "IsActive", "CreatedAtUtc")
+                VALUES (%s, %s, %s, true, now())
+                """,
                 (str(uuid.uuid4()), store_id, supplier),
             )
 
@@ -66,7 +84,10 @@ with conn, conn.cursor() as cur:
 
             if sku:
                 cur.execute(
-                    'SELECT "Id" FROM "Products" WHERE "StoreId"=%s AND "Sku"=%s AND "IsActive"',
+                    """
+                    SELECT "Id" FROM "Products"
+                    WHERE "StoreId" = %s AND "Sku" = %s AND "IsActive" = true
+                    """,
                     (store_id, sku),
                 )
                 row = cur.fetchone()
@@ -75,7 +96,10 @@ with conn, conn.cursor() as cur:
 
             if product_id is None:
                 cur.execute(
-                    'SELECT "Id" FROM "Products" WHERE "StoreId"=%s AND lower("Name")=lower(%s) AND "IsActive"',
+                    """
+                    SELECT "Id" FROM "Products"
+                    WHERE "StoreId" = %s AND lower("Name") = lower(%s) AND "IsActive" = true
+                    """,
                     (store_id, name),
                 )
                 row = cur.fetchone()
@@ -89,18 +113,23 @@ with conn, conn.cursor() as cur:
                 product_id = str(uuid.uuid4())
                 price = max(0.01, round(cost * 1.25, 2))
                 cur.execute(
-                    '''INSERT INTO "Products"
-                       ("Id","StoreId","Barcode","Sku","Name","Category","UnitPrice","IsActive","CreatedAtUtc")
-                       VALUES (%s,%s,%s,%s,%s,'General',%s,true,now())''',
+                    """
+                    INSERT INTO "Products"
+                    ("Id", "StoreId", "Barcode", "Sku", "Name", "Category", "UnitPrice", "IsActive", "CreatedAtUtc")
+                    VALUES (%s, %s, %s, %s, %s, 'General', %s, true, now())
+                    """,
                     (product_id, store_id, barcode, sku, name, price),
                 )
                 created += 1
 
             cur.execute(
-                '''INSERT INTO "StockReceipts"
-                   ("Id","StoreId","ProductId","InventoryItemId","SupplierName","InvoiceNumber",
-                    "Quantity","UnitCostPrice","ExpiryDate","ReceivedAtUtc","CreatedAtUtc")
-                   VALUES (%s,%s,%s,NULL,%s,%s,%s,%s,(CURRENT_DATE + INTERVAL '2 years')::date,%s::timestamptz,now())''',
+                """
+                INSERT INTO "StockReceipts"
+                ("Id", "StoreId", "ProductId", "InventoryItemId", "SupplierName", "InvoiceNumber",
+                 "Quantity", "UnitCostPrice", "ExpiryDate", "ReceivedAtUtc", "CreatedAtUtc")
+                VALUES
+                (%s, %s, %s, NULL, %s, %s, %s, %s, (CURRENT_DATE + INTERVAL '2 years')::date, %s::timestamptz, now())
+                """,
                 (str(uuid.uuid4()), store_id, product_id, supplier, invoice, qty, cost, received),
             )
             saved += 1
