@@ -109,8 +109,19 @@ type RestockPlanningPanelProps = {
   storeId: string;
 };
 
+/** Matches OwnerInventoryAlertRules.LowStockThreshold on the API. */
+const LOW_STOCK_THRESHOLD = 5;
+
 function productIdOf(p: ProductFields) {
   return p.productId ?? p.ProductId ?? "";
+}
+
+function stockOf(p: { stockOnHand?: number; StockOnHand?: number }) {
+  return p.stockOnHand ?? p.StockOnHand ?? 0;
+}
+
+function isLowStock(p: { stockOnHand?: number; StockOnHand?: number }) {
+  return stockOf(p) <= LOW_STOCK_THRESHOLD;
 }
 
 function matchToProduct(match: ProductSupplierCompareMatch): ProductFields {
@@ -129,6 +140,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
   const [scanCode, setScanCode] = useState("");
   const [search, setSearch] = useState("");
   const [searchResults, setSearchResults] = useState<ProductFields[]>([]);
+  const [lowStockOnly, setLowStockOnly] = useState(false);
   const [brandCompare, setBrandCompare] = useState<ProductSupplierCompareResponse | null>(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [scanLoading, setScanLoading] = useState(false);
@@ -235,9 +247,10 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
     }
   }
 
-  async function runSearch() {
+  async function runSearch(options?: { lowStockOnly?: boolean }) {
     const query = search.trim();
     if (!storeId || !query) return;
+    const useLowStock = options?.lowStockOnly ?? lowStockOnly;
 
     setSearchLoading(true);
     setError("");
@@ -257,7 +270,8 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
 
         setBrandCompare(compareBody);
         const matches = compareBody.matches ?? compareBody.Matches ?? [];
-        setSearchResults(matches.map(matchToProduct));
+        const filtered = useLowStock ? matches.filter(isLowStock) : matches;
+        setSearchResults(filtered.map(matchToProduct));
         return;
       }
 
@@ -269,7 +283,8 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
         setSearchResults([]);
         return;
       }
-      setSearchResults(dedupeProductsByName(body.items ?? body.Items ?? []));
+      const items = dedupeProductsByName(body.items ?? body.Items ?? []);
+      setSearchResults(useLowStock ? items.filter(isLowStock) : items);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed.");
       setSearchResults([]);
@@ -483,6 +498,31 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
             <button className="btn-secondary" type="submit" disabled={!storeId || searchLoading}>
               {searchLoading ? "Searching…" : "Search"}
             </button>
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                whiteSpace: "nowrap",
+                fontSize: 13,
+                cursor: storeId ? "pointer" : "not-allowed",
+                opacity: storeId ? 1 : 0.6,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={lowStockOnly}
+                disabled={!storeId}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setLowStockOnly(next);
+                  if (search.trim()) {
+                    void runSearch({ lowStockOnly: next });
+                  }
+                }}
+              />
+              Low stock only (≤{LOW_STOCK_THRESHOLD})
+            </label>
           </form>
         </div>
 
@@ -497,10 +537,19 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
             >
               <strong>Brand / supplier compare</strong>
               <p style={{ margin: "6px 0 0" }}>{brandCompare.summary ?? brandCompare.Summary}</p>
+              {lowStockOnly ? (
+                <p className="muted" style={{ margin: "6px 0 0", fontSize: 13 }}>
+                  Showing low-stock matches only (on hand ≤ {LOW_STOCK_THRESHOLD}).
+                </p>
+              ) : null}
             </div>
           ) : null}
 
-          {brandCompare && (brandCompare.matches ?? brandCompare.Matches ?? []).length > 0 ? (
+          {brandCompare &&
+          (lowStockOnly
+            ? (brandCompare.matches ?? brandCompare.Matches ?? []).filter(isLowStock)
+            : brandCompare.matches ?? brandCompare.Matches ?? []
+          ).length > 0 ? (
             <div className="data-table-wrap">
               <table className="data-table">
                 <thead>
@@ -513,7 +562,10 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
                   </tr>
                 </thead>
                 <tbody>
-                  {(brandCompare.matches ?? brandCompare.Matches ?? []).map((match) => {
+                  {(lowStockOnly
+                    ? (brandCompare.matches ?? brandCompare.Matches ?? []).filter(isLowStock)
+                    : brandCompare.matches ?? brandCompare.Matches ?? []
+                  ).map((match) => {
                     const id = match.productId ?? match.ProductId ?? "";
                     const cheapestId = brandCompare.cheapestProductId ?? brandCompare.CheapestProductId;
                     const isCheapest = Boolean(cheapestId && id === cheapestId);
@@ -595,6 +647,10 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
                 );
               })}
             </div>
+          ) : lowStockOnly && search.trim() && !searchLoading && brandCompare ? (
+            <p className="muted" style={{ margin: "8px 0 0" }}>
+              No low-stock matches for this search (on hand ≤ {LOW_STOCK_THRESHOLD}).
+            </p>
           ) : null}
 
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 16 }}>
