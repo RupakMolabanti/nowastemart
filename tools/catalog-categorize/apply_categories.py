@@ -1,5 +1,6 @@
 import json, os, re
 import psycopg
+from psycopg.rows import tuple_row
 
 cs = os.environ["ConnectionStrings__DefaultConnection"]
 updates_path = os.environ.get(
@@ -25,24 +26,28 @@ conn = psycopg.connect(
     sslmode="require",
 )
 
-updated = 0
+ids = [u["id"] for u in updates]
+cats = [u["to"] for u in updates]
+
 with conn:
     with conn.cursor() as cur:
-        for u in updates:
-            cur.execute(
-                """
-                UPDATE "Products"
-                SET "Category" = %s
-                WHERE "Id" = %s AND "StoreId" = %s AND "IsActive" = true
-                """,
-                (u["to"], u["id"], store_id),
-            )
-            updated += cur.rowcount
+        cur.execute(
+            """
+            UPDATE "Products" AS p
+            SET "Category" = v.cat
+            FROM UNNEST(%s::uuid[], %s::text[]) AS v(id, cat)
+            WHERE p."Id" = v.id
+              AND p."StoreId" = %s::uuid
+              AND p."IsActive" = true
+            """,
+            (ids, cats, store_id),
+        )
+        updated = cur.rowcount
         cur.execute(
             """
             SELECT "Category", COUNT(*)
             FROM "Products"
-            WHERE "StoreId" = %s AND "IsActive" = true
+            WHERE "StoreId" = %s::uuid AND "IsActive" = true
             GROUP BY "Category"
             ORDER BY COUNT(*) DESC
             LIMIT 30
