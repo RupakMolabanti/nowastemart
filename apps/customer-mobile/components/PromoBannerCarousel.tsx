@@ -35,6 +35,8 @@ export function PromoBannerCarousel({
   const [index, setIndex] = useState(0);
   const width = Dimensions.get("window").width;
   const cardWidth = Math.max(260, width - SIDE * 2);
+  // Tall enough to read as a home hero (~16:9), capped for tablets
+  const cardHeight = Math.round(Math.min(280, Math.max(210, cardWidth * (9 / 16))));
 
   useEffect(() => {
     if (banners.length <= 1) return;
@@ -73,7 +75,7 @@ export function PromoBannerCarousel({
           <Pressable
             key={banner.bannerId}
             onPress={() => onPressBanner?.(banner)}
-            style={[styles.card, { width: cardWidth }]}
+            style={[styles.card, { width: cardWidth, height: cardHeight }]}
           >
             <Image source={{ uri: banner.imageUrl }} style={styles.image} resizeMode="cover" />
             {(banner.title || banner.storeName) ? (
@@ -103,8 +105,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   card: {
-    height: 160,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     overflow: "hidden",
     backgroundColor: colors.bgMuted,
     borderWidth: 0,
@@ -118,14 +119,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     backgroundColor: "rgba(0,0,0,0.45)",
   },
   captionText: {
     color: "#fff",
     fontWeight: "700",
-    fontSize: 13,
+    fontSize: 15,
   },
   dots: {
     flexDirection: "row",

@@ -81,6 +81,7 @@ public sealed class ProductsController : ControllerBase
         [FromQuery] int pageSize = 24,
         [FromQuery] bool clearanceOnly = false,
         [FromQuery] bool outOfStockOnly = false,
+        [FromQuery] bool inStockOnly = false,
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
@@ -91,6 +92,7 @@ public sealed class ProductsController : ControllerBase
             pageSize,
             clearanceOnly,
             outOfStockOnly,
+            inStockOnly,
             cancellationToken));
     }
 

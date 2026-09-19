@@ -28,6 +28,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         int pageSize,
         bool clearanceOnly = false,
         bool outOfStockOnly = false,
+        bool inStockOnly = false,
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
@@ -48,7 +49,12 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 p.InventoryItems.Any(i => i.IsDamaged && i.Quantity > i.ReservedQuantity));
         }
 
-        if (outOfStockOnly)
+        if (inStockOnly && !outOfStockOnly)
+        {
+            query = query.Where(p =>
+                p.InventoryItems.Sum(i => i.Quantity - i.ReservedQuantity) > 0);
+        }
+        else if (outOfStockOnly)
         {
             query = query.Where(p =>
                 p.InventoryItems.Sum(i => i.Quantity - i.ReservedQuantity) <= 0);

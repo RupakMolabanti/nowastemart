@@ -11,6 +11,7 @@ public interface IOwnerProductCatalogService
         int pageSize,
         bool clearanceOnly = false,
         bool outOfStockOnly = false,
+        bool inStockOnly = false,
         CancellationToken cancellationToken = default);
 
     /// <summary>

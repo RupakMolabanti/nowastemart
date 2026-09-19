@@ -27,6 +27,7 @@ import {
 import { SubscriptionGate } from "../billing/SubscriptionGate";
 import { AccountMenu } from "./AccountMenu";
 import { StoreLogo } from "./StoreLogo";
+import { NewOrderSoundWatcher } from "../orders/NewOrderSoundWatcher";
 import {
   normalizePlan,
   type StorePlanKind,
@@ -285,6 +286,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className={`app-shell app-shell-ops${navOpen ? " nav-open" : ""}`}>
       <SubscriptionGate />
+      <NewOrderSoundWatcher />
 
       {navOpen ? (
         <button type="button" className="nav-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)} />

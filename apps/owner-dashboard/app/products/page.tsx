@@ -115,7 +115,7 @@ export default function ProductsPage() {
   const [storeId, setStoreId] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
-  const [outOfStockOnly, setOutOfStockOnly] = useState(false);
+  const [stockFilter, setStockFilter] = useState<"all" | "in" | "out">("all");
   const [page, setPage] = useState(1);
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -206,7 +206,8 @@ export default function ProductsPage() {
         pageSize: String(pageSize),
       });
       if (query) params.set("search", query);
-      if (outOfStockOnly) params.set("outOfStockOnly", "true");
+      if (stockFilter === "out") params.set("outOfStockOnly", "true");
+      if (stockFilter === "in") params.set("inStockOnly", "true");
 
       const res = await apiFetch(`/api/products?${params.toString()}`);
       const body = (await res.json().catch(() => ({}))) as ProductListResponse;
@@ -224,7 +225,7 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, storeId, page, pageSize, query, outOfStockOnly]);
+  }, [token, storeId, page, pageSize, query, stockFilter]);
 
   useEffect(() => {
     loadProducts();
@@ -232,7 +233,7 @@ export default function ProductsPage() {
 
   useEffect(() => {
     setSelectedIds([]);
-  }, [storeId, page, query, outOfStockOnly]);
+  }, [storeId, page, query, stockFilter]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -659,13 +660,24 @@ export default function ProductsPage() {
         <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
           <input
             type="checkbox"
-            checked={outOfStockOnly}
+            checked={stockFilter === "in"}
             onChange={(e) => {
-              setOutOfStockOnly(e.target.checked);
+              setStockFilter(e.target.checked ? "in" : "all");
               setPage(1);
             }}
           />
-          Out of stock only
+          In stock
+        </label>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+          <input
+            type="checkbox"
+            checked={stockFilter === "out"}
+            onChange={(e) => {
+              setStockFilter(e.target.checked ? "out" : "all");
+              setPage(1);
+            }}
+          />
+          Out of stock
         </label>
         <span className="muted" style={{ fontSize: 12 }}>
           {loading ? "Loading…" : `${totalCount.toLocaleString()} product(s)`}
@@ -697,19 +709,25 @@ export default function ProductsPage() {
 
       {!loading && products.length === 0 && !error ? (
         <EmptyState
-          title={outOfStockOnly ? "No out-of-stock products" : "No products yet"}
+          title={
+            stockFilter === "in"
+              ? "No in-stock products"
+              : stockFilter === "out"
+                ? "No out-of-stock products"
+                : "No products yet"
+          }
           hint={
-            outOfStockOnly
-              ? "Nothing matches this filter. Clear Out of stock only to see the full catalog."
+            stockFilter !== "all"
+              ? "Nothing matches this filter. Choose All to see the full catalog."
               : "Use Add product to create items, or sync from WooCommerce."
           }
           actions={
-            !outOfStockOnly ? (
+            stockFilter === "all" ? (
               <button type="button" className="btn" onClick={() => setShowAdd(true)}>
                 Add product
               </button>
             ) : (
-              <button type="button" className="btn-secondary" onClick={() => setOutOfStockOnly(false)}>
+              <button type="button" className="btn-secondary" onClick={() => setStockFilter("all")}>
                 Clear filter
               </button>
             )
