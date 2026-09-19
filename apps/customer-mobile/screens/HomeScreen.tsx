@@ -1,17 +1,19 @@
 import React from "react";
-import { Pressable, ScrollView, Text, View, StyleSheet } from "react-native";
+import { Image, Pressable, ScrollView, Text, View, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBannerCarousel";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
-import { iconForCategory, shortCategoryLabel } from "../lib/categoryIcons";
+import { iconForCategory, shortCategoryLabel, tileToneForIndex } from "../lib/categoryIcons";
 import { colors, radii, spacing } from "../theme";
+
+export type HomeCategory = { name: string; offerCount: number; imageUrl?: string };
 
 type HomeScreenProps = {
   search: string;
   banners: PromoBannerItem[];
   offers: OfferFeedOffer[];
   dealTeasers: OfferFeedOffer[];
-  categories: { name: string; offerCount: number }[];
+  categories: HomeCategory[];
   loading: boolean;
   page: number;
   hasMore: boolean;
@@ -50,11 +52,11 @@ export function HomeScreen({
         <Pressable style={styles.searchBox} onPress={onSubmitSearch}>
           <Ionicons name="search" size={18} color={colors.muted} />
           <Text style={[styles.searchPlaceholder, search ? styles.searchValue : null]} numberOfLines={1}>
-            {search || "Search for atta, milk, snacks..."}
+            {search || 'Search "atta", milk, snacks...'}
           </Text>
         </Pressable>
         <Pressable onPress={onScan} style={styles.scanBtn} accessibilityLabel="Scan barcode">
-          <Ionicons name="scan-outline" size={22} color={colors.onPrimary} />
+          <Ionicons name="scan-outline" size={20} color={colors.onChrome} />
         </Pressable>
       </View>
 
@@ -64,16 +66,20 @@ export function HomeScreen({
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Shop by category</Text>
           <View style={styles.categoryGrid}>
-            {categories.map((cat) => (
+            {categories.map((cat, index) => (
               <Pressable
                 key={cat.name}
                 style={styles.categoryTile}
                 onPress={() => onOpenCategory(cat.name)}
                 accessibilityRole="button"
-                accessibilityLabel={`${cat.name}, ${cat.offerCount} products`}
+                accessibilityLabel={cat.name}
               >
-                <View style={styles.categoryIconWrap}>
-                  <Ionicons name={iconForCategory(cat.name)} size={22} color={colors.chrome} />
+                <View style={[styles.categoryCard, { backgroundColor: tileToneForIndex(index) }]}>
+                  {cat.imageUrl ? (
+                    <Image source={{ uri: cat.imageUrl }} style={styles.categoryImage} resizeMode="contain" />
+                  ) : (
+                    <Ionicons name={iconForCategory(cat.name)} size={28} color={colors.chrome} />
+                  )}
                 </View>
                 <Text style={styles.categoryLabel} numberOfLines={2}>
                   {shortCategoryLabel(cat.name)}
@@ -86,14 +92,22 @@ export function HomeScreen({
 
       <View style={styles.quickRow}>
         <Pressable style={[styles.quickTile, styles.quickDeals]} onPress={onOpenDeals}>
-          <Ionicons name="flash" size={22} color={colors.deal} />
-          <Text style={styles.quickTitle}>Deals</Text>
-          <Text style={styles.quickSub}>Near you</Text>
+          <View style={[styles.quickIcon, styles.quickIconDeal]}>
+            <Ionicons name="flash" size={18} color={colors.deal} />
+          </View>
+          <View style={styles.quickCopy}>
+            <Text style={styles.quickTitle}>Deals</Text>
+            <Text style={styles.quickSub}>Near you</Text>
+          </View>
         </Pressable>
         <Pressable style={[styles.quickTile, styles.quickImperfect]} onPress={onOpenImperfect}>
-          <Ionicons name="leaf" size={22} color={colors.clearance} />
-          <Text style={styles.quickTitle}>Imperfect</Text>
-          <Text style={styles.quickSub}>Save more</Text>
+          <View style={[styles.quickIcon, styles.quickIconImperfect]}>
+            <Ionicons name="leaf" size={18} color={colors.clearance} />
+          </View>
+          <View style={styles.quickCopy}>
+            <Text style={styles.quickTitle}>Imperfect</Text>
+            <Text style={styles.quickSub}>Save more</Text>
+          </View>
         </Pressable>
       </View>
 
@@ -102,7 +116,7 @@ export function HomeScreen({
           <View style={styles.sectionHead}>
             <Text style={styles.sectionTitle}>Top deals</Text>
             <Pressable onPress={onOpenDeals}>
-              <Text style={styles.seeAll}>See all</Text>
+              <Text style={styles.seeAll}>see all</Text>
             </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
@@ -131,72 +145,91 @@ export function HomeScreen({
 
 const styles = StyleSheet.create({
   root: { gap: spacing.md },
-  searchRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  searchRow: { flexDirection: "row", gap: 10, alignItems: "center" },
   searchBox: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.bgElevated,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    gap: 10,
+    backgroundColor: colors.bgInput,
+    borderRadius: radii.pill,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
   },
-  searchPlaceholder: { flex: 1, color: colors.muted, fontSize: 14 },
-  searchValue: { color: colors.text },
+  searchPlaceholder: { flex: 1, color: colors.muted, fontSize: 14, fontWeight: "500" },
+  searchValue: { color: colors.text, fontWeight: "600" },
   scanBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.md,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    backgroundColor: colors.chrome,
+    borderRadius: radii.pill,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
   categoryGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    marginHorizontal: -4,
+    marginHorizontal: -5,
   },
   categoryTile: {
     width: "25%",
+    paddingHorizontal: 5,
+    paddingBottom: 14,
     alignItems: "center",
-    paddingHorizontal: 4,
-    paddingVertical: 8,
-    gap: 6,
   },
-  categoryIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+  categoryCard: {
+    width: "100%",
+    aspectRatio: 0.92,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.bgMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
+    padding: 8,
+    overflow: "hidden",
+  },
+  categoryImage: {
+    width: "100%",
+    height: "100%",
   },
   categoryLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: colors.textSoft,
+    marginTop: 8,
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.text,
     textAlign: "center",
-    lineHeight: 14,
-    minHeight: 28,
+    lineHeight: 15,
+    minHeight: 30,
+    paddingHorizontal: 2,
   },
   quickRow: { flexDirection: "row", gap: 10 },
   quickTile: {
     flex: 1,
-    borderRadius: radii.md,
-    padding: 12,
-    gap: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    backgroundColor: colors.bgSurface,
     borderWidth: 1,
+    borderColor: colors.border,
   },
-  quickDeals: { backgroundColor: colors.dealDim, borderColor: colors.dealBorder },
-  quickImperfect: { backgroundColor: colors.clearanceDim, borderColor: colors.clearanceBorder },
-  quickTitle: { fontSize: 15, fontWeight: "800", color: colors.text, marginTop: 4 },
-  quickSub: { fontSize: 12, color: colors.muted },
-  section: { gap: 10 },
+  quickDeals: {},
+  quickImperfect: {},
+  quickIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickIconDeal: { backgroundColor: colors.dealDim },
+  quickIconImperfect: { backgroundColor: colors.clearanceDim },
+  quickCopy: { flex: 1, gap: 1 },
+  quickTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
+  quickSub: { fontSize: 12, color: colors.muted, fontWeight: "500" },
+  section: { gap: 12 },
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  sectionTitle: { fontSize: 18, fontWeight: "800", color: colors.text },
-  seeAll: { color: colors.primary, fontWeight: "700", fontSize: 13 },
+  sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
+  seeAll: { color: colors.clearance, fontWeight: "600", fontSize: 13 },
   rail: { paddingRight: 8 },
 });

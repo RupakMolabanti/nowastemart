@@ -329,7 +329,7 @@ function AppRoot() {
   const [search, setSearch] = useState("");
   const [searchMode, setSearchMode] = useState<CatalogSearchMode>("products");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [categories, setCategories] = useState<{ name: string; offerCount: number }[]>([]);
+  const [categories, setCategories] = useState<{ name: string; offerCount: number; imageUrl?: string }[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const [homeItems, setHomeItems] = useState<NormalizedOffer[]>([]);
@@ -1226,6 +1226,7 @@ function AppRoot() {
       const rows = (Array.isArray(body) ? body : []).map((row) => ({
         name: str(row, "name", "Name"),
         offerCount: num(row, "offerCount", "OfferCount"),
+        imageUrl: str(row, "imageUrl", "ImageUrl") || undefined,
       })).filter((c) => c.name);
       setCategories(rows);
     } catch {

@@ -10,7 +10,7 @@ type SearchScreenProps = {
   searchMode: CatalogSearchMode;
   search: string;
   storeSearch: string;
-  categories: { name: string; offerCount: number }[];
+  categories: { name: string; offerCount: number; imageUrl?: string }[];
   selectedCategory: string | null;
   searchOffers: OfferFeedOffer[];
   loading: boolean;

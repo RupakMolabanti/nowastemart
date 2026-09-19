@@ -149,8 +149,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 _db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store),
                 includeDamaged: true)
             .Where(i => i.Product.Category != "")
-            .GroupBy(i => i.Product.Category)
-            .Select(g => new { Name = g.Key, Count = g.Count() })
+            .Select(i => new { i.Product.Category, i.Product.ImageUrl })
             .ToListAsync(cancellationToken);
 
         var canonicalParents = CatalogCategoryTaxonomy.Groups
@@ -159,12 +158,15 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         return rows
             .Select(r =>
             {
-                CatalogCategoryTaxonomy.TryParse(r.Name, out var parent, out _);
+                CatalogCategoryTaxonomy.TryParse(r.Category, out var parent, out _);
                 var display = canonicalParents.TryGetValue(parent, out var known) ? known : parent;
-                return (Parent: display, r.Count);
+                return (Parent: display, r.ImageUrl);
             })
             .GroupBy(x => x.Parent, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new CategoryDto(g.First().Parent, g.Sum(x => x.Count)))
+            .Select(g => new CategoryDto(
+                g.First().Parent,
+                g.Count(),
+                g.Select(x => x.ImageUrl).FirstOrDefault(u => !string.IsNullOrWhiteSpace(u))))
             .OrderByDescending(c => c.OfferCount)
             .ThenBy(c => c.Name)
             .ToList();

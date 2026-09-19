@@ -5,7 +5,19 @@ export type CategoryIconName = ComponentProps<typeof Ionicons>["name"];
 
 const DEFAULT_ICON: CategoryIconName = "basket-outline";
 
-/** Parent department name → Ionicons glyph for Shop by category tiles. */
+/** Soft pastel tile backgrounds (Blinkit-style), cycled by index. */
+export const CATEGORY_TILE_TONES = [
+  "#EEF5FF",
+  "#F3F0FF",
+  "#FFF4EC",
+  "#EEFBF3",
+  "#FFF0F3",
+  "#F5F7FA",
+  "#F0FBFF",
+  "#FFF8E8",
+] as const;
+
+/** Parent department name → Ionicons glyph when no product image. */
 const PARENT_ICONS: Record<string, CategoryIconName> = {
   "Grocery & Staples": "nutrition-outline",
   "Snacks & Namkeen": "fast-food-outline",
@@ -41,10 +53,14 @@ export function iconForCategory(parentName: string): CategoryIconName {
   return hit?.[1] ?? DEFAULT_ICON;
 }
 
-/** Shorten long department labels for 4-column tiles. */
+export function tileToneForIndex(index: number): string {
+  return CATEGORY_TILE_TONES[index % CATEGORY_TILE_TONES.length];
+}
+
+/** Shorten long department labels for compact tiles. */
 export function shortCategoryLabel(parentName: string): string {
   const name = parentName.trim();
-  if (name.length <= 16) return name;
+  if (name.length <= 18) return name;
   const beforeAmp = name.split(" & ")[0]?.trim();
   if (beforeAmp && beforeAmp.length >= 4 && beforeAmp.length < name.length) return beforeAmp;
   return name;
