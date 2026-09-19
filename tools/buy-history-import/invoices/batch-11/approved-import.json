@@ -1,0 +1,417 @@
+{
+  "status": "approved",
+  "lineCount": 48,
+  "note": "Batch-11 approved. Kumars 6928627, Ark INV-0093, Chetak 323259 + 322933 p2 fill-in, Village Dairy 40255, Sabrini IS142094 fill-in, Global Punjab 11389 p1. History-only.",
+  "requests": [
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Kumars Sweets",
+      "invoiceNumber": "6928627",
+      "receivedAtUtc": "2024-07-17T00:00:00Z",
+      "lines": [
+        {
+          "name": "Motichoor Ladoo 1 kg",
+          "quantity": 6,
+          "unitCostPrice": 35.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Milk Cake Barfi 1 kg",
+          "quantity": 4,
+          "unitCostPrice": 37.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Kaju Katli 1 kg",
+          "quantity": 8,
+          "unitCostPrice": 36.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Kaju Pista Roll 1 kg",
+          "quantity": 3,
+          "unitCostPrice": 39.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Ice cream Barfi 1 kg",
+          "quantity": 3,
+          "unitCostPrice": 35.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Roasted Kalakand 1 kg",
+          "quantity": 3,
+          "unitCostPrice": 35.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Malai Roll 1 piece",
+          "quantity": 20,
+          "unitCostPrice": 2.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Elaichi Peda 1 kg",
+          "quantity": 3,
+          "unitCostPrice": 35.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Roasted Peda 1 kg",
+          "quantity": 2,
+          "unitCostPrice": 35.95,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Ark Australian Products",
+      "invoiceNumber": "INV-0093",
+      "receivedAtUtc": "2026-07-23T00:00:00Z",
+      "lines": [
+        {
+          "name": "Suraj Atta 5kgx4",
+          "quantity": 4,
+          "unitCostPrice": 6.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Bhakri Flour 4kgx4",
+          "quantity": 4,
+          "unitCostPrice": 9.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Besan Flour Fine 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 2.99,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Ragi Flour 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 3.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Makki Flour 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 3.9,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Black Chickpea Flour 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 4.2,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Bajra Flour",
+          "quantity": 10,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Bhakri Flour 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 3.9,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Besan Flour Coarse",
+          "quantity": 10,
+          "unitCostPrice": 2.99,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Chetak Melbourne",
+      "invoiceNumber": "323259",
+      "receivedAtUtc": "2026-07-02T00:00:00Z",
+      "lines": [
+        {
+          "name": "Deep Bre Tandoori Naan 16PC",
+          "quantity": 40,
+          "unitCostPrice": 8.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS BR16"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Village Dairy",
+      "invoiceNumber": "40255",
+      "receivedAtUtc": "2026-06-29T00:00:00Z",
+      "lines": [
+        {
+          "name": "1kg PANEER CHEESE - VD SMALL BLOCK",
+          "quantity": 30,
+          "unitCostPrice": 12,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "1KG VD PAN SMALL"
+        },
+        {
+          "name": "1kg INDIAN DAHI - VD Yoghurt",
+          "quantity": 11,
+          "unitCostPrice": 4.05,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "1KG VD IND"
+        },
+        {
+          "name": "2kg NATURAL YOGHURT - VD",
+          "quantity": 11,
+          "unitCostPrice": 6.84,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "2KG VD NAT"
+        },
+        {
+          "name": "2kg INDIAN DAHI - VD Yoghurt",
+          "quantity": 11,
+          "unitCostPrice": 6.84,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "2KG VD IND"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Sabrini Foods",
+      "invoiceNumber": "IS142094",
+      "receivedAtUtc": "2026-06-18T00:00:00Z",
+      "lines": [
+        {
+          "name": "Mustard Seed Brown 1kg / Pattu",
+          "quantity": 10,
+          "unitCostPrice": 3.6,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S MSB01"
+        },
+        {
+          "name": "Cumin Seed 100g / Pattu",
+          "quantity": 20,
+          "unitCostPrice": 1.26,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S CMS001"
+        },
+        {
+          "name": "Cumin Seeds 200g / Pattu",
+          "quantity": 24,
+          "unitCostPrice": 2.02,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S CMS002"
+        },
+        {
+          "name": "Cumin Seed 1kg / Pattu",
+          "quantity": 10,
+          "unitCostPrice": 6.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S CMS01"
+        },
+        {
+          "name": "Poppy Seed White 200g / Pattu",
+          "quantity": 24,
+          "unitCostPrice": 3.8,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "S PSW002"
+        },
+        {
+          "name": "Masuri Rice/Pattu 20 kg",
+          "quantity": 5,
+          "unitCostPrice": 34,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "R SM20"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Chetak Melbourne",
+      "invoiceNumber": "322933",
+      "receivedAtUtc": "2026-06-18T00:00:00Z",
+      "lines": [
+        {
+          "name": "Deep Fru MixFruitBite220g",
+          "quantity": 18,
+          "unitCostPrice": 2.27,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS DFB4"
+        },
+        {
+          "name": "Deep Gro Alph.Mango.Pulp85",
+          "quantity": 30,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "TRY C8"
+        },
+        {
+          "name": "Deep Gro Kesar MangoPulp851",
+          "quantity": 60,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "TRY C9"
+        },
+        {
+          "name": "Generic Eno Fruit Salt100g",
+          "quantity": 12,
+          "unitCostPrice": 3.25,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "PK R15"
+        },
+        {
+          "name": "Maggi Hot&SweetSauce1Kg",
+          "quantity": 12,
+          "unitCostPrice": 5.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS T46L"
+        },
+        {
+          "name": "Maggi Hot&SweetSauce500g",
+          "quantity": 12,
+          "unitCostPrice": 3.95,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS T46"
+        },
+        {
+          "name": "Maggi Ketchup 1Kg",
+          "quantity": 12,
+          "unitCostPrice": 4.5,
+          "createIfMissing": true,
+          "taxType": "GstFree",
+          "sku": "CAS T38L"
+        }
+      ]
+    },
+    {
+      "ownerEmail": "absupermarket198@gmail.com",
+      "supplierName": "Global Punjab 22",
+      "invoiceNumber": "11389",
+      "receivedAtUtc": "2026-09-18T00:00:00Z",
+      "lines": [
+        {
+          "name": "Grewal Chakki Atta 5 Kg",
+          "quantity": 20,
+          "unitCostPrice": 7,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Multigrain Atta 5 Kg",
+          "quantity": 20,
+          "unitCostPrice": 8,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Multigrain Atta 10 Kg",
+          "quantity": 20,
+          "unitCostPrice": 14.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Whole Wheat Atta 10 Kg",
+          "quantity": 20,
+          "unitCostPrice": 13,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Grewal Chakki Atta 10 kg",
+          "quantity": 50,
+          "unitCostPrice": 11,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Besan (1 KG x 20 Bags)",
+          "quantity": 40,
+          "unitCostPrice": 2.75,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Besan 2Kg x 10",
+          "quantity": 20,
+          "unitCostPrice": 5.3,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Besan 5Kgx4",
+          "quantity": 20,
+          "unitCostPrice": 12.75,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Makki Atta 1kgX 20",
+          "quantity": 40,
+          "unitCostPrice": 2.15,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Makki Atta (2 Kg X 10)",
+          "quantity": 20,
+          "unitCostPrice": 4.2,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "Makki Atta (5kgx4)",
+          "quantity": 8,
+          "unitCostPrice": 10.25,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        },
+        {
+          "name": "GREWAL GLUTEN FREE FLOUR (5kg X 4)",
+          "quantity": 12,
+          "unitCostPrice": 19.5,
+          "createIfMissing": true,
+          "taxType": "GstFree"
+        }
+      ]
+    }
+  ]
+}
