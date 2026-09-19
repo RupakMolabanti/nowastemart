@@ -4,6 +4,7 @@ using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
+using Supermarket.Application.Inventory;
 using Supermarket.Infrastructure.Persistence.FullTextSearch;
 using Supermarket.Infrastructure.Stores;
 
@@ -94,7 +95,18 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         if (browsingCategory)
         {
             var catLower = categoryFilter.ToLowerInvariant();
-            products = products.Where(p => p.Category.ToLower() == catLower);
+            var isParent = CatalogCategoryTaxonomy.Groups.Any(g =>
+                string.Equals(g.Name, categoryFilter, StringComparison.OrdinalIgnoreCase));
+            if (isParent)
+            {
+                var prefix = catLower + CatalogCategoryTaxonomy.Separator.ToLowerInvariant();
+                products = products.Where(p =>
+                    p.Category.ToLower() == catLower || p.Category.ToLower().StartsWith(prefix));
+            }
+            else
+            {
+                products = products.Where(p => p.Category.ToLower() == catLower);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(trimmed))
@@ -133,12 +145,29 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
     public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
     {
-        return await InStockForCustomers(_db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store), includeDamaged: true)
+        var rows = await InStockForCustomers(
+                _db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store),
+                includeDamaged: true)
             .Where(i => i.Product.Category != "")
             .GroupBy(i => i.Product.Category)
-            .Select(g => new CategoryDto(g.Key, g.Count()))
-            .OrderBy(c => c.Name)
+            .Select(g => new { Name = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
+
+        var canonicalParents = CatalogCategoryTaxonomy.Groups
+            .ToDictionary(g => g.Name, g => g.Name, StringComparer.OrdinalIgnoreCase);
+
+        return rows
+            .Select(r =>
+            {
+                CatalogCategoryTaxonomy.TryParse(r.Name, out var parent, out _);
+                var display = canonicalParents.TryGetValue(parent, out var known) ? known : parent;
+                return (Parent: display, r.Count);
+            })
+            .GroupBy(x => x.Parent, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new CategoryDto(g.First().Parent, g.Sum(x => x.Count)))
+            .OrderByDescending(c => c.OfferCount)
+            .ThenBy(c => c.Name)
+            .ToList();
     }
 
     public async Task<ProductDetailsDto?> GetProductDetailsAsync(Guid productId, CancellationToken cancellationToken = default)

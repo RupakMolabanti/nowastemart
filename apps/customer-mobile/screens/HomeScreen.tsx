@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBannerCarousel";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
-import { CategoryChip } from "../components/ui";
+import { iconForCategory, shortCategoryLabel } from "../lib/categoryIcons";
 import { colors, radii, spacing } from "../theme";
 
 type HomeScreenProps = {
@@ -58,20 +58,31 @@ export function HomeScreen({
         </Pressable>
       </View>
 
-      {categories.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-          {categories.slice(0, 12).map((cat) => (
-            <CategoryChip
-              key={cat.name}
-              label={cat.name}
-              count={cat.offerCount}
-              onPress={() => onOpenCategory(cat.name)}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
-
       <PromoBannerCarousel banners={banners} onPressBanner={onBannerPress} />
+
+      {categories.length > 0 ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Shop by category</Text>
+          <View style={styles.categoryGrid}>
+            {categories.map((cat) => (
+              <Pressable
+                key={cat.name}
+                style={styles.categoryTile}
+                onPress={() => onOpenCategory(cat.name)}
+                accessibilityRole="button"
+                accessibilityLabel={`${cat.name}, ${cat.offerCount} products`}
+              >
+                <View style={styles.categoryIconWrap}>
+                  <Ionicons name={iconForCategory(cat.name)} size={22} color={colors.chrome} />
+                </View>
+                <Text style={styles.categoryLabel} numberOfLines={2}>
+                  {shortCategoryLabel(cat.name)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.quickRow}>
         <Pressable style={[styles.quickTile, styles.quickDeals]} onPress={onOpenDeals}>
@@ -141,7 +152,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 11,
   },
-  chipRow: { gap: 0, paddingRight: 8 },
+  categoryGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -4,
+  },
+  categoryTile: {
+    width: "25%",
+    alignItems: "center",
+    paddingHorizontal: 4,
+    paddingVertical: 8,
+    gap: 6,
+  },
+  categoryIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.bgMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  categoryLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.textSoft,
+    textAlign: "center",
+    lineHeight: 14,
+    minHeight: 28,
+  },
   quickRow: { flexDirection: "row", gap: 10 },
   quickTile: {
     flex: 1,

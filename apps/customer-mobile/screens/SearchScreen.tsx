@@ -2,6 +2,7 @@ import React from "react";
 import { View } from "react-native";
 import { CatalogSearchBar, FeedHeader, type CatalogSearchMode } from "../components/layout";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
+import { shortCategoryLabel } from "../lib/categoryIcons";
 import { CategoryChip, EmptyState, SecondaryButton, StoreCard } from "../components/ui";
 import type { NormalizedStore } from "../lib/normalize";
 
@@ -71,7 +72,7 @@ export function SearchScreen({
               {categories.map((cat) => (
                 <CategoryChip
                   key={cat.name}
-                  label={cat.name}
+                  label={shortCategoryLabel(cat.name)}
                   count={cat.offerCount}
                   active={selectedCategory === cat.name}
                   onPress={() => onBrowseCategory(cat.name)}
@@ -80,7 +81,10 @@ export function SearchScreen({
             </View>
           ) : null}
           {selectedCategory ? (
-            <SecondaryButton label={`Clear "${selectedCategory}"`} onPress={onClearCategory} />
+            <SecondaryButton
+              label={`Clear "${shortCategoryLabel(selectedCategory)}"`}
+              onPress={onClearCategory}
+            />
           ) : null}
           {searchOffers.length > 0 || loading || selectedCategory ? (
             <>
