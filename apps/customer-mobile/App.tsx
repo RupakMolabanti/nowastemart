@@ -152,7 +152,7 @@ type ProductDetailsState = {
   offers: NormalizedOffer[];
 };
 
-const NAV_SCREENS: Screen[] = ["home", "deals", "imperfectSale", "search", "shoppingList", "pickupVisits"];
+const NAV_SCREENS: Screen[] = ["home", "deals", "imperfectSale", "search", "shoppingList", "pickupVisits", "enquiries"];
 
 function screenTitle(screen: Screen): string {
   switch (screen) {
@@ -167,7 +167,7 @@ function screenTitle(screen: Screen): string {
     case "shoppingList":
       return "Checkout";
     case "enquiries":
-      return "Ask a store";
+      return "Queries";
     case "product":
       return "Product";
     case "pickupVisits":
@@ -200,7 +200,7 @@ function screenSubtitle(screen: Screen): string | undefined {
     case "shoppingList":
       return "Your cart and checkout";
     case "enquiries":
-      return "Message a supermarket — they reply here";
+      return "Ask a store — they reply here";
     case "pickupVisits":
       return "Track pickup and delivery orders";
     case "account":
@@ -214,16 +214,17 @@ function screenSubtitle(screen: Screen): string | undefined {
   }
 }
 
-function bottomNavTab(screen: Screen): "home" | "deals" | "list" | "orders" {
+function bottomNavTab(screen: Screen): "home" | "deals" | "query" | "list" | "orders" {
   if (screen === "shoppingList") return "list";
   if (screen === "pickupVisits") return "orders";
+  if (screen === "enquiries") return "query";
   if (screen === "deals") return "deals";
   return "home";
 }
 
 function canGoBack(screen: Screen): boolean {
   return screen === "product" || screen === "orderDetails" || screen === "scheduleConfirm"
-    || screen === "imperfectSale" || screen === "account" || screen === "storeDetails" || screen === "enquiries"
+    || screen === "imperfectSale" || screen === "account" || screen === "storeDetails"
     || screen === "storeCatalog";
 }
 
@@ -911,7 +912,7 @@ function AppRoot() {
       setEnquirySubject("");
       setEnquiryMessage("");
       setEnquiryProduct(null);
-      setNotice("Enquiry sent — the store will reply here.");
+      setNotice("Query sent — the store will reply here.");
       const listRes = await authedFetch(`/api/customer/enquiries`, { method: "GET" });
       if (listRes.ok) {
         const list = await listRes.json().catch(() => []);
@@ -2300,7 +2301,11 @@ function AppRoot() {
                 : "Store catalog"
               : screenSubtitle(screen)
           }
-          onBack={canGoBack(screen) ? goBack : undefined}
+          onBack={
+            canGoBack(screen) || (screen === "enquiries" && Boolean(enquiryProduct))
+              ? goBack
+              : undefined
+          }
           onAccount={
             screen !== "account"
               ? () => setScreen("account")
@@ -2681,6 +2686,7 @@ function AppRoot() {
             setScreen("home");
           }}
           onDeals={() => setScreen("deals")}
+          onQuery={() => void loadEnquiriesScreen()}
           onList={() => void openCart()}
           onOrders={() => void loadMyOrders()}
         />

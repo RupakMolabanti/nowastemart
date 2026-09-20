@@ -518,18 +518,21 @@ export function BottomNav({
   active,
   onHome,
   onDeals,
+  onQuery,
   onList,
   onOrders,
 }: {
-  active: "home" | "deals" | "list" | "orders";
+  active: "home" | "deals" | "query" | "list" | "orders";
   onHome: () => void;
   onDeals: () => void;
+  onQuery: () => void;
   onList: () => void;
   onOrders: () => void;
 }) {
   const items = [
     { key: "home" as const, label: "Home", icon: "home-outline" as const, iconActive: "home" as const, onPress: onHome },
     { key: "deals" as const, label: "Deals", icon: "pricetag-outline" as const, iconActive: "pricetag" as const, onPress: onDeals },
+    { key: "query" as const, label: "Query", icon: "chatbubble-ellipses-outline" as const, iconActive: "chatbubble-ellipses" as const, onPress: onQuery },
     { key: "list" as const, label: "Cart", icon: "cart-outline" as const, iconActive: "cart" as const, onPress: onList },
     { key: "orders" as const, label: "Orders", icon: "receipt-outline" as const, iconActive: "receipt" as const, onPress: onOrders },
   ];
@@ -1346,7 +1349,7 @@ const styles = StyleSheet.create({
     backgroundColor: "transparent",
   },
   navLabel: {
-    fontSize: 10,
+    fontSize: 9,
     color: colors.muted,
     fontWeight: "600",
   },

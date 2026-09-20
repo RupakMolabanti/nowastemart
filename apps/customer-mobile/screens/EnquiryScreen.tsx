@@ -44,7 +44,7 @@ export function EnquiryScreen({
     <Card>
       <Text style={typography.label}>Ask</Text>
       <SectionTitle>
-        {enquiryProduct ? `Ask about ${enquiryProduct.productName}` : "Message a store"}
+        {enquiryProduct ? `Ask about ${enquiryProduct.productName}` : "Send a query"}
       </SectionTitle>
       {enquiryProduct ? (
         <Text style={typography.body}>
@@ -52,7 +52,7 @@ export function EnquiryScreen({
         </Text>
       ) : (
         <Text style={typography.body}>
-          Ask about stock, hours, or your order. The supermarket replies in their owner dashboard — you’ll get a notification.
+          Ask about stock, hours, or your order. The store replies in their dashboard — you’ll get a notification.
         </Text>
       )}
       {enquiryProduct ? (
@@ -93,11 +93,11 @@ export function EnquiryScreen({
         placeholder={enquiryProduct ? "Your question about this product…" : "Your question…"}
         multiline
       />
-      <PrimaryButton label="Send enquiry" onPress={onSubmit} disabled={loading} />
+      <PrimaryButton label="Send query" onPress={onSubmit} disabled={loading} />
 
-      <Text style={{ ...typography.label, marginTop: 16 }}>Your enquiries</Text>
+      <Text style={{ ...typography.label, marginTop: 16 }}>Your queries</Text>
       {myEnquiries.length === 0 ? (
-        <EmptyState title="No enquiries yet" hint="Messages you send will appear here." />
+        <EmptyState title="No queries yet" hint="Messages you send will appear here." />
       ) : (
         myEnquiries.map((item) => (
           <View key={item.enquiryId} style={{ gap: 6, marginBottom: 14 }}>
