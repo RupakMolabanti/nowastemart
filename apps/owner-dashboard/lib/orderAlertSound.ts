@@ -1,5 +1,9 @@
-/** Louder looping two-tone chime until stop() is called. */
+/** Spoken ops alerts: loops "Order" or "Query" until stop(). */
+export type OpsAlertKind = "order" | "query";
+
 let sharedCtx: AudioContext | null = null;
+let unlocked = false;
+const unlockListeners = new Set<() => void>();
 
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -13,39 +17,85 @@ function getCtx(): AudioContext | null {
   return sharedCtx;
 }
 
-export function unlockOrderAlertAudio() {
-  const ctx = getCtx();
-  if (!ctx) return;
-  if (ctx.state === "suspended") {
-    void ctx.resume().catch(() => undefined);
+export function isOpsAlertAudioUnlocked() {
+  return unlocked;
+}
+
+export function onOpsAlertAudioUnlock(listener: () => void) {
+  unlockListeners.add(listener);
+  return () => {
+    unlockListeners.delete(listener);
+  };
+}
+
+function markUnlocked() {
+  if (unlocked) return;
+  unlocked = true;
+  unlockListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      /* ignore */
+    }
+  });
+}
+
+/** Call from any user gesture so later alerts can speak/play without being blocked. */
+export function unlockOpsAlertAudio() {
+  if (typeof window === "undefined") return;
+  try {
+    const ctx = getCtx();
+    if (ctx && ctx.state === "suspended") {
+      void ctx.resume().then(() => markUnlocked()).catch(() => undefined);
+    } else if (ctx) {
+      markUnlocked();
+    }
+    // Warm speech synthesis on the same gesture (Chrome often requires this).
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      const warm = new SpeechSynthesisUtterance("");
+      warm.volume = 0;
+      window.speechSynthesis.speak(warm);
+      window.speechSynthesis.cancel();
+      markUnlocked();
+    }
+  } catch {
+    /* ignore */
   }
 }
 
-function tone(ctx: AudioContext, freq: number, start: number, duration: number, peak: number) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "sine";
-  osc.frequency.value = freq;
-  gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(peak, start + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(start);
-  osc.stop(start + duration + 0.02);
+function speakWord(word: string) {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(word);
+    utter.rate = 0.95;
+    utter.pitch = 1;
+    utter.volume = 1;
+    utter.lang = "en-AU";
+    window.speechSynthesis.speak(utter);
+  } catch {
+    /* ignore */
+  }
 }
 
-function playOnce() {
+function softPing() {
   try {
     const ctx = getCtx();
     if (!ctx) return;
     const fire = () => {
       const t = ctx.currentTime;
-      // Peak gains near 1.0 so the alert cuts through busy shop noise.
-      tone(ctx, 880, t, 0.28, 0.92);
-      tone(ctx, 1174.7, t + 0.26, 0.36, 0.88);
-      tone(ctx, 988, t + 0.62, 0.22, 0.8);
-      tone(ctx, 1318.5, t + 0.84, 0.28, 0.85);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.2);
     };
     if (ctx.state === "suspended") {
       void ctx.resume().then(fire).catch(() => undefined);
@@ -57,20 +107,50 @@ function playOnce() {
   }
 }
 
-/** Start repeating alert. Returns stop function. */
-export function startNewOrderAlertLoop(): () => void {
+function phraseFor(kind: OpsAlertKind) {
+  return kind === "order" ? "Order" : "Query";
+}
+
+/**
+ * Loop spoken alert ("Order" / "Query") with a soft ping until stop() is called.
+ */
+export function startOpsAlertLoop(kind: OpsAlertKind): () => void {
   let stopped = false;
-  playOnce();
-  const intervalId = window.setInterval(() => {
-    if (!stopped) playOnce();
-  }, 1200);
+  const word = phraseFor(kind);
+
+  const tick = () => {
+    if (stopped) return;
+    unlockOpsAlertAudio();
+    softPing();
+    speakWord(word);
+  };
+
+  tick();
+  const intervalId = window.setInterval(tick, 2400);
+
   return () => {
     stopped = true;
     window.clearInterval(intervalId);
+    try {
+      window.speechSynthesis?.cancel();
+    } catch {
+      /* ignore */
+    }
   };
 }
 
-/** One-shot (legacy). Prefer startNewOrderAlertLoop for persistent alerts. */
+/** @deprecated Prefer startOpsAlertLoop("order") */
+export function startNewOrderAlertLoop(): () => void {
+  return startOpsAlertLoop("order");
+}
+
+/** @deprecated Prefer unlockOpsAlertAudio */
+export function unlockOrderAlertAudio() {
+  unlockOpsAlertAudio();
+}
+
+/** @deprecated */
 export function playNewOrderAlertSound() {
-  playOnce();
+  softPing();
+  speakWord("Order");
 }

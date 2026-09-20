@@ -3,32 +3,60 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, getAccessToken, AUTH_CHANGED_EVENT } from "../../lib/api";
-import { startNewOrderAlertLoop, unlockOrderAlertAudio } from "../../lib/orderAlertSound";
+import {
+  isOpsAlertAudioUnlocked,
+  onOpsAlertAudioUnlock,
+  startOpsAlertLoop,
+  unlockOpsAlertAudio,
+  type OpsAlertKind,
+} from "../../lib/orderAlertSound";
 
 type StoreRow = { storeId?: string; StoreId?: string };
 type OrderRow = { orderId?: string; OrderId?: string };
+type EnquiryRow = { enquiryId?: string; EnquiryId?: string };
 
-const POLL_MS = 12_000;
+const POLL_MS = 10_000;
+
+type PendingAlerts = { orders: number; queries: number };
 
 /**
- * Poll for new orders. When one arrives, loop an alert sound and show a full-screen
- * prompt until the owner clicks through to /orders.
+ * Poll for new orders and customer queries. Loop spoken "Order" / "Query"
+ * and show a full-screen prompt until the owner opens the matching page.
  */
 export function NewOrderSoundWatcher() {
   const router = useRouter();
-  const knownIdsRef = useRef<Set<string> | null>(null);
+  const knownOrderIdsRef = useRef<Set<string> | null>(null);
+  const knownEnquiryIdsRef = useRef<Set<string> | null>(null);
   const storeIdRef = useRef<string>("");
   const stopSoundRef = useRef<(() => void) | null>(null);
-  const [alertCount, setAlertCount] = useState(0);
-  const [alertVisible, setAlertVisible] = useState(false);
+  const soundKindRef = useRef<OpsAlertKind | null>(null);
+  const [pending, setPending] = useState<PendingAlerts>({ orders: 0, queries: 0 });
+  const [audioReady, setAudioReady] = useState(false);
+  const [authed, setAuthed] = useState(false);
+
+  const alertVisible = pending.orders > 0 || pending.queries > 0;
 
   useEffect(() => {
-    const unlock = () => unlockOrderAlertAudio();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    window.addEventListener("keydown", unlock, { once: true });
+    setAuthed(Boolean(getAccessToken()));
+    setAudioReady(isOpsAlertAudioUnlocked());
+    const offUnlock = onOpsAlertAudioUnlock(() => setAudioReady(true));
+    const onAuth = () => setAuthed(Boolean(getAccessToken()));
+    window.addEventListener(AUTH_CHANGED_EVENT, onAuth);
+    return () => {
+      offUnlock();
+      window.removeEventListener(AUTH_CHANGED_EVENT, onAuth);
+    };
+  }, []);
+
+  useEffect(() => {
+    const unlock = () => unlockOpsAlertAudio();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    window.addEventListener("touchstart", unlock);
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
+      window.removeEventListener("touchstart", unlock);
     };
   }, []);
 
@@ -39,21 +67,41 @@ export function NewOrderSoundWatcher() {
     };
   }, []);
 
-  function beginAlert(newCount: number) {
-    setAlertCount((prev) => prev + newCount);
-    setAlertVisible(true);
-    if (!stopSoundRef.current) {
-      unlockOrderAlertAudio();
-      stopSoundRef.current = startNewOrderAlertLoop();
+  // Keep spoken loop in sync with pending alerts (Order preferred when both).
+  useEffect(() => {
+    const kind: OpsAlertKind | null =
+      pending.orders > 0 ? "order" : pending.queries > 0 ? "query" : null;
+
+    if (!kind) {
+      stopSoundRef.current?.();
+      stopSoundRef.current = null;
+      soundKindRef.current = null;
+      return;
     }
+
+    if (soundKindRef.current === kind && stopSoundRef.current) return;
+
+    stopSoundRef.current?.();
+    unlockOpsAlertAudio();
+    stopSoundRef.current = startOpsAlertLoop(kind);
+    soundKindRef.current = kind;
+  }, [pending.orders, pending.queries]);
+
+  function bumpAlerts(delta: Partial<PendingAlerts>) {
+    setPending((prev) => ({
+      orders: prev.orders + (delta.orders ?? 0),
+      queries: prev.queries + (delta.queries ?? 0),
+    }));
   }
 
-  function acknowledgeAlert() {
-    stopSoundRef.current?.();
-    stopSoundRef.current = null;
-    setAlertVisible(false);
-    setAlertCount(0);
-    router.push("/orders");
+  function acknowledge(kind: OpsAlertKind) {
+    unlockOpsAlertAudio();
+    setPending((prev) =>
+      kind === "order"
+        ? { orders: 0, queries: prev.queries }
+        : { orders: prev.orders, queries: 0 },
+    );
+    router.push(kind === "order" ? "/orders" : "/enquiries");
   }
 
   useEffect(() => {
@@ -82,25 +130,37 @@ export function NewOrderSoundWatcher() {
         const storeId = storeIdRef.current;
         if (!storeId) return;
 
-        const res = await apiFetch(`/api/orders?storeId=${encodeURIComponent(storeId)}`);
-        if (!res.ok) return;
-        const list = (await res.json()) as OrderRow[];
-        const ids = list.map((o) => o.orderId ?? o.OrderId ?? "").filter(Boolean);
+        const [ordersRes, enquiriesRes] = await Promise.all([
+          apiFetch(`/api/orders?storeId=${encodeURIComponent(storeId)}`),
+          apiFetch(`/api/enquiries?storeId=${encodeURIComponent(storeId)}`),
+        ]);
 
-        if (knownIdsRef.current === null) {
-          knownIdsRef.current = new Set(ids);
-          return;
+        if (ordersRes.ok) {
+          const list = (await ordersRes.json()) as OrderRow[];
+          const ids = list.map((o) => o.orderId ?? o.OrderId ?? "").filter(Boolean);
+          if (knownOrderIdsRef.current === null) {
+            knownOrderIdsRef.current = new Set(ids);
+          } else {
+            const known = knownOrderIdsRef.current;
+            const newcomers = ids.filter((id) => !known.has(id));
+            for (const id of ids) known.add(id);
+            if (known.size > 500) knownOrderIdsRef.current = new Set(ids);
+            if (newcomers.length > 0) bumpAlerts({ orders: newcomers.length });
+          }
         }
 
-        const known = knownIdsRef.current;
-        const newcomers = ids.filter((id) => !known.has(id));
-        for (const id of ids) known.add(id);
-        if (known.size > 500) {
-          knownIdsRef.current = new Set(ids);
-        }
-
-        if (newcomers.length > 0) {
-          beginAlert(newcomers.length);
+        if (enquiriesRes.ok) {
+          const list = (await enquiriesRes.json()) as EnquiryRow[];
+          const ids = list.map((e) => e.enquiryId ?? e.EnquiryId ?? "").filter(Boolean);
+          if (knownEnquiryIdsRef.current === null) {
+            knownEnquiryIdsRef.current = new Set(ids);
+          } else {
+            const known = knownEnquiryIdsRef.current;
+            const newcomers = ids.filter((id) => !known.has(id));
+            for (const id of ids) known.add(id);
+            if (known.size > 500) knownEnquiryIdsRef.current = new Set(ids);
+            if (newcomers.length > 0) bumpAlerts({ queries: newcomers.length });
+          }
         }
       } catch {
         /* ignore */
@@ -119,12 +179,13 @@ export function NewOrderSoundWatcher() {
     }
 
     function onAuth() {
-      knownIdsRef.current = null;
+      knownOrderIdsRef.current = null;
+      knownEnquiryIdsRef.current = null;
       storeIdRef.current = "";
       stopSoundRef.current?.();
       stopSoundRef.current = null;
-      setAlertVisible(false);
-      setAlertCount(0);
+      soundKindRef.current = null;
+      setPending({ orders: 0, queries: 0 });
       if (getAccessToken()) start();
       else window.clearInterval(intervalId);
     }
@@ -143,46 +204,100 @@ export function NewOrderSoundWatcher() {
     };
   }, []);
 
-  if (!alertVisible) return null;
-
   return (
-    <div
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="new-order-alert-title"
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 10000,
-        background: "rgba(15, 23, 42, 0.72)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 24,
-      }}
-    >
-      <div
-        style={{
-          background: "var(--surface, #fff)",
-          color: "var(--text, #0f172a)",
-          borderRadius: 12,
-          padding: "28px 32px",
-          maxWidth: 420,
-          width: "100%",
-          boxShadow: "0 20px 50px rgba(0,0,0,0.35)",
-          textAlign: "center",
-        }}
-      >
-        <h2 id="new-order-alert-title" style={{ margin: "0 0 8px", fontSize: 22 }}>
-          New order{alertCount > 1 ? `s (${alertCount})` : ""}
-        </h2>
-        <p className="muted" style={{ margin: "0 0 20px", fontSize: 14 }}>
-          A customer just placed an order. Open Orders to review it — the alert sound will stop when you continue.
-        </p>
-        <button type="button" className="btn" style={{ width: "100%", minHeight: 44 }} onClick={acknowledgeAlert}>
-          Go to Orders
+    <>
+      {authed && !audioReady ? (
+        <button
+          type="button"
+          onClick={() => unlockOpsAlertAudio()}
+          style={{
+            position: "fixed",
+            right: 16,
+            bottom: 16,
+            zIndex: 9990,
+            border: "1px solid var(--border, #e2e8f0)",
+            background: "var(--surface, #fff)",
+            color: "var(--text, #0f172a)",
+            borderRadius: 999,
+            padding: "10px 14px",
+            fontSize: 13,
+            fontWeight: 700,
+            boxShadow: "0 8px 24px rgba(15,23,42,0.18)",
+            cursor: "pointer",
+          }}
+        >
+          Enable order &amp; query alerts
         </button>
-      </div>
-    </div>
+      ) : null}
+
+      {alertVisible ? (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="ops-alert-title"
+          onPointerDown={() => unlockOpsAlertAudio()}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 10000,
+            background: "rgba(15, 23, 42, 0.72)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+          }}
+        >
+          <div
+            style={{
+              background: "var(--surface, #fff)",
+              color: "var(--text, #0f172a)",
+              borderRadius: 12,
+              padding: "28px 32px",
+              maxWidth: 440,
+              width: "100%",
+              boxShadow: "0 20px 50px rgba(0,0,0,0.35)",
+              textAlign: "center",
+            }}
+          >
+            <h2 id="ops-alert-title" style={{ margin: "0 0 8px", fontSize: 22 }}>
+              {pending.orders > 0 && pending.queries > 0
+                ? "New order & query"
+                : pending.orders > 0
+                  ? `New order${pending.orders > 1 ? `s (${pending.orders})` : ""}`
+                  : `New quer${pending.queries > 1 ? `ies (${pending.queries})` : "y"}`}
+            </h2>
+            <p className="muted" style={{ margin: "0 0 20px", fontSize: 14 }}>
+              {pending.orders > 0 && pending.queries > 0
+                ? "Open Orders or Enquiries to review — the spoken alert stops when you continue."
+                : pending.orders > 0
+                  ? 'A customer just placed an order. Open Orders to review it — the alert keeps saying "Order" until you continue.'
+                  : 'A customer just sent a query. Open Enquiries to reply — the alert keeps saying "Query" until you continue.'}
+            </p>
+            <div style={{ display: "grid", gap: 10 }}>
+              {pending.orders > 0 ? (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ width: "100%", minHeight: 44 }}
+                  onClick={() => acknowledge("order")}
+                >
+                  Go to Orders
+                </button>
+              ) : null}
+              {pending.queries > 0 ? (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ width: "100%", minHeight: 44 }}
+                  onClick={() => acknowledge("query")}
+                >
+                  Go to Enquiries
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
