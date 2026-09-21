@@ -1,6 +1,6 @@
 ## Web PWA (iOS Safari / Android Chrome)
 
-Shareable installable web app at **https://nowastemart.com/app/**
+Shareable installable web app at **https://www.nowastemart.com/app/**
 
 ### For iOS testers
 
