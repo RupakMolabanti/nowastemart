@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import {
   Card,
@@ -40,6 +40,25 @@ export function EnquiryScreen({
   onMessageChange,
   onSubmit,
 }: EnquiryScreenProps) {
+  const [storeQuery, setStoreQuery] = useState("");
+  const selectedStore = useMemo(
+    () => enquiryStores.find((s) => s.storeId === enquiryStoreId) ?? null,
+    [enquiryStores, enquiryStoreId]
+  );
+  const storeMatches = useMemo(() => {
+    const q = storeQuery.trim().toLowerCase();
+    if (!q) return [];
+    return enquiryStores
+      .filter((store) => {
+        const hay = [store.name, store.city, store.addressLine1]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(q);
+      })
+      .slice(0, 8);
+  }, [enquiryStores, storeQuery]);
+
   return (
     <Card>
       <Text style={typography.label}>Ask</Text>
@@ -71,14 +90,51 @@ export function EnquiryScreen({
           {enquiryStores.length === 0 ? (
             <EmptyState title="No stores" hint="No stores loaded." />
           ) : (
-            enquiryStores.slice(0, 12).map((store) => (
-              <SecondaryButton
-                key={store.storeId}
-                label={store.name}
-                onPress={() => onStoreSelect(store.storeId)}
-                active={enquiryStoreId === store.storeId}
+            <>
+              <PremiumInput
+                value={storeQuery}
+                onChangeText={setStoreQuery}
+                placeholder="Search store by name or suburb"
+                autoCorrect={false}
+                autoCapitalize="none"
               />
-            ))
+              {selectedStore ? (
+                <View style={{ gap: 8 }}>
+                  <View style={{ padding: 12, borderRadius: 12, backgroundColor: colors.primaryDim }}>
+                    <Text style={{ color: colors.primary, fontWeight: "700" }}>{selectedStore.name}</Text>
+                    {selectedStore.city ? (
+                      <Text style={typography.caption}>{selectedStore.city}</Text>
+                    ) : null}
+                  </View>
+                  <SecondaryButton
+                    label="Change store"
+                    compact
+                    onPress={() => {
+                      onStoreSelect("");
+                      setStoreQuery("");
+                    }}
+                  />
+                </View>
+              ) : null}
+              {!selectedStore && storeQuery.trim().length === 0 ? (
+                <Text style={typography.caption}>Type to find a store, then tap it.</Text>
+              ) : null}
+              {!selectedStore && storeQuery.trim().length > 0 && storeMatches.length === 0 ? (
+                <EmptyState title="No stores found" hint="Try another name or suburb." />
+              ) : null}
+              {!selectedStore
+                ? storeMatches.map((store) => (
+                    <SecondaryButton
+                      key={store.storeId}
+                      label={store.city ? `${store.name} · ${store.city}` : store.name}
+                      onPress={() => {
+                        onStoreSelect(store.storeId);
+                        setStoreQuery("");
+                      }}
+                    />
+                  ))
+                : null}
+            </>
           )}
         </>
       ) : (
