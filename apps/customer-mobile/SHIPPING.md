@@ -20,6 +20,14 @@ npm run publish:pwa
 
 Then push `apps/www` (or let CI build on push to `apps/customer-mobile/**`).
 
+### Google Sign-In (PWA)
+
+1. Create an OAuth **Web** client in Google Cloud Console.
+2. Authorized JavaScript origins: `https://www.nowastemart.com`, `https://gentle-pond-07e796200.7.azurestaticapps.net` (and localhost if needed).
+3. Set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` for the customer app build.
+4. Add the same client ID to API `Auth:Google:ClientIds` (array) in App Service settings / appsettings.
+5. Rebuild the PWA so the Continue with Google button appears.
+
 # Shipping Inficart customer app (internal testing)
 
 Prep for **TestFlight** (iOS) and **Play Internal testing** (Android) via Expo EAS.

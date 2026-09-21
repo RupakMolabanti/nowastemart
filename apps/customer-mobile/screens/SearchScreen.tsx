@@ -1,6 +1,11 @@
 import React from "react";
 import { View } from "react-native";
-import { CatalogSearchBar, FeedHeader, type CatalogSearchMode } from "../components/layout";
+import {
+  CatalogSearchBar,
+  FeedHeader,
+  type CatalogSearchMode,
+  type SearchSuggestion,
+} from "../components/layout";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
 import { shortCategoryLabel } from "../lib/categoryIcons";
 import { CategoryChip, EmptyState, SecondaryButton, StoreCard } from "../components/ui";
@@ -18,11 +23,13 @@ type SearchScreenProps = {
   hasMore: boolean;
   storeSearchResults: NormalizedStore[];
   nearbyStores: NormalizedStore[];
+  suggestions: SearchSuggestion[];
   onModeChange: (mode: CatalogSearchMode) => void;
   onSearchChange: (text: string) => void;
   onStoreSearchChange: (text: string) => void;
   onSubmitSearch: () => void;
   onScan: () => void;
+  onSelectSuggestion: (item: SearchSuggestion) => void;
   onBrowseCategory: (name: string) => void;
   onClearCategory: () => void;
   onOpenStore: (storeId: string) => void;
@@ -42,11 +49,13 @@ export function SearchScreen({
   hasMore,
   storeSearchResults,
   nearbyStores,
+  suggestions,
   onModeChange,
   onSearchChange,
   onStoreSearchChange,
   onSubmitSearch,
   onScan,
+  onSelectSuggestion,
   onBrowseCategory,
   onClearCategory,
   onOpenStore,
@@ -64,6 +73,8 @@ export function SearchScreen({
         onChangeText={searchMode === "stores" ? onStoreSearchChange : onSearchChange}
         onSubmit={onSubmitSearch}
         onScan={onScan}
+        suggestions={suggestions}
+        onSelectSuggestion={onSelectSuggestion}
       />
       {searchMode === "products" ? (
         <>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageHeader } from "../../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../../lib/api";
 
@@ -30,6 +30,69 @@ type StoreRow = {
   PhoneNumber?: string;
 };
 
+type DayHours = {
+  day?: string;
+  Day?: string;
+  closed?: boolean;
+  Closed?: boolean;
+  open?: string | null;
+  Open?: string | null;
+  close?: string | null;
+  Close?: string | null;
+};
+
+type HoursDto = {
+  storeId?: string;
+  StoreId?: string;
+  timeZoneId?: string;
+  TimeZoneId?: string;
+  days?: DayHours[];
+  Days?: DayHours[];
+};
+
+type DayEdit = {
+  day: string;
+  closed: boolean;
+  open: string;
+  close: string;
+};
+
+const TIMEZONES = [
+  "Australia/Melbourne",
+  "Australia/Sydney",
+  "Australia/Brisbane",
+  "Australia/Adelaide",
+  "Australia/Perth",
+  "Australia/Hobart",
+  "Australia/Darwin",
+  "Pacific/Auckland",
+];
+
+const DEFAULT_DAYS: DayEdit[] = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+].map((day) => ({
+  day,
+  closed: false,
+  open: day === "Sunday" ? "09:00" : "08:00",
+  close: day === "Sunday" ? "18:00" : "20:00",
+}));
+
+function mapDays(raw: DayHours[] | undefined): DayEdit[] {
+  if (!raw || raw.length !== 7) return DEFAULT_DAYS.map((d) => ({ ...d }));
+  return raw.map((d, i) => ({
+    day: d.day ?? d.Day ?? DEFAULT_DAYS[i]!.day,
+    closed: Boolean(d.closed ?? d.Closed),
+    open: (d.open ?? d.Open ?? DEFAULT_DAYS[i]!.open) || DEFAULT_DAYS[i]!.open,
+    close: (d.close ?? d.Close ?? DEFAULT_DAYS[i]!.close) || DEFAULT_DAYS[i]!.close,
+  }));
+}
+
 export default function StoreSetupPage() {
   const router = useRouter();
   const [token, setToken] = useState<string | null>(null);
@@ -44,6 +107,32 @@ export default function StoreSetupPage() {
   const [error, setError] = useState<string | null>(null);
   const [codeTouched, setCodeTouched] = useState(false);
 
+  const [timeZoneId, setTimeZoneId] = useState("Australia/Melbourne");
+  const [days, setDays] = useState<DayEdit[]>(DEFAULT_DAYS.map((d) => ({ ...d })));
+  const [hoursLoading, setHoursLoading] = useState(false);
+  const [hoursSaving, setHoursSaving] = useState(false);
+  const [hoursMsg, setHoursMsg] = useState<string | null>(null);
+  const [hoursError, setHoursError] = useState<string | null>(null);
+
+  const loadHours = useCallback(async (storeId: string) => {
+    setHoursLoading(true);
+    setHoursError(null);
+    try {
+      const res = await apiFetch(`/api/stores/${storeId}/hours`);
+      if (!res.ok) {
+        setHoursError("Could not load opening hours.");
+        return;
+      }
+      const data = (await res.json()) as HoursDto;
+      setTimeZoneId(data.timeZoneId ?? data.TimeZoneId ?? "Australia/Melbourne");
+      setDays(mapDays(data.days ?? data.Days));
+    } catch {
+      setHoursError("Could not load opening hours.");
+    } finally {
+      setHoursLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const t = getAccessToken();
     setToken(t);
@@ -56,10 +145,15 @@ export default function StoreSetupPage() {
       .then(async (res) => {
         if (!res.ok) return;
         const stores = (await res.json()) as StoreRow[];
-        if (stores.length > 0) setExisting(stores[0] ?? null);
+        if (stores.length > 0) {
+          const store = stores[0] ?? null;
+          setExisting(store);
+          const id = store?.storeId ?? store?.StoreId;
+          if (id) void loadHours(id);
+        }
       })
       .finally(() => setChecking(false));
-  }, []);
+  }, [loadHours]);
 
   useEffect(() => {
     if (!codeTouched && name) setStoreCode(slugify(name));
@@ -99,6 +193,39 @@ export default function StoreSetupPage() {
     }
   }
 
+  async function saveHours(storeId: string) {
+    setHoursSaving(true);
+    setHoursMsg(null);
+    setHoursError(null);
+    try {
+      const res = await apiFetch(`/api/stores/${storeId}/hours`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          timeZoneId,
+          days: days.map((d) => ({
+            day: d.day,
+            closed: d.closed,
+            open: d.closed ? null : d.open,
+            close: d.closed ? null : d.close,
+          })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setHoursError(data?.title ?? data?.message ?? `Could not save hours (${res.status})`);
+        return;
+      }
+      setTimeZoneId(data.timeZoneId ?? data.TimeZoneId ?? timeZoneId);
+      setDays(mapDays(data.days ?? data.Days));
+      setHoursMsg("Opening hours saved. Customers will see Open / Closed from these times.");
+    } catch {
+      setHoursError("Could not save opening hours.");
+    } finally {
+      setHoursSaving(false);
+    }
+  }
+
   if (checking) {
     return (
       <section>
@@ -135,7 +262,7 @@ export default function StoreSetupPage() {
       <section>
         <PageHeader
           title="My Store"
-          subtitle="Store details, billing, and catalog connections."
+          subtitle="Store details, opening hours, billing, and catalog connections."
           actions={
             <Link className="btn-secondary" href="/profile">
               Edit in profile
@@ -169,6 +296,98 @@ export default function StoreSetupPage() {
               </div>
             ) : null}
           </dl>
+        </div>
+
+        <div className="panel" style={{ marginTop: 16 }}>
+          <h3>Opening hours</h3>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Shown to customers as Open / Closed and today&apos;s hours. Leave a day Closed when you are not trading.
+          </p>
+          {hoursLoading ? (
+            <p className="muted">Loading hours…</p>
+          ) : (
+            <div style={{ display: "grid", gap: 12 }}>
+              <label style={{ display: "grid", gap: 4, maxWidth: 320 }}>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  Time zone
+                </span>
+                <select
+                  className="input"
+                  value={timeZoneId}
+                  onChange={(e) => setTimeZoneId(e.target.value)}
+                >
+                  {TIMEZONES.map((tz) => (
+                    <option key={tz} value={tz}>
+                      {tz}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div style={{ display: "grid", gap: 8 }}>
+                {days.map((row, idx) => (
+                  <div
+                    key={row.day}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "110px 90px 1fr 1fr",
+                      gap: 8,
+                      alignItems: "center",
+                    }}
+                  >
+                    <strong>{row.day}</strong>
+                    <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}>
+                      <input
+                        type="checkbox"
+                        checked={row.closed}
+                        onChange={(e) => {
+                          const next = [...days];
+                          next[idx] = { ...row, closed: e.target.checked };
+                          setDays(next);
+                        }}
+                      />
+                      Closed
+                    </label>
+                    <input
+                      className="input"
+                      type="time"
+                      disabled={row.closed}
+                      value={row.open}
+                      onChange={(e) => {
+                        const next = [...days];
+                        next[idx] = { ...row, open: e.target.value };
+                        setDays(next);
+                      }}
+                    />
+                    <input
+                      className="input"
+                      type="time"
+                      disabled={row.closed}
+                      value={row.close}
+                      onChange={(e) => {
+                        const next = [...days];
+                        next[idx] = { ...row, close: e.target.value };
+                        setDays(next);
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <div className="toolbar" style={{ position: "static" }}>
+                <button
+                  className="btn"
+                  type="button"
+                  disabled={hoursSaving || !storeId}
+                  onClick={() => void saveHours(storeId)}
+                >
+                  {hoursSaving ? "Saving…" : "Save opening hours"}
+                </button>
+              </div>
+              {hoursMsg ? <div className="success">{hoursMsg}</div> : null}
+              {hoursError ? <div className="error">{hoursError}</div> : null}
+            </div>
+          )}
         </div>
 
         <div className="toolbar" style={{ position: "static" }}>

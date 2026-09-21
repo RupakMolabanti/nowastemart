@@ -3,12 +3,12 @@ import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
 import * as Linking from "expo-linking";
 import * as Location from "expo-location";
 import * as WebBrowser from "expo-web-browser";
-import React, { useEffect, useMemo, useState } from "react";
-import { Alert, AppState, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, AppState, BackHandler, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
 import type { OfferFeedHandlers } from "./components/OfferFeed";
-import { AppTopBar, ScreenBody, type CatalogSearchMode } from "./components/layout";
+import { AppTopBar, ScreenBody, type CatalogSearchMode, type SearchSuggestion } from "./components/layout";
 import {
   AmbientBackground,
   BottomNav,
@@ -326,7 +326,47 @@ function groupCatalogOffers(offers: NormalizedOffer[]): CatalogCardOffer[] {
 
 function AppRoot() {
   const [booting, setBooting] = useState(true);
-  const [screen, setScreen] = useState<Screen>("login");
+  const [navStack, setNavStack] = useState<Screen[]>(["login"]);
+  const screen = navStack[navStack.length - 1] ?? "login";
+  const skipPopstate = useRef(false);
+  const navStackRef = useRef(navStack);
+  navStackRef.current = navStack;
+
+  const syncWebHistory = useCallback((nextScreen: Screen, mode: "push" | "replace") => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    skipPopstate.current = true;
+    const hash = `#/${nextScreen}`;
+    const url = `${window.location.pathname}${window.location.search}${hash}`;
+    try {
+      if (mode === "replace") window.history.replaceState({ screen: nextScreen }, "", url);
+      else window.history.pushState({ screen: nextScreen }, "", url);
+    } catch {
+      // ignore
+    }
+    queueMicrotask(() => {
+      skipPopstate.current = false;
+    });
+  }, []);
+
+  const setScreen = useCallback(
+    (next: Screen) => {
+      const isAuth = next === "login" || next === "register" || next === "forgot";
+      const isTab = NAV_SCREENS.includes(next);
+      setNavStack((prev) => {
+        if (isAuth) return [next];
+        if (isTab || next === "home") return [next];
+        const top = prev[prev.length - 1];
+        if (top === next) return prev;
+        if (prev.length === 1 && (prev[0] === "login" || prev[0] === "register" || prev[0] === "forgot")) {
+          return [next];
+        }
+        return [...prev, next];
+      });
+      syncWebHistory(next, isAuth || isTab || next === "home" ? "replace" : "push");
+    },
+    [syncWebHistory]
+  );
+
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
 
@@ -368,6 +408,8 @@ function AppRoot() {
   const [storeSearch, setStoreSearch] = useState("");
   const [storeSearchResults, setStoreSearchResults] = useState<NormalizedStore[]>([]);
   const [selectedStore, setSelectedStore] = useState<NormalizedStore | null>(null);
+  const [searchSuggestions, setSearchSuggestions] = useState<SearchSuggestion[]>([]);
+  const suggestSeq = useRef(0);
 
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [productReturnScreen, setProductReturnScreen] = useState<Screen>("home");
@@ -958,6 +1000,32 @@ function AppRoot() {
     }
   }
 
+  const loginWithGoogle = useCallback(async (idToken: string) => {
+    setLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await resilientFetch(`${API}/api/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.title ?? body?.message ?? describeHttpError(res.status, `Google sign-in failed (${res.status})`));
+        return;
+      }
+      await saveTokens(body);
+      setScreen("home");
+      setNotice("Signed in with Google.");
+      void refreshSavedState();
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   async function register() {
     setLoading(true);
     setError(null);
@@ -1347,6 +1415,7 @@ function AppRoot() {
   async function searchStores(query?: string) {
     setLoading(true);
     setError(null);
+    setSearchSuggestions([]);
     try {
       const q = (query ?? storeSearch).trim();
       const res = await authedFetch(`/api/customer/stores?q=${encodeURIComponent(q)}`, { method: "GET" });
@@ -1365,6 +1434,90 @@ function AppRoot() {
     } finally {
       setLoading(false);
     }
+  }
+
+  const fetchSuggestions = useCallback(
+    async (term: string, mode: CatalogSearchMode) => {
+      const q = term.trim();
+      if (q.length < 2) {
+        setSearchSuggestions([]);
+        return;
+      }
+      const seq = ++suggestSeq.current;
+      try {
+        const params = new URLSearchParams({
+          q,
+          mode,
+          limit: "8",
+        });
+        const res = await authedFetch(`/api/customer/suggest?${params}`, { method: "GET" });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || seq !== suggestSeq.current) return;
+
+        const products = Array.isArray(body.products)
+          ? body.products
+          : Array.isArray(body.Products)
+            ? body.Products
+            : [];
+        const stores = Array.isArray(body.stores)
+          ? body.stores
+          : Array.isArray(body.Stores)
+            ? body.Stores
+            : [];
+
+        const next: SearchSuggestion[] =
+          mode === "stores"
+            ? stores.map((s: Record<string, unknown>) => ({
+                id: String(s.storeId ?? s.StoreId ?? ""),
+                label: String(s.name ?? s.Name ?? "Store"),
+                subtitle: (s.city ?? s.City) ? String(s.city ?? s.City) : undefined,
+                kind: "store" as const,
+              }))
+            : products.map((p: Record<string, unknown>) => ({
+                id: String(p.productId ?? p.ProductId ?? ""),
+                label: String(p.name ?? p.Name ?? "Product"),
+                subtitle: (p.category ?? p.Category) ? String(p.category ?? p.Category) : undefined,
+                kind: "product" as const,
+              }));
+
+        setSearchSuggestions(next.filter((s) => s.id));
+      } catch {
+        if (seq === suggestSeq.current) setSearchSuggestions([]);
+      }
+    },
+    // authedFetch closes over tokens; keep debounce simple
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [accessToken]
+  );
+
+  useEffect(() => {
+    if (screen !== "search") {
+      setSearchSuggestions([]);
+      return;
+    }
+    const term = searchMode === "stores" ? storeSearch : search;
+    if (term.trim().length < 2) {
+      setSearchSuggestions([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      void fetchSuggestions(term, searchMode);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [search, storeSearch, searchMode, screen, fetchSuggestions]);
+
+  function onSelectSuggestion(item: SearchSuggestion) {
+    setSearchSuggestions([]);
+    if (item.kind === "store") {
+      setSearchMode("stores");
+      setStoreSearch(item.label);
+      void openStoreDetails(item.id);
+      return;
+    }
+    setSearchMode("products");
+    setSearch(item.label);
+    setSelectedCategory(null);
+    void loadProduct(item.id);
   }
 
   async function openStoreDetails(storeId: string) {
@@ -2167,6 +2320,7 @@ function AppRoot() {
   }
 
   function submitCatalogSearch() {
+    setSearchSuggestions([]);
     setScreen("search");
     if (searchMode === "stores") {
       void searchStores(storeSearch);
@@ -2218,23 +2372,71 @@ function AppRoot() {
               : 1;
 
   function goBack() {
-    if (screen === "product") {
-      if (storeCatalogStoreId) setScreen("storeCatalog");
-      else setScreen(productReturnScreen);
+    const prev = navStackRef.current;
+    if (prev.length <= 1) {
+      if (
+        prev[0] &&
+        prev[0] !== "home" &&
+        prev[0] !== "login" &&
+        prev[0] !== "register" &&
+        prev[0] !== "forgot"
+      ) {
+        setNavStack(["home"]);
+        syncWebHistory("home", "replace");
+      }
       return;
     }
-    else if (screen === "orderDetails") setScreen("pickupVisits");
-    else if (screen === "enquiries") setScreen(enquiryProduct ? "product" : "home");
-    else if (screen === "scheduleConfirm") setScreen("home");
-    else if (screen === "account") setScreen("home");
-    else if (screen === "categories") setScreen("home");
-    else if (screen === "storeDetails") setScreen("search");
-    else if (screen === "storeCatalog") {
+
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      const state = window.history.state as { screen?: string } | null;
+      if (state?.screen) {
+        window.history.back();
+        return;
+      }
+    }
+
+    const leaving = prev[prev.length - 1];
+    if (leaving === "storeCatalog") {
       setStoreCatalogStoreId("");
       setStoreCatalogProductIds([]);
-      setScreen("home");
-    } else setScreen("home");
+    }
+    const nextStack = prev.slice(0, -1);
+    setNavStack(nextStack.length ? nextStack : ["home"]);
+    syncWebHistory(nextStack[nextStack.length - 1] ?? "home", "replace");
   }
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const onPopState = () => {
+      if (skipPopstate.current) return;
+      const prev = navStackRef.current;
+      if (prev.length <= 1) return;
+      const leaving = prev[prev.length - 1];
+      if (leaving === "storeCatalog") {
+        setStoreCatalogStoreId("");
+        setStoreCatalogProductIds([]);
+      }
+      setNavStack(prev.slice(0, -1));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      const prev = navStackRef.current;
+      if (prev.length <= 1) return false;
+      const leaving = prev[prev.length - 1];
+      if (leaving === "storeCatalog") {
+        setStoreCatalogStoreId("");
+        setStoreCatalogProductIds([]);
+      }
+      setNavStack(prev.slice(0, -1));
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
 
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
   const showBottomNav = !showAuth && NAV_SCREENS.includes(screen);
@@ -2309,7 +2511,7 @@ function AppRoot() {
               : screenSubtitle(screen)
           }
           onBack={
-            canGoBack(screen) || (screen === "enquiries" && Boolean(enquiryProduct))
+            navStack.length > 1 || (screen === "enquiries" && Boolean(enquiryProduct))
               ? goBack
               : undefined
           }
@@ -2342,6 +2544,7 @@ function AppRoot() {
             onRegister={() => void register()}
             onForgotPassword={() => void forgotPassword()}
             onSwitchScreen={setScreen}
+            onGoogleIdToken={(idToken) => void loginWithGoogle(idToken)}
           />
         ) : (
           <ScreenBody>
@@ -2496,14 +2699,20 @@ function AppRoot() {
                 hasMore={listHasMore}
                 storeSearchResults={storeSearchResults}
                 nearbyStores={nearbyStores}
-                onModeChange={setSearchMode}
+                suggestions={searchSuggestions}
+                onModeChange={(mode) => {
+                  setSearchMode(mode);
+                  setSearchSuggestions([]);
+                }}
                 onSearchChange={setSearch}
                 onStoreSearchChange={setStoreSearch}
                 onSubmitSearch={submitCatalogSearch}
                 onScan={() => {
                   setSearchMode("products");
+                  setSearchSuggestions([]);
                   setScannerOpen(true);
                 }}
+                onSelectSuggestion={onSelectSuggestion}
                 onBrowseCategory={(name) => void browseCategory(name)}
                 onClearCategory={() => {
                   setSelectedCategory(null);

@@ -9,6 +9,8 @@ public sealed class User : AuditableEntity
     public required string PasswordHash { get; set; }
     public required string FullName { get; set; }
     public string? PhoneNumber { get; set; }
+    /// <summary>Google account subject (sub) when the user signed in with Google.</summary>
+    public string? GoogleSubject { get; set; }
     public UserRole Role { get; set; }
     public bool IsActive { get; set; } = true;
 

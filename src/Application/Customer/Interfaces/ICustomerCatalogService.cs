@@ -24,6 +24,7 @@ public interface ICustomerCatalogService
     Task<ProductDetailsDto?> GetProductDetailsAsync(Guid productId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StoreDto>> GetNearbyStoresAsync(double latitude, double longitude, double radiusKm, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<StoreDto>> SearchStoresAsync(string query, CancellationToken cancellationToken = default);
+    Task<SuggestResultDto> SuggestAsync(string query, string mode, int limit, CancellationToken cancellationToken = default);
     Task<StoreDto?> GetStoreDetailsAsync(Guid storeId, CancellationToken cancellationToken = default);
     Task<AiChatResponse> AskAssistantAsync(string message, CancellationToken cancellationToken = default);
 }

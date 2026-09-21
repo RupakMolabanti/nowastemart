@@ -63,6 +63,13 @@ export function AuthHero() {
 
 export type CatalogSearchMode = "products" | "stores";
 
+export type SearchSuggestion = {
+  id: string;
+  label: string;
+  subtitle?: string;
+  kind: "product" | "store";
+};
+
 export function CatalogSearchBar({
   mode,
   onModeChange,
@@ -70,6 +77,8 @@ export function CatalogSearchBar({
   onChangeText,
   onSubmit,
   onScan,
+  suggestions,
+  onSelectSuggestion,
 }: {
   mode: CatalogSearchMode;
   onModeChange: (mode: CatalogSearchMode) => void;
@@ -77,6 +86,8 @@ export function CatalogSearchBar({
   onChangeText: (text: string) => void;
   onSubmit: () => void;
   onScan: () => void;
+  suggestions?: SearchSuggestion[];
+  onSelectSuggestion?: (item: SearchSuggestion) => void;
 }) {
   return (
     <View style={styles.searchWrap}>
@@ -113,6 +124,26 @@ export function CatalogSearchBar({
           <Ionicons name="scan-outline" size={22} color={colors.onPrimary} />
         </Pressable>
       </View>
+      {suggestions && suggestions.length > 0 ? (
+        <View style={styles.suggestBox}>
+          {suggestions.map((item) => (
+            <Pressable
+              key={`${item.kind}-${item.id}`}
+              onPress={() => onSelectSuggestion?.(item)}
+              style={({ pressed }) => [styles.suggestRow, pressed && styles.suggestRowPressed]}
+            >
+              <Text style={styles.suggestLabel} numberOfLines={1}>
+                {item.label}
+              </Text>
+              {item.subtitle ? (
+                <Text style={styles.suggestSub} numberOfLines={1}>
+                  {item.subtitle}
+                </Text>
+              ) : null}
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -293,6 +324,32 @@ const styles = StyleSheet.create({
   },
   scanBtnPressed: {
     opacity: 0.88,
+  },
+  suggestBox: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    backgroundColor: colors.bgMuted,
+    overflow: "hidden",
+  },
+  suggestRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+    gap: 2,
+  },
+  suggestRowPressed: {
+    backgroundColor: colors.primaryDim,
+  },
+  suggestLabel: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  suggestSub: {
+    color: colors.muted,
+    fontSize: 12,
   },
   feedHeader: {
     gap: 4,

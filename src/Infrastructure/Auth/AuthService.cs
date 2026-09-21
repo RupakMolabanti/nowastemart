@@ -18,6 +18,7 @@ public sealed class AuthService : IAuthService
     private readonly IJwtTokenGenerator _jwt;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IEmailSender _emailSender;
+    private readonly IConfiguration _configuration;
     private readonly string _passwordResetBaseUrl;
     private readonly string _registrationBaseUrl;
     private readonly IValidator<RequestRegistrationInviteRequest> _inviteValidator;
@@ -44,6 +45,7 @@ public sealed class AuthService : IAuthService
         _jwt = jwt;
         _passwordHasher = passwordHasher;
         _emailSender = emailSender;
+        _configuration = configuration;
         _passwordResetBaseUrl = configuration["Auth:PasswordResetBaseUrl"] ?? "http://localhost:3000/reset-password";
         _registrationBaseUrl = configuration["Auth:RegistrationBaseUrl"] ?? "http://localhost:3000/register/complete";
         _inviteValidator = inviteValidator;
@@ -198,8 +200,89 @@ public sealed class AuthService : IAuthService
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken)
             ?? throw new UnauthorizedAccessException("Invalid credentials.");
 
-        if (!user.IsActive || !_passwordHasher.VerifyPassword(user.PasswordHash, request.Password))
+        if (!user.IsActive || string.IsNullOrEmpty(user.PasswordHash) || !_passwordHasher.VerifyPassword(user.PasswordHash, request.Password))
             throw new UnauthorizedAccessException("Invalid credentials.");
+
+        return await IssueTokensAsync(user, null, cancellationToken);
+    }
+
+    public async Task<AuthResponse> LoginWithGoogleAsync(
+        GoogleLoginRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var idToken = (request.IdToken ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(idToken))
+            throw new UnauthorizedAccessException("Missing Google ID token.");
+
+        var clientIds = (_configuration["Auth:Google:ClientIds"] ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Also accept indexed config Auth:Google:ClientIds:0 …
+        var section = _configuration.GetSection("Auth:Google:ClientIds");
+        foreach (var child in section.GetChildren())
+        {
+            if (!string.IsNullOrWhiteSpace(child.Value))
+                clientIds.Add(child.Value.Trim());
+        }
+
+        if (clientIds.Count == 0)
+            throw new InvalidOperationException("Google sign-in is not configured.");
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        using var res = await http.GetAsync(
+            "https://oauth2.googleapis.com/tokeninfo?id_token=" + Uri.EscapeDataString(idToken),
+            cancellationToken);
+        if (!res.IsSuccessStatusCode)
+            throw new UnauthorizedAccessException("Invalid Google token.");
+
+        await using var stream = await res.Content.ReadAsStreamAsync(cancellationToken);
+        using var doc = await System.Text.Json.JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        var root = doc.RootElement;
+        var aud = root.TryGetProperty("aud", out var audEl) ? audEl.GetString() : null;
+        var sub = root.TryGetProperty("sub", out var subEl) ? subEl.GetString() : null;
+        var email = root.TryGetProperty("email", out var emailEl) ? emailEl.GetString() : null;
+        var emailVerified = root.TryGetProperty("email_verified", out var verEl)
+            && (verEl.ValueKind == System.Text.Json.JsonValueKind.True
+                || string.Equals(verEl.GetString(), "true", StringComparison.OrdinalIgnoreCase));
+        var name = root.TryGetProperty("name", out var nameEl) ? nameEl.GetString() : null;
+
+        if (string.IsNullOrWhiteSpace(aud) || !clientIds.Contains(aud))
+            throw new UnauthorizedAccessException("Google token audience is not allowed.");
+        if (string.IsNullOrWhiteSpace(sub) || string.IsNullOrWhiteSpace(email) || !emailVerified)
+            throw new UnauthorizedAccessException("Google account email is not verified.");
+
+        email = email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(
+            u => u.GoogleSubject == sub || u.Email == email,
+            cancellationToken);
+
+        if (user is null)
+        {
+            user = new User
+            {
+                Email = email,
+                PasswordHash = _passwordHasher.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                FullName = string.IsNullOrWhiteSpace(name) ? email.Split('@')[0] : name.Trim(),
+                GoogleSubject = sub,
+                Role = UserRole.Customer,
+                IsActive = true
+            };
+            _db.Users.Add(user);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            if (!user.IsActive)
+                throw new UnauthorizedAccessException("Account is disabled.");
+            if (user.Role is not UserRole.Customer)
+                throw new UnauthorizedAccessException("Google sign-in is only available for customer accounts.");
+            if (string.IsNullOrWhiteSpace(user.GoogleSubject))
+                user.GoogleSubject = sub;
+            else if (!string.Equals(user.GoogleSubject, sub, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("This email is linked to a different Google account.");
+            await _db.SaveChangesAsync(cancellationToken);
+        }
 
         return await IssueTokensAsync(user, null, cancellationToken);
     }

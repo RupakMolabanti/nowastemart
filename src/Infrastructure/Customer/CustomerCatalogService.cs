@@ -242,6 +242,56 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         return stores.Select(s => MapStore(s, null)).ToList();
     }
 
+    public async Task<SuggestResultDto> SuggestAsync(
+        string query,
+        string mode,
+        int limit,
+        CancellationToken cancellationToken = default)
+    {
+        var take = Math.Clamp(limit, 1, 12);
+        var term = (query ?? string.Empty).Trim();
+        if (term.Length < 2)
+            return new SuggestResultDto([], []);
+
+        var modeNorm = (mode ?? "products").Trim().ToLowerInvariant();
+        if (modeNorm is "stores" or "store")
+        {
+            var stores = await SearchStoresAsync(term, cancellationToken);
+            return new SuggestResultDto(
+                [],
+                stores.Take(take).Select(s => new SuggestStoreDto(s.StoreId, s.Name, s.City)).ToList());
+        }
+
+        var productsQuery = _db.Products.AsNoTracking()
+            .Where(p => p.IsActive && p.Store.IsActive);
+
+        var barcodeDigits = BarcodeNormalizer.DigitsOnly(term);
+        if (barcodeDigits.Length >= 8)
+        {
+            var keys = BarcodeNormalizer.MatchKeys(term).ToHashSet(StringComparer.Ordinal);
+            var matches = await _db.Products.AsNoTracking()
+                .Where(p => p.IsActive && p.Barcode != null)
+                .Select(p => new { p.Id, p.Name, p.Category, p.Barcode })
+                .ToListAsync(cancellationToken);
+
+            var products = matches
+                .Where(p => keys.Contains(p.Barcode!.Trim()) || keys.Contains(BarcodeNormalizer.DigitsOnly(p.Barcode)))
+                .Take(take)
+                .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode))
+                .ToList();
+            return new SuggestResultDto(products, []);
+        }
+
+        var rows = await productsQuery
+            .WhereMatchesSearch(term)
+            .OrderBy(p => p.Name)
+            .Take(take)
+            .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode))
+            .ToListAsync(cancellationToken);
+
+        return new SuggestResultDto(rows, []);
+    }
+
     public async Task<StoreDto?> GetStoreDetailsAsync(Guid storeId, CancellationToken cancellationToken = default)
     {
         var store = await _db.Stores.AsNoTracking()

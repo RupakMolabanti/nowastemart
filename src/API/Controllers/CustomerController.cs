@@ -100,6 +100,14 @@ public sealed class CustomerController : ControllerBase
         CancellationToken cancellationToken = default)
         => Ok(await _service.SearchProductsAsync(q ?? string.Empty, page, pageSize, category, cancellationToken));
 
+    [HttpGet("suggest")]
+    public async Task<ActionResult<SuggestResultDto>> Suggest(
+        [FromQuery] string? q,
+        [FromQuery] string mode = "products",
+        [FromQuery] int limit = 8,
+        CancellationToken cancellationToken = default)
+        => Ok(await _service.SuggestAsync(q ?? string.Empty, mode, limit, cancellationToken));
+
     [HttpGet("categories")]
     public async Task<IActionResult> Categories(CancellationToken cancellationToken = default)
         => Ok(await _service.GetCategoriesAsync(cancellationToken));
