@@ -21,31 +21,25 @@ jobs:
 
       - name: Allow runner IP on Postgres firewall
         id: fw
+        continue-on-error: true
         run: |
           set -euo pipefail
           IP=$(curl -fsSL https://api.ipify.org)
-          echo "runner_ip=$IP" >> "$GITHUB_OUTPUT"
           echo "::add-mask::$IP"
-          # Flexible Server
-          if az postgres flexible-server show -n nwm-postgres-prod -g "$(az postgres flexible-server list --query "[?name=='nwm-postgres-prod'].resourceGroup | [0]" -o tsv)" >/dev/null 2>&1; then
-            RG=$(az postgres flexible-server list --query "[?name=='nwm-postgres-prod'].resourceGroup | [0]" -o tsv)
-            RULE="gha-instock-$(date +%s)"
-            echo "server_type=flexible" >> "$GITHUB_OUTPUT"
-            echo "resource_group=$RG" >> "$GITHUB_OUTPUT"
-            echo "rule_name=$RULE" >> "$GITHUB_OUTPUT"
-            az postgres flexible-server firewall-rule create \
-              -g "$RG" -n nwm-postgres-prod -r "$RULE" \
-              --start-ip-address "$IP" --end-ip-address "$IP"
-          else
-            RG=$(az postgres server list --query "[?name=='nwm-postgres-prod'].resourceGroup | [0]" -o tsv)
-            RULE="gha-instock-$(date +%s)"
-            echo "server_type=single" >> "$GITHUB_OUTPUT"
-            echo "resource_group=$RG" >> "$GITHUB_OUTPUT"
-            echo "rule_name=$RULE" >> "$GITHUB_OUTPUT"
-            az postgres server firewall-rule create \
-              -g "$RG" -s nwm-postgres-prod -n "$RULE" \
-              --start-ip-address "$IP" --end-ip-address "$IP"
+          RG=$(az postgres flexible-server list --query "[?name=='nwm-postgres-prod'].resourceGroup | [0]" -o tsv)
+          if [ -z "$RG" ]; then
+            echo "Could not find flexible server nwm-postgres-prod; skipping firewall open"
+            exit 0
           fi
+          RULE="gha$(date +%s)"
+          echo "resource_group=$RG" >> "$GITHUB_OUTPUT"
+          echo "rule_name=$RULE" >> "$GITHUB_OUTPUT"
+          az postgres flexible-server firewall-rule create \
+            --resource-group "$RG" \
+            --name nwm-postgres-prod \
+            --rule-name "$RULE" \
+            --start-ip-address "$IP" \
+            --end-ip-address "$IP"
 
       - name: Resolve connection string
         run: |
@@ -68,6 +62,8 @@ jobs:
           BUY_HISTORY_OWNER_EMAIL: absupermarket198@gmail.com
         run: |
           npm install pg@8.16.3 --no-save
+          # brief wait if firewall rule was just created
+          sleep 5
           node run_instock_recategorize.mjs
 
       - uses: actions/upload-artifact@v4
@@ -81,12 +77,11 @@ jobs:
 
       - name: Remove runner firewall rule
         if: always() && steps.fw.outputs.rule_name != ''
+        continue-on-error: true
         run: |
           set -euo pipefail
-          RG="${{ steps.fw.outputs.resource_group }}"
-          RULE="${{ steps.fw.outputs.rule_name }}"
-          if [ "${{ steps.fw.outputs.server_type }}" = "flexible" ]; then
-            az postgres flexible-server firewall-rule delete -g "$RG" -n nwm-postgres-prod -r "$RULE" --yes || true
-          else
-            az postgres server firewall-rule delete -g "$RG" -s nwm-postgres-prod -n "$RULE" --yes || true
-          fi
+          az postgres flexible-server firewall-rule delete \
+            --resource-group "${{ steps.fw.outputs.resource_group }}" \
+            --name nwm-postgres-prod \
+            --rule-name "${{ steps.fw.outputs.rule_name }}" \
+            --yes
