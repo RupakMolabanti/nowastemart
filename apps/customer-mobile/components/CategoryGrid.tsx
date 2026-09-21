@@ -1,0 +1,112 @@
+import React from "react";
+import { Pressable, Text, View, StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { iconForCategory, shortCategoryLabel, toneForCategory } from "../lib/categoryIcons";
+import { colors } from "../theme";
+
+export type CategoryTileItem = { name: string; offerCount: number };
+
+export function CategoryTile({
+  category,
+  index,
+  onPress,
+  showCount,
+}: {
+  category: CategoryTileItem;
+  index: number;
+  onPress: () => void;
+  showCount?: boolean;
+}) {
+  return (
+    <Pressable
+      style={styles.tile}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={category.name}
+    >
+      <View style={[styles.card, { backgroundColor: toneForCategory(category.name, index) }]}>
+        <View style={styles.iconHalo}>
+          <Ionicons name={iconForCategory(category.name)} size={28} color={colors.chrome} />
+        </View>
+      </View>
+      <Text style={styles.label} numberOfLines={2}>
+        {shortCategoryLabel(category.name)}
+      </Text>
+      {showCount ? (
+        <Text style={styles.count} numberOfLines={1}>
+          {category.offerCount > 0 ? `${category.offerCount} items` : "Browse"}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+export function CategoryGrid({
+  categories,
+  onOpenCategory,
+  showCount,
+}: {
+  categories: CategoryTileItem[];
+  onOpenCategory: (name: string) => void;
+  showCount?: boolean;
+}) {
+  return (
+    <View style={styles.grid}>
+      {categories.map((cat, index) => (
+        <CategoryTile
+          key={cat.name}
+          category={cat}
+          index={index}
+          showCount={showCount}
+          onPress={() => onOpenCategory(cat.name)}
+        />
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -5,
+  },
+  tile: {
+    width: "25%",
+    paddingHorizontal: 5,
+    paddingBottom: 14,
+    alignItems: "center",
+  },
+  card: {
+    width: "100%",
+    aspectRatio: 0.92,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconHalo: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255,255,255,0.72)",
+  },
+  label: {
+    marginTop: 8,
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.text,
+    textAlign: "center",
+    lineHeight: 15,
+    minHeight: 30,
+    paddingHorizontal: 2,
+  },
+  count: {
+    marginTop: 2,
+    fontSize: 10,
+    fontWeight: "500",
+    color: colors.muted,
+    textAlign: "center",
+  },
+});

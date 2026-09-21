@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   Dimensions,
   Image,
+  LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -22,7 +23,6 @@ export type PromoBannerItem = {
 };
 
 const GAP = 10;
-const SIDE = spacing.md;
 
 export function PromoBannerCarousel({
   banners,
@@ -33,10 +33,12 @@ export function PromoBannerCarousel({
 }) {
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
-  const width = Dimensions.get("window").width;
-  const cardWidth = Math.max(260, width - SIDE * 2);
-  // Tall enough to read as a home hero (~16:9), capped for tablets
-  const cardHeight = Math.round(Math.min(280, Math.max(210, cardWidth * (9 / 16))));
+  const [trackWidth, setTrackWidth] = useState(0);
+  const windowWidth = Dimensions.get("window").width;
+  // Prefer measured parent width so double screen padding does not clip the poster.
+  const cardWidth = trackWidth > 0 ? trackWidth : Math.max(260, windowWidth - spacing.md * 4);
+  // Tall hero so landscape and taller posters fit with contain (letterboxing OK).
+  const cardHeight = Math.round(Math.min(340, Math.max(220, cardWidth * 0.56)));
 
   useEffect(() => {
     if (banners.length <= 1) return;
@@ -52,6 +54,11 @@ export function PromoBannerCarousel({
 
   if (!banners.length) return null;
 
+  function onTrackLayout(e: LayoutChangeEvent) {
+    const w = Math.round(e.nativeEvent.layout.width);
+    if (w > 0 && w !== trackWidth) setTrackWidth(w);
+  }
+
   function onMomentumEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const x = e.nativeEvent.contentOffset.x;
     const next = Math.round(x / (cardWidth + GAP));
@@ -59,7 +66,7 @@ export function PromoBannerCarousel({
   }
 
   return (
-    <View style={styles.wrap}>
+    <View style={styles.wrap} onLayout={onTrackLayout}>
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -69,15 +76,23 @@ export function PromoBannerCarousel({
         snapToAlignment="start"
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumEnd}
-        contentContainerStyle={{ paddingHorizontal: 0, gap: GAP }}
+        contentContainerStyle={{ gap: GAP }}
       >
         {banners.map((banner) => (
           <Pressable
             key={banner.bannerId}
             onPress={() => onPressBanner?.(banner)}
-            style={[styles.card, { width: cardWidth, height: cardHeight }]}
+            style={[styles.card, { width: cardWidth }]}
+            accessibilityRole="button"
+            accessibilityLabel={banner.title || banner.storeName || "Promo banner"}
           >
-            <Image source={{ uri: banner.imageUrl }} style={styles.image} resizeMode="cover" />
+            <View style={[styles.imageFrame, { height: cardHeight }]}>
+              <Image
+                source={{ uri: banner.imageUrl }}
+                style={styles.image}
+                resizeMode="contain"
+              />
+            </View>
             {(banner.title || banner.storeName) ? (
               <View style={styles.caption}>
                 <Text style={styles.captionText} numberOfLines={1}>
@@ -101,32 +116,34 @@ export function PromoBannerCarousel({
 
 const styles = StyleSheet.create({
   wrap: {
-    marginBottom: 8,
+    marginBottom: 4,
     gap: 8,
+    alignSelf: "stretch",
   },
   card: {
     borderRadius: radii.lg,
     overflow: "hidden",
     backgroundColor: colors.bgMuted,
-    borderWidth: 0,
+  },
+  imageFrame: {
+    width: "100%",
+    backgroundColor: colors.bgMuted,
+    alignItems: "center",
+    justifyContent: "center",
   },
   image: {
     width: "100%",
     height: "100%",
   },
   caption: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: colors.chrome,
   },
   captionText: {
-    color: "#fff",
+    color: colors.onChrome,
     fontWeight: "700",
-    fontSize: 15,
+    fontSize: 13,
   },
   dots: {
     flexDirection: "row",

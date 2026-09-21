@@ -20,6 +20,7 @@ import {
   AccountScreen,
   AuthScreen,
   CartScreen,
+  CategoriesScreen,
   DealsScreen,
   EnquiryScreen,
   HomeScreen,
@@ -34,6 +35,7 @@ import {
   type AuthScreenName,
   type CatalogCardOffer,
 } from "./screens";
+import { mergeAllCategories } from "./lib/categoryIcons";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
 import { getLocationFix, geocodeDeliveryAddress, openAppSettings } from "./lib/location";
@@ -114,6 +116,7 @@ type Screen =
   | "deals"
   | "imperfectSale"
   | "search"
+  | "categories"
   | "product"
   | "shoppingList"
   | "enquiries"
@@ -164,6 +167,8 @@ function screenTitle(screen: Screen): string {
       return "Imperfect sale";
     case "search":
       return "Search";
+    case "categories":
+      return "Categories";
     case "shoppingList":
       return "Checkout";
     case "enquiries":
@@ -197,6 +202,8 @@ function screenSubtitle(screen: Screen): string | undefined {
       return "Clearance and marked-down stock";
     case "search":
       return "Search by name, category, or barcode";
+    case "categories":
+      return "Every department in one place";
     case "shoppingList":
       return "Your cart and checkout";
     case "enquiries":
@@ -225,7 +232,7 @@ function bottomNavTab(screen: Screen): "home" | "deals" | "query" | "list" | "or
 function canGoBack(screen: Screen): boolean {
   return screen === "product" || screen === "orderDetails" || screen === "scheduleConfirm"
     || screen === "imperfectSale" || screen === "account" || screen === "storeDetails"
-    || screen === "storeCatalog";
+    || screen === "storeCatalog" || screen === "categories";
 }
 
 function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
@@ -330,7 +337,7 @@ function AppRoot() {
   const [search, setSearch] = useState("");
   const [searchMode, setSearchMode] = useState<CatalogSearchMode>("products");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [categories, setCategories] = useState<{ name: string; offerCount: number; imageUrl?: string }[]>([]);
+  const [categories, setCategories] = useState<{ name: string; offerCount: number }[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const [homeItems, setHomeItems] = useState<NormalizedOffer[]>([]);
@@ -552,7 +559,7 @@ function AppRoot() {
     }
     if (screen === "deals") void loadDeals(1, false);
     if (screen === "imperfectSale") void loadImperfectSale(1, false);
-    if (screen === "search") void loadCategories();
+    if (screen === "search" || screen === "categories") void loadCategories();
   }, [screen, accessToken]);
 
   useEffect(() => {
@@ -1227,7 +1234,6 @@ function AppRoot() {
       const rows = (Array.isArray(body) ? body : []).map((row) => ({
         name: str(row, "name", "Name"),
         offerCount: num(row, "offerCount", "OfferCount"),
-        imageUrl: str(row, "imageUrl", "ImageUrl") || undefined,
       })).filter((c) => c.name);
       setCategories(rows);
     } catch {
@@ -2221,6 +2227,7 @@ function AppRoot() {
     else if (screen === "enquiries") setScreen(enquiryProduct ? "product" : "home");
     else if (screen === "scheduleConfirm") setScreen("home");
     else if (screen === "account") setScreen("home");
+    else if (screen === "categories") setScreen("home");
     else if (screen === "storeDetails") setScreen("search");
     else if (screen === "storeCatalog") {
       setStoreCatalogStoreId("");
@@ -2421,8 +2428,24 @@ function AppRoot() {
                   setScreen("search");
                   void runSearch(1, false, "", name);
                 }}
+                onViewAllCategories={() => {
+                  void loadCategories();
+                  setScreen("categories");
+                }}
                 onPageChange={goToListPage}
                 offerHandlers={offerHandlers}
+              />
+            ) : null}
+
+            {screen === "categories" ? (
+              <CategoriesScreen
+                categories={mergeAllCategories(categories)}
+                onOpenCategory={(name) => {
+                  setSearchMode("products");
+                  setSelectedCategory(name);
+                  setScreen("search");
+                  void runSearch(1, false, "", name);
+                }}
               />
             ) : null}
 

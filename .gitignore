@@ -8,6 +8,7 @@ node_modules/
 .next/
 .expo/
 dist/
+apps/www/app/
 pos-inbox/*.csv
 scripts/*.dump
 *.tsbuildinfo

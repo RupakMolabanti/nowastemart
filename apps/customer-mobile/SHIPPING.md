@@ -1,3 +1,25 @@
+## Web PWA (iOS Safari / Android Chrome)
+
+Shareable installable web app at **https://nowastemart.com/app/**
+
+### For iOS testers
+
+1. Open the link in **Safari** (not Chrome on iOS for best Install experience).
+2. Tap **Share** → **Add to Home Screen** → Add.
+3. Launch **Inficart** from the home screen icon.
+
+### Rebuild locally
+
+```bash
+cd apps/customer-mobile
+set EXPO_PUBLIC_API_BASE_URL=https://api.nowastemart.com
+set EXPO_WEB_BASE_URL=/app
+npm run build:pwa
+npm run publish:pwa
+```
+
+Then push `apps/www` (or let CI build on push to `apps/customer-mobile/**`).
+
 # Shipping Inficart customer app (internal testing)
 
 Prep for **TestFlight** (iOS) and **Play Internal testing** (Android) via Expo EAS.

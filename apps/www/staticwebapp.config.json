@@ -1,8 +1,48 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/brand/*", "/*.css", "/*.js", "/*.png", "/*.ico", "/assets/*"]
+    "exclude": [
+      "/app/*",
+      "/brand/*",
+      "/*.css",
+      "/*.js",
+      "/*.png",
+      "/*.ico",
+      "/assets/*"
+    ]
   },
+  "routes": [
+    {
+      "route": "/app",
+      "rewrite": "/app/index.html"
+    },
+    {
+      "route": "/app/",
+      "rewrite": "/app/index.html"
+    },
+    {
+      "route": "/app/sw.js",
+      "headers": {
+        "cache-control": "no-cache"
+      }
+    },
+    {
+      "route": "/app/manifest.json",
+      "headers": {
+        "cache-control": "no-cache"
+      }
+    },
+    {
+      "route": "/app/*.{js,css,png,jpg,jpeg,webp,svg,json,ico,woff,woff2,ttf,map}",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable"
+      }
+    },
+    {
+      "route": "/app/*",
+      "rewrite": "/app/index.html"
+    }
+  ],
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin"

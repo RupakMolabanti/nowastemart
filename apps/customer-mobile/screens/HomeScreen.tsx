@@ -1,12 +1,14 @@
 import React from "react";
-import { Image, Pressable, ScrollView, Text, View, StyleSheet } from "react-native";
+import { Pressable, ScrollView, Text, View, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { CategoryGrid, type CategoryTileItem } from "../components/CategoryGrid";
 import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBannerCarousel";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
-import { iconForCategory, shortCategoryLabel, tileToneForIndex } from "../lib/categoryIcons";
 import { colors, radii, spacing } from "../theme";
 
-export type HomeCategory = { name: string; offerCount: number; imageUrl?: string };
+export type HomeCategory = CategoryTileItem;
+
+const HOME_CATEGORY_PREVIEW = 8;
 
 type HomeScreenProps = {
   search: string;
@@ -24,6 +26,7 @@ type HomeScreenProps = {
   onOpenDeals: () => void;
   onOpenImperfect: () => void;
   onOpenCategory: (name: string) => void;
+  onViewAllCategories: () => void;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
 };
@@ -43,9 +46,12 @@ export function HomeScreen({
   onOpenDeals,
   onOpenImperfect,
   onOpenCategory,
+  onViewAllCategories,
   onPageChange,
   offerHandlers,
 }: HomeScreenProps) {
+  const preview = categories.slice(0, HOME_CATEGORY_PREVIEW);
+
   return (
     <View style={styles.root}>
       <View style={styles.searchRow}>
@@ -62,33 +68,34 @@ export function HomeScreen({
 
       <PromoBannerCarousel banners={banners} onPressBanner={onBannerPress} />
 
-      {categories.length > 0 ? (
+      {preview.length > 0 ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Shop by category</Text>
-          <View style={styles.categoryGrid}>
-            {categories.map((cat, index) => (
-              <Pressable
-                key={cat.name}
-                style={styles.categoryTile}
-                onPress={() => onOpenCategory(cat.name)}
-                accessibilityRole="button"
-                accessibilityLabel={cat.name}
-              >
-                <View style={[styles.categoryCard, { backgroundColor: tileToneForIndex(index) }]}>
-                  {cat.imageUrl ? (
-                    <Image source={{ uri: cat.imageUrl }} style={styles.categoryImage} resizeMode="contain" />
-                  ) : (
-                    <Ionicons name={iconForCategory(cat.name)} size={28} color={colors.chrome} />
-                  )}
-                </View>
-                <Text style={styles.categoryLabel} numberOfLines={2}>
-                  {shortCategoryLabel(cat.name)}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={styles.sectionHead}>
+            <Text style={styles.sectionTitle}>Shop by category</Text>
+            <Pressable onPress={onViewAllCategories} hitSlop={8}>
+              <Text style={styles.seeAll}>View all</Text>
+            </Pressable>
           </View>
+          <CategoryGrid categories={preview} onOpenCategory={onOpenCategory} />
+          <Pressable style={styles.viewAllBtn} onPress={onViewAllCategories}>
+            <Text style={styles.viewAllBtnText}>View all categories</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.clearance} />
+          </Pressable>
         </View>
-      ) : null}
+      ) : (
+        <View style={styles.section}>
+          <View style={styles.sectionHead}>
+            <Text style={styles.sectionTitle}>Shop by category</Text>
+            <Pressable onPress={onViewAllCategories} hitSlop={8}>
+              <Text style={styles.seeAll}>View all</Text>
+            </Pressable>
+          </View>
+          <Pressable style={styles.viewAllBtn} onPress={onViewAllCategories}>
+            <Text style={styles.viewAllBtnText}>View all categories</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.clearance} />
+          </Pressable>
+        </View>
+      )}
 
       <View style={styles.quickRow}>
         <Pressable style={[styles.quickTile, styles.quickDeals]} onPress={onOpenDeals}>
@@ -166,40 +173,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  categoryGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginHorizontal: -5,
-  },
-  categoryTile: {
-    width: "25%",
-    paddingHorizontal: 5,
-    paddingBottom: 14,
-    alignItems: "center",
-  },
-  categoryCard: {
-    width: "100%",
-    aspectRatio: 0.92,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 8,
-    overflow: "hidden",
-  },
-  categoryImage: {
-    width: "100%",
-    height: "100%",
-  },
-  categoryLabel: {
-    marginTop: 8,
-    fontSize: 12,
-    fontWeight: "600",
-    color: colors.text,
-    textAlign: "center",
-    lineHeight: 15,
-    minHeight: 30,
-    paddingHorizontal: 2,
-  },
   quickRow: { flexDirection: "row", gap: 10 },
   quickTile: {
     flex: 1,
@@ -231,5 +204,17 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
   seeAll: { color: colors.clearance, fontWeight: "600", fontSize: 13 },
+  viewAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bgInput,
+  },
+  viewAllBtnText: { fontSize: 13, fontWeight: "700", color: colors.clearance },
   rail: { paddingRight: 8 },
 });

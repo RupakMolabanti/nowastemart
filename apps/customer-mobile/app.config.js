@@ -3,6 +3,8 @@
  * After `eas init`, set extra.eas.projectId (or let EAS write it).
  */
 const IS_EAS_BUILD = process.env.EAS_BUILD === "true";
+/** Hosted under https://nowastemart.com/app/ */
+const WEB_BASE = process.env.EXPO_WEB_BASE_URL || "/app";
 
 module.exports = {
   expo: {
@@ -48,6 +50,21 @@ module.exports = {
         NSPhotoLibraryUsageDescription:
           "Allow Inficart to attach a photo when you request a return.",
       },
+    },
+    web: {
+      bundler: "metro",
+      output: "single",
+      favicon: "./assets/icon.png",
+      name: "Inficart",
+      shortName: "Inficart",
+      lang: "en",
+      themeColor: "#F59E0B",
+      backgroundColor: "#FFFFFF",
+      display: "standalone",
+      orientation: "portrait",
+    },
+    experiments: {
+      baseUrl: WEB_BASE,
     },
     plugins: [
       [

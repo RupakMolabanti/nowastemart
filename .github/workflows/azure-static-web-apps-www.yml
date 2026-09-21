@@ -1,4 +1,4 @@
-name: Azure Static Web Apps — www (apex)
+name: Azure Static Web Apps - www (apex)
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "apps/www/**"
+      - "apps/customer-mobile/**"
       - ".github/workflows/azure-static-web-apps-www.yml"
   pull_request:
     types: [opened, synchronize, reopened, closed]
@@ -13,6 +14,7 @@ on:
       - main
     paths:
       - "apps/www/**"
+      - "apps/customer-mobile/**"
       - ".github/workflows/azure-static-web-apps-www.yml"
   workflow_dispatch:
 
@@ -27,7 +29,24 @@ jobs:
           submodules: true
           lfs: false
 
-      - name: Deploy apps/www
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/customer-mobile/package-lock.json
+
+      - name: Build Inficart PWA into apps/www/app
+        working-directory: apps/customer-mobile
+        env:
+          EXPO_PUBLIC_API_BASE_URL: https://api.nowastemart.com
+          EXPO_WEB_BASE_URL: /app
+        run: |
+          npm ci
+          npx expo export -p web
+          node scripts/postprocess-pwa.js
+          node scripts/publish-pwa-to-www.js
+
+      - name: Deploy apps/www (marketing + /app PWA)
         id: builddeploy
         uses: Azure/static-web-apps-deploy@v1
         with:
