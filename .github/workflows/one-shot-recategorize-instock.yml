@@ -1,0 +1,92 @@
+name: One-shot recategorize in-stock products
+
+on:
+  workflow_dispatch:
+
+jobs:
+  recategorize:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_61CD3138E33A4700A631EC5B89E0448F }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
+
+      - name: Allow runner IP on Postgres firewall
+        id: fw
+        run: |
+          set -euo pipefail
+          IP=$(curl -fsSL https://api.ipify.org)
+          echo "runner_ip=$IP" >> "$GITHUB_OUTPUT"
+          echo "::add-mask::$IP"
+          # Flexible Server
+          if az postgres flexible-server show -n nwm-postgres-prod -g "$(az postgres flexible-server list --query "[?name=='nwm-postgres-prod'].resourceGroup | [0]" -o tsv)" >/dev/null 2>&1; then
+            RG=$(az postgres flexible-server list --query "[?name=='nwm-postgres-prod'].resourceGroup | [0]" -o tsv)
+            RULE="gha-instock-$(date +%s)"
+            echo "server_type=flexible" >> "$GITHUB_OUTPUT"
+            echo "resource_group=$RG" >> "$GITHUB_OUTPUT"
+            echo "rule_name=$RULE" >> "$GITHUB_OUTPUT"
+            az postgres flexible-server firewall-rule create \
+              -g "$RG" -n nwm-postgres-prod -r "$RULE" \
+              --start-ip-address "$IP" --end-ip-address "$IP"
+          else
+            RG=$(az postgres server list --query "[?name=='nwm-postgres-prod'].resourceGroup | [0]" -o tsv)
+            RULE="gha-instock-$(date +%s)"
+            echo "server_type=single" >> "$GITHUB_OUTPUT"
+            echo "resource_group=$RG" >> "$GITHUB_OUTPUT"
+            echo "rule_name=$RULE" >> "$GITHUB_OUTPUT"
+            az postgres server firewall-rule create \
+              -g "$RG" -s nwm-postgres-prod -n "$RULE" \
+              --start-ip-address "$IP" --end-ip-address "$IP"
+          fi
+
+      - name: Resolve connection string
+        run: |
+          set -euo pipefail
+          RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
+          CS=$(az webapp config appsettings list -n nowastemart-api -g "$RG" --query "[?name=='ConnectionStrings__DefaultConnection'].value | [0]" -o tsv)
+          if [ -z "$CS" ]; then
+            CS=$(az webapp config connection-string list -n nowastemart-api -g "$RG" --query "[0].connectionString" -o tsv)
+          fi
+          echo "::add-mask::$CS"
+          echo "ConnectionStrings__DefaultConnection=$CS" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Recategorize in-stock only + write report
+        working-directory: tools/catalog-categorize
+        env:
+          BUY_HISTORY_OWNER_EMAIL: absupermarket198@gmail.com
+        run: |
+          npm install pg@8.16.3 --no-save
+          node run_instock_recategorize.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instock-category-report
+          path: |
+            tools/catalog-categorize/instock-category-report.md
+            tools/catalog-categorize/instock-category-report.csv
+            tools/catalog-categorize/category-updates-instock.json
+            tools/catalog-categorize/products-instock-export.json
+
+      - name: Remove runner firewall rule
+        if: always() && steps.fw.outputs.rule_name != ''
+        run: |
+          set -euo pipefail
+          RG="${{ steps.fw.outputs.resource_group }}"
+          RULE="${{ steps.fw.outputs.rule_name }}"
+          if [ "${{ steps.fw.outputs.server_type }}" = "flexible" ]; then
+            az postgres flexible-server firewall-rule delete -g "$RG" -n nwm-postgres-prod -r "$RULE" --yes || true
+          else
+            az postgres server firewall-rule delete -g "$RG" -s nwm-postgres-prod -n "$RULE" --yes || true
+          fi

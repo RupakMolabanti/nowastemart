@@ -1,1 +1,8 @@
 products-export.json
+
+products-instock-export.json
+category-updates-instock.json
+instock-category-report.md
+instock-category-report.csv
+node_modules/
+package-lock.json
