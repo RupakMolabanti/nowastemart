@@ -132,7 +132,6 @@ export function CartScreen({
 }: CartScreenProps) {
   const activeFulfillment = fulfillmentOptions.find((o) => o.type === fulfillmentType);
   const hasItems = Boolean(cart && cart.items.length > 0);
-  const blockReason = fulfillmentOptions.find((o) => o.type === fulfillmentType && !o.available)?.blockReason;
 
   return (
     <>
@@ -178,9 +177,14 @@ export function CartScreen({
                   active={fulfillmentType === option.type}
                 />
               ))}
-              {blockReason ? (
-                <Text style={{ color: colors.warning, marginTop: 6 }}>{blockReason}</Text>
-              ) : null}
+              {(() => {
+                const reason =
+                  fulfillmentOptions.find((o) => o.type === fulfillmentType && !o.available)?.blockReason ??
+                  fulfillmentOptions.find((o) => o.type !== 0 && !o.available && o.blockReason)?.blockReason;
+                return reason ? (
+                  <Text style={{ color: colors.warning, marginTop: 6 }}>{reason}</Text>
+                ) : null;
+              })()}
             </>
           ) : (
             <EmptyState title="Loading options" hint="Fulfillment options will appear shortly." />
