@@ -45,7 +45,7 @@ if (!html.includes('serviceWorker.register')) {
       '<script>',
       "if ('serviceWorker' in navigator) {",
       "  window.addEventListener('load', function () {",
-      "    navigator.serviceWorker.register('/app/sw.js').catch(function () {});",
+      "    navigator.serviceWorker.register('/app/sw.js?v=2').catch(function () {});",
       '  });',
       '}',
       '</script>',
