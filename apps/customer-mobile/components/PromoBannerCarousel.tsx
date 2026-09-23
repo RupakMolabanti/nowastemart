@@ -22,7 +22,9 @@ export type PromoBannerItem = {
   productIds: string[];
 };
 
-const GAP = 10;
+const GAP = 12;
+/** Portrait flyer frame (width:height). AI posters are tall; landscape banners letterbox top/bottom. */
+const POSTER_ASPECT = 3 / 4;
 
 export function PromoBannerCarousel({
   banners,
@@ -35,10 +37,11 @@ export function PromoBannerCarousel({
   const [index, setIndex] = useState(0);
   const [trackWidth, setTrackWidth] = useState(0);
   const windowWidth = Dimensions.get("window").width;
-  // Prefer measured parent width so double screen padding does not clip the poster.
+  const windowHeight = Dimensions.get("window").height;
   const cardWidth = trackWidth > 0 ? trackWidth : Math.max(260, windowWidth - spacing.md * 4);
-  // Tall hero so landscape and taller posters fit with contain (letterboxing OK).
-  const cardHeight = Math.round(Math.min(340, Math.max(220, cardWidth * 0.56)));
+  // Fill width with a tall flyer frame; cap so home is not all poster on short phones.
+  const naturalHeight = Math.round(cardWidth / POSTER_ASPECT);
+  const cardHeight = Math.min(naturalHeight, Math.round(windowHeight * 0.52), 420);
 
   useEffect(() => {
     if (banners.length <= 1) return;
@@ -78,30 +81,39 @@ export function PromoBannerCarousel({
         onMomentumScrollEnd={onMomentumEnd}
         contentContainerStyle={{ gap: GAP }}
       >
-        {banners.map((banner) => (
-          <Pressable
-            key={banner.bannerId}
-            onPress={() => onPressBanner?.(banner)}
-            style={[styles.card, { width: cardWidth }]}
-            accessibilityRole="button"
-            accessibilityLabel={banner.title || banner.storeName || "Promo banner"}
-          >
-            <View style={[styles.imageFrame, { height: cardHeight }]}>
-              <Image
-                source={{ uri: banner.imageUrl }}
-                style={styles.image}
-                resizeMode="contain"
-              />
-            </View>
-            {(banner.title || banner.storeName) ? (
-              <View style={styles.caption}>
-                <Text style={styles.captionText} numberOfLines={1}>
-                  {banner.title || banner.storeName}
-                </Text>
+        {banners.map((banner) => {
+          const caption = banner.storeName?.trim() || "";
+          return (
+            <Pressable
+              key={banner.bannerId}
+              onPress={() => onPressBanner?.(banner)}
+              style={[styles.card, { width: cardWidth }]}
+              accessibilityRole="button"
+              accessibilityLabel={banner.title || banner.storeName || "Promo banner"}
+            >
+              <View style={[styles.imageFrame, { height: cardHeight }]}>
+                <Image
+                  source={{ uri: banner.imageUrl }}
+                  style={styles.image}
+                  resizeMode="contain"
+                  accessibilityIgnoresInvertColors
+                />
               </View>
-            ) : null}
-          </Pressable>
-        ))}
+              {caption ? (
+                <View style={styles.caption}>
+                  <Text style={styles.captionText} numberOfLines={1}>
+                    {caption}
+                  </Text>
+                  {banner.title && banner.title.trim() !== caption ? (
+                    <Text style={styles.captionSub} numberOfLines={1}>
+                      {banner.title.trim()}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </Pressable>
+          );
+        })}
       </ScrollView>
       {banners.length > 1 ? (
         <View style={styles.dots}>
@@ -123,11 +135,13 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radii.lg,
     overflow: "hidden",
-    backgroundColor: colors.bgMuted,
+    backgroundColor: "#0B1220",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
   },
   imageFrame: {
     width: "100%",
-    backgroundColor: colors.bgMuted,
+    backgroundColor: "#0B1220",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -137,13 +151,19 @@ const styles = StyleSheet.create({
   },
   caption: {
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 10,
     backgroundColor: colors.chrome,
+    gap: 2,
   },
   captionText: {
     color: colors.onChrome,
     fontWeight: "700",
     fontSize: 13,
+  },
+  captionSub: {
+    color: "rgba(255,255,255,0.72)",
+    fontWeight: "500",
+    fontSize: 12,
   },
   dots: {
     flexDirection: "row",
