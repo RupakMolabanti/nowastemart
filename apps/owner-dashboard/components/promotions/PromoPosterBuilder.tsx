@@ -10,6 +10,7 @@ import { CLEARANCE_OFFER_TYPE, getOfferMeta, PROMO_OFFER_TYPES } from "../../lib
 import {
   formatStoreAddress,
   formatValidUntil,
+  formatValidUntilDisplay,
   parseOptionalPrice,
   productId,
   storeId,
@@ -223,7 +224,7 @@ export function PromoPosterBuilder({
           offerType,
           storeName: currentStore.name ?? currentStore.Name ?? "Our Store",
           storeAddress: formatStoreAddress(currentStore),
-          validUntil: validUntil.trim() || null,
+          validUntil: formatValidUntilDisplay(validUntil.trim()) || null,
           issueDescription: isClearance ? issueDescription.trim() || null : null,
           customMessage: !isClearance ? customMessage.trim() || null : null,
           showDiscountPercent,
@@ -538,7 +539,13 @@ export function PromoPosterBuilder({
 
           <label className="promo-label">
             Valid until
-            <input className="input" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} placeholder="e.g. 26/06/2026" />
+            <input
+              className="input"
+              type="date"
+              value={validUntil}
+              onChange={(e) => setValidUntil(e.target.value)}
+              aria-label="Valid until date"
+            />
           </label>
         </div>
 

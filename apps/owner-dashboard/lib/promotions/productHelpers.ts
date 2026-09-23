@@ -26,14 +26,27 @@ export function suggestedSalePrice(unitPrice: number, maxDiscountPercent: number
   return Math.round(sale * 100) / 100;
 }
 
+/** HTML date input value (yyyy-MM-dd). */
 export function formatValidUntil(dateIso: string | null | undefined): string {
-  if (!dateIso) {
-    const d = new Date();
-    d.setDate(d.getDate() + 14);
-    return d.toLocaleDateString("en-AU");
-  }
-  const d = new Date(dateIso);
+  const d = dateIso ? new Date(dateIso) : (() => {
+    const next = new Date();
+    next.setDate(next.getDate() + 14);
+    return next;
+  })();
   if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+/** Poster / AI display string (en-AU). */
+export function formatValidUntilDisplay(yyyyMmDd: string | null | undefined): string {
+  const raw = (yyyyMmDd ?? "").trim();
+  if (!raw) return "";
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T12:00:00` : raw;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return raw;
   return d.toLocaleDateString("en-AU");
 }
 

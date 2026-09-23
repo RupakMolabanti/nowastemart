@@ -269,7 +269,13 @@ export default function TodosPage() {
               placeholder="Notes (optional)"
               rows={2}
             />
-            <input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <input
+              className="input"
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              aria-label="Due date"
+            />
             <button className="btn" type="submit" disabled={!storeId || !title.trim()}>
               Add to list
             </button>

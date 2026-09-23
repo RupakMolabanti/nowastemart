@@ -1535,6 +1535,27 @@ a.kpi-link:focus-visible .kpi-link-hint {
   flex-shrink: 0;
 }
 
+
+/* Native calendar / clock affordances on date & time fields */
+input.input[type="date"],
+input.input[type="time"],
+input.input[type="datetime-local"],
+input.cell-input[type="date"],
+input.cell-input[type="time"] {
+  color-scheme: dark light;
+  cursor: pointer;
+  min-height: 42px;
+}
+input.input[type="date"]::-webkit-calendar-picker-indicator,
+input.input[type="time"]::-webkit-calendar-picker-indicator,
+input.input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input.cell-input[type="date"]::-webkit-calendar-picker-indicator,
+input.cell-input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.9;
+  padding: 2px;
+  margin-left: 4px;
+}
 /* ─── Forms & buttons ─── */
 .input,
 .textarea,

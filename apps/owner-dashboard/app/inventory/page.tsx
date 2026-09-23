@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -245,7 +245,7 @@ export default function InventoryPage() {
                         <td>
                           <input
                             className="input"
-                            type="date"
+                            type="date" aria-label="Expiry date"
                             style={{ maxWidth: 160 }}
                             value={expiryDrafts[rowId] ?? ""}
                             onChange={(e) =>

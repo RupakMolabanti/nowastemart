@@ -11,6 +11,7 @@ import {
   SecondaryButton,
   SectionTitle,
 } from "../components/ui";
+import { DateField, TimeField } from "../components/DateTimeFields";
 import { formatAud } from "../lib/currency";
 import {
   FULFILLMENT_LABELS,
@@ -193,8 +194,13 @@ export function CartScreen({
           {fulfillmentType === 0 ? (
             <>
               <Text style={typography.label}>When will you collect?</Text>
-              <PremiumInput value={pickupDate} onChangeText={onPickupDateChange} placeholder="YYYY-MM-DD" />
-              <PremiumInput value={pickupTime} onChangeText={onPickupTimeChange} placeholder="HH:MM (24h)" />
+              <DateField
+                label="Pickup date"
+                value={pickupDate}
+                onChange={onPickupDateChange}
+                minimumDate={new Date()}
+              />
+              <TimeField label="Pickup time" value={pickupTime} onChange={onPickupTimeChange} />
               <Text style={typography.body}>Pay in store when you collect — no online payment for pickup.</Text>
             </>
           ) : (

@@ -1,0 +1,166 @@
+import React, { createElement, useMemo, useState } from "react";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import DateTimePicker from "@react-native-community/datetimepicker";
+import { colors, radii, spacing, typography } from "../theme";
+
+function parseDateOnly(value: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? new Date() : d;
+}
+
+function parseTimeOnly(value: string): Date {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  const now = new Date();
+  if (!m) return now;
+  now.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  return now;
+}
+
+function toDateValue(d: Date): string {
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${day}`;
+}
+
+function toTimeValue(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+const webStyle: Record<string, string | number> = {
+  width: "100%",
+  boxSizing: "border-box",
+  backgroundColor: colors.bgInput,
+  color: colors.text,
+  borderWidth: 1,
+  borderStyle: "solid",
+  borderColor: colors.border,
+  borderRadius: radii.md,
+  paddingTop: 12,
+  paddingBottom: 12,
+  paddingLeft: 14,
+  paddingRight: 14,
+  fontSize: 16,
+  fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+  minHeight: 48,
+};
+
+type DateFieldProps = {
+  value: string;
+  onChange: (yyyyMmDd: string) => void;
+  minimumDate?: Date;
+  label?: string;
+};
+
+export function DateField({ value, onChange, minimumDate, label }: DateFieldProps) {
+  const [open, setOpen] = useState(false);
+  const selected = useMemo(() => parseDateOnly(value || toDateValue(new Date())), [value]);
+
+  if (Platform.OS === "web") {
+    return (
+      <View style={styles.wrap}>
+        {label ? <Text style={typography.label}>{label}</Text> : null}
+        {createElement("input", {
+          type: "date",
+          value: value || "",
+          min: minimumDate ? toDateValue(minimumDate) : undefined,
+          onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+          style: webStyle,
+          "aria-label": label ?? "Date",
+        })}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.wrap}>
+      {label ? <Text style={typography.label}>{label}</Text> : null}
+      <Pressable style={styles.nativeBtn} onPress={() => setOpen(true)}>
+        <Text style={styles.nativeBtnText}>{value || "Select date"}</Text>
+        <Text style={styles.nativeHint}>Calendar</Text>
+      </Pressable>
+      {open ? (
+        <DateTimePicker
+          value={selected}
+          mode="date"
+          display={Platform.OS === "ios" ? "spinner" : "default"}
+          minimumDate={minimumDate}
+          onChange={(_, date) => {
+            setOpen(Platform.OS === "ios");
+            if (date) onChange(toDateValue(date));
+            if (Platform.OS !== "ios") setOpen(false);
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+type TimeFieldProps = {
+  value: string;
+  onChange: (hhMm: string) => void;
+  label?: string;
+};
+
+export function TimeField({ value, onChange, label }: TimeFieldProps) {
+  const [open, setOpen] = useState(false);
+  const selected = useMemo(() => parseTimeOnly(value || "10:00"), [value]);
+
+  if (Platform.OS === "web") {
+    return (
+      <View style={styles.wrap}>
+        {label ? <Text style={typography.label}>{label}</Text> : null}
+        {createElement("input", {
+          type: "time",
+          value: value || "",
+          onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+          style: webStyle,
+          "aria-label": label ?? "Time",
+        })}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.wrap}>
+      {label ? <Text style={typography.label}>{label}</Text> : null}
+      <Pressable style={styles.nativeBtn} onPress={() => setOpen(true)}>
+        <Text style={styles.nativeBtnText}>{value || "Select time"}</Text>
+        <Text style={styles.nativeHint}>Clock</Text>
+      </Pressable>
+      {open ? (
+        <DateTimePicker
+          value={selected}
+          mode="time"
+          is24Hour
+          display={Platform.OS === "ios" ? "spinner" : "default"}
+          onChange={(_, date) => {
+            if (Platform.OS !== "ios") setOpen(false);
+            if (date) onChange(toTimeValue(date));
+            if (Platform.OS === "ios") setOpen(true);
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: 6 },
+  nativeBtn: {
+    backgroundColor: colors.bgInput,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: 48,
+  },
+  nativeBtnText: { color: colors.text, fontSize: 16, fontWeight: "600" },
+  nativeHint: { color: colors.muted, fontSize: 13 },
+});

@@ -2,7 +2,7 @@
  * HTML is network-first so deploys are not stuck behind an old shell.
  * Hashed static assets may be cached; bump CACHE on breaking SW changes.
  */
-const CACHE = 'inficart-pwa-v3';
+const CACHE = 'inficart-pwa-v4';
 const PRECACHE = [
   '/app/manifest.json',
   '/app/icon-192.png',

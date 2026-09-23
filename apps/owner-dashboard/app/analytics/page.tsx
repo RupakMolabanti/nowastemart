@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -459,8 +459,8 @@ function AnalyticsPageContent() {
             );
           })}
         </select>
-        <input className="input" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-        <input className="input" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+        <input className="input" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="From date" />
+        <input className="input" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} aria-label="To date" />
         <button type="button" className="btn-secondary" onClick={() => applyRangePreset(14)}>
           14d
         </button>
@@ -487,8 +487,8 @@ function AnalyticsPageContent() {
             accept=".csv,text/csv"
             onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
           />
-          <input className="input" type="date" value={uploadFromDate} onChange={(e) => setUploadFromDate(e.target.value)} />
-          <input className="input" type="date" value={uploadToDate} onChange={(e) => setUploadToDate(e.target.value)} />
+          <input className="input" type="date" value={uploadFromDate} onChange={(e) => setUploadFromDate(e.target.value)} aria-label="Upload from date" />
+          <input className="input" type="date" value={uploadToDate} onChange={(e) => setUploadToDate(e.target.value)} aria-label="Upload to date" />
           <button className="btn" onClick={uploadSalesCsv} disabled={!storeId || !uploadFile || uploading}>
             {uploading ? "Uploading..." : "Upload CSV"}
           </button>
