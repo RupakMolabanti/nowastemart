@@ -351,6 +351,7 @@ export default function StoreSetupPage() {
                     <input
                       className="input"
                       type="time"
+                      aria-label="Open time"
                       disabled={row.closed}
                       value={row.open}
                       onChange={(e) => {
@@ -362,6 +363,7 @@ export default function StoreSetupPage() {
                     <input
                       className="input"
                       type="time"
+                      aria-label="Close time"
                       disabled={row.closed}
                       value={row.close}
                       onChange={(e) => {
