@@ -961,7 +961,7 @@ function AppRoot() {
       setEnquirySubject("");
       setEnquiryMessage("");
       setEnquiryProduct(null);
-      setNotice("Query sent — the store will reply here.");
+      setNotice("Inquiry sent — the store will reply here.");
       const listRes = await authedFetch(`/api/customer/enquiries`, { method: "GET" });
       if (listRes.ok) {
         const list = await listRes.json().catch(() => []);

@@ -82,7 +82,7 @@ export default function EnquiriesPage() {
       if (statusFilter) params.set("status", statusFilter);
       const res = await apiFetch(`/api/enquiries?${params}`);
       if (!res.ok) {
-        setStatus(`Failed to load enquiries (${res.status}).`);
+        setStatus(`Failed to load inquiries (${res.status}).`);
         return;
       }
       setRows((await res.json()) as EnquiryRow[]);
@@ -112,7 +112,7 @@ export default function EnquiriesPage() {
         return;
       }
       setReply("");
-      setStatus(close ? "Reply sent and enquiry closed." : "Reply sent.");
+      setStatus(close ? "Reply sent and inquiry closed." : "Reply sent.");
       await loadEnquiries();
     } finally {
       setLoading(false);
@@ -127,7 +127,7 @@ export default function EnquiriesPage() {
         setStatus(`Could not close (${res.status}).`);
         return;
       }
-      setStatus("Enquiry closed.");
+      setStatus("Inquiry closed.");
       await loadEnquiries();
     } finally {
       setLoading(false);
@@ -137,15 +137,15 @@ export default function EnquiriesPage() {
   if (!token) {
     return (
       <>
-        <PageHeader title="Enquiries" subtitle="Customer questions about your store" />
-        <p className="muted">Sign in to view enquiries.</p>
+        <PageHeader title="Inquiries" subtitle="Customer questions about your store" />
+        <p className="muted">Sign in to view inquiries.</p>
       </>
     );
   }
 
   return (
     <>
-      <PageHeader title="Enquiries" subtitle="Questions from customers about your store" />
+      <PageHeader title="Inquiries" subtitle="Questions from customers about your store" />
 
       <div className="toolbar">
         <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
@@ -174,8 +174,8 @@ export default function EnquiriesPage() {
       <div style={{ display: "grid", gridTemplateColumns: "minmax(260px, 1fr) minmax(320px, 1.2fr)", gap: 16 }}>
         <div className="panel" style={{ padding: 12 }}>
           <h3 style={{ marginTop: 0 }}>Inbox</h3>
-          {loading && rows.length === 0 ? <p className="muted">Loading…</p> : null}
-          {rows.length === 0 && !loading ? <p className="muted">No enquiries yet.</p> : null}
+          {loading && rows.length === 0 ? <p className="muted">Loadingâ€¦</p> : null}
+          {rows.length === 0 && !loading ? <p className="muted">No inquiries yet.</p> : null}
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
             {rows.map((row) => {
               const id = row.enquiryId ?? row.EnquiryId ?? "";
@@ -193,7 +193,7 @@ export default function EnquiriesPage() {
                   >
                     <div style={{ fontWeight: 700 }}>{row.subject ?? row.Subject}</div>
                     <div className="muted" style={{ fontSize: 13 }}>
-                      {row.customerName ?? row.CustomerName} · {statusLabel(row.status ?? row.Status)}
+                      {row.customerName ?? row.CustomerName} Â· {statusLabel(row.status ?? row.Status)}
                     </div>
                   </button>
                 </li>
@@ -204,16 +204,16 @@ export default function EnquiriesPage() {
 
         <div className="panel" style={{ padding: 14 }}>
           {!selected ? (
-            <p className="muted">Select an enquiry to read and reply.</p>
+            <p className="muted">Select an inquiry to read and reply.</p>
           ) : (
             <>
               <h3 style={{ marginTop: 0 }}>{selected.subject ?? selected.Subject}</h3>
               <p className="muted">
                 From {selected.customerName ?? selected.CustomerName}
                 {selected.customerEmail ?? selected.CustomerEmail
-                  ? ` · ${selected.customerEmail ?? selected.CustomerEmail}`
+                  ? ` Â· ${selected.customerEmail ?? selected.CustomerEmail}`
                   : ""}{" "}
-                · {statusLabel(selected.status ?? selected.Status)}
+                Â· {statusLabel(selected.status ?? selected.Status)}
               </p>
               <p style={{ whiteSpace: "pre-wrap" }}>{selected.message ?? selected.Message}</p>
               {(selected.ownerReply ?? selected.OwnerReply) ? (
@@ -231,7 +231,7 @@ export default function EnquiriesPage() {
                       onChange={(e) => setReply(e.target.value)}
                       rows={5}
                       style={{ width: "100%", marginTop: 6 }}
-                      placeholder="Write a reply to the customer…"
+                      placeholder="Write a reply to the customerâ€¦"
                     />
                   </label>
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>

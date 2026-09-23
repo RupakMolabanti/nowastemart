@@ -78,7 +78,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/banners", label: "Banners", icon: Image },
       { href: "/campaigns", label: "Promotions", icon: Megaphone, fullOnly: true },
       { href: "/clearance", label: "Imperfect Sale", icon: Tag, fullOnly: true },
-      { href: "/enquiries", label: "Enquiries", icon: MessageSquare },
+      { href: "/enquiries", label: "Inquiries", icon: MessageSquare },
     ],
   },
   {

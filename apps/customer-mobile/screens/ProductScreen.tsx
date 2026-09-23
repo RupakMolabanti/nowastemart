@@ -147,7 +147,7 @@ export function ProductScreen({
             onRemove={onRemove}
           />
         ) : null}
-        <SecondaryButton label="Enquire about this product" onPress={onEnquire} disabled={loading} />
+        <SecondaryButton label="Inquire about this product" onPress={onEnquire} disabled={loading} />
       </Card>
 
       {storeSummaries.length > 0 ? (

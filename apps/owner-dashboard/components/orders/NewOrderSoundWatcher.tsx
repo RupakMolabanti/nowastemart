@@ -20,7 +20,7 @@ const POLL_MS = 10_000;
 type PendingAlerts = { orders: number; queries: number };
 
 /**
- * Poll for new orders and customer queries. Loop spoken "Order" / "Query"
+ * Poll for new orders and customer inquiries. Loop spoken "Order" / "Inquiry"
  * and show a full-screen prompt until the owner opens the matching page.
  */
 export function NewOrderSoundWatcher() {
@@ -226,7 +226,7 @@ export function NewOrderSoundWatcher() {
             cursor: "pointer",
           }}
         >
-          Enable order &amp; query alerts
+          Enable order &amp; inquiry alerts
         </button>
       ) : null}
 
@@ -261,17 +261,17 @@ export function NewOrderSoundWatcher() {
           >
             <h2 id="ops-alert-title" style={{ margin: "0 0 8px", fontSize: 22 }}>
               {pending.orders > 0 && pending.queries > 0
-                ? "New order & query"
+                ? "New order & inquiry"
                 : pending.orders > 0
                   ? `New order${pending.orders > 1 ? `s (${pending.orders})` : ""}`
                   : `New quer${pending.queries > 1 ? `ies (${pending.queries})` : "y"}`}
             </h2>
             <p className="muted" style={{ margin: "0 0 20px", fontSize: 14 }}>
               {pending.orders > 0 && pending.queries > 0
-                ? "Open Orders or Enquiries to review — the spoken alert stops when you continue."
+                ? "Open Orders or Inquiries to review — the spoken alert stops when you continue."
                 : pending.orders > 0
                   ? 'A customer just placed an order. Open Orders to review it — the alert keeps saying "Order" until you continue.'
-                  : 'A customer just sent a query. Open Enquiries to reply — the alert keeps saying "Query" until you continue.'}
+                  : 'A customer just sent an inquiry. Open Inquiries to reply — the alert keeps saying "Inquiry" until you continue.'}
             </p>
             <div style={{ display: "grid", gap: 10 }}>
               {pending.orders > 0 ? (
@@ -291,7 +291,7 @@ export function NewOrderSoundWatcher() {
                   style={{ width: "100%", minHeight: 44 }}
                   onClick={() => acknowledge("query")}
                 >
-                  Go to Enquiries
+                  Go to Inquiries
                 </button>
               ) : null}
             </div>

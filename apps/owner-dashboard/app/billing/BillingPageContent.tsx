@@ -94,7 +94,7 @@ export default function BillingPageContent() {
 
   useEffect(() => {
     const checkout = searchParams.get("checkout");
-    if (checkout === "success") setMessage("Payment received. Activating your subscription…");
+    if (checkout === "success") setMessage("Payment received. Activating your subscriptionâ€¦");
     if (checkout === "cancel") setMessage("Checkout was canceled. You can try again anytime.");
   }, [searchParams]);
 
@@ -243,7 +243,7 @@ export default function BillingPageContent() {
         subtitle={
           isExempt
             ? "This account is excluded from payment plans for testing."
-            : "Presence (listing) or Full Manager — change or cancel in Stripe."
+            : "Presence (listing) or Full Manager â€” change or cancel in Stripe."
         }
       />
 
@@ -282,16 +282,16 @@ export default function BillingPageContent() {
           </div>
 
           {loading ? (
-            <p className="muted">Loading subscription…</p>
+            <p className="muted">Loading subscriptionâ€¦</p>
           ) : (
             <>
               <div className="panel">
                 <h3>Current plan</h3>
                 <p style={{ margin: "0 0 6px" }}>
                   <strong>{storeName}</strong>
-                  {" · "}
+                  {" Â· "}
                   {statusLabel(rawStatus)}
-                  {entitled || isExempt ? ` · ${currentPlanName}` : null}
+                  {entitled || isExempt ? ` Â· ${currentPlanName}` : null}
                 </p>
                 {periodEnd ? (
                   <p className="muted" style={{ margin: 0, fontSize: 13 }}>
@@ -305,7 +305,7 @@ export default function BillingPageContent() {
                 ) : entitled ? (
                   <p className="muted" style={{ marginTop: 8, marginBottom: 0, fontSize: 13 }}>
                     {isPresence
-                      ? "Presence unlocks catalog, orders, and enquiries. Upgrade for analytics, promotions, and integrations."
+                      ? "Presence unlocks catalog, orders, and inquiries. Upgrade for analytics, promotions, and integrations."
                       : "Full Manager is active. Manage payment or change plan in the Stripe portal."}
                   </p>
                 ) : (
@@ -326,7 +326,7 @@ export default function BillingPageContent() {
                       </span>
                     </p>
                     <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-                      List in the customer app. Products, stock, orders, enquiries.
+                      List in the customer app. Products, stock, orders, inquiries.
                     </p>
                     <button
                       className="btn"
@@ -335,7 +335,7 @@ export default function BillingPageContent() {
                       onClick={() => void startCheckout("presence")}
                     >
                       {actionLoading
-                        ? "Starting…"
+                        ? "Startingâ€¦"
                         : presenceConfigured
                           ? `Subscribe A$${presencePrice}/mo`
                           : "Price not configured"}
@@ -360,7 +360,7 @@ export default function BillingPageContent() {
                       onClick={() => void startCheckout("manager")}
                     >
                       {actionLoading
-                        ? "Starting…"
+                        ? "Startingâ€¦"
                         : managerConfigured
                           ? `Subscribe A$${managerPrice}/mo`
                           : "Price not configured"}

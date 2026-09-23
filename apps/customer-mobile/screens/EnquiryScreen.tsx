@@ -63,7 +63,7 @@ export function EnquiryScreen({
     <Card>
       <Text style={typography.label}>Ask</Text>
       <SectionTitle>
-        {enquiryProduct ? `Ask about ${enquiryProduct.productName}` : "Send a query"}
+        {enquiryProduct ? `Ask about ${enquiryProduct.productName}` : "Send an inquiry"}
       </SectionTitle>
       {enquiryProduct ? (
         <Text style={typography.body}>
@@ -149,11 +149,11 @@ export function EnquiryScreen({
         placeholder={enquiryProduct ? "Your question about this product…" : "Your question…"}
         multiline
       />
-      <PrimaryButton label="Send query" onPress={onSubmit} disabled={loading} />
+      <PrimaryButton label="Send inquiry" onPress={onSubmit} disabled={loading} />
 
-      <Text style={{ ...typography.label, marginTop: 16 }}>Your queries</Text>
+      <Text style={{ ...typography.label, marginTop: 16 }}>Your inquiries</Text>
       {myEnquiries.length === 0 ? (
-        <EmptyState title="No queries yet" hint="Messages you send will appear here." />
+        <EmptyState title="No inquiries yet" hint="Messages you send will appear here." />
       ) : (
         myEnquiries.map((item) => (
           <View key={item.enquiryId} style={{ gap: 6, marginBottom: 14 }}>

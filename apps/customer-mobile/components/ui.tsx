@@ -532,7 +532,7 @@ export function BottomNav({
   const items = [
     { key: "home" as const, label: "Home", icon: "home-outline" as const, iconActive: "home" as const, onPress: onHome },
     { key: "deals" as const, label: "Deals", icon: "pricetag-outline" as const, iconActive: "pricetag" as const, onPress: onDeals },
-    { key: "query" as const, label: "Query", icon: "chatbubble-ellipses-outline" as const, iconActive: "chatbubble-ellipses" as const, onPress: onQuery },
+    { key: "query" as const, label: "Inquiry", icon: "chatbubble-ellipses-outline" as const, iconActive: "chatbubble-ellipses" as const, onPress: onQuery },
     { key: "list" as const, label: "Cart", icon: "cart-outline" as const, iconActive: "cart" as const, onPress: onList },
     { key: "orders" as const, label: "Orders", icon: "receipt-outline" as const, iconActive: "receipt" as const, onPress: onOrders },
   ];

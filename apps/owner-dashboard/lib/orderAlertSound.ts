@@ -1,4 +1,4 @@
-/** Spoken ops alerts: loops "Order" or "Query" until stop(). Loud by design for shop-floor attention. */
+/** Spoken ops alerts: loops "Order" or "Inquiry" until stop(). Loud by design for shop-floor attention. */
 export type OpsAlertKind = "order" | "query";
 
 let sharedCtx: AudioContext | null = null;
@@ -148,11 +148,11 @@ function loudPing() {
 }
 
 function phraseFor(kind: OpsAlertKind) {
-  return kind === "order" ? "New order" : "New query";
+  return kind === "order" ? "New order" : "New inquiry";
 }
 
 /**
- * Loop spoken alert ("New order" / "New query") with a loud ping until stop() is called.
+ * Loop spoken alert ("New order" / "New inquiry") with a loud ping until stop() is called.
  */
 export function startOpsAlertLoop(kind: OpsAlertKind): () => void {
   let stopped = false;

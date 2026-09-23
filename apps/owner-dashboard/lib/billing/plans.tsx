@@ -62,7 +62,7 @@ export function PlanUpgradePanel({
       <h2 style={{ margin: 0 }}>Full Manager required</h2>
       <p className="muted" style={{ margin: 0 }}>
         {feature} is included in Full Manager (A$35/month). Presence covers listing, products, stock,
-        orders, and enquiries.
+        orders, and inquiries.
       </p>
       <Link className="btn" href={href}>
         Upgrade on Billing
