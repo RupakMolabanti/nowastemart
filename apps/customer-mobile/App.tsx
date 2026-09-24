@@ -2688,8 +2688,6 @@ function AppRoot() {
                 searchMode={searchMode}
                 search={search}
                 storeSearch={storeSearch}
-                categories={categories}
-                selectedCategory={selectedCategory}
                 searchOffers={currentList}
                 loading={loading}
                 hasMore={listHasMore}
@@ -2709,12 +2707,6 @@ function AppRoot() {
                   setScannerOpen(true);
                 }}
                 onSelectSuggestion={onSelectSuggestion}
-                onBrowseCategory={(name) => void browseCategory(name)}
-                onClearCategory={() => {
-                  setSelectedCategory(null);
-                  setSearchItems([]);
-                  setNotice(null);
-                }}
                 onOpenStore={(storeId) => void openStoreDetails(storeId)}
                 page={listPage}
                 onPageChange={goToListPage}
