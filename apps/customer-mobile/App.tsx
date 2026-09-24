@@ -2500,7 +2500,8 @@ function AppRoot() {
       <AmbientBackground subtle={!showAuth} />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
 
-      {!showAuth ? (
+      {!showAuth &&
+      (navStack.length > 1 || (screen === "enquiries" && Boolean(enquiryProduct))) ? (
         <AppTopBar
           title={screen === "storeCatalog" && storeCatalogStoreName ? storeCatalogStoreName : screenTitle(screen)}
           subtitle={
@@ -2510,11 +2511,7 @@ function AppRoot() {
                 : "Store catalog"
               : screenSubtitle(screen)
           }
-          onBack={
-            navStack.length > 1 || (screen === "enquiries" && Boolean(enquiryProduct))
-              ? goBack
-              : undefined
-          }
+          onBack={goBack}
           onAccount={
             screen !== "account"
               ? () => setScreen("account")
@@ -2622,6 +2619,7 @@ function AppRoot() {
                   setSearchMode("products");
                   setScannerOpen(true);
                 }}
+                onAccount={() => setScreen("account")}
                 onBannerPress={onBannerPress}
                 onOpenDeals={() => setScreen("deals")}
                 onOpenImperfect={() => setScreen("imperfectSale")}

@@ -22,6 +22,7 @@ type HomeScreenProps = {
   onSearchChange: (text: string) => void;
   onSubmitSearch: () => void;
   onScan: () => void;
+  onAccount: () => void;
   onBannerPress: (banner: PromoBannerItem) => void;
   onOpenDeals: () => void;
   onOpenImperfect: () => void;
@@ -42,6 +43,7 @@ export function HomeScreen({
   hasMore,
   onSubmitSearch,
   onScan,
+  onAccount,
   onBannerPress,
   onOpenDeals,
   onOpenImperfect,
@@ -63,6 +65,9 @@ export function HomeScreen({
         </Pressable>
         <Pressable onPress={onScan} style={styles.scanBtn} accessibilityLabel="Scan barcode">
           <Ionicons name="scan-outline" size={20} color={colors.onChrome} />
+        </Pressable>
+        <Pressable onPress={onAccount} style={styles.accountBtn} accessibilityLabel="Account">
+          <Ionicons name="person-outline" size={20} color={colors.onChrome} />
         </Pressable>
       </View>
 
@@ -166,6 +171,14 @@ const styles = StyleSheet.create({
   searchPlaceholder: { flex: 1, color: colors.muted, fontSize: 14, fontWeight: "500" },
   searchValue: { color: colors.text, fontWeight: "600" },
   scanBtn: {
+    backgroundColor: colors.chrome,
+    borderRadius: radii.pill,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  accountBtn: {
     backgroundColor: colors.chrome,
     borderRadius: radii.pill,
     width: 44,
