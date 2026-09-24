@@ -282,9 +282,17 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             return new SuggestResultDto(products, []);
         }
 
+        // Typeahead needs substring/prefix match; FTS only hits whole words (so "aa" never suggests "Atta").
+        var likeContains = $"%{EscapeLikePattern(term)}%";
+        var lower = term.ToLowerInvariant();
+
         var rows = await productsQuery
-            .WhereMatchesSearch(term)
-            .OrderBy(p => p.Name)
+            .Where(p =>
+                EF.Functions.ILike(p.Name, likeContains)
+                || EF.Functions.ILike(p.Category, likeContains)
+                || (p.Barcode != null && EF.Functions.ILike(p.Barcode, likeContains)))
+            .OrderByDescending(p => p.Name.ToLower().StartsWith(lower))
+            .ThenBy(p => p.Name)
             .Take(take)
             .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode))
             .ToListAsync(cancellationToken);
@@ -541,6 +549,12 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             todayHours,
             weekly);
     }
+
+    private static string EscapeLikePattern(string value) =>
+        value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
 
     private static string ExtractSearchTerm(string query)
     {
