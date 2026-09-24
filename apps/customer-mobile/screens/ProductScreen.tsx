@@ -159,7 +159,7 @@ export function ProductScreen({
               {store.storeName}: {formatAud(store.price)}
               {store.discountPercent > 0 ? ` · ${store.discountPercent}% off` : ""}
               {store.quantity > 0
-                ? ` · ${store.quantity} left${store.expiryLabel ? ` · ${store.expiryLabel}` : ""}`
+                ? ` · ${store.quantity} left`
                 : " · out of stock"}
             </Text>
           ))}

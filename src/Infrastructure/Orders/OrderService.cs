@@ -972,55 +972,15 @@ public sealed class OrderService : IOrderService
 
     private sealed record ExpiryCheckResult(string? BlockReason);
 
-    private async Task<ExpiryCheckResult> EvaluateDeliveryExpiryAsync(
+    private Task<ExpiryCheckResult> EvaluateDeliveryExpiryAsync(
         Store store,
         Cart cart,
         CancellationToken cancellationToken,
         int? etaHoursOverride = null)
     {
-        if (cart.Items.Count == 0)
-            return new ExpiryCheckResult(null);
-
-        var etaHours = etaHoursOverride ?? Math.Min(store.StoreDeliveryEtaHours, store.ThirdPartyDeliveryEtaHours);
-        if (etaHours <= 0) etaHours = 1;
-
-        var deliveryEta = DateTime.UtcNow.AddHours(etaHours);
-        var bufferHours = store.MinExpiryBufferHoursForDelivery;
-
-        var productIds = cart.Items.Select(i => i.ProductId).Distinct().ToList();
-        var productNames = await _db.Products.AsNoTracking()
-            .Where(p => productIds.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id, p => p.Name, cancellationToken);
-
-        var inventory = await _db.Inventory.AsNoTracking()
-            .Where(i => productIds.Contains(i.ProductId))
-            .OrderBy(i => i.ExpiryDate)
-            .ToListAsync(cancellationToken);
-
-        foreach (var cartItem in cart.Items)
-        {
-            var remaining = cartItem.Quantity;
-            foreach (var lot in inventory.Where(i => i.ProductId == cartItem.ProductId))
-            {
-                if (remaining <= 0) break;
-                var available = lot.Quantity - lot.ReservedQuantity;
-                if (available <= 0) continue;
-
-                var take = Math.Min(remaining, available);
-                remaining -= take;
-
-                var expiryAt = lot.ExpiryDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddDays(1);
-                var hoursUntilExpiry = (expiryAt - deliveryEta).TotalHours;
-                if (hoursUntilExpiry <= bufferHours)
-                {
-                    var name = productNames.GetValueOrDefault(cartItem.ProductId, "item");
-                    return new ExpiryCheckResult(
-                        $"Delivery unavailable: {name} expires too soon for safe delivery (need {bufferHours}+ hours after ETA).");
-                }
-            }
-        }
-
-        return new ExpiryCheckResult(null);
+        // Expiry buffer for delivery is no longer enforced for shoppers or owners.
+        _ = (store, cart, cancellationToken, etaHoursOverride);
+        return Task.FromResult(new ExpiryCheckResult(null));
     }
 
     private async Task NotifyOwnerAsync(

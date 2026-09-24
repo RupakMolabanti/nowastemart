@@ -134,7 +134,7 @@ public sealed class StoresController : ControllerBase
         store.StoreDeliveryEtaHours = Math.Max(1, request.StoreDeliveryEtaHours);
         store.ThirdPartyDeliveryEtaHours = Math.Max(1, request.ThirdPartyDeliveryEtaHours);
         store.AllowCashOnDelivery = request.AllowCashOnDelivery;
-        store.MinExpiryBufferHoursForDelivery = Math.Max(0, request.MinExpiryBufferHoursForDelivery);
+        store.MinExpiryBufferHoursForDelivery = 0;
         store.StoreDeliveryDescription = string.IsNullOrWhiteSpace(request.StoreDeliveryDescription)
             ? null
             : request.StoreDeliveryDescription.Trim();

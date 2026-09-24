@@ -366,7 +366,7 @@ export default function OrdersPage() {
         storeDeliveryEtaHours: pick(settings as Record<string, unknown>, "storeDeliveryEtaHours", "StoreDeliveryEtaHours") ?? 2,
         thirdPartyDeliveryEtaHours: pick(settings as Record<string, unknown>, "thirdPartyDeliveryEtaHours", "ThirdPartyDeliveryEtaHours") ?? 1,
         allowCashOnDelivery: pick(settings as Record<string, unknown>, "allowCashOnDelivery", "AllowCashOnDelivery") ?? true,
-        minExpiryBufferHoursForDelivery: pick(settings as Record<string, unknown>, "minExpiryBufferHoursForDelivery", "MinExpiryBufferHoursForDelivery") ?? 24,
+        minExpiryBufferHoursForDelivery: 0,
         storeDeliveryDescription:
           pick<string>(settings as Record<string, unknown>, "storeDeliveryDescription", "StoreDeliveryDescription") ?? null,
       };
@@ -675,24 +675,6 @@ export default function OrdersPage() {
                           pick(settings as Record<string, unknown>, "thirdPartyDeliveryEtaHours", "ThirdPartyDeliveryEtaHours") ?? 1
                         }
                         onChange={(e) => setSettings({ ...settings, thirdPartyDeliveryEtaHours: Number(e.target.value) })}
-                      />
-                    </label>
-                    <label>
-                      Min hours before product expiry for delivery
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        value={
-                          pick(
-                            settings as Record<string, unknown>,
-                            "minExpiryBufferHoursForDelivery",
-                            "MinExpiryBufferHoursForDelivery"
-                          ) ?? 24
-                        }
-                        onChange={(e) =>
-                          setSettings({ ...settings, minExpiryBufferHoursForDelivery: Number(e.target.value) })
-                        }
                       />
                     </label>
                     <label>

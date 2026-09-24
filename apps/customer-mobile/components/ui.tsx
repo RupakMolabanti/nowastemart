@@ -422,7 +422,7 @@ export function OfferCard({
           </Text>
           <Text style={styles.shopMeta} numberOfLines={1}>
             {toShopTitle(storeName)}
-            {!outOfStock && expiryLabel ? ` · ${expiryLabel}` : outOfStock ? " · Out of stock" : ""}
+            {outOfStock ? " · Out of stock" : ""}
           </Text>
           <View style={styles.shopPriceRow}>
             <Text style={styles.shopPrice}>{formatAud(price)}</Text>
@@ -465,7 +465,6 @@ export function OfferCard({
         <Text style={styles.offerUnifiedPrice}>{formatAud(price)}</Text>
         {hasDeal && !outOfStock ? <Text style={styles.priceWas}> {formatAud(originalPrice)}</Text> : null}
         {outOfStock ? " · currently unavailable" : ` · ${quantity} left`}
-        {!outOfStock && expiryLabel ? ` · ${expiryLabel}` : ""}
       </Text>
       <ButtonRow>
         <PrimaryButton label="View" onPress={onDetails} />
