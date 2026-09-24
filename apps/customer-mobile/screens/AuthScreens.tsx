@@ -11,7 +11,7 @@ import {
   SecondaryButton,
   SectionTitle,
 } from "../components/ui";
-import { typography } from "../theme";
+import { colors, typography } from "../theme";
 import type { AuthScreenName } from "./types";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -27,6 +27,7 @@ type AuthScreenProps = {
   fullName: string;
   phoneNumber: string;
   loading: boolean;
+  error?: string | null;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onFullNameChange: (value: string) => void;
@@ -51,6 +52,7 @@ export function AuthScreen({
   fullName,
   phoneNumber,
   loading,
+  error,
   onEmailChange,
   onPasswordChange,
   onFullNameChange,
@@ -83,6 +85,7 @@ export function AuthScreen({
       <Card>
         <Text style={typography.label}>Account</Text>
         <SectionTitle>{authTitle(screen)}</SectionTitle>
+        {error ? <Text style={typography.caption}>{error}</Text> : null}
         {screen === "register" ? (
           <Text style={typography.body}>
             Create your customer account. Password needs 8+ characters with upper, lower, and a number.

@@ -14,7 +14,6 @@ import {
   BottomNav,
   HelpSupport,
   LoadingSpinner,
-  StatusBanner,
 } from "./components/ui";
 import {
   AccountScreen,
@@ -1312,7 +1311,6 @@ function AppRoot() {
 
   async function runSearch(page = 1, append = false, term = search, category = selectedCategory) {
     if (!term.trim() && !category) {
-      setError("Enter a product name or pick a category.");
       return;
     }
     setLoading(true);
@@ -2523,7 +2521,6 @@ function AppRoot() {
 
       <ScrollView contentContainerStyle={showAuth ? shared.authScroll : shared.feedScroll}>
         {loading ? <LoadingSpinner /> : null}
-        {error ? <StatusBanner type="error" message={error} /> : null}
 
         {showAuth ? (
           <AuthScreen
@@ -2533,6 +2530,7 @@ function AppRoot() {
             fullName={fullName}
             phoneNumber={phoneNumber}
             loading={loading}
+            error={error}
             onEmailChange={setEmail}
             onPasswordChange={setPassword}
             onFullNameChange={setFullName}
