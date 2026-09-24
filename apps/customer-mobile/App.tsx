@@ -489,7 +489,8 @@ function AppRoot() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // Success toasts were noisy; keep a no-op so call sites stay simple. Errors still use setError.
+  const setNotice = (_message?: string | null) => {};
   /** One shared refresh so parallel 401s don't hammer /auth/refresh and trip rate limits. */
   const refreshInFlightRef = React.useRef<Promise<boolean> | null>(null);
 
@@ -2522,7 +2523,6 @@ function AppRoot() {
 
       <ScrollView contentContainerStyle={showAuth ? shared.authScroll : shared.feedScroll}>
         {loading ? <LoadingSpinner /> : null}
-        {notice ? <StatusBanner type="notice" message={notice} /> : null}
         {error ? <StatusBanner type="error" message={error} /> : null}
 
         {showAuth ? (
