@@ -444,7 +444,7 @@ export default function IntegrationsPage() {
               {status ? <p className={status.includes("failed") || status.includes("Failed") ? "error" : "success"}>{status}</p> : null}
 
               <p className="muted" style={{ margin: 0, fontSize: 12 }}>
-                Keys: WooCommerce → Settings → Advanced → REST API (Read/Write). Stock auto-syncs every 5 minutes; orders every 30.
+                Keys: WooCommerce → Settings → Advanced → REST API (Read/Write). Stock sync includes published, private, and draft products. Auto-syncs every 5 minutes; orders every 30.
               </p>
             </div>
           </>
