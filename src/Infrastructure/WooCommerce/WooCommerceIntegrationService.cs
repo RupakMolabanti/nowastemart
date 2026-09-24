@@ -180,12 +180,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                     var (productsByBarcode, productsBySku, productsByStockCode, productsByNormalized) = ProductCodeResolver.BuildLookups(candidates);
 
                     var productIds = candidates.Select(p => p.Id).ToList();
-                    const string syncLot = "WC-SYNC";
-                    var inventoryByProductId = productIds.Count == 0
-                        ? new Dictionary<Guid, InventoryItem>()
-                        : await _db.Inventory
-                            .Where(i => productIds.Contains(i.ProductId) && i.LotNumber == syncLot)
-                            .ToDictionaryAsync(i => i.ProductId, cancellationToken);
+                    var inventoryByProductId = await LoadWcSyncInventoryByProductAsync(productIds, cancellationToken);
 
                     foreach (var wc in batch)
                     {
@@ -619,6 +614,49 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Builds a ProductId → WC-SYNC inventory map. Duplicate WC-SYNC lots for the same product
+    /// (from past sync bugs) used to crash ToDictionary and stop the whole catalog sync.
+    /// </summary>
+    private async Task<Dictionary<Guid, InventoryItem>> LoadWcSyncInventoryByProductAsync(
+        IReadOnlyList<Guid> productIds,
+        CancellationToken cancellationToken)
+    {
+        const string syncLot = "WC-SYNC";
+        if (productIds.Count == 0)
+            return new Dictionary<Guid, InventoryItem>();
+
+        var rows = await _db.Inventory
+            .Where(i => productIds.Contains(i.ProductId) && i.LotNumber == syncLot)
+            .ToListAsync(cancellationToken);
+
+        var map = new Dictionary<Guid, InventoryItem>();
+        foreach (var group in rows.GroupBy(i => i.ProductId))
+        {
+            var ordered = group
+                .OrderByDescending(i => i.Quantity)
+                .ThenBy(i => i.Id)
+                .ToList();
+            var keeper = ordered[0];
+            map[keeper.ProductId] = keeper;
+
+            foreach (var dup in ordered.Skip(1))
+            {
+                keeper.ReservedQuantity += Math.Max(0, dup.ReservedQuantity);
+                dup.Quantity = 0;
+                dup.ReservedQuantity = 0;
+                dup.LotNumber = "WC-SYNC-DUP";
+                _logger.LogWarning(
+                    "Collapsed duplicate WC-SYNC inventory for product {ProductId}: keeping {KeepId}, retiring {DupId}",
+                    keeper.ProductId,
+                    keeper.Id,
+                    dup.Id);
+            }
+        }
+
+        return map;
     }
 
     private (bool CreatedProduct, bool InventoryUpdated, int SalesInferred, int StockQuantity) UpsertFromWooCommerce(
