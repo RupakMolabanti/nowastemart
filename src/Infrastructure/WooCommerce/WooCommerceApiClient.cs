@@ -200,7 +200,7 @@ public sealed class WooCommerceApiClient
 
         var baseUrl = NormalizeSiteUrl(siteUrl);
 
-        var url = $"{baseUrl}/wp-json/wc/v3/products?page={page}&per_page={perPage}&status=publish";
+        var url = $"{baseUrl}/wp-json/wc/v3/products?page={page}&per_page={perPage}&status=any";
 
         var body = await SendWithRetryAsync(siteUrl, consumerKey, consumerSecret, url, page, "products", cancellationToken);
 
@@ -403,7 +403,7 @@ public sealed class WooCommerceApiClient
 
         var baseUrl = NormalizeSiteUrl(siteUrl);
         var url =
-            $"{baseUrl}/wp-json/wc/v3/products?sku={Uri.EscapeDataString(sku.Trim())}&per_page=10&status=publish";
+            $"{baseUrl}/wp-json/wc/v3/products?sku={Uri.EscapeDataString(sku.Trim())}&per_page=10&status=any";
         var body = await SendWithRetryAsync(siteUrl, consumerKey, consumerSecret, url, 1, "products-by-sku", cancellationToken);
         return JsonSerializer.Deserialize<List<WooCommerceProduct>>(body, JsonOptions) ?? [];
     }
@@ -516,6 +516,9 @@ internal sealed class WooCommerceProduct
 
     [JsonPropertyName("stock_status")]
     public string? StockStatus { get; set; }
+
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
 
     [JsonPropertyName("categories")]
     public List<WooCommerceCategory>? Categories { get; set; }

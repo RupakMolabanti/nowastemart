@@ -856,10 +856,16 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
 
     private static int ResolveStockQuantity(WooCommerceProduct wc)
     {
+        // Prefer the numeric quantity when WooCommerce manages stock (including drafts).
         if (wc.StockQuantity.HasValue)
-            return wc.StockQuantity.Value;
+            return Math.Max(0, wc.StockQuantity.Value);
 
-        // WC omits stock_quantity when stock isn't managed numerically — treat as unavailable.
+        // When stock isn't managed numerically, WC often only sends stock_status.
+        // Map that so "In stock" products don't land as 0 / Out in our catalog.
+        if (string.Equals(wc.StockStatus, "instock", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(wc.StockStatus, "onbackorder", StringComparison.OrdinalIgnoreCase))
+            return 1;
+
         return 0;
     }
 
