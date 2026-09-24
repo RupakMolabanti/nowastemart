@@ -213,6 +213,12 @@ export default function IntegrationsPage() {
       if (res.status === 202) {
         runsInBackground = true;
         setStatus(body?.message ?? "Sync started in background (~5–10 min for large catalogs). Waiting for completion…");
+        // Hide sticky previous failure while the new job runs.
+        setConnection((prev) =>
+          prev
+            ? { ...prev, lastSyncError: undefined, LastSyncError: undefined }
+            : prev
+        );
         pollSyncCompletion(startedAt);
         return;
       }
@@ -364,9 +370,14 @@ export default function IntegrationsPage() {
                       ? ` · ${connection?.lastSalesImported ?? connection?.LastSalesImported} sales imported`
                       : ""}
                   </p>
-                  {(connection?.lastSyncError ?? connection?.LastSyncError) ? (
+                  {(connection?.lastSyncError ?? connection?.LastSyncError) && !loading ? (
                     <p className="error" style={{ margin: 0, fontSize: 13 }}>
                       Stock sync note: {connection?.lastSyncError ?? connection?.LastSyncError}
+                    </p>
+                  ) : null}
+                  {loading ? (
+                    <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                      Sync in progress — large catalogs can take 5–10 minutes. Previous errors clear when this run finishes.
                     </p>
                   ) : null}
                   {isSyncPaused && syncPausedUntil ? (

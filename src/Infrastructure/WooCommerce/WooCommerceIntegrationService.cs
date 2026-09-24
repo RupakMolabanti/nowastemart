@@ -133,6 +133,14 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
             return new WooCommerceCatalogSyncResult(storeId, 0, 0, 0, 0, 0, 0, [message]);
         }
 
+        // Clear the sticky Integrations error as soon as a new run starts (UI otherwise keeps
+        // showing the previous crash for the whole 5–10 minute background job).
+        if (!string.IsNullOrWhiteSpace(connection.LastSyncError))
+        {
+            connection.LastSyncError = null;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
         var created = 0;
         var updated = 0;
         var inventoryUpdated = 0;
@@ -146,6 +154,8 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
 
         try
         {
+            await CollapseDuplicateWcSyncLotsForStoreAsync(storeId, cancellationToken);
+
             var storeProducts = await _db.Products
                 .Where(p => p.StoreId == storeId && p.IsActive)
                 .ToListAsync(cancellationToken);
@@ -620,6 +630,52 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
     /// Builds a ProductId → WC-SYNC inventory map. Duplicate WC-SYNC lots for the same product
     /// (from past sync bugs) used to crash ToDictionary and stop the whole catalog sync.
     /// </summary>
+    private async Task CollapseDuplicateWcSyncLotsForStoreAsync(Guid storeId, CancellationToken cancellationToken)
+    {
+        const string syncLot = "WC-SYNC";
+        var productIds = await _db.Products
+            .Where(p => p.StoreId == storeId)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken);
+        if (productIds.Count == 0)
+            return;
+
+        // Chunk to keep the IN clause manageable on large catalogs.
+        var retired = 0;
+        foreach (var chunk in productIds.Chunk(500))
+        {
+            var rows = await _db.Inventory
+                .Where(i => chunk.Contains(i.ProductId) && i.LotNumber == syncLot)
+                .ToListAsync(cancellationToken);
+
+            foreach (var group in rows.GroupBy(i => i.ProductId).Where(g => g.Count() > 1))
+            {
+                var ordered = group
+                    .OrderByDescending(i => i.Quantity)
+                    .ThenBy(i => i.Id)
+                    .ToList();
+                var keeper = ordered[0];
+                foreach (var dup in ordered.Skip(1))
+                {
+                    keeper.ReservedQuantity += Math.Max(0, dup.ReservedQuantity);
+                    dup.Quantity = 0;
+                    dup.ReservedQuantity = 0;
+                    dup.LotNumber = "WC-SYNC-DUP";
+                    retired++;
+                }
+            }
+        }
+
+        if (retired > 0)
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            _logger.LogWarning(
+                "Collapsed {Count} duplicate WC-SYNC inventory rows for store {StoreId} before catalog sync",
+                retired,
+                storeId);
+        }
+    }
+
     private async Task<Dictionary<Guid, InventoryItem>> LoadWcSyncInventoryByProductAsync(
         IReadOnlyList<Guid> productIds,
         CancellationToken cancellationToken)
