@@ -56,6 +56,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         int page,
         int pageSize,
         IReadOnlyList<Guid>? productIds = null,
+        string? query = null,
         CancellationToken cancellationToken = default)
     {
         var storeExists = await _db.Stores.AsNoTracking()
@@ -63,7 +64,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         if (!storeExists)
             return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
 
-        var query = InStockForCustomers(_db.Inventory.AsNoTracking(), includeDamaged: true)
+        var inventoryQuery = InStockForCustomers(_db.Inventory.AsNoTracking(), includeDamaged: true)
             .Where(i => i.Product.StoreId == storeId);
 
         if (productIds is { Count: > 0 })
@@ -71,10 +72,20 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             var ids = productIds.Where(id => id != Guid.Empty).Distinct().ToList();
             if (ids.Count == 0)
                 return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
-            query = query.Where(i => ids.Contains(i.ProductId));
+            inventoryQuery = inventoryQuery.Where(i => ids.Contains(i.ProductId));
         }
 
-        return await PageGroupedOffersAsync(query, page, pageSize, cancellationToken);
+        var term = (query ?? string.Empty).Trim();
+        if (term.Length >= 2)
+        {
+            var like = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            inventoryQuery = inventoryQuery.Where(i =>
+                EF.Functions.ILike(i.Product.Name, like)
+                || EF.Functions.ILike(i.Product.Category, like)
+                || (i.Product.Barcode != null && EF.Functions.ILike(i.Product.Barcode, like)));
+        }
+
+        return await PageGroupedOffersAsync(inventoryQuery, page, pageSize, cancellationToken);
     }
 
     public async Task<PagedResult<DiscountProductDto>> SearchProductsAsync(

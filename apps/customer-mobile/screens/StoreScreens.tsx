@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
+import { ProductFilters } from "../components/ProductFilters";
 import {
   Card,
   EmptyState,
@@ -16,6 +18,9 @@ type StoreDetailsScreenProps = {
   store: NormalizedStore;
   tab: StoreTab;
   onTabChange: (tab: StoreTab) => void;
+  storeSearch: string;
+  onStoreSearchChange: (text: string) => void;
+  onSubmitStoreSearch: (term?: string) => void;
   offers: OfferFeedOffer[];
   loading: boolean;
   page: number;
@@ -28,6 +33,9 @@ export function StoreDetailsScreen({
   store,
   tab,
   onTabChange,
+  storeSearch,
+  onStoreSearchChange,
+  onSubmitStoreSearch,
   offers,
   loading,
   page,
@@ -63,30 +71,71 @@ export function StoreDetailsScreen({
         })}
       </View>
 
+      {tab === "products" || tab === "deals" ? (
+        <View style={styles.searchRow}>
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={18} color={colors.muted} />
+            <TextInput
+              value={storeSearch}
+              onChangeText={onStoreSearchChange}
+              onSubmitEditing={onSubmitStoreSearch}
+              placeholder={`Search in ${store.name}`}
+              placeholderTextColor={colors.muted}
+              returnKeyType="search"
+              style={styles.searchInput}
+            />
+            {storeSearch ? (
+              <Pressable
+                onPress={() => {
+                  onStoreSearchChange("");
+                  onSubmitStoreSearch("");
+                }}
+                hitSlop={8}
+                accessibilityLabel="Clear store search"
+              >
+                <Ionicons name="close-circle" size={18} color={colors.muted} />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
       {tab === "products" ? (
-        <OfferFeed
-          offers={offers}
-          loading={loading}
-          page={page}
-          hasMore={hasMore}
-          onPageChange={onPageChange}
-          emptyTitle="Nothing in stock"
-          emptyMessage="No products in stock at this store right now."
-          {...offerHandlers}
-        />
+        <ProductFilters offers={offers}>
+          {(filtered) => (
+            <OfferFeed
+              offers={filtered}
+              loading={loading}
+              page={page}
+              hasMore={hasMore}
+              onPageChange={onPageChange}
+              emptyTitle="Nothing in stock"
+              emptyMessage={
+                storeSearch.trim()
+                  ? "No products match your search in this store."
+                  : "No products in stock at this store right now."
+              }
+              {...offerHandlers}
+            />
+          )}
+        </ProductFilters>
       ) : null}
 
       {tab === "deals" ? (
-        <OfferFeed
-          offers={dealOffers}
-          loading={loading}
-          page={page}
-          hasMore={false}
-          onPageChange={onPageChange}
-          emptyTitle="No deals right now"
-          emptyMessage="Check Products for the full catalog from this store."
-          {...offerHandlers}
-        />
+        <ProductFilters offers={dealOffers}>
+          {(filtered) => (
+            <OfferFeed
+              offers={filtered}
+              loading={loading}
+              page={page}
+              hasMore={false}
+              onPageChange={onPageChange}
+              emptyTitle="No deals right now"
+              emptyMessage="Check Products for the full catalog from this store."
+              {...offerHandlers}
+            />
+          )}
+        </ProductFilters>
       ) : null}
 
       {tab === "details" ? (
@@ -169,20 +218,24 @@ export function StoreCatalogScreen({
         title={storeName || "Store"}
         description={linkedOnly ? "Products promoted on this banner." : "In-stock products from this store."}
       />
-      <OfferFeed
-        offers={offers}
-        loading={loading}
-        page={page}
-        hasMore={hasMore}
-        onPageChange={onPageChange}
-        emptyTitle="Nothing in stock"
-        emptyMessage={
-          linkedOnly
-            ? "None of the promoted products are in stock right now."
-            : "No products in stock at this store right now."
-        }
-        {...offerHandlers}
-      />
+      <ProductFilters offers={offers}>
+        {(filtered) => (
+          <OfferFeed
+            offers={filtered}
+            loading={loading}
+            page={page}
+            hasMore={hasMore}
+            onPageChange={onPageChange}
+            emptyTitle="Nothing in stock"
+            emptyMessage={
+              linkedOnly
+                ? "None of the promoted products are in stock right now."
+                : "No products match these filters."
+            }
+            {...offerHandlers}
+          />
+        )}
+      </ProductFilters>
     </>
   );
 }
@@ -210,6 +263,25 @@ const styles = StyleSheet.create({
   },
   tabTextActive: {
     color: colors.primaryMuted,
+  },
+  searchRow: { flexDirection: "row", gap: 10 },
+  searchBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: colors.bgInput,
+    borderRadius: radii.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  searchInput: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 14,
+    paddingVertical: 0,
   },
   detailsHead: {
     flexDirection: "row",

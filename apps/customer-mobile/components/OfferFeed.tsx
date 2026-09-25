@@ -8,6 +8,7 @@ export type OfferFeedOffer = {
   storeId: string;
   productName: string;
   storeName: string;
+  category?: string;
   discountPercent: number;
   originalPrice: number;
   discountedPrice: number;

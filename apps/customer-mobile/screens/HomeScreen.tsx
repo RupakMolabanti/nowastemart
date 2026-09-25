@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { CategoryGrid, type CategoryTileItem } from "../components/CategoryGrid";
 import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBannerCarousel";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
+import { ProductFilters } from "../components/ProductFilters";
 import { colors, radii, spacing } from "../theme";
 
 export type HomeCategory = CategoryTileItem;
@@ -139,17 +140,21 @@ export function HomeScreen({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>All products</Text>
-        <OfferFeed
-          offers={offers}
-          grid
-          loading={loading}
-          page={page}
-          hasMore={hasMore}
-          onPageChange={onPageChange}
-          emptyTitle="No products yet"
-          emptyMessage={loading ? "Loading products..." : "No products in stock right now. Check back soon."}
-          {...offerHandlers}
-        />
+        <ProductFilters offers={offers}>
+          {(filtered) => (
+            <OfferFeed
+              offers={filtered}
+              grid
+              loading={loading}
+              page={page}
+              hasMore={hasMore}
+              onPageChange={onPageChange}
+              emptyTitle="No products yet"
+              emptyMessage={loading ? "Loading products..." : "No products match these filters."}
+              {...offerHandlers}
+            />
+          )}
+        </ProductFilters>
       </View>
     </View>
   );

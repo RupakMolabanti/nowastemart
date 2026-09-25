@@ -13,6 +13,7 @@ public interface ICustomerCatalogService
         int page,
         int pageSize,
         IReadOnlyList<Guid>? productIds = null,
+        string? query = null,
         CancellationToken cancellationToken = default);
     Task<PagedResult<DiscountProductDto>> SearchProductsAsync(
         string query,

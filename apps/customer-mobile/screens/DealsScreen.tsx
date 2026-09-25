@@ -1,6 +1,7 @@
 import React from "react";
 import { Text, View, StyleSheet } from "react-native";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
+import { ProductFilters } from "../components/ProductFilters";
 import { colors } from "../theme";
 
 type DealsScreenProps = {
@@ -17,17 +18,21 @@ export function DealsScreen({ offers, loading, page, hasMore, onPageChange, offe
     <View style={styles.wrap}>
       <Text style={styles.title}>Deals near you</Text>
       <Text style={styles.sub}>Specials selling now at nearby stores.</Text>
-      <OfferFeed
-        offers={offers}
-        grid
-        loading={loading}
-        page={page}
-        hasMore={hasMore}
-        onPageChange={onPageChange}
-        emptyTitle="No deals right now"
-        emptyMessage={loading ? "Loading deals..." : "No deals right now. Check back soon."}
-        {...offerHandlers}
-      />
+      <ProductFilters offers={offers}>
+        {(filtered) => (
+          <OfferFeed
+            offers={filtered}
+            grid
+            loading={loading}
+            page={page}
+            hasMore={hasMore}
+            onPageChange={onPageChange}
+            emptyTitle="No deals right now"
+            emptyMessage={loading ? "Loading deals..." : "No deals match these filters."}
+            {...offerHandlers}
+          />
+        )}
+      </ProductFilters>
     </View>
   );
 }

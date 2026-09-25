@@ -1,6 +1,7 @@
 import React from "react";
 import { Text, View, StyleSheet } from "react-native";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
+import { ProductFilters } from "../components/ProductFilters";
 import { colors } from "../theme";
 
 type ImperfectSaleScreenProps = {
@@ -24,17 +25,21 @@ export function ImperfectSaleScreen({
     <View style={styles.wrap}>
       <Text style={styles.title}>Imperfect sale</Text>
       <Text style={styles.sub}>Clearance and short-dated — same quality, lower price.</Text>
-      <OfferFeed
-        offers={offers}
-        grid
-        loading={loading}
-        page={page}
-        hasMore={hasMore}
-        onPageChange={onPageChange}
-        emptyTitle="Nothing on clearance"
-        emptyMessage="No imperfect-sale items right now."
-        {...offerHandlers}
-      />
+      <ProductFilters offers={offers}>
+        {(filtered) => (
+          <OfferFeed
+            offers={filtered}
+            grid
+            loading={loading}
+            page={page}
+            hasMore={hasMore}
+            onPageChange={onPageChange}
+            emptyTitle="Nothing on clearance"
+            emptyMessage={loading ? "Loading…" : "No imperfect-sale items match these filters."}
+            {...offerHandlers}
+          />
+        )}
+      </ProductFilters>
     </View>
   );
 }

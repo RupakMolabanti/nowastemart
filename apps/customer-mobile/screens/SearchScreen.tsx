@@ -6,6 +6,7 @@ import {
   type SearchSuggestion,
 } from "../components/layout";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
+import { ProductFilters } from "../components/ProductFilters";
 import { EmptyState, StoreCard } from "../components/ui";
 import type { NormalizedStore } from "../lib/normalize";
 
@@ -71,16 +72,20 @@ export function SearchScreen({
           {searchOffers.length > 0 || loading ? (
             <>
               <FeedHeader label="Results" title="Matching products" />
-              <OfferFeed
-                offers={searchOffers}
-                loading={loading}
-                page={page}
-                hasMore={hasMore}
-                onPageChange={onPageChange}
-                emptyTitle="No matches"
-                emptyMessage="Search by name or EAN barcode."
-                {...offerHandlers}
-              />
+              <ProductFilters offers={searchOffers}>
+                {(filtered) => (
+                  <OfferFeed
+                    offers={filtered}
+                    loading={loading}
+                    page={page}
+                    hasMore={hasMore}
+                    onPageChange={onPageChange}
+                    emptyTitle="No matches"
+                    emptyMessage="No products match these filters."
+                    {...offerHandlers}
+                  />
+                )}
+              </ProductFilters>
             </>
           ) : (
             <EmptyState title="Find products" hint="Search products by name, or tap Scan." />

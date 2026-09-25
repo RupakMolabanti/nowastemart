@@ -399,6 +399,7 @@ function AppRoot() {
   const [storeCatalogPage, setStoreCatalogPage] = useState(1);
   const [storeCatalogHasMore, setStoreCatalogHasMore] = useState(false);
   const [storeCatalogLinkedOnly, setStoreCatalogLinkedOnly] = useState(false);
+  const [storeCatalogQuery, setStoreCatalogQuery] = useState("");
 
   const [searchItems, setSearchItems] = useState<NormalizedOffer[]>([]);
   const [searchPage, setSearchPage] = useState(1);
@@ -1230,15 +1231,17 @@ function AppRoot() {
     setStoreCatalogProductIds(productIds);
     setStoreCatalogLinkedOnly(productIds.length > 0);
     setStoreCatalogItems([]);
+    setStoreCatalogQuery("");
     setScreen("storeCatalog");
-    await loadStoreCatalog(storeId, productIds, 1, false);
+    await loadStoreCatalog(storeId, productIds, 1, false, "");
   }
 
   async function loadStoreCatalog(
     storeId: string,
     productIds: string[],
     page = 1,
-    append = false
+    append = false,
+    query = storeCatalogQuery
   ) {
     setLoading(true);
     setError(null);
@@ -1247,6 +1250,8 @@ function AppRoot() {
         page: String(page),
         pageSize: String(PAGE_SIZE),
       });
+      const q = query.trim();
+      if (q) params.set("q", q);
       for (const id of productIds) {
         params.append("productIds", id);
       }
@@ -1266,6 +1271,13 @@ function AppRoot() {
     } finally {
       setLoading(false);
     }
+  }
+
+  function submitStoreCatalogSearch(term?: string) {
+    const next = term ?? storeCatalogQuery;
+    setStoreCatalogQuery(next);
+    if (!storeCatalogStoreId) return;
+    void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, 1, false, next);
   }
 
   function onBannerPress(banner: PromoBannerItem) {
@@ -1533,6 +1545,7 @@ function AppRoot() {
     setStoreCatalogProductIds([]);
     setStoreCatalogLinkedOnly(false);
     setStoreCatalogItems([]);
+    setStoreCatalogQuery("");
     try {
       const res = await authedFetch(`/api/customer/stores/${storeId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
@@ -1545,7 +1558,7 @@ function AppRoot() {
       setStoreCatalogStoreId(store.storeId);
       setStoreCatalogStoreName(store.name || "Store");
       setScreen("storeDetails");
-      await loadStoreCatalog(store.storeId, [], 1, false);
+      await loadStoreCatalog(store.storeId, [], 1, false, "");
     } finally {
       setLoading(false);
     }
@@ -2743,6 +2756,9 @@ function AppRoot() {
                 store={selectedStore}
                 tab={storeTab}
                 onTabChange={setStoreTab}
+                storeSearch={storeCatalogQuery}
+                onStoreSearchChange={setStoreCatalogQuery}
+                onSubmitStoreSearch={(term) => submitStoreCatalogSearch(term)}
                 offers={currentList}
                 loading={loading}
                 page={listPage}
