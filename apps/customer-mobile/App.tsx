@@ -596,6 +596,11 @@ function AppRoot() {
   useEffect(() => {
     if (!accessToken) return;
     if (screen === "home") {
+      setSearch("");
+      setStoreSearch("");
+      setSearchSuggestions([]);
+      setSelectedCategory(null);
+      setSearchItems([]);
       void loadHome(1, false);
       void loadHomeBanners();
       void loadDeals(1, false);
@@ -2923,6 +2928,11 @@ function AppRoot() {
           onHome={() => {
             setStoreCatalogStoreId("");
             setStoreCatalogProductIds([]);
+            setSearch("");
+            setStoreSearch("");
+            setSearchSuggestions([]);
+            setSelectedCategory(null);
+            setSearchItems([]);
             setScreen("home");
           }}
           onDeals={() => setScreen("deals")}
