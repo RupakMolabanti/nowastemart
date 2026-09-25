@@ -38,7 +38,7 @@ import {
 import { mergeAllCategories } from "./lib/categoryIcons";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
-import { getLocationFix, geocodeDeliveryAddress, openAppSettings } from "./lib/location";
+import { getLocationFix, geocodeDeliveryAddress, reverseGeocodeCoords, openAppSettings } from "./lib/location";
 import {
   normalizeAccountProfile,
   normalizeAddress,
@@ -1992,21 +1992,15 @@ function AppRoot() {
       setDeliveryLat(latitude);
       setDeliveryLng(longitude);
 
-      try {
-        const places = await Location.reverseGeocodeAsync({ latitude, longitude });
-        const place = places[0];
-        if (place) {
-          const line1 = [place.streetNumber, place.street].filter(Boolean).join(" ").trim();
-          if (line1) setDeliveryLine1(line1);
-          if (place.city) setDeliveryCity(place.city);
-          if (place.postalCode) setDeliveryPostal(place.postalCode);
-        }
-      } catch {
-        setNotice("Current location captured — enter street details if the address looks wrong.");
-        return;
+      const place = await reverseGeocodeCoords(latitude, longitude);
+      if (place.ok) {
+        if (place.line1) setDeliveryLine1(place.line1);
+        if (place.city) setDeliveryCity(place.city);
+        if (place.postalCode) setDeliveryPostal(place.postalCode);
+        setNotice("Using where you are now. Edit the address if home is different.");
+      } else {
+        setNotice("Location pin set — enter street, city, and postcode manually.");
       }
-
-      setNotice("Using where you are now as the delivery pin. Edit the address if home is different.");
     } catch (err) {
       setError(describeCaughtError(err));
     } finally {

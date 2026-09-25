@@ -9,8 +9,104 @@ export type GeocodeResult =
   | { ok: true; latitude: number; longitude: number }
   | { ok: false; message: string };
 
+export type ReverseGeocodeResult =
+  | { ok: true; line1: string; city: string; postalCode: string }
+  | { ok: false; message: string };
+
 export async function openAppSettings() {
   await Linking.openSettings();
+}
+
+function buildStreetLine(parts: {
+  streetNumber?: string | null;
+  street?: string | null;
+  name?: string | null;
+}): string {
+  const line1 = [parts.streetNumber, parts.street].filter(Boolean).join(" ").trim();
+  if (line1) return line1;
+  return (parts.name ?? "").trim();
+}
+
+/** Turn lat/lng into street / city / postcode. Native first, Photon fallback (needed on web). */
+export async function reverseGeocodeCoords(
+  latitude: number,
+  longitude: number
+): Promise<ReverseGeocodeResult> {
+  try {
+    const places = await Location.reverseGeocodeAsync({ latitude, longitude });
+    const place = places[0];
+    if (place) {
+      const line1 = buildStreetLine({
+        streetNumber: place.streetNumber,
+        street: place.street,
+        name: place.name,
+      });
+      const city = (place.city || place.subregion || place.district || "").trim();
+      const postalCode = (place.postalCode || "").trim();
+      if (line1 || city || postalCode) {
+        return {
+          ok: true,
+          line1: line1 || city,
+          city: city || line1,
+          postalCode,
+        };
+      }
+    }
+  } catch {
+    // Native reverse geocode unavailable on many web browsers.
+  }
+
+  try {
+    const url =
+      `https://photon.komoot.io/reverse?lon=${encodeURIComponent(String(longitude))}` +
+      `&lat=${encodeURIComponent(String(latitude))}&limit=1&lang=en`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      return { ok: false, message: "Could not resolve an address for this location." };
+    }
+    const body = (await res.json().catch(() => null)) as {
+      features?: {
+        properties?: {
+          housenumber?: string;
+          street?: string;
+          name?: string;
+          city?: string;
+          district?: string;
+          locality?: string;
+          town?: string;
+          postcode?: string;
+        };
+      }[];
+    } | null;
+    const props = body?.features?.[0]?.properties;
+    if (!props) {
+      return { ok: false, message: "No address found for this pin." };
+    }
+    const line1 = buildStreetLine({
+      streetNumber: props.housenumber,
+      street: props.street,
+      name: props.name,
+    });
+    const city = (props.city || props.town || props.district || props.locality || "").trim();
+    const postalCode = (props.postcode || "").trim();
+    if (!line1 && !city && !postalCode) {
+      return { ok: false, message: "No address found for this pin." };
+    }
+    return {
+      ok: true,
+      line1: line1 || city,
+      city: city || line1,
+      postalCode,
+    };
+  } catch {
+    return {
+      ok: false,
+      message:
+        Platform.OS === "web"
+          ? "Address lookup failed. Check your connection, or type the address manually."
+          : "Address lookup failed. Type the address manually.",
+    };
+  }
 }
 
 /** Resolve lat/lng for a delivery destination (home), not the phone's current GPS. */
