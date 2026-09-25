@@ -1921,7 +1921,7 @@ select.input:focus {
   max-width: 100%;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--surface, #fff);
+  background: var(--bg-surface-solid);
   overflow: hidden;
 }
 .restock-draft-chip.active {
@@ -1976,7 +1976,7 @@ select.input:focus {
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent, #2563eb) 6%, var(--surface, #fff));
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-surface-solid));
 }
 .restock-invoice-prompt-title {
   font-size: 1rem;
@@ -2076,7 +2076,7 @@ select.input:focus {
   padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface, #141414);
+  background: var(--bg-surface-solid);
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
@@ -2085,7 +2085,7 @@ select.input:focus {
   cursor: pointer;
 }
 .restock-sheet-scroll-top:hover {
-  background: color-mix(in srgb, var(--accent, #2563eb) 16%, var(--surface, #141414));
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-surface-solid));
 }
 .restock-sheet-scroll-top:focus-visible {
   outline: 2px solid var(--accent, #2563eb);
