@@ -9,6 +9,7 @@ export { CartScreen } from "./CartScreen";
 export { PickupVisitsScreen, OrderDetailsScreen } from "./OrdersScreen";
 export { AccountScreen } from "./AccountScreen";
 export { StoreDetailsScreen, StoreCatalogScreen } from "./StoreScreens";
+export type { StoreTab } from "./StoreScreens";
 export { EnquiryScreen } from "./EnquiryScreen";
 export { ScheduleConfirmScreen } from "./ScheduleConfirmScreen";
 export type { AuthScreenName, CatalogCardOffer, CustomerEnquiry, EnquiryProductContext, ProductStoreSummary } from "./types";

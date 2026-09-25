@@ -33,6 +33,7 @@ import {
   StoreDetailsScreen,
   type AuthScreenName,
   type CatalogCardOffer,
+  type StoreTab,
 } from "./screens";
 import { mergeAllCategories } from "./lib/categoryIcons";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
@@ -407,6 +408,7 @@ function AppRoot() {
   const [storeSearch, setStoreSearch] = useState("");
   const [storeSearchResults, setStoreSearchResults] = useState<NormalizedStore[]>([]);
   const [selectedStore, setSelectedStore] = useState<NormalizedStore | null>(null);
+  const [storeTab, setStoreTab] = useState<StoreTab>("products");
   const [searchSuggestions, setSearchSuggestions] = useState<SearchSuggestion[]>([]);
   const suggestSeq = useRef(0);
 
@@ -1522,6 +1524,10 @@ function AppRoot() {
   async function openStoreDetails(storeId: string) {
     setLoading(true);
     setError(null);
+    setStoreTab("products");
+    setStoreCatalogProductIds([]);
+    setStoreCatalogLinkedOnly(false);
+    setStoreCatalogItems([]);
     try {
       const res = await authedFetch(`/api/customer/stores/${storeId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
@@ -1529,8 +1535,12 @@ function AppRoot() {
         setError(`Could not load store (${res.status})`);
         return;
       }
-      setSelectedStore(normalizeStore(body));
+      const store = normalizeStore(body);
+      setSelectedStore(store);
+      setStoreCatalogStoreId(store.storeId);
+      setStoreCatalogStoreName(store.name || "Store");
       setScreen("storeDetails");
+      await loadStoreCatalog(store.storeId, [], 1, false);
     } finally {
       setLoading(false);
     }
@@ -2339,7 +2349,7 @@ function AppRoot() {
             ? imperfectSaleItems
             : screen === "search"
               ? searchItems
-              : screen === "storeCatalog"
+              : screen === "storeCatalog" || screen === "storeDetails"
                 ? storeCatalogItems
                 : [];
     return groupCatalogOffers(items);
@@ -2354,7 +2364,7 @@ function AppRoot() {
           ? imperfectHasMore
           : screen === "search"
             ? searchHasMore
-            : screen === "storeCatalog"
+            : screen === "storeCatalog" || screen === "storeDetails"
               ? storeCatalogHasMore
               : false;
   const listPage =
@@ -2366,7 +2376,7 @@ function AppRoot() {
           ? imperfectPage
           : screen === "search"
             ? searchPage
-            : screen === "storeCatalog"
+            : screen === "storeCatalog" || screen === "storeDetails"
               ? storeCatalogPage
               : 1;
 
@@ -2467,7 +2477,7 @@ function AppRoot() {
     if (screen === "home") void loadHome(next, false);
     else if (screen === "deals") void loadDeals(next, false);
     else if (screen === "imperfectSale") void loadImperfectSale(next, false);
-    else if (screen === "storeCatalog")
+    else if (screen === "storeCatalog" || screen === "storeDetails")
       void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, false);
     else void runSearch(next, false);
   }
@@ -2502,13 +2512,21 @@ function AppRoot() {
       {!showAuth &&
       (navStack.length > 1 || (screen === "enquiries" && Boolean(enquiryProduct))) ? (
         <AppTopBar
-          title={screen === "storeCatalog" && storeCatalogStoreName ? storeCatalogStoreName : screenTitle(screen)}
+          title={
+            (screen === "storeCatalog" || screen === "storeDetails") && storeCatalogStoreName
+              ? storeCatalogStoreName
+              : screenTitle(screen)
+          }
           subtitle={
             screen === "storeCatalog"
               ? storeCatalogLinkedOnly
                 ? "Promoted products"
                 : "Store catalog"
-              : screenSubtitle(screen)
+              : screen === "storeDetails"
+                ? selectedStore?.openStatus
+                  ? selectedStore.openStatus
+                  : "Store"
+                : screenSubtitle(screen)
           }
           onBack={goBack}
           onAccount={
@@ -2717,12 +2735,14 @@ function AppRoot() {
             {screen === "storeDetails" && selectedStore ? (
               <StoreDetailsScreen
                 store={selectedStore}
-                onBrowseDeals={() => {
-                  setSearch(selectedStore.name);
-                  setScreen("search");
-                  void runSearch(1, false);
-                }}
-                onBack={() => setScreen("search")}
+                tab={storeTab}
+                onTabChange={setStoreTab}
+                offers={currentList}
+                loading={loading}
+                page={listPage}
+                hasMore={listHasMore}
+                onPageChange={goToListPage}
+                offerHandlers={offerHandlers}
               />
             ) : null}
 
