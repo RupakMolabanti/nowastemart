@@ -14,9 +14,9 @@ import { colors, radii, spacing } from "../theme";
 
 const SORT_OPTIONS: { key: ProductSortBy; label: string }[] = [
   { key: "featured", label: "Featured" },
-  { key: "priceAsc", label: "Price 뿯↽" },
-  { key: "priceDesc", label: "Price 뿯↽" },
-  { key: "nameAsc", label: "Name A–Z" },
+  { key: "priceAsc", label: "Price low-high" },
+  { key: "priceDesc", label: "Price high-low" },
+  { key: "nameAsc", label: "Name A-Z" },
   { key: "discountDesc", label: "Best deal" },
 ];
 
