@@ -123,11 +123,10 @@ public sealed class StoresController : ControllerBase
             return NotFound();
 
         store.PickupEnabled = request.PickupEnabled;
-        // Offering delivery turns on both store-run and courier options so customers can order
-        // even before a courier partner API is connected.
+        // Offering delivery enables store-run delivery only. Courier is deferred.
         var offerDelivery = request.StoreDeliveryEnabled || request.ThirdPartyDeliveryEnabled;
         store.StoreDeliveryEnabled = offerDelivery;
-        store.ThirdPartyDeliveryEnabled = offerDelivery;
+        store.ThirdPartyDeliveryEnabled = false;
         store.DeliveryRadiusKm = request.DeliveryRadiusKm;
         store.StoreDeliveryFee = Math.Max(0m, request.StoreDeliveryFee);
         store.StoreDeliveryMinOrder = Math.Max(0m, request.StoreDeliveryMinOrder);

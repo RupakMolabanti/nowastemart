@@ -1933,11 +1933,12 @@ function AppRoot() {
     if (!res.ok) return;
     const body = await res.json().catch(() => ({}));
     const optionsRaw = pick<unknown[]>(body, "options", "Options") ?? [];
-    const options = optionsRaw.map(normalizeFulfillmentOption);
+    // Courier (type 2) is hidden until partner delivery is implemented.
+    const options = optionsRaw.map(normalizeFulfillmentOption).filter((o) => o.type !== 2);
     setFulfillmentOptions(options);
     const desc = str(body, "deliveryDescription", "DeliveryDescription");
     setDeliveryDescription(desc || null);
-    if (!opts?.preserveSelection) {
+    if (!opts?.preserveSelection || fulfillmentType === 2) {
       const firstAvailable = options.find((o) => o.available);
       if (firstAvailable) {
         setFulfillmentType(firstAvailable.type);

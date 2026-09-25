@@ -99,26 +99,7 @@ public sealed class OrderService : IOrderService
                 payments));
         }
 
-        if (store.ThirdPartyDeliveryEnabled)
-        {
-            // Courier partner APIs are not wired yet — still let customers place the order;
-            // the store arranges delivery manually (same payment choices as store delivery).
-            var blockReason = expiryCheck.BlockReason ?? distanceBlock;
-            if (cart.Items.Count == 0)
-                blockReason = "Add products to your list first.";
-
-            var payments = new List<PaymentMethod> { PaymentMethod.OnlineCard };
-            if (store.AllowCashOnDelivery)
-                payments.Add(PaymentMethod.CashOnDelivery);
-
-            options.Add(new FulfillmentOptionDto(
-                FulfillmentType.ThirdPartyDelivery,
-                blockReason is null && cart.Items.Count > 0,
-                blockReason,
-                store.StoreDeliveryFee,
-                store.ThirdPartyDeliveryEtaHours,
-                payments));
-        }
+        // Courier / third-party delivery is intentionally not offered until partner booking is ready.
 
         return new FulfillmentOptionsDto(
             store.Id,
@@ -832,12 +813,15 @@ public sealed class OrderService : IOrderService
         {
             FulfillmentType.StorePickup => store.PickupEnabled,
             FulfillmentType.StoreDelivery => store.StoreDeliveryEnabled,
-            FulfillmentType.ThirdPartyDelivery => store.ThirdPartyDeliveryEnabled,
+            FulfillmentType.ThirdPartyDelivery => false,
             _ => false
         };
 
         if (!enabled)
-            throw new InvalidOperationException($"{type} is not available at this store.");
+            throw new InvalidOperationException(
+                type == FulfillmentType.ThirdPartyDelivery
+                    ? "Courier delivery is not available yet."
+                    : $"{type} is not available at this store.");
     }
 
     private static void ValidatePaymentRules(

@@ -353,18 +353,18 @@ export default function OrdersPage() {
     if (!settings) return;
     setLoading(true);
     try {
-      const offerDelivery =
-        Boolean(pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled")) ||
-        Boolean(pick(settings as Record<string, unknown>, "thirdPartyDeliveryEnabled", "ThirdPartyDeliveryEnabled"));
+      const offerDelivery = Boolean(
+        pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled")
+      );
       const body = {
         pickupEnabled: pick(settings as Record<string, unknown>, "pickupEnabled", "PickupEnabled") ?? true,
         storeDeliveryEnabled: offerDelivery,
-        thirdPartyDeliveryEnabled: offerDelivery,
+        thirdPartyDeliveryEnabled: false,
         deliveryRadiusKm: pick(settings as Record<string, unknown>, "deliveryRadiusKm", "DeliveryRadiusKm") ?? 8,
         storeDeliveryFee: pick(settings as Record<string, unknown>, "storeDeliveryFee", "StoreDeliveryFee") ?? 0,
         storeDeliveryMinOrder: pick(settings as Record<string, unknown>, "storeDeliveryMinOrder", "StoreDeliveryMinOrder") ?? 0,
         storeDeliveryEtaHours: pick(settings as Record<string, unknown>, "storeDeliveryEtaHours", "StoreDeliveryEtaHours") ?? 2,
-        thirdPartyDeliveryEtaHours: pick(settings as Record<string, unknown>, "thirdPartyDeliveryEtaHours", "ThirdPartyDeliveryEtaHours") ?? 1,
+        thirdPartyDeliveryEtaHours: 1,
         allowCashOnDelivery: pick(settings as Record<string, unknown>, "allowCashOnDelivery", "AllowCashOnDelivery") ?? true,
         minExpiryBufferHoursForDelivery: 0,
         storeDeliveryDescription:
@@ -590,7 +590,7 @@ export default function OrdersPage() {
             <div className="panel" style={{ marginBottom: 12 }}>
               <h3>Delivery &amp; pickup</h3>
               <p className="muted" style={{ margin: "0 0 10px", fontSize: 13 }}>
-                Offer store or courier delivery. Courier booking is not connected yet — you arrange drop-off.
+                Offer pickup and store delivery. Courier delivery will be added later.
               </p>
               <form onSubmit={(e) => void saveSettings(e)} style={{ display: "grid", gap: 8, maxWidth: 520 }}>
                 <label>
@@ -604,23 +604,18 @@ export default function OrdersPage() {
                 <label style={{ fontWeight: 600 }}>
                   <input
                     type="checkbox"
-                    checked={
-                      Boolean(pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled")) ||
-                      Boolean(pick(settings as Record<string, unknown>, "thirdPartyDeliveryEnabled", "ThirdPartyDeliveryEnabled"))
-                    }
+                    checked={Boolean(pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled"))}
                     onChange={(e) => {
-                      const on = e.target.checked;
                       setSettings({
                         ...settings,
-                        storeDeliveryEnabled: on,
-                        thirdPartyDeliveryEnabled: on,
+                        storeDeliveryEnabled: e.target.checked,
+                        thirdPartyDeliveryEnabled: false,
                       });
                     }}
                   />{" "}
-                  Offer delivery to customers
+                  Offer store delivery to customers
                 </label>
-                {(Boolean(pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled")) ||
-                  Boolean(pick(settings as Record<string, unknown>, "thirdPartyDeliveryEnabled", "ThirdPartyDeliveryEnabled"))) && (
+                {Boolean(pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled")) && (
                   <div className="ops-inset">
                     <label>
                       Delivery fee (A$)
@@ -663,18 +658,6 @@ export default function OrdersPage() {
                         min={1}
                         value={pick(settings as Record<string, unknown>, "storeDeliveryEtaHours", "StoreDeliveryEtaHours") ?? 2}
                         onChange={(e) => setSettings({ ...settings, storeDeliveryEtaHours: Number(e.target.value) })}
-                      />
-                    </label>
-                    <label>
-                      Typical courier delivery time (hours)
-                      <input
-                        className="input"
-                        type="number"
-                        min={1}
-                        value={
-                          pick(settings as Record<string, unknown>, "thirdPartyDeliveryEtaHours", "ThirdPartyDeliveryEtaHours") ?? 1
-                        }
-                        onChange={(e) => setSettings({ ...settings, thirdPartyDeliveryEtaHours: Number(e.target.value) })}
                       />
                     </label>
                     <label>

@@ -346,11 +346,6 @@ export function CartScreen({
                   active={paymentMethod === pm}
                 />
               ))}
-              {fulfillmentType === 2 ? (
-                <Text style={typography.body}>
-                  Courier delivery — the store will arrange drop-off. Partner booking is coming soon; you can still place the order now.
-                </Text>
-              ) : null}
               {fulfillmentType === 1 ? (
                 <Text style={typography.body}>Store delivery — the supermarket delivers to your address.</Text>
               ) : null}
