@@ -4,12 +4,11 @@ import {
   applyProductFilters,
   DEFAULT_PRODUCT_FILTERS,
   filtersAreActive,
-  uniqueCategoryParents,
   type ProductFilterState,
   type ProductSortBy,
   type FilterableOffer,
 } from "../lib/productFilters";
-import { shortCategoryLabel } from "../lib/categoryIcons";
+import { ALL_CATEGORY_PARENTS } from "../lib/categoryIcons";
 import { colors, radii, spacing } from "../theme";
 
 const SORT_OPTIONS: { key: ProductSortBy; label: string }[] = [
@@ -22,6 +21,7 @@ const SORT_OPTIONS: { key: ProductSortBy; label: string }[] = [
 
 type ProductFiltersProps<T extends FilterableOffer> = {
   offers: T[];
+  /** Canonical parent departments. Defaults to full taxonomy. */
   categories?: string[];
   value?: ProductFilterState;
   onChange?: (next: ProductFilterState) => void;
@@ -44,10 +44,8 @@ export function ProductFilters<T extends FilterableOffer>({
     else setInternal(next);
   };
 
-  const categories = useMemo(() => {
-    if (categoriesProp && categoriesProp.length > 0) return categoriesProp;
-    return uniqueCategoryParents(offers);
-  }, [categoriesProp, offers]);
+  // Always use the same parent departments as Shop by category (not random leaf names from the page).
+  const categories = categoriesProp?.length ? categoriesProp : ALL_CATEGORY_PARENTS;
 
   const filtered = useMemo(() => applyProductFilters(offers, filters), [offers, filters]);
   const active = filtersAreActive(filters);
@@ -60,7 +58,7 @@ export function ProductFilters<T extends FilterableOffer>({
           style={[styles.filterBtn, (open || active) && styles.filterBtnActive]}
         >
           <Text style={[styles.filterBtnText, (open || active) && styles.filterBtnTextActive]}>
-            Filters{active ? " 뿯½ on" : ""}
+            Filters{active ? " on" : ""}
           </Text>
         </Pressable>
         {active ? (
@@ -111,9 +109,7 @@ export function ProductFilters<T extends FilterableOffer>({
                   onPress={() => setFilters({ ...filters, category: on ? null : cat })}
                   style={[styles.chip, on && styles.chipActive]}
                 >
-                  <Text style={[styles.chipText, on && styles.chipTextActive]}>
-                    {shortCategoryLabel(cat)}
-                  </Text>
+                  <Text style={[styles.chipText, on && styles.chipTextActive]}>{cat}</Text>
                 </Pressable>
               );
             })}
@@ -129,7 +125,7 @@ export function ProductFilters<T extends FilterableOffer>({
               keyboardType="decimal-pad"
               style={styles.priceInput}
             />
-            <Text style={styles.priceSep}>–</Text>
+            <Text style={styles.priceSep}>-</Text>
             <TextInput
               value={filters.maxPrice}
               onChangeText={(maxPrice) => setFilters({ ...filters, maxPrice })}

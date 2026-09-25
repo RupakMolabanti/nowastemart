@@ -26,20 +26,13 @@ export function offerUnitPrice(offer: FilterableOffer) {
   return offer.discountPercent > 0 ? offer.discountedPrice : offer.originalPrice;
 }
 
+/** Product.Category is stored as "Parent / Subcategory". */
 export function categoryParent(category: string | undefined | null): string {
   const raw = (category ?? "").trim();
   if (!raw) return "General";
   const sep = " / ";
   const i = raw.indexOf(sep);
   return i >= 0 ? raw.slice(0, i).trim() : raw;
-}
-
-export function uniqueCategoryParents(offers: FilterableOffer[]): string[] {
-  const set = new Set<string>();
-  for (const offer of offers) {
-    set.add(categoryParent(offer.category));
-  }
-  return [...set].sort((a, b) => a.localeCompare(b));
 }
 
 export function applyProductFilters<T extends FilterableOffer>(
