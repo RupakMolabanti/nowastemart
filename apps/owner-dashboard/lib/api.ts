@@ -56,6 +56,44 @@ export function clearTokens() {
   notifyAuthChanged();
 }
 
+/** One shared refresh so parallel 401s don't each rotate/revoke the same refresh token. */
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function tryRefreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const refreshToken = getRefreshToken();
+      if (!refreshToken) return false;
+
+      try {
+        const refreshRes = await fetch(`${API}/api/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+
+        if (refreshRes.status === 401 || refreshRes.status === 403) {
+          clearTokens();
+          return false;
+        }
+
+        // Network / rate-limit / 5xx: keep tokens so the user is not logged out for a blip.
+        if (!refreshRes.ok) return false;
+
+        const refreshed = (await refreshRes.json()) as AuthResponse;
+        setTokens(refreshed);
+        return true;
+      } catch {
+        return false;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+
+  return refreshInFlight;
+}
+
 /** Flatten ASP.NET / FluentValidation error payloads into one readable string. */
 export function formatApiError(body: Record<string, unknown>, fallback = "Request failed."): string {
   const err = body.errors ?? body.Errors;
@@ -111,23 +149,10 @@ export async function apiFetch(path: string, init: RequestInit = {}, retry = tru
 
   if (res.status !== 401 || !retry) return res;
 
-  const refreshToken = getRefreshToken();
-  if (!refreshToken) return res;
+  if (!getRefreshToken()) return res;
 
-  // Try refresh once.
-  const refreshRes = await fetch(`${API}/api/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken }),
-  });
-
-  if (!refreshRes.ok) {
-    clearTokens();
-    return res;
-  }
-
-  const refreshed = (await refreshRes.json()) as AuthResponse;
-  setTokens(refreshed);
+  const refreshed = await tryRefreshSession();
+  if (!refreshed) return res;
 
   return apiFetch(path, init, false);
 }

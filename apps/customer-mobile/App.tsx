@@ -670,18 +670,18 @@ function AppRoot() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ refreshToken: currentRefresh }),
           });
-          if (!refreshRes.ok) {
+          if (refreshRes.status === 401 || refreshRes.status === 403) {
             await clearTokens();
             setError(null);
             setNotice("Session expired — please sign in again.");
             setScreen("login");
             return false;
           }
+          // Keep the session on rate limits / network blips; next call can retry refresh.
+          if (!refreshRes.ok) return false;
           await saveTokens((await refreshRes.json()) as AuthResponse);
           return true;
         } catch {
-          await clearTokens();
-          setScreen("login");
           return false;
         } finally {
           refreshInFlightRef.current = null;
