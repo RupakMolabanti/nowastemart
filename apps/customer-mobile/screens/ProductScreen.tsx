@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -23,6 +23,7 @@ type ProductScreenProps = {
   sku?: string;
   unitPrice: number;
   nutritionSummary?: string;
+  storeName?: string;
   storeSummaries: ProductStoreSummary[];
   outOfStock: boolean;
   bestPrice: number | null;
@@ -38,6 +39,7 @@ type ProductScreenProps = {
   onDecrease: () => void;
   onRemove: () => void;
   onEnquire: () => void;
+  onOpenStore?: (storeId: string) => void;
 };
 
 export function ProductScreen({
@@ -49,6 +51,7 @@ export function ProductScreen({
   sku,
   unitPrice,
   nutritionSummary,
+  storeName,
   storeSummaries,
   outOfStock,
   bestPrice,
@@ -64,6 +67,7 @@ export function ProductScreen({
   onDecrease,
   onRemove,
   onEnquire,
+  onOpenStore,
 }: ProductScreenProps) {
   return (
     <>
@@ -74,6 +78,11 @@ export function ProductScreen({
         </View>
         <SectionTitle>{productName}</SectionTitle>
         <Text style={typography.caption}>{category}</Text>
+        {storeName ? (
+          <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600", marginTop: 4 }}>
+            At {storeName}
+          </Text>
+        ) : null}
         <ProductCodeRow barcode={barcode} sku={sku} />
         {description ? <Text style={typography.body}>{description}</Text> : null}
         {outOfStock ? (
@@ -154,15 +163,29 @@ export function ProductScreen({
         <Card>
           <Text style={typography.label}>Availability</Text>
           <SectionTitle>Available at</SectionTitle>
-          {storeSummaries.map((store) => (
-            <Text key={store.storeId} style={typography.body}>
-              {store.storeName}: {formatAud(store.price)}
-              {store.discountPercent > 0 ? ` · ${store.discountPercent}% off` : ""}
-              {store.quantity > 0
-                ? ` · ${store.quantity} left`
-                : " · out of stock"}
-            </Text>
-          ))}
+          {storeSummaries.map((store) => {
+            const line = `${store.storeName}: ${formatAud(store.price)}${
+              store.discountPercent > 0 ? ` · ${store.discountPercent}% off` : ""
+            }${store.quantity > 0 ? ` · ${store.quantity} left` : " · out of stock"}`;
+            if (onOpenStore) {
+              return (
+                <Pressable
+                  key={store.storeId}
+                  onPress={() => onOpenStore(store.storeId)}
+                  style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, paddingVertical: 6 })}
+                >
+                  <Text style={{ ...typography.body, color: colors.primary, textDecorationLine: "underline" }}>
+                    {line}
+                  </Text>
+                </Pressable>
+              );
+            }
+            return (
+              <Text key={store.storeId} style={typography.body}>
+                {line}
+              </Text>
+            );
+          })}
         </Card>
       ) : null}
     </>

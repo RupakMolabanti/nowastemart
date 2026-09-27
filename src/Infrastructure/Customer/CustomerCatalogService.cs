@@ -281,14 +281,14 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         {
             var keys = BarcodeNormalizer.MatchKeys(term).ToHashSet(StringComparer.Ordinal);
             var matches = await _db.Products.AsNoTracking()
-                .Where(p => p.IsActive && p.Barcode != null)
-                .Select(p => new { p.Id, p.Name, p.Category, p.Barcode })
+                .Where(p => p.IsActive && p.Barcode != null && p.Store.IsActive)
+                .Select(p => new { p.Id, p.Name, p.Category, p.Barcode, p.StoreId, StoreName = p.Store.Name })
                 .ToListAsync(cancellationToken);
 
             var products = matches
                 .Where(p => keys.Contains(p.Barcode!.Trim()) || keys.Contains(BarcodeNormalizer.DigitsOnly(p.Barcode)))
                 .Take(take)
-                .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode))
+                .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode, p.StoreId, p.StoreName))
                 .ToList();
             return new SuggestResultDto(products, []);
         }
@@ -305,7 +305,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .OrderByDescending(p => p.Name.ToLower().StartsWith(lower))
             .ThenBy(p => p.Name)
             .Take(take)
-            .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode))
+            .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode, p.StoreId, p.Store.Name))
             .ToListAsync(cancellationToken);
 
         return new SuggestResultDto(rows, []);

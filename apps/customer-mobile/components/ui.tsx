@@ -766,12 +766,13 @@ export function AiResponseCard({
   nutritionNote?: string;
   offers: {
     productId: string;
+    storeId?: string;
     productName: string;
     storeName: string;
     discountedPrice: number;
     discountPercent: number;
   }[];
-  onOpenProduct: (productId: string) => void;
+  onOpenProduct: (productId: string, storeId?: string) => void;
 }) {
   return (
     <View style={{ gap: spacing.sm }}>
@@ -786,7 +787,11 @@ export function AiResponseCard({
         <>
           <Text style={typography.label}>Suggested products</Text>
           {offers.map((offer) => (
-            <Pressable key={offer.productId} onPress={() => onOpenProduct(offer.productId)} style={styles.aiOffer}>
+            <Pressable
+              key={`${offer.productId}-${offer.storeId ?? ""}`}
+              onPress={() => onOpenProduct(offer.productId, offer.storeId)}
+              style={styles.aiOffer}
+            >
               <Text style={styles.lineItemName}>{offer.productName}</Text>
               <Text style={typography.caption}>
                 {offer.storeName}

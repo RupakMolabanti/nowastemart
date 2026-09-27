@@ -23,7 +23,7 @@ export type OfferFeedOffer = {
 export type OfferFeedHandlers = {
   cartQtyForProduct: (productId: string) => number;
   isWatching: (productId: string) => boolean;
-  onDetails: (productId: string) => void;
+  onDetails: (productId: string, storeId: string) => void;
   onAddCart: (productId: string) => void;
   onIncrease: (productId: string, maxQuantity: number) => void;
   onDecrease: (productId: string) => void;
@@ -85,7 +85,7 @@ export function OfferFeed({
         cartQty={cartQtyForProduct(offer.productId)}
         watching={isWatching(offer.productId)}
         compact={compact || grid}
-        onDetails={() => onDetails(offer.productId)}
+        onDetails={() => onDetails(offer.productId, offer.storeId)}
         onAddCart={() => onAddCart(offer.productId)}
         onIncrease={() => onIncrease(offer.productId, offer.availableQuantity)}
         onDecrease={() => onDecrease(offer.productId)}

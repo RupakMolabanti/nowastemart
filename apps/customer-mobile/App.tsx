@@ -413,6 +413,7 @@ function AppRoot() {
   const suggestSeq = useRef(0);
 
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [selectedProductStoreId, setSelectedProductStoreId] = useState("");
   const [productReturnScreen, setProductReturnScreen] = useState<Screen>("home");
   const [productDetails, setProductDetails] = useState<ProductDetailsState | null>(null);
 
@@ -905,20 +906,24 @@ function AppRoot() {
 
   async function enquireAboutProduct() {
     if (!productDetails) return;
-    const offer =
-      productDetails.offers.find((o) => o.availableQuantity > 0) ?? productDetails.offers[0];
+    const preferred =
+      (selectedProductStoreId
+        ? productDetails.offers.find((o) => o.storeId === selectedProductStoreId)
+        : undefined) ??
+      productDetails.offers.find((o) => o.availableQuantity > 0) ??
+      productDetails.offers[0];
     setEnquiryProduct({
       productId: productDetails.productId,
       productName: productDetails.productName,
       category: productDetails.category,
       barcode: productDetails.barcode,
       sku: productDetails.sku,
-      storeId: offer?.storeId,
-      storeName: offer?.storeName,
+      storeId: preferred?.storeId,
+      storeName: preferred?.storeName,
     });
     setEnquirySubject(`About ${productDetails.productName}`);
     setEnquiryMessage("");
-    await loadEnquiriesScreen(offer?.storeId, true);
+    await loadEnquiriesScreen(preferred?.storeId, true);
   }
 
   async function submitEnquiry() {
@@ -1285,9 +1290,7 @@ function AppRoot() {
   function onBannerPress(banner: PromoBannerItem) {
     const ids = banner.productIds ?? [];
     if (ids.length === 1) {
-      setStoreCatalogStoreId("");
-      setStoreCatalogProductIds([]);
-      void loadProduct(ids[0]);
+      void loadProduct(ids[0], banner.storeId);
       return;
     }
     void openStoreCatalog(banner.storeId, banner.storeName, ids);
@@ -1493,12 +1496,17 @@ function AppRoot() {
                 subtitle: (s.city ?? s.City) ? String(s.city ?? s.City) : undefined,
                 kind: "store" as const,
               }))
-            : products.map((p: Record<string, unknown>) => ({
-                id: String(p.productId ?? p.ProductId ?? ""),
-                label: String(p.name ?? p.Name ?? "Product"),
-                subtitle: (p.category ?? p.Category) ? String(p.category ?? p.Category) : undefined,
-                kind: "product" as const,
-              }));
+            : products.map((p: Record<string, unknown>) => {
+                const storeName = String(p.storeName ?? p.StoreName ?? "");
+                const category = String(p.category ?? p.Category ?? "");
+                return {
+                  id: String(p.productId ?? p.ProductId ?? ""),
+                  label: String(p.name ?? p.Name ?? "Product"),
+                  subtitle: [storeName, category].filter(Boolean).join(" · ") || undefined,
+                  kind: "product" as const,
+                  storeId: String(p.storeId ?? p.StoreId ?? "") || undefined,
+                };
+              });
 
         setSearchSuggestions(next.filter((s) => s.id));
       } catch {
@@ -1537,7 +1545,7 @@ function AppRoot() {
     setSearchMode("products");
     setSearch(item.label);
     setSelectedCategory(null);
-    void loadProduct(item.id);
+    void loadProduct(item.id, item.storeId);
   }
 
   async function openStoreDetails(storeId: string) {
@@ -1566,10 +1574,15 @@ function AppRoot() {
     }
   }
 
-  async function loadProduct(productId: string) {
+  async function loadProduct(productId: string, storeId?: string) {
+    if (!productId) {
+      setError("This product link is invalid.");
+      return;
+    }
     setLoading(true);
     setError(null);
     setSelectedProductId(productId);
+    setSelectedProductStoreId(storeId ?? "");
     try {
       const res = await authedFetch(`/api/customer/products/${productId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
@@ -1583,6 +1596,18 @@ function AppRoot() {
         return;
       }
       const offersRaw = pick<unknown[]>(body, "offers", "Offers") ?? [];
+      const offers = offersRaw.map(normalizeOffer);
+      const preferredStoreId =
+        storeId && offers.some((o) => o.storeId === storeId)
+          ? storeId
+          : offers[0]?.storeId || storeId || "";
+      setSelectedProductStoreId(preferredStoreId);
+      if (preferredStoreId) {
+        setStoreCatalogStoreId(preferredStoreId);
+        const storeName =
+          offers.find((o) => o.storeId === preferredStoreId)?.storeName || storeCatalogStoreName;
+        if (storeName) setStoreCatalogStoreName(storeName);
+      }
       setProductDetails({
         productId: str(body, "productId", "ProductId"),
         productName: str(body, "productName", "ProductName", "name", "Name"),
@@ -1593,7 +1618,7 @@ function AppRoot() {
         barcode: str(body, "barcode", "Barcode") || undefined,
         sku: str(body, "sku", "Sku") || undefined,
         nutritionSummary: str(body, "nutritionSummary", "NutritionSummary") || undefined,
-        offers: offersRaw.map(normalizeOffer),
+        offers,
       });
       if (screen !== "product") setProductReturnScreen(screen);
       setScreen("product");
@@ -2471,13 +2496,20 @@ function AppRoot() {
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
   const showBottomNav = !showAuth && NAV_SCREENS.includes(screen);
 
-  const bestOffer = productDetails?.offers.find((o) => o.availableQuantity > 0) ?? productDetails?.offers[0];
+  const bestOffer =
+    (selectedProductStoreId
+      ? productDetails?.offers.find(
+          (o) => o.storeId === selectedProductStoreId && o.availableQuantity > 0
+        ) ?? productDetails?.offers.find((o) => o.storeId === selectedProductStoreId)
+      : undefined) ??
+    productDetails?.offers.find((o) => o.availableQuantity > 0) ??
+    productDetails?.offers[0];
 
   const offerHandlers = useMemo<OfferFeedHandlers>(
     () => ({
       cartQtyForProduct: (productId) => cartQtyByProduct.get(productId) ?? 0,
       isWatching: (productId) => stockWatchProductIds.has(productId),
-      onDetails: (productId) => void loadProduct(productId),
+      onDetails: (productId, storeId) => void loadProduct(productId, storeId),
       onAddCart: (productId) => void addToCart(productId, 1),
       onIncrease: (productId, maxQuantity) => {
         const qty = cartQtyByProduct.get(productId) ?? 0;
@@ -2503,10 +2535,19 @@ function AppRoot() {
     else void runSearch(next, false);
   }
 
-  const productInStockOffers = productDetails?.offers.filter((o) => o.availableQuantity > 0) ?? [];
+  const productInStockOffers = selectedProductStoreId
+    ? (productDetails?.offers.filter(
+        (o) => o.storeId === selectedProductStoreId && o.availableQuantity > 0
+      ) ?? [])
+    : (productDetails?.offers.filter((o) => o.availableQuantity > 0) ?? []);
   const productOutOfStock = productInStockOffers.length === 0;
   const productCartQty = selectedProductId ? cartQtyByProduct.get(selectedProductId) ?? 0 : 0;
   const productStoreSummaries = productDetails ? groupOffersByStore(productDetails.offers) : [];
+  const productStoreName =
+    bestOffer?.storeName ||
+    productStoreSummaries.find((s) => s.storeId === selectedProductStoreId)?.storeName ||
+    storeCatalogStoreName ||
+    undefined;
   const productBestPrice = bestOffer
     ? bestOffer.discountPercent > 0
       ? bestOffer.discountedPrice
@@ -2539,7 +2580,9 @@ function AppRoot() {
               : screenTitle(screen)
           }
           subtitle={
-            screen === "storeCatalog"
+            screen === "product" && productStoreName
+              ? productStoreName
+              : screen === "storeCatalog"
               ? storeCatalogLinkedOnly
                 ? "Promoted products"
                 : "Store catalog"
@@ -2780,6 +2823,7 @@ function AppRoot() {
                 sku={productDetails.sku}
                 unitPrice={productDetails.unitPrice}
                 nutritionSummary={productDetails.nutritionSummary}
+                storeName={productStoreName}
                 storeSummaries={productStoreSummaries}
                 outOfStock={productOutOfStock}
                 bestPrice={productBestPrice}
@@ -2802,6 +2846,7 @@ function AppRoot() {
                 onDecrease={() => void updateCartQuantity(selectedProductId, productCartQty - 1)}
                 onRemove={() => void removeFromCart(selectedProductId)}
                 onEnquire={() => void enquireAboutProduct()}
+                onOpenStore={(storeId) => void openStoreDetails(storeId)}
               />
             ) : null}
 

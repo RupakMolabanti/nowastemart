@@ -68,6 +68,7 @@ export type SearchSuggestion = {
   label: string;
   subtitle?: string;
   kind: "product" | "store";
+  storeId?: string;
 };
 
 export function CatalogSearchBar({
