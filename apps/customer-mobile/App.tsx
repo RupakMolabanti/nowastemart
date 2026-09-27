@@ -452,7 +452,10 @@ function AppRoot() {
   const [pickupDate, setPickupDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
   });
   const [pickupTime, setPickupTime] = useState("10:00");
   const [pickupNotes, setPickupNotes] = useState("");
@@ -2023,6 +2026,12 @@ function AppRoot() {
         const planned = new Date(`${pickupDate}T${pickupTime}:00`);
         if (Number.isNaN(planned.getTime())) {
           setError("Enter a valid pickup date and time.");
+          return;
+        }
+        if (planned.getTime() <= Date.now() - 5 * 60 * 1000) {
+          setError(
+            "Pickup time must be in the future. The store can be closed right now — pick a later date/time when you will collect."
+          );
           return;
         }
         plannedPickupAtUtc = planned.toISOString();

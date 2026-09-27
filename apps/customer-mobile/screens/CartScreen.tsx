@@ -194,6 +194,9 @@ export function CartScreen({
           {fulfillmentType === 0 ? (
             <>
               <Text style={typography.label}>When will you collect?</Text>
+              <Text style={{ ...typography.body, color: colors.muted, marginBottom: 6 }}>
+                You can place this order even if the store is closed now — choose a pickup time when you will collect.
+              </Text>
               <DateField
                 label="Pickup date"
                 value={pickupDate}
