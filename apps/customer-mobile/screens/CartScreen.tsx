@@ -340,7 +340,7 @@ export function CartScreen({
             label={
               allowBrandSubstitution
                 ? "✓ OK to receive another brand"
-                : "OK to receive another brand if mine isn’t available"
+                : "OK to receive another brand if mine isn't available"
             }
             onPress={onToggleBrandSubstitution}
             active={allowBrandSubstitution}
