@@ -460,6 +460,7 @@ function AppRoot() {
   });
   const [pickupTime, setPickupTime] = useState("10:00");
   const [pickupNotes, setPickupNotes] = useState("");
+  const [allowBrandSubstitution, setAllowBrandSubstitution] = useState(false);
 
   const [fulfillmentType, setFulfillmentType] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState(0);
@@ -2107,6 +2108,7 @@ function AppRoot() {
                   longitude: orderLng,
                 },
           customerNotes: pickupNotes.trim() || null,
+          allowBrandSubstitution,
           useWalletCredit,
           deliveryPreference: fulfillmentType === 0 ? null : deliveryPreference,
           deliveryPreferenceNote:
@@ -2122,6 +2124,7 @@ function AppRoot() {
       setLastOrder(order);
       setCart(null);
       setCartStoreId("");
+      setAllowBrandSubstitution(false);
       void AsyncStorage.removeItem("cartStoreId");
       void loadWallet();
       if (order.paymentRequired) {
@@ -2859,6 +2862,7 @@ function AppRoot() {
                 pickupDate={pickupDate}
                 pickupTime={pickupTime}
                 pickupNotes={pickupNotes}
+                allowBrandSubstitution={allowBrandSubstitution}
                 savedAddresses={savedAddresses}
                 selectedAddressId={selectedAddressId}
                 showAddressForm={showAddressForm}
@@ -2888,6 +2892,7 @@ function AppRoot() {
                 onPickupDateChange={setPickupDate}
                 onPickupTimeChange={setPickupTime}
                 onPickupNotesChange={setPickupNotes}
+                onToggleBrandSubstitution={() => setAllowBrandSubstitution((v) => !v)}
                 onApplyAddress={applyAddressToForm}
                 onStartEditAddress={startEditAddress}
                 onDeleteAddress={(addressId) => void deleteAddress(addressId)}

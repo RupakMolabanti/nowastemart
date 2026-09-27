@@ -341,6 +341,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AllowBrandSubstitution")
+                        .HasColumnType("boolean");
+
                     b.Property<decimal>("AmountDue")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");

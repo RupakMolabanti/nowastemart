@@ -41,6 +41,9 @@ public sealed class Order : AuditableEntity
 
     public string? CustomerNotes { get; set; }
 
+    /// <summary>Customer allows a different brand if the ordered brand is unavailable.</summary>
+    public bool AllowBrandSubstitution { get; set; }
+
     public string? DeliveryAddressLine1 { get; set; }
     public string? DeliveryAddressLine2 { get; set; }
     public string? DeliveryCity { get; set; }

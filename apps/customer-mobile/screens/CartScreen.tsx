@@ -31,6 +31,7 @@ type CartScreenProps = {
   pickupDate: string;
   pickupTime: string;
   pickupNotes: string;
+  allowBrandSubstitution: boolean;
   savedAddresses: NormalizedAddress[];
   selectedAddressId: string | null;
   showAddressForm: boolean;
@@ -54,6 +55,7 @@ type CartScreenProps = {
   onPickupDateChange: (value: string) => void;
   onPickupTimeChange: (value: string) => void;
   onPickupNotesChange: (value: string) => void;
+  onToggleBrandSubstitution: () => void;
   onApplyAddress: (address: NormalizedAddress) => void;
   onStartEditAddress: (address: NormalizedAddress) => void;
   onDeleteAddress: (addressId: string) => void;
@@ -86,6 +88,7 @@ export function CartScreen({
   pickupDate,
   pickupTime,
   pickupNotes,
+  allowBrandSubstitution,
   savedAddresses,
   selectedAddressId,
   showAddressForm,
@@ -110,6 +113,7 @@ export function CartScreen({
   onPickupDateChange,
   onPickupTimeChange,
   onPickupNotesChange,
+  onToggleBrandSubstitution,
   onApplyAddress,
   onStartEditAddress,
   onDeleteAddress,
@@ -331,6 +335,21 @@ export function CartScreen({
             </>
           )}
           <PremiumInput value={pickupNotes} onChangeText={onPickupNotesChange} placeholder="Optional note for the store" multiline />
+          <Text style={typography.label}>If an item is unavailable</Text>
+          <SecondaryButton
+            label={
+              allowBrandSubstitution
+                ? "✓ OK to receive another brand"
+                : "OK to receive another brand if mine isn’t available"
+            }
+            onPress={onToggleBrandSubstitution}
+            active={allowBrandSubstitution}
+          />
+          <Text style={{ ...typography.body, color: colors.muted, fontSize: 13 }}>
+            {allowBrandSubstitution
+              ? "The store may swap in a similar product from another brand if yours is out of stock."
+              : "We’ll stick to the brand you chose. If it’s unavailable, the store will contact you or skip that item."}
+          </Text>
         </Card>
       ) : null}
 

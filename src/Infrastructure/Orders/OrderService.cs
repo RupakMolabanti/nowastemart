@@ -237,6 +237,7 @@ public sealed class OrderService : IOrderService
                 ? now.AddHours(etaHours)
                 : null,
             CustomerNotes = string.IsNullOrWhiteSpace(request.CustomerNotes) ? null : request.CustomerNotes.Trim(),
+            AllowBrandSubstitution = request.AllowBrandSubstitution,
             DeliveryPreference = request.FulfillmentType is FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery
                 ? request.DeliveryPreference
                 : null,
@@ -1007,6 +1008,7 @@ public sealed class OrderService : IOrderService
             {string.Join(Environment.NewLine, itemLines)}
             {(string.IsNullOrWhiteSpace(customerContact) ? "" : $"{Environment.NewLine}Contact: {customerContact}")}
             {(string.IsNullOrWhiteSpace(order.CustomerNotes) ? "" : $"{Environment.NewLine}Note: {order.CustomerNotes}")}
+            {(order.AllowBrandSubstitution ? $"{Environment.NewLine}Substitutions: OK to use another brand if unavailable" : $"{Environment.NewLine}Substitutions: Stick to the ordered brand")}
             {(order.DeliveryPreference is null ? "" : $"{Environment.NewLine}Delivery: {FormatDeliveryPreference(order)}")}
             """.Trim();
 
@@ -1092,6 +1094,7 @@ public sealed class OrderService : IOrderService
             order.CustomerNotes,
             order.DeliveryPreference,
             order.DeliveryPreferenceNote,
+            order.AllowBrandSubstitution,
             address,
             items,
             order.PaymentStatus == PaymentStatus.Pending,
@@ -1153,6 +1156,7 @@ public sealed class OrderService : IOrderService
             customerDto.CustomerNotes,
             customerDto.DeliveryPreference,
             customerDto.DeliveryPreferenceNote,
+            customerDto.AllowBrandSubstitution,
             customerDto.DeliveryAddress,
             customerDto.UnavailableCreditAmount,
             order.Customer?.FullName,

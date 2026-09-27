@@ -280,6 +280,7 @@ export type NormalizedOrder = {
   plannedPickupAtUtc?: string;
   deliveryEtaUtc?: string;
   customerNotes?: string;
+  allowBrandSubstitution: boolean;
   deliveryPreference?: number;
   deliveryPreferenceNote?: string;
   unavailableCreditAmount: number;
@@ -381,6 +382,7 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     plannedPickupAtUtc: str(raw, "plannedPickupAtUtc", "PlannedPickupAtUtc") || undefined,
     deliveryEtaUtc: str(raw, "deliveryEtaUtc", "DeliveryEtaUtc") || undefined,
     customerNotes: str(raw, "customerNotes", "CustomerNotes") || undefined,
+    allowBrandSubstitution: Boolean(pick(raw, "allowBrandSubstitution", "AllowBrandSubstitution")),
     deliveryPreference:
       pick(raw, "deliveryPreference", "DeliveryPreference") == null
         ? undefined

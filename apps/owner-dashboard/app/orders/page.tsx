@@ -43,6 +43,8 @@ type OrderRow = {
   CustomerPhone?: string;
   customerNotes?: string;
   CustomerNotes?: string;
+  allowBrandSubstitution?: boolean;
+  AllowBrandSubstitution?: boolean;
   payInStoreReceivedAtUtc?: string;
   PayInStoreReceivedAtUtc?: string;
   deliveryPreference?: number | string;
@@ -764,6 +766,11 @@ export default function OrdersPage() {
                           Note: {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes")}
                         </p>
                       ) : null}
+                      <p className="muted" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                        {pick(order as Record<string, unknown>, "allowBrandSubstitution", "AllowBrandSubstitution")
+                          ? "Substitutions: OK to use another brand if unavailable"
+                          : "Substitutions: Stick to the ordered brand"}
+                      </p>
                       {(() => {
                         const pref = deliveryPrefOf(order);
                         const prefNote = pick<string>(order as Record<string, unknown>, "deliveryPreferenceNote", "DeliveryPreferenceNote");

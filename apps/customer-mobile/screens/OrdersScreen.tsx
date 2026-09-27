@@ -260,6 +260,11 @@ export function OrderDetailsScreen({
         </Text>
       ) : null}
       {order.customerNotes ? <Text style={typography.body}>Note: {order.customerNotes}</Text> : null}
+      <Text style={typography.body}>
+        {order.allowBrandSubstitution
+          ? "Substitutions: OK to use another brand if unavailable"
+          : "Substitutions: Stick to the ordered brand"}
+      </Text>
       {formatDeliveryPreference(order.deliveryPreference, order.deliveryPreferenceNote) ? (
         <Text style={typography.body}>
           Delivery: {formatDeliveryPreference(order.deliveryPreference, order.deliveryPreferenceNote)}

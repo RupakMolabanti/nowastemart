@@ -20,7 +20,8 @@ public sealed record PlaceOrderRequest(
     string? CustomerNotes,
     bool UseWalletCredit = false,
     DeliveryPreference? DeliveryPreference = null,
-    string? DeliveryPreferenceNote = null);
+    string? DeliveryPreferenceNote = null,
+    bool AllowBrandSubstitution = false);
 
 public sealed record CustomerOrderItemDto(
     Guid ProductId,
@@ -51,6 +52,7 @@ public sealed record CustomerOrderDto(
     string? CustomerNotes,
     DeliveryPreference? DeliveryPreference,
     string? DeliveryPreferenceNote,
+    bool AllowBrandSubstitution,
     DeliveryAddressDto? DeliveryAddress,
     IReadOnlyList<CustomerOrderItemDto> Items,
     bool PaymentRequired,
@@ -131,6 +133,7 @@ public sealed record OwnerOrderDto(
     string? CustomerNotes,
     DeliveryPreference? DeliveryPreference,
     string? DeliveryPreferenceNote,
+    bool AllowBrandSubstitution,
     DeliveryAddressDto? DeliveryAddress,
     decimal UnavailableCreditAmount,
     string? CustomerFullName,
