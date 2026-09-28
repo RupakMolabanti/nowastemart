@@ -191,6 +191,7 @@ public sealed class StoreBannerService : IStoreBannerService
     private static StoreBannerDto ToDto(StoreBanner b)
     {
         var linked = b.Products
+            .Where(p => p.Product is null || p.Product.IsActive)
             .OrderBy(p => p.SortOrder)
             .Select(p => new StoreBannerProductDto(
                 p.ProductId,

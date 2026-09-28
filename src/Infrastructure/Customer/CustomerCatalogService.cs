@@ -64,21 +64,36 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         if (!storeExists)
             return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
 
-        var inventoryQuery = InStockForCustomers(_db.Inventory.AsNoTracking(), includeDamaged: true)
-            .Where(i => i.Product.StoreId == storeId);
-
+        // Banner / deep-link product lists: show the linked catalog products even when out of stock.
         if (productIds is { Count: > 0 })
         {
             var ids = productIds.Where(id => id != Guid.Empty).Distinct().ToList();
             if (ids.Count == 0)
                 return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
-            inventoryQuery = inventoryQuery.Where(i => ids.Contains(i.ProductId));
+
+            IQueryable<Domain.Entities.Product> linkedProducts = _db.Products.AsNoTracking()
+                .Where(p => p.StoreId == storeId && p.IsActive && ids.Contains(p.Id));
+
+            var term = (query ?? string.Empty).Trim();
+            if (term.Length >= 2)
+            {
+                var like = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                linkedProducts = linkedProducts.Where(p =>
+                    EF.Functions.ILike(p.Name, like)
+                    || EF.Functions.ILike(p.Category, like)
+                    || (p.Barcode != null && EF.Functions.ILike(p.Barcode, like)));
+            }
+
+            return await PageProductOffersAsync(linkedProducts, page, pageSize, cancellationToken);
         }
 
-        var term = (query ?? string.Empty).Trim();
-        if (term.Length >= 2)
+        var inventoryQuery = InStockForCustomers(_db.Inventory.AsNoTracking(), includeDamaged: true)
+            .Where(i => i.Product.StoreId == storeId);
+
+        var searchTerm = (query ?? string.Empty).Trim();
+        if (searchTerm.Length >= 2)
         {
-            var like = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            var like = $"%{searchTerm.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
             inventoryQuery = inventoryQuery.Where(i =>
                 EF.Functions.ILike(i.Product.Name, like)
                 || EF.Functions.ILike(i.Product.Category, like)
@@ -183,14 +198,45 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
     public async Task<ProductDetailsDto?> GetProductDetailsAsync(Guid productId, CancellationToken cancellationToken = default)
     {
-        var product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId && p.IsActive, cancellationToken);
+        var product = await _db.Products.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == productId, cancellationToken);
         if (product is null) return null;
+
+        // Banner / deep links can still point at a deactivated or merged catalog row.
+        // Prefer an active replacement in the same store (same barcode/SKU) when available.
+        if (!product.IsActive)
+        {
+            Domain.Entities.Product? replacement = null;
+            var barcode = (product.Barcode ?? string.Empty).Trim();
+            if (barcode.Length >= 8)
+            {
+                replacement = await _db.Products.AsNoTracking()
+                    .Where(p => p.StoreId == product.StoreId && p.IsActive && p.Barcode != null && p.Barcode == barcode)
+                    .OrderByDescending(p => p.UpdatedAtUtc ?? p.CreatedAtUtc)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+
+            if (replacement is null)
+            {
+                var sku = (product.Sku ?? string.Empty).Trim();
+                if (!string.IsNullOrWhiteSpace(sku))
+                {
+                    replacement = await _db.Products.AsNoTracking()
+                        .Where(p => p.StoreId == product.StoreId && p.IsActive && p.Sku != null && p.Sku == sku)
+                        .OrderByDescending(p => p.UpdatedAtUtc ?? p.CreatedAtUtc)
+                        .FirstOrDefaultAsync(cancellationToken);
+                }
+            }
+
+            if (replacement is null) return null;
+            product = replacement;
+        }
 
         // Include zero-stock rows so the app can show an explicit out-of-stock state.
         var offers = await _db.Inventory
             .AsNoTracking()
             .Include(i => i.Product).ThenInclude(p => p.Store)
-            .Where(i => i.ProductId == productId)
+            .Where(i => i.ProductId == product.Id)
             .OrderByDescending(i => i.Quantity > i.ReservedQuantity)
             .ThenByDescending(i => i.IsDamaged)
             .ThenByDescending(i => i.DiscountPercent)

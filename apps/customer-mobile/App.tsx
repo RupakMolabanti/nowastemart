@@ -1342,9 +1342,9 @@ function AppRoot() {
   }
 
   function onBannerPress(banner: PromoBannerItem) {
-    const ids = banner.productIds ?? [];
+    const ids = (banner.productIds ?? []).map((id) => String(id).trim()).filter(Boolean);
     if (ids.length === 1) {
-      void loadProduct(ids[0], banner.storeId);
+      void openBannerLinkedProduct(banner, ids[0]);
       return;
     }
     if (ids.length > 1) {
@@ -1352,6 +1352,14 @@ function AppRoot() {
       return;
     }
     // No products linked — open the full store page (Products / Deals / Details).
+    void openStoreDetails(banner.storeId);
+  }
+
+  async function openBannerLinkedProduct(banner: PromoBannerItem, productId: string) {
+    const opened = await loadProduct(productId, banner.storeId);
+    if (opened) return;
+    // Linked product may be inactive/merged — still take the customer to that store.
+    setError(null);
     void openStoreDetails(banner.storeId);
   }
 
@@ -1633,17 +1641,17 @@ function AppRoot() {
     }
   }
 
-  async function loadProduct(productId: string, storeId?: string) {
+  async function loadProduct(productId: string, storeId?: string): Promise<boolean> {
     if (!productId) {
       setError("This product link is invalid.");
-      return;
+      return false;
     }
     setLoading(true);
     setError(null);
     setSelectedProductId(productId);
     setSelectedProductStoreId(storeId ?? "");
     try {
-      const res = await authedFetch(`/api/customer/products/${productId}`, { method: "GET" });
+      const res = await authedFetch(`/api/customer/products/${encodeURIComponent(productId)}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setProductDetails(null);
@@ -1652,14 +1660,16 @@ function AppRoot() {
             ? "This product is no longer available."
             : describeHttpError(res.status, `Product load failed (${res.status})`)
         );
-        return;
+        return false;
       }
       const offersRaw = pick<unknown[]>(body, "offers", "Offers") ?? [];
       const offers = offersRaw.map(normalizeOffer);
+      const resolvedProductId = str(body, "productId", "ProductId") || productId;
       const preferredStoreId =
         storeId && offers.some((o) => o.storeId === storeId)
           ? storeId
           : offers[0]?.storeId || storeId || "";
+      setSelectedProductId(resolvedProductId);
       setSelectedProductStoreId(preferredStoreId);
       if (preferredStoreId) {
         setStoreCatalogStoreId(preferredStoreId);
@@ -1668,7 +1678,7 @@ function AppRoot() {
         if (storeName) setStoreCatalogStoreName(storeName);
       }
       setProductDetails({
-        productId: str(body, "productId", "ProductId"),
+        productId: resolvedProductId,
         productName: str(body, "productName", "ProductName", "name", "Name"),
         description: str(body, "description", "Description") || undefined,
         category: str(body, "category", "Category"),
@@ -1681,9 +1691,11 @@ function AppRoot() {
       });
       if (screen !== "product") setProductReturnScreen(screen);
       setScreen("product");
+      return true;
     } catch (err) {
       reportCrash(err, { screen: "product" });
       setError(describeCaughtError(err));
+      return false;
     } finally {
       setLoading(false);
     }
