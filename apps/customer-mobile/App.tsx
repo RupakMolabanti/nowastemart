@@ -35,6 +35,7 @@ import {
   type StoreTab,
 } from "./screens";
 import { mergeAllCategories } from "./lib/categoryIcons";
+import { APP_ONLY_OFFERS_NOTICE } from "./lib/copy";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
 import { getLocationFix, geocodeDeliveryAddress, reverseGeocodeCoords, openAppSettings } from "./lib/location";
@@ -1638,7 +1639,27 @@ function AppRoot() {
     }
   }
 
-  async function addToCart(productId: string, quantity = 1) {
+  async function addToCart(productId: string, quantity = 1, storeId?: string, storeName?: string) {
+    const hasCartItems = Boolean(cart && cart.items.length > 0);
+    const switchingStore =
+      hasCartItems && Boolean(cartStoreId) && Boolean(storeId) && cartStoreId !== storeId;
+
+    if (switchingStore) {
+      const fromName = cart?.storeName?.trim() || "your current store";
+      const toName = storeName?.trim() || "this store";
+      const confirmed = await new Promise<boolean>((resolve) => {
+        Alert.alert(
+          "Different store",
+          `Your list has items from ${fromName}. You can only checkout one store at a time.\n\nSwitch to ${toName}? Your list for ${fromName} stays saved.\n\n${APP_ONLY_OFFERS_NOTICE}`,
+          [
+            { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+            { text: "Switch store", onPress: () => resolve(true) },
+          ]
+        );
+      });
+      if (!confirmed) return;
+    }
+
     setLoading(true);
     setError(null);
     try {
@@ -1661,7 +1682,7 @@ function AppRoot() {
         return;
       }
       applyCartBody(body);
-      setNotice("Added to your list");
+      setNotice(switchingStore ? `Switched cart to ${storeName || "new store"}` : "Added to your list");
     } finally {
       setLoading(false);
     }
@@ -2527,7 +2548,7 @@ function AppRoot() {
       cartQtyForProduct: (productId) => cartQtyByProduct.get(productId) ?? 0,
       isWatching: (productId) => stockWatchProductIds.has(productId),
       onDetails: (productId, storeId) => void loadProduct(productId, storeId),
-      onAddCart: (productId) => void addToCart(productId, 1),
+      onAddCart: (productId, storeId, storeName) => void addToCart(productId, 1, storeId, storeName),
       onIncrease: (productId, maxQuantity) => {
         const qty = cartQtyByProduct.get(productId) ?? 0;
         if (qty >= maxQuantity) return;
@@ -2539,7 +2560,7 @@ function AppRoot() {
       onToggleWatch: (productId) =>
         void (stockWatchProductIds.has(productId) ? unwatchStock(productId) : watchStock(productId)),
     }),
-    [cartQtyByProduct, stockWatchProductIds]
+    [cartQtyByProduct, stockWatchProductIds, cart, cartStoreId]
   );
 
   function goToListPage(page: number) {
@@ -2860,7 +2881,14 @@ function AppRoot() {
                     ? unwatchStock(selectedProductId)
                     : watchStock(selectedProductId))
                 }
-                onAddToCart={() => void addToCart(selectedProductId, 1)}
+                onAddToCart={() =>
+                  void addToCart(
+                    selectedProductId,
+                    1,
+                    selectedProductStoreId || bestOffer?.storeId,
+                    productStoreName || bestOffer?.storeName
+                  )
+                }
                 onIncrease={() => {
                   if (productCartQty >= (bestOffer?.availableQuantity ?? productCartQty)) return;
                   void updateCartQuantity(selectedProductId, productCartQty + 1);

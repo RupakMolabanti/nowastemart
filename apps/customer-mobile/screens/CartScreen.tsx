@@ -20,6 +20,7 @@ import {
   type NormalizedAddress,
   type NormalizedCartItem,
 } from "../lib/normalize";
+import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { DELIVERY_PREFERENCE_OPTIONS } from "../lib/deliveryPrefs";
 import { colors, typography } from "../theme";
 
@@ -144,6 +145,7 @@ export function CartScreen({
         <Text style={typography.label}>Items</Text>
         <SectionTitle>{cart?.storeName ? `From ${cart.storeName}` : "Your order"}</SectionTitle>
         <Text style={typography.body}>One store per cart — pickup or delivery from that store only.</Text>
+        <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>{APP_ONLY_OFFERS_NOTICE}</Text>
         {!hasItems ? (
           <EmptyState title="Your list is empty" hint="Add deals from Home, Deals, or Search." />
         ) : (
@@ -209,6 +211,9 @@ export function CartScreen({
               />
               <TimeField label="Pickup time" value={pickupTime} onChange={onPickupTimeChange} />
               <Text style={typography.body}>Pay in store when you collect — no online payment for pickup.</Text>
+              <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>
+                Show this Inficart order at the counter so your app price is applied. Walk-in shelf prices may differ.
+              </Text>
             </>
           ) : (
             <>

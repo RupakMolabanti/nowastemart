@@ -10,6 +10,7 @@ import {
   SecondaryButton,
   SectionTitle,
 } from "../components/ui";
+import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { formatAud } from "../lib/currency";
 import { colors, radii, spacing, typography } from "../theme";
 import type { ProductStoreSummary } from "./types";
@@ -157,6 +158,11 @@ export function ProductScreen({
           />
         ) : null}
         <SecondaryButton label="Inquire about this product" onPress={onEnquire} disabled={loading} />
+        {(bestDiscountPercent > 0 || showStrikethrough) ? (
+          <Text style={{ ...typography.caption, color: colors.muted, marginTop: spacing.sm }}>
+            {APP_ONLY_OFFERS_NOTICE}
+          </Text>
+        ) : null}
       </Card>
 
       {storeSummaries.length > 0 ? (

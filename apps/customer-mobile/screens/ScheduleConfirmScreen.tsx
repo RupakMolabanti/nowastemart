@@ -8,6 +8,7 @@ import {
   SectionTitle,
   VisitCard,
 } from "../components/ui";
+import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { formatAud } from "../lib/currency";
 import {
   formatVisitWhen,
@@ -16,7 +17,7 @@ import {
   PAYMENT_STATUS_LABELS,
   type NormalizedOrder,
 } from "../lib/normalize";
-import { typography } from "../theme";
+import { colors, typography } from "../theme";
 
 type ScheduleConfirmScreenProps = {
   order: NormalizedOrder;
@@ -46,8 +47,9 @@ export function ScheduleConfirmScreen({
             : "Pay online now to confirm your order."
           : order.fulfillmentType !== 0
             ? "The store has been notified and will prepare your delivery."
-            : "The store has been notified. Pay and collect your items when you arrive."}
+            : "The store has been notified. Pay and collect your items when you arrive. Show this Inficart order so your app price is applied."}
       </Text>
+      <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>{APP_ONLY_OFFERS_NOTICE}</Text>
       <Text style={typography.body}>
         Status: {order.statusLabel} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} ·{" "}
         {PAYMENT_LABELS[order.paymentMethod] ?? "Payment"} · {formatAud(order.totalAmount)}

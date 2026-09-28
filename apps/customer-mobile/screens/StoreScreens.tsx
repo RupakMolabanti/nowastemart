@@ -10,6 +10,7 @@ import {
 } from "../components/ui";
 import { FeedHeader } from "../components/layout";
 import type { NormalizedStore } from "../lib/normalize";
+import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { colors, radii, spacing, typography } from "../theme";
 
 export type StoreTab = "products" | "deals" | "details";
@@ -122,6 +123,10 @@ export function StoreDetailsScreen({
       ) : null}
 
       {tab === "deals" ? (
+        <>
+          <Text style={{ ...typography.caption, color: colors.muted, marginBottom: 4 }}>
+            {APP_ONLY_OFFERS_NOTICE}
+          </Text>
         <ProductFilters offers={dealOffers}>
           {(filtered) => (
             <OfferFeed
@@ -136,6 +141,7 @@ export function StoreDetailsScreen({
             />
           )}
         </ProductFilters>
+        </>
       ) : null}
 
       {tab === "details" ? (

@@ -5,6 +5,7 @@ import { CategoryGrid, type CategoryTileItem } from "../components/CategoryGrid"
 import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBannerCarousel";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
 import { ProductFilters } from "../components/ProductFilters";
+import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { colors, radii, spacing } from "../theme";
 
 export type HomeCategory = CategoryTileItem;
@@ -132,6 +133,7 @@ export function HomeScreen({
               <Text style={styles.seeAll}>see all</Text>
             </Pressable>
           </View>
+          <Text style={styles.offerNote}>{APP_ONLY_OFFERS_NOTICE}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
             <OfferFeed offers={dealTeasers} grid={false} compact loading={false} showPager={false} {...offerHandlers} />
           </ScrollView>
@@ -222,6 +224,7 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
   seeAll: { color: colors.clearance, fontWeight: "600", fontSize: 13 },
+  offerNote: { fontSize: 12, color: colors.muted, lineHeight: 16, marginBottom: 6 },
   viewAllBtn: {
     flexDirection: "row",
     alignItems: "center",
