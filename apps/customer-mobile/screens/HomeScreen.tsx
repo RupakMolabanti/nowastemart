@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, ScrollView, Text, View, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { CategoryGrid, type CategoryTileItem } from "../components/CategoryGrid";
@@ -6,6 +6,7 @@ import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBa
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
 import { ProductFilters } from "../components/ProductFilters";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
+import { mergeAllCategories } from "../lib/categoryIcons";
 import { colors, radii, spacing } from "../theme";
 
 export type HomeCategory = CategoryTileItem;
@@ -54,7 +55,14 @@ export function HomeScreen({
   onPageChange,
   offerHandlers,
 }: HomeScreenProps) {
-  const preview = categories.slice(0, HOME_CATEGORY_PREVIEW);
+  // Same canonical departments as View all — never show raw/legacy Product.Category strings.
+  const preview = useMemo(() => {
+    const merged = mergeAllCategories(categories);
+    const stocked = merged.filter((c) => c.offerCount > 0 && c.name !== "Other");
+    if (stocked.length >= HOME_CATEGORY_PREVIEW) return stocked.slice(0, HOME_CATEGORY_PREVIEW);
+    if (stocked.length > 0) return stocked;
+    return merged.filter((c) => c.name !== "Other").slice(0, HOME_CATEGORY_PREVIEW);
+  }, [categories]);
 
   return (
     <View style={styles.root}>

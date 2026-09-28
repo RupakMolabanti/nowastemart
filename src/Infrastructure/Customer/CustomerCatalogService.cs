@@ -179,16 +179,8 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .Select(g => new { Name = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
-        var canonicalParents = CatalogCategoryTaxonomy.Groups
-            .ToDictionary(g => g.Name, g => g.Name, StringComparer.OrdinalIgnoreCase);
-
         return rows
-            .Select(r =>
-            {
-                CatalogCategoryTaxonomy.TryParse(r.Name, out var parent, out _);
-                var display = canonicalParents.TryGetValue(parent, out var known) ? known : parent;
-                return (Parent: display, r.Count);
-            })
+            .Select(r => (Parent: CatalogCategoryTaxonomy.NormalizeParent(r.Name), r.Count))
             .GroupBy(x => x.Parent, StringComparer.OrdinalIgnoreCase)
             .Select(g => new CategoryDto(g.First().Parent, g.Sum(x => x.Count)))
             .OrderByDescending(c => c.OfferCount)
