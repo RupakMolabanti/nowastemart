@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Text } from "react-native";
+import { Text } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -8,6 +8,7 @@ import {
   SectionTitle,
   VisitCard,
 } from "../components/ui";
+import { confirmAction } from "../lib/confirm";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { formatAud } from "../lib/currency";
 import {
@@ -80,12 +81,16 @@ export function ScheduleConfirmScreen({
         {order.canCancel ? (
           <SecondaryButton
             label="Cancel order"
-            onPress={() =>
-              Alert.alert("Cancel order?", "The store will be notified.", [
-                { text: "Keep order", style: "cancel" },
-                { text: "Cancel order", style: "destructive", onPress: () => onCancelOrder(order.orderId) },
-              ])
-            }
+            onPress={() => {
+              void confirmAction(
+                "Cancel order?",
+                "The store will be notified.",
+                "Cancel order",
+                "Keep order"
+              ).then((ok) => {
+                if (ok) onCancelOrder(order.orderId);
+              });
+            }}
           />
         ) : null}
         <PrimaryButton label="Order details" onPress={() => onOpenOrderDetails(order.orderId)} />

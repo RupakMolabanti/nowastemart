@@ -12,6 +12,7 @@ import {
   VisitCard,
 } from "../components/ui";
 import { formatAud } from "../lib/currency";
+import { confirmAction } from "../lib/confirm";
 import { formatDeliveryPreference } from "../lib/deliveryPrefs";
 import {
   formatVisitWhen,
@@ -77,12 +78,16 @@ export function PickupVisitsScreen({
                 <SecondaryButton
                   label="Cancel"
                   compact
-                  onPress={() =>
-                    Alert.alert("Cancel order?", "The store will be notified.", [
-                      { text: "Keep", style: "cancel" },
-                      { text: "Cancel", style: "destructive", onPress: () => onCancelOrder(order.orderId) },
-                    ])
-                  }
+                  onPress={() => {
+                    void confirmAction(
+                      "Cancel order?",
+                      "The store will be notified.",
+                      "Cancel",
+                      "Keep"
+                    ).then((ok) => {
+                      if (ok) onCancelOrder(order.orderId);
+                    });
+                  }}
                 />
               ) : null}
             </ButtonRow>
@@ -392,12 +397,16 @@ export function OrderDetailsScreen({
         {order.canCancel ? (
           <SecondaryButton
             label="Cancel order"
-            onPress={() =>
-              Alert.alert("Cancel order?", "The store will be notified.", [
-                { text: "Keep order", style: "cancel" },
-                { text: "Cancel order", style: "destructive", onPress: () => onCancelOrder(order.orderId) },
-              ])
-            }
+            onPress={() => {
+              void confirmAction(
+                "Cancel order?",
+                "The store will be notified.",
+                "Cancel order",
+                "Keep order"
+              ).then((ok) => {
+                if (ok) onCancelOrder(order.orderId);
+              });
+            }}
           />
         ) : null}
         {order.canRequestReturn && !returnOpen ? (

@@ -400,14 +400,39 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
           phone: str(addressRaw, "phone", "Phone") || undefined,
         }
       : undefined,
-    items: itemsRaw.map((item) => ({
-      productId: str(item, "productId", "ProductId"),
-      productName: str(item, "productName", "ProductName"),
-      quantity: num(item, "quantity", "Quantity"),
-      unitPrice: num(item, "unitPrice", "UnitPrice"),
-      discountedUnitPrice: num(item, "discountedUnitPrice", "DiscountedUnitPrice"),
-    })),
+    items: aggregateOrderItems(
+      itemsRaw.map((item) => ({
+        productId: str(item, "productId", "ProductId"),
+        productName: str(item, "productName", "ProductName"),
+        quantity: num(item, "quantity", "Quantity"),
+        unitPrice: num(item, "unitPrice", "UnitPrice"),
+        discountedUnitPrice: num(item, "discountedUnitPrice", "DiscountedUnitPrice"),
+      }))
+    ),
   };
+}
+
+/** Merge lot-split lines (same product + price) into a single customer-facing row. */
+function aggregateOrderItems(
+  items: {
+    productId: string;
+    productName: string;
+    quantity: number;
+    unitPrice: number;
+    discountedUnitPrice: number;
+  }[]
+) {
+  const map = new Map<string, (typeof items)[number]>();
+  for (const item of items) {
+    const key = `${item.productId}|${item.unitPrice}|${item.discountedUnitPrice}|${item.productName}`;
+    const existing = map.get(key);
+    if (existing) {
+      existing.quantity += item.quantity;
+    } else {
+      map.set(key, { ...item });
+    }
+  }
+  return [...map.values()];
 }
 
 export type NormalizedAccountProfile = {

@@ -1051,14 +1051,22 @@ public sealed class OrderService : IOrderService
         ReturnRequestStatus? returnRequestStatus = null,
         string? returnRequestReason = null)
     {
+        // Inventory may split one cart line across FIFO lots; customers should see one row per product/price.
         var items = order.Items
-            .Select(i => new CustomerOrderItemDto(
+            .GroupBy(i => new
+            {
                 i.ProductId,
-                i.Product?.Name ?? "Product",
-                i.Quantity,
+                Name = i.Product?.Name ?? "Product",
                 i.UnitPrice,
-                i.DiscountedUnitPrice,
-                i.ExpiryDate))
+                i.DiscountedUnitPrice
+            })
+            .Select(g => new CustomerOrderItemDto(
+                g.Key.ProductId,
+                g.Key.Name,
+                g.Sum(x => x.Quantity),
+                g.Key.UnitPrice,
+                g.Key.DiscountedUnitPrice,
+                g.Min(x => x.ExpiryDate)))
             .ToList();
 
         DeliveryAddressDto? address = order.DeliveryAddressLine1 is null
