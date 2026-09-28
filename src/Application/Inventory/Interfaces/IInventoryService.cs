@@ -15,6 +15,9 @@ public interface IInventoryService
     Task<OwnerInventoryAlertResult> ProcessOwnerInventoryAlertsAsync(List<Guid>? storeIds = null, CancellationToken cancellationToken = default);
 
     Task OverrideDiscountAsync(DiscountOverrideRequest request, CancellationToken cancellationToken = default);
+
+    Task<SetProductDealResult> SetProductDealAsync(SetProductDealRequest request, CancellationToken cancellationToken = default);
+
     Task MarkDamagedAsync(MarkDamagedRequest request, CancellationToken cancellationToken = default);
 
     Task<int> CreateSlowMovingStockAlertsAsync(int lookbackDays = 14, List<Guid>? storeIds = null, CancellationToken cancellationToken = default);

@@ -635,6 +635,104 @@ public sealed class InventoryService : IInventoryService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task<SetProductDealResult> SetProductDealAsync(
+        SetProductDealRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        List<Guid>? accessibleStoreIds = _storeScope.CanAccessAllStores
+            ? null
+            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
+
+        var productQuery = _db.Products.AsQueryable();
+        if (accessibleStoreIds is not null)
+            productQuery = productQuery.Where(p => accessibleStoreIds.Contains(p.StoreId));
+
+        var product = await productQuery
+            .FirstOrDefaultAsync(p => p.Id == request.ProductId && p.IsActive, cancellationToken)
+            ?? throw new InvalidOperationException("Product not found.");
+
+        if (product.UnitPrice <= 0)
+            throw new InvalidOperationException("Product needs a unit price before you can set a deal.");
+
+        decimal discountPercent;
+        decimal salePrice;
+
+        if (request.SalePrice is decimal explicitSale)
+        {
+            if (explicitSale < 0)
+                throw new InvalidOperationException("Sale price cannot be negative.");
+            if (explicitSale > product.UnitPrice)
+                throw new InvalidOperationException("Sale price cannot be higher than the regular price.");
+
+            salePrice = Math.Round(explicitSale, 2, MidpointRounding.AwayFromZero);
+            if (salePrice >= product.UnitPrice)
+            {
+                discountPercent = 0m;
+                salePrice = product.UnitPrice;
+            }
+            else
+            {
+                var origCents = (long)Math.Round(product.UnitPrice * 100m, MidpointRounding.AwayFromZero);
+                var saleCents = (long)Math.Round(salePrice * 100m, MidpointRounding.AwayFromZero);
+                var exactHundredths = ((origCents - saleCents) * 10000m) / origCents;
+                discountPercent = Math.Round(exactHundredths / 100m, 2, MidpointRounding.AwayFromZero);
+                discountPercent = Math.Clamp(discountPercent, 0m, 95m);
+                salePrice = Math.Round(product.UnitPrice * (1m - (discountPercent / 100m)), 2, MidpointRounding.AwayFromZero);
+            }
+        }
+        else if (request.DiscountPercent is decimal explicitDiscount)
+        {
+            if (explicitDiscount < 0 || explicitDiscount > 95)
+                throw new InvalidOperationException("Discount must be between 0 and 95.");
+
+            discountPercent = Math.Round(explicitDiscount, 2, MidpointRounding.AwayFromZero);
+            salePrice = Math.Round(product.UnitPrice * (1m - (discountPercent / 100m)), 2, MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            throw new InvalidOperationException("Enter a discount percent or a sale price.");
+        }
+
+        var lots = await _db.Inventory
+            .Where(i => i.ProductId == product.Id)
+            .ToListAsync(cancellationToken);
+
+        if (lots.Count == 0)
+        {
+            lots.Add(new InventoryItem
+            {
+                ProductId = product.Id,
+                Quantity = 0,
+                ReservedQuantity = 0,
+                ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(6)),
+                DiscountPercent = discountPercent,
+                DiscountedUnitPrice = salePrice,
+                IsManualDiscountOverride = true,
+                IsDamaged = false
+            });
+            _db.Inventory.Add(lots[0]);
+        }
+        else
+        {
+            foreach (var lot in lots)
+            {
+                lot.IsManualDiscountOverride = true;
+                lot.DiscountPercent = discountPercent;
+                lot.DiscountedUnitPrice = salePrice;
+            }
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new SetProductDealResult(
+            product.Id,
+            product.Name,
+            product.UnitPrice,
+            discountPercent,
+            salePrice,
+            lots.Count);
+    }
+
     public async Task MarkDamagedAsync(MarkDamagedRequest request, CancellationToken cancellationToken = default)
     {
         List<Guid>? accessibleStoreIds = _storeScope.CanAccessAllStores

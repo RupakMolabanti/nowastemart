@@ -15,6 +15,7 @@ import {
   Image,
   Megaphone,
   Tag,
+  Percent,
   MessageSquare,
   BarChart3,
   Store,
@@ -76,6 +77,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Sell",
     items: [
       { href: "/banners", label: "Banners", icon: Image },
+      { href: "/deals", label: "Deals", icon: Percent },
       { href: "/campaigns", label: "Promotions", icon: Megaphone, fullOnly: true },
       { href: "/clearance", label: "Imperfect Sale", icon: Tag, fullOnly: true },
       { href: "/enquiries", label: "Inquiries", icon: MessageSquare },

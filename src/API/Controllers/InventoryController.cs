@@ -242,6 +242,12 @@ public sealed class InventoryController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("set-deal")]
+    public async Task<ActionResult<SetProductDealResult>> SetDeal(
+        [FromBody] SetProductDealRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _inventory.SetProductDealAsync(request, cancellationToken));
+
     [HttpPost("mark-damaged")]
     public async Task<IActionResult> MarkDamaged([FromBody] MarkDamagedRequest request, CancellationToken cancellationToken)
     {
