@@ -9,69 +9,62 @@ const DEFAULT_ICON: CategoryIconName = "basket-outline";
 export const CATEGORY_TILE_TONES = [
   "#EEF5FF",
   "#F3F0FF",
-  "#FFF4EC",
+  "#FFECEC",
   "#EEFBF3",
-  "#FFF0F3",
-  "#F5F7FA",
+  "#FFF5F0",
   "#F0FBFF",
-  "#FFF8E8",
+  "#FFF8E7",
+  "#F5F0FF",
 ] as const;
 
 /** Per-department tint so tiles feel specific without wrong stock photos. */
 const PARENT_TONES: Record<string, string> = {
-  "Grocery & Staples": "#FFF4E5",
-  "Snacks & Namkeen": "#FFF0E8",
-  "Biscuits & Bakery": "#F8EFE6",
-  "Instant Food & Ready to Eat": "#FFF3E0",
+  Rice: "#FFF4E0",
+  "Lentils & Pulses": "#F3E8D8",
+  "Atta & Flour": "#F8EDE0",
+  "Spices & Masala": "#FFE8D6",
+  General: "#F1F5F9",
+  "Dry Fruits & Nuts": "#FDEBD0",
+  "Snacks & Namkeen": "#FFF0E0",
+  "Biscuits & Cookies": "#F8E8D8",
+  "Ready to Eat": "#FFEFE3",
   Beverages: "#E8F4FF",
   "Dairy & Eggs": "#F3F8FF",
-  "Fresh Fruits & Vegetables": "#EAF8EF",
+  "Fresh Fruits & Vegetables": "#EAF8E8",
   "Frozen Foods": "#E8F7FB",
-  "Sweets & Desserts": "#FFF0F5",
+  "Sweets & Bakery": "#FFF0F5",
   "Personal Care": "#F3EEFF",
-  "Household Cleaning": "#EAF6FF",
-  "Home & Kitchen": "#F5F0EA",
-  "Baby Care": "#FFF0F3",
-  "Pet Care": "#FFF6E8",
-  "Pooja & Religious": "#FFF5E6",
-  "Beauty & Cosmetics": "#FCEEF5",
-  "Electronics & Accessories": "#EEF2F7",
-  "Stationery & Books": "#F3F0E8",
-  "Clothing & Lifestyle": "#F0F4FA",
-  "Health & Wellness": "#EAF7F2",
-  "Household Essentials": "#F2F4F7",
-  General: "#F1F5F9",
+  Household: "#EAF6F0",
+  "Pooja Items": "#FFF5E6",
+  Other: "#F1F5F9",
 };
 
 const PARENT_ICONS: Record<string, CategoryIconName> = {
-  "Grocery & Staples": "nutrition-outline",
+  Rice: "nutrition-outline",
+  "Lentils & Pulses": "leaf-outline",
+  "Atta & Flour": "cafe-outline",
+  "Spices & Masala": "flame-outline",
+  General: "grid-outline",
+  "Dry Fruits & Nuts": "nutrition-outline",
   "Snacks & Namkeen": "fast-food-outline",
-  "Biscuits & Bakery": "cafe-outline",
-  "Instant Food & Ready to Eat": "restaurant-outline",
+  "Biscuits & Cookies": "cafe-outline",
+  "Ready to Eat": "restaurant-outline",
   Beverages: "water-outline",
   "Dairy & Eggs": "egg-outline",
   "Fresh Fruits & Vegetables": "leaf-outline",
   "Frozen Foods": "snow-outline",
-  "Sweets & Desserts": "ice-cream-outline",
+  "Sweets & Bakery": "ice-cream-outline",
   "Personal Care": "body-outline",
-  "Household Cleaning": "sparkles-outline",
-  "Home & Kitchen": "home-outline",
-  "Baby Care": "happy-outline",
-  "Pet Care": "paw-outline",
-  "Pooja & Religious": "flame-outline",
-  "Beauty & Cosmetics": "color-palette-outline",
-  "Electronics & Accessories": "phone-portrait-outline",
-  "Stationery & Books": "book-outline",
-  "Clothing & Lifestyle": "shirt-outline",
-  "Health & Wellness": "medkit-outline",
-  "Household Essentials": "construct-outline",
-  General: "grid-outline",
+  Household: "home-outline",
+  "Pooja Items": "flame-outline",
+  Other: "ellipse-outline",
 };
 
-/** Full taxonomy parent list for the View all screen (General last). */
+/** Full taxonomy parent list for the View all screen (Other last). */
 export const ALL_CATEGORY_PARENTS: string[] = [
-  ...Object.keys(PARENT_ICONS).filter((n) => n !== "General"),
+  ...Object.keys(PARENT_ICONS).filter((n) => n !== "Other" && n !== "General"),
   "General",
+  "Other",
 ];
 
 function lookupKey(parentName: string): string | null {
@@ -94,13 +87,13 @@ export function toneForCategory(parentName: string, index = 0): string {
   return CATEGORY_TILE_TONES[index % CATEGORY_TILE_TONES.length];
 }
 
-export function tileToneForIndex(index: number): string {
+export function titleToneForIndex(index: number): string {
   return CATEGORY_TILE_TONES[index % CATEGORY_TILE_TONES.length];
 }
 
 export function shortCategoryLabel(parentName: string): string {
   const name = parentName.trim();
-  if (name.length <= 18) return name;
+  if (name.length <= 14) return name;
   const beforeAmp = name.split(" & ")[0]?.trim();
   if (beforeAmp && beforeAmp.length >= 4 && beforeAmp.length < name.length) return beforeAmp;
   return name;
@@ -108,7 +101,7 @@ export function shortCategoryLabel(parentName: string): string {
 
 /** Merge stocked API rows with the full taxonomy so View all is complete. */
 export function mergeAllCategories(
-  stocked: { name: string; offerCount: number }[],
+  stocked: { name: string; offerCount: number }[]
 ): { name: string; offerCount: number }[] {
   const counts = new Map<string, number>();
   for (const row of stocked) {

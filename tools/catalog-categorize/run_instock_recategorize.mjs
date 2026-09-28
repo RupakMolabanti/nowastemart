@@ -9,6 +9,7 @@ const require = createRequire(import.meta.url);
 const { categorize } = require("./categorize.js");
 
 const OWNER_EMAIL = process.env.BUY_HISTORY_OWNER_EMAIL || "absupermarket198@gmail.com";
+const DRY_RUN = process.env.DRY_RUN === "1" || process.env.DRY_RUN === "true";
 const cs = process.env.ConnectionStrings__DefaultConnection;
 if (!cs) {
   console.error("Missing ConnectionStrings__DefaultConnection");
@@ -57,7 +58,6 @@ if (!storeRes.rows.length) throw new Error("No store");
 const storeId = storeRes.rows[0].Id;
 const storeName = storeRes.rows[0].Name;
 
-// In-stock = available qty > 0 across inventory lots
 const prodRes = await client.query(
   `SELECT p."Id", p."Name", p."Sku", p."Barcode", p."Category", p."StockCode",
           COALESCE(SUM(GREATEST(i."Quantity" - i."ReservedQuantity", 0)), 0)::int AS available
@@ -65,12 +65,11 @@ const prodRes = await client.query(
    LEFT JOIN "Inventory" i ON i."ProductId" = p."Id" AND COALESCE(i."IsDamaged", false) = false
    WHERE p."StoreId" = $1 AND p."IsActive" = true
    GROUP BY p."Id", p."Name", p."Sku", p."Barcode", p."Category", p."StockCode"
-   HAVING COALESCE(SUM(GREATEST(i."Quantity" - i."ReservedQuantity", 0)), 0) > 0
    ORDER BY p."Name"`,
   [storeId]
 );
 
-const products = prodRes.rows.map((r) => ({
+const all = prodRes.rows.map((r) => ({
   id: r.Id,
   name: r.Name || "",
   sku: r.Sku,
@@ -80,20 +79,28 @@ const products = prodRes.rows.map((r) => ({
   available: r.available,
 }));
 
-console.log(`STORE ${storeId} ${storeName}`);
-console.log(`INSTOCK_COUNT ${products.length}`);
+const instock = all.filter((p) => p.available > 0);
+const oos = all.filter((p) => p.available <= 0);
 
-const exportPayload = {
-  ownerEmail: OWNER_EMAIL,
-  storeId,
-  storeName,
-  productCount: products.length,
-  inStockOnly: true,
-  products,
-};
+console.log(`STORE ${storeId} ${storeName}`);
+console.log(`INSTOCK_COUNT ${instock.length}`);
+console.log(`OOS_COUNT ${oos.length}`);
+console.log(`DRY_RUN ${DRY_RUN}`);
+
 fs.writeFileSync(
   path.join(__dirname, "products-instock-export.json"),
-  JSON.stringify(exportPayload, null, 2),
+  JSON.stringify(
+    {
+      ownerEmail: OWNER_EMAIL,
+      storeId,
+      storeName,
+      productCount: instock.length,
+      inStockOnly: true,
+      products: instock,
+    },
+    null,
+    2
+  ),
   "utf8"
 );
 
@@ -101,12 +108,10 @@ const updates = [];
 const reportRows = [];
 const dist = new Map();
 
-for (const p of products) {
+for (const p of instock) {
   const to = categorize({ name: p.name, category: p.category });
   const from = p.category || "General";
-  if (to !== from) {
-    updates.push({ id: p.id, from, to, name: p.name });
-  }
+  if (to !== from) updates.push({ id: p.id, from, to, name: p.name, scope: "instock" });
   const parts = splitCat(to);
   reportRows.push({
     id: p.id,
@@ -122,15 +127,25 @@ for (const p of products) {
   dist.set(to, (dist.get(to) || 0) + 1);
 }
 
+let oosUpdates = 0;
+for (const p of oos) {
+  const from = p.category || "General";
+  if (from !== "Other") {
+    updates.push({ id: p.id, from, to: "Other", name: p.name, scope: "oos" });
+    oosUpdates++;
+  }
+}
+
 const updatesPayload = {
   storeId,
   storeName,
-  inStockOnly: true,
   generatedAtUtc: new Date().toISOString(),
-  productCount: products.length,
+  inStockCount: instock.length,
+  oosCount: oos.length,
   updateCount: updates.length,
+  oosMovedToOther: oosUpdates,
   categoryDistribution: Object.fromEntries([...dist.entries()].sort((a, b) => b[1] - a[1])),
-  updates: updates.map(({ id, from, to }) => ({ id, from, to })),
+  updates: updates.map(({ id, from, to, scope }) => ({ id, from, to, scope })),
 };
 fs.writeFileSync(
   path.join(__dirname, "category-updates-instock.json"),
@@ -138,10 +153,11 @@ fs.writeFileSync(
   "utf8"
 );
 
-console.log(`UPDATES ${updates.length}`);
+console.log(`INSTOCK_UPDATES ${updates.filter((u) => u.scope === "instock").length}`);
+console.log(`OOS_TO_OTHER ${oosUpdates}`);
+console.log(`TOTAL_UPDATES ${updates.length}`);
 
-// Apply ONLY these in-stock product IDs
-if (updates.length) {
+if (!DRY_RUN && updates.length) {
   const ids = updates.map((u) => u.id);
   const cats = updates.map((u) => u.to);
   const applyRes = await client.query(
@@ -155,10 +171,9 @@ if (updates.length) {
   );
   console.log(`UPDATED_ROWS ${applyRes.rowCount}`);
 } else {
-  console.log("UPDATED_ROWS 0");
+  console.log(`UPDATED_ROWS ${DRY_RUN ? "skipped(dry-run)" : 0}`);
 }
 
-// Verify sample butter biscuits are not dairy
 const verify = await client.query(
   `SELECT p."Name", p."Category",
           COALESCE(SUM(GREATEST(i."Quantity" - i."ReservedQuantity", 0)), 0)::int AS available
@@ -170,19 +185,27 @@ const verify = await client.query(
        OR lower(p."Name") LIKE '%butter%cookie%'
        OR lower(p."Name") LIKE '%good day%'
        OR lower(p."Name") LIKE '%goodday%'
+       OR lower(p."Name") LIKE '%gd butter%'
+       OR lower(p."Name") LIKE '%masala%groundnut%'
+       OR lower(p."Name") LIKE '%masala%peanut%'
+       OR lower(p."Name") LIKE '%tea masala%'
+       OR lower(p."Name") LIKE '%masala tea%'
      )
    GROUP BY p."Id", p."Name", p."Category"
-   HAVING COALESCE(SUM(GREATEST(i."Quantity" - i."ReservedQuantity", 0)), 0) > 0
    ORDER BY p."Name"
-   LIMIT 30`,
+   LIMIT 40`,
   [storeId]
 );
-console.log("VERIFY_BUTTER_BISCUIT_SAMPLES");
+console.log("VERIFY_TRAP_SAMPLES");
 for (const r of verify.rows) {
-  console.log(`  ${r.available}\t${r.Category}\t${r.Name}`);
+  // In dry-run, show proposed category from memory for instock
+  const proposed = instock.find((p) => p.name === r.Name);
+  const shown = DRY_RUN && proposed
+    ? categorize({ name: proposed.name, category: proposed.category })
+    : r.Category;
+  console.log(`  ${r.available}\t${shown}\t${r.Name}`);
 }
 
-// Markdown report
 reportRows.sort((a, b) => {
   const c = a.category.localeCompare(b.category);
   if (c) return c;
@@ -196,16 +219,17 @@ lines.push("# In-stock product categories");
 lines.push("");
 lines.push(`- Store: **${storeName}**`);
 lines.push(`- Generated (UTC): ${new Date().toISOString()}`);
-lines.push(`- In-stock products: **${products.length}**`);
-lines.push(`- Categories updated: **${updates.length}**`);
-lines.push(`- Scope: only products with available quantity > 0 (Quantity âˆ’ ReservedQuantity). Out-of-stock products were not changed.`);
+lines.push(`- In-stock products: **${instock.length}**`);
+lines.push(`- Out-of-stock moved to Other: **${oosUpdates}**`);
+lines.push(`- In-stock category updates: **${updates.filter((u) => u.scope === "instock").length}**`);
+lines.push(`- Dry run: **${DRY_RUN}**`);
 lines.push("");
-lines.push("## Category distribution");
+lines.push("## Category distribution (in-stock)");
 lines.push("");
 lines.push("| Category | Count |");
 lines.push("|---|---:|");
-for (const [cat, n] of [...dist.entries()].sort((a, b) => b[1] - a[1])) {
-  lines.push(`| ${cat} | ${n} |`);
+for (const [c, n] of [...dist.entries()].sort((a, b) => b[1] - a[1])) {
+  lines.push(`| ${c} | ${n} |`);
 }
 lines.push("");
 lines.push("## Products");
@@ -220,11 +244,7 @@ for (const r of reportRows) {
 }
 lines.push("");
 
-const reportPath = path.join(__dirname, "instock-category-report.md");
-fs.writeFileSync(reportPath, lines.join("\n"), "utf8");
-
-// Also CSV for easy review
-const csvPath = path.join(__dirname, "instock-category-report.csv");
+fs.writeFileSync(path.join(__dirname, "instock-category-report.md"), lines.join("\n"), "utf8");
 const csv = [
   "name,available,category,subcategory,full_category,previous_category,sku,barcode,id",
   ...reportRows.map((r) =>
@@ -233,9 +253,7 @@ const csv = [
       .join(",")
   ),
 ].join("\n");
-fs.writeFileSync(csvPath, csv, "utf8");
-
-console.log(`REPORT ${reportPath}`);
-console.log(`CSV ${csvPath}`);
+fs.writeFileSync(path.join(__dirname, "instock-category-report.csv"), csv, "utf8");
+console.log("REPORT written");
 
 await client.end();
