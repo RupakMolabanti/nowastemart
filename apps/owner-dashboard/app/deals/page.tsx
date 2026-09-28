@@ -106,7 +106,8 @@ export default function DealsPage() {
         if (q.trim()) params.set("search", q.trim());
         const res = await apiFetch(`/api/products?${params.toString()}`);
         if (!res.ok) {
-          setError(await formatApiError(res));
+          const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+          setError(formatApiError(body, `Could not load products (${res.status})`));
           setProducts([]);
           return;
         }
@@ -187,7 +188,8 @@ export default function DealsPage() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        setError(await formatApiError(res));
+        const errBody = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        setError(formatApiError(errBody, `Could not save deal (${res.status})`));
         return;
       }
       const result = (await res.json()) as Record<string, unknown>;
@@ -221,7 +223,8 @@ export default function DealsPage() {
         body: JSON.stringify({ productId: pid(selected), discountPercent: 0 }),
       });
       if (!res.ok) {
-        setError(await formatApiError(res));
+        const errBody = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        setError(formatApiError(errBody, `Could not clear deal (${res.status})`));
         return;
       }
       setMessage(`Cleared deal on ${pname(selected)}.`);
