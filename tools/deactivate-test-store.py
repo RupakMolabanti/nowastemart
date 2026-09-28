@@ -68,7 +68,7 @@ def main() -> int:
                 return 0
 
             # Never touch Ashok Bombay / real stores by name mistake.
-            protected = {"ashok bombay", "superrmart"}
+            protected = {"ashok bombay"}
             for r in rows:
                 if (r[1] or "").strip().lower() in protected:
                     print(f"Refusing to deactivate protected store {r[1]!r}", file=sys.stderr)

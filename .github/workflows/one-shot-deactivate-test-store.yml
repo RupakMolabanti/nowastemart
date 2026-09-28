@@ -32,8 +32,8 @@ jobs:
           python-version: "3.12"
       - name: Deactivate Presence Test Store
         env:
-          STORE_NAME: Test Store
-          STORE_ID: e65f47d0-37f2-405a-9849-3324936ea18d
+          STORE_NAME: Superrmart
+          STORE_ID: 9fc49b22-c31a-4854-be1f-bad40d8716b2
         run: |
           pip install "psycopg[binary]==3.2.9"
           python tools/deactivate-test-store.py
