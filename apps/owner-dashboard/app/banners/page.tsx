@@ -322,7 +322,7 @@ function BannersPageContent() {
       <form className="panel stack-md" onSubmit={(e) => void onCreate(e)} style={{ maxWidth: 640, marginBottom: 12 }}>
         <h3>Add banner</h3>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-          Upload a wide image. Optionally select products to promote — customers who tap the banner go to those products (or the full store catalog if none are selected).
+          Upload a wide image. Optionally select products to promote — customers who tap the banner open those products (or the store page if none are selected).
         </p>
         <label>
           Title (optional)

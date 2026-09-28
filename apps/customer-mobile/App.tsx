@@ -1296,7 +1296,12 @@ function AppRoot() {
       void loadProduct(ids[0], banner.storeId);
       return;
     }
-    void openStoreCatalog(banner.storeId, banner.storeName, ids);
+    if (ids.length > 1) {
+      void openStoreCatalog(banner.storeId, banner.storeName, ids);
+      return;
+    }
+    // No products linked — open the full store page (Products / Deals / Details).
+    void openStoreDetails(banner.storeId);
   }
 
   async function loadImperfectSale(page = 1, append = false) {
