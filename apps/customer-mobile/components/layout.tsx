@@ -9,11 +9,15 @@ export function AppTopBar({
   subtitle,
   onBack,
   onAccount,
+  onCart,
+  cartCount = 0,
 }: {
   title: string;
   subtitle?: string;
   onBack?: () => void;
   onAccount?: () => void;
+  onCart?: () => void;
+  cartCount?: number;
 }) {
   return (
     <View style={styles.topBar}>
@@ -37,13 +41,25 @@ export function AppTopBar({
             </Text>
           ) : null}
         </View>
-        {onAccount ? (
-          <Pressable onPress={onAccount} style={styles.signOutBtn}>
-            <Text style={styles.signOutText}>Account</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.topBarSpacer} />
-        )}
+        <View style={styles.topBarActions}>
+          {onCart ? (
+            <Pressable onPress={onCart} style={styles.topBarCartBtn} hitSlop={8} accessibilityLabel="Open cart">
+              <Ionicons name="cart-outline" size={22} color={colors.primary} />
+              {cartCount > 0 ? (
+                <View style={styles.topBarCartBadge}>
+                  <Text style={styles.topBarCartBadgeText}>{cartCount > 99 ? "99+" : String(cartCount)}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
+          {onAccount ? (
+            <Pressable onPress={onAccount} style={styles.signOutBtn}>
+              <Text style={styles.signOutText}>Account</Text>
+            </Pressable>
+          ) : onCart ? null : (
+            <View style={styles.topBarSpacer} />
+          )}
+        </View>
       </View>
     </View>
   );
@@ -228,6 +244,36 @@ const styles = StyleSheet.create({
   },
   topBarSpacer: {
     width: 64,
+  },
+  topBarActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  topBarCartBtn: {
+    width: 40,
+    height: 36,
+    borderRadius: radii.pill,
+    backgroundColor: "rgba(255,255,255,0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topBarCartBadge: {
+    position: "absolute",
+    top: -4,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: colors.deal,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topBarCartBadgeText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "700",
   },
   signOutBtn: {
     paddingHorizontal: 10,

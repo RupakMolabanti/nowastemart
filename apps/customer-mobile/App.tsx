@@ -348,12 +348,14 @@ function AppRoot() {
   }, []);
 
   const setScreen = useCallback(
-    (next: Screen) => {
+    (next: Screen, opts?: { forcePush?: boolean }) => {
       const isAuth = next === "login" || next === "register" || next === "forgot";
       const isTab = NAV_SCREENS.includes(next);
+      const forcePush = Boolean(opts?.forcePush);
+      const replaceRoot = isAuth || ((isTab || next === "home") && !forcePush);
       setNavStack((prev) => {
         if (isAuth) return [next];
-        if (isTab || next === "home") return [next];
+        if ((isTab || next === "home") && !forcePush) return [next];
         const top = prev[prev.length - 1];
         if (top === next) return prev;
         if (prev.length === 1 && (prev[0] === "login" || prev[0] === "register" || prev[0] === "forgot")) {
@@ -361,7 +363,7 @@ function AppRoot() {
         }
         return [...prev, next];
       });
-      syncWebHistory(next, isAuth || isTab || next === "home" ? "replace" : "push");
+      syncWebHistory(next, replaceRoot ? "replace" : "push");
     },
     [syncWebHistory]
   );
@@ -1698,12 +1700,14 @@ function AppRoot() {
   }
 
   async function openCart() {
+    const fromStoreBrowse =
+      screen === "storeDetails" || screen === "storeCatalog" || screen === "product";
     if (!cartStoreId) {
-      setScreen("shoppingList");
+      setScreen("shoppingList", fromStoreBrowse ? { forcePush: true } : undefined);
       setError("Add a product first to start your list.");
       return;
     }
-    setScreen("shoppingList");
+    setScreen("shoppingList", fromStoreBrowse ? { forcePush: true } : undefined);
     setLoading(true);
     setError(null);
     try {
@@ -2497,7 +2501,12 @@ function AppRoot() {
   }, []);
 
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
-  const showBottomNav = !showAuth && NAV_SCREENS.includes(screen);
+  const showBottomNav =
+    !showAuth &&
+    (NAV_SCREENS.includes(screen) ||
+      screen === "storeDetails" ||
+      screen === "storeCatalog" ||
+      screen === "product");
 
   const bestOffer =
     (selectedProductStoreId
@@ -2551,6 +2560,9 @@ function AppRoot() {
     productStoreSummaries.find((s) => s.storeId === selectedProductStoreId)?.storeName ||
     storeCatalogStoreName ||
     undefined;
+  const cartItemCount = (cart?.items ?? []).reduce((sum, item) => sum + Math.max(0, item.quantity), 0);
+  const showStoreCartShortcut =
+    screen === "storeDetails" || screen === "storeCatalog" || screen === "product";
   const productBestPrice = bestOffer
     ? bestOffer.discountPercent > 0
       ? bestOffer.discountedPrice
@@ -2596,6 +2608,8 @@ function AppRoot() {
                 : screenSubtitle(screen)
           }
           onBack={goBack}
+          onCart={showStoreCartShortcut ? () => void openCart() : undefined}
+          cartCount={showStoreCartShortcut ? cartItemCount : 0}
           onAccount={
             screen !== "account"
               ? () => setScreen("account")
