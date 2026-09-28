@@ -105,8 +105,9 @@ public sealed class CustomerController : ControllerBase
         [FromQuery] string? q,
         [FromQuery] string mode = "products",
         [FromQuery] int limit = 8,
+        [FromQuery] Guid? storeId = null,
         CancellationToken cancellationToken = default)
-        => Ok(await _service.SuggestAsync(q ?? string.Empty, mode, limit, cancellationToken));
+        => Ok(await _service.SuggestAsync(q ?? string.Empty, mode, limit, storeId, cancellationToken));
 
     [HttpGet("categories")]
     public async Task<IActionResult> Categories(CancellationToken cancellationToken = default)

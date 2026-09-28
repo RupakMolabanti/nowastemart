@@ -8,7 +8,7 @@ import {
   EmptyState,
   SectionTitle,
 } from "../components/ui";
-import { FeedHeader } from "../components/layout";
+import { FeedHeader, type SearchSuggestion } from "../components/layout";
 import type { NormalizedStore } from "../lib/normalize";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { colors, radii, spacing, typography } from "../theme";
@@ -22,6 +22,8 @@ type StoreDetailsScreenProps = {
   storeSearch: string;
   onStoreSearchChange: (text: string) => void;
   onSubmitStoreSearch: (term?: string) => void;
+  suggestions?: SearchSuggestion[];
+  onSelectSuggestion?: (item: SearchSuggestion) => void;
   offers: OfferFeedOffer[];
   loading: boolean;
   page: number;
@@ -37,6 +39,8 @@ export function StoreDetailsScreen({
   storeSearch,
   onStoreSearchChange,
   onSubmitStoreSearch,
+  suggestions = [],
+  onSelectSuggestion,
   offers,
   loading,
   page,
@@ -73,7 +77,7 @@ export function StoreDetailsScreen({
       </View>
 
       {tab === "products" || tab === "deals" ? (
-        <View style={styles.searchRow}>
+        <View style={styles.searchCol}>
           <View style={styles.searchBox}>
             <Ionicons name="search" size={18} color={colors.muted} />
             <TextInput
@@ -98,6 +102,26 @@ export function StoreDetailsScreen({
               </Pressable>
             ) : null}
           </View>
+          {suggestions.length > 0 ? (
+            <View style={styles.suggestBox}>
+              {suggestions.map((item) => (
+                <Pressable
+                  key={`${item.kind}-${item.id}`}
+                  onPress={() => onSelectSuggestion?.(item)}
+                  style={({ pressed }) => [styles.suggestRow, pressed && styles.suggestRowPressed]}
+                >
+                  <Text style={styles.suggestLabel} numberOfLines={1}>
+                    {item.label}
+                  </Text>
+                  {item.subtitle ? (
+                    <Text style={styles.suggestSub} numberOfLines={1}>
+                      {item.subtitle}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
       ) : null}
 
@@ -271,6 +295,7 @@ const styles = StyleSheet.create({
     color: colors.primaryMuted,
   },
   searchRow: { flexDirection: "row", gap: 10 },
+  searchCol: { gap: 6, zIndex: 2 },
   searchBox: {
     flex: 1,
     flexDirection: "row",
@@ -286,8 +311,34 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     color: colors.text,
+    fontSize: 15,
+    padding: 0,
+  },
+  suggestBox: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    backgroundColor: colors.bgMuted,
+    overflow: "hidden",
+  },
+  suggestRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+    gap: 2,
+  },
+  suggestRowPressed: {
+    backgroundColor: colors.primaryDim,
+  },
+  suggestLabel: {
+    color: colors.text,
     fontSize: 14,
-    paddingVertical: 0,
+    fontWeight: "600",
+  },
+  suggestSub: {
+    color: colors.muted,
+    fontSize: 12,
   },
   detailsHead: {
     flexDirection: "row",

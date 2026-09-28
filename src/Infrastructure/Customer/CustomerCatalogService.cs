@@ -295,6 +295,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         string query,
         string mode,
         int limit,
+        Guid? storeId = null,
         CancellationToken cancellationToken = default)
     {
         var take = Math.Clamp(limit, 1, 12);
@@ -313,13 +314,19 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
         var productsQuery = _db.Products.AsNoTracking()
             .Where(p => p.IsActive && p.Store.IsActive);
+        if (storeId is Guid scopedStoreId)
+            productsQuery = productsQuery.Where(p => p.StoreId == scopedStoreId);
 
         var barcodeDigits = BarcodeNormalizer.DigitsOnly(term);
         if (barcodeDigits.Length >= 8)
         {
             var keys = BarcodeNormalizer.MatchKeys(term).ToHashSet(StringComparer.Ordinal);
-            var matches = await _db.Products.AsNoTracking()
-                .Where(p => p.IsActive && p.Barcode != null && p.Store.IsActive)
+            var barcodeQuery = _db.Products.AsNoTracking()
+                .Where(p => p.IsActive && p.Barcode != null && p.Store.IsActive);
+            if (storeId is Guid barcodeStoreId)
+                barcodeQuery = barcodeQuery.Where(p => p.StoreId == barcodeStoreId);
+
+            var matches = await barcodeQuery
                 .Select(p => new { p.Id, p.Name, p.Category, p.Barcode, p.StoreId, StoreName = p.Store.Name })
                 .ToListAsync(cancellationToken);
 

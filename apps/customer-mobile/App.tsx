@@ -1337,6 +1337,7 @@ function AppRoot() {
   function submitStoreCatalogSearch(term?: string) {
     const next = typeof term === "string" ? term : storeCatalogQuery;
     setStoreCatalogQuery(next);
+    setSearchSuggestions([]);
     if (!storeCatalogStoreId) return;
     void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, 1, false, next);
   }
@@ -1527,7 +1528,7 @@ function AppRoot() {
   }
 
   const fetchSuggestions = useCallback(
-    async (term: string, mode: CatalogSearchMode) => {
+    async (term: string, mode: CatalogSearchMode, storeId?: string) => {
       const q = term.trim();
       if (q.length < 2) {
         setSearchSuggestions([]);
@@ -1540,6 +1541,7 @@ function AppRoot() {
           mode,
           limit: "8",
         });
+        if (storeId) params.set("storeId", storeId);
         const res = await authedFetch(`/api/customer/suggest?${params}`, { method: "GET" });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || seq !== suggestSeq.current) return;
@@ -1586,20 +1588,30 @@ function AppRoot() {
   );
 
   useEffect(() => {
-    if (screen !== "search") {
-      setSearchSuggestions([]);
-      return;
+    if (screen === "search") {
+      const term = searchMode === "stores" ? storeSearch : search;
+      if (term.trim().length < 2) {
+        setSearchSuggestions([]);
+        return;
+      }
+      const t = setTimeout(() => {
+        void fetchSuggestions(term, searchMode);
+      }, 250);
+      return () => clearTimeout(t);
     }
-    const term = searchMode === "stores" ? storeSearch : search;
-    if (term.trim().length < 2) {
-      setSearchSuggestions([]);
-      return;
+    if (screen === "storeDetails") {
+      const term = storeCatalogQuery;
+      if (term.trim().length < 2 || !selectedStore?.storeId) {
+        setSearchSuggestions([]);
+        return;
+      }
+      const t = setTimeout(() => {
+        void fetchSuggestions(term, "products", selectedStore.storeId);
+      }, 250);
+      return () => clearTimeout(t);
     }
-    const t = setTimeout(() => {
-      void fetchSuggestions(term, searchMode);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [search, storeSearch, searchMode, screen, fetchSuggestions]);
+    setSearchSuggestions([]);
+  }, [search, storeSearch, searchMode, screen, storeCatalogQuery, selectedStore?.storeId, fetchSuggestions]);
 
   function onSelectSuggestion(item: SearchSuggestion) {
     setSearchSuggestions([]);
@@ -1613,6 +1625,13 @@ function AppRoot() {
     setSearch(item.label);
     setSelectedCategory(null);
     void loadProduct(item.id, item.storeId);
+  }
+
+  function onSelectStoreSuggestion(item: SearchSuggestion) {
+    setSearchSuggestions([]);
+    if (item.kind !== "product") return;
+    setStoreCatalogQuery(item.label);
+    void submitStoreCatalogSearch(item.label);
   }
 
   async function openStoreDetails(storeId: string) {
@@ -2919,6 +2938,8 @@ function AppRoot() {
                 storeSearch={storeCatalogQuery}
                 onStoreSearchChange={setStoreCatalogQuery}
                 onSubmitStoreSearch={(term) => submitStoreCatalogSearch(term)}
+                suggestions={searchSuggestions}
+                onSelectSuggestion={onSelectStoreSuggestion}
                 offers={currentList}
                 loading={loading}
                 page={listPage}
