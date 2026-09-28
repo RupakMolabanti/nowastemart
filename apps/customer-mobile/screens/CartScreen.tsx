@@ -1,5 +1,5 @@
-﻿import React from "react";
-import { Alert, Text } from "react-native";
+import React from "react";
+import { Alert, Text, View } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -10,6 +10,7 @@ import {
   PrimaryButton,
   SecondaryButton,
   SectionTitle,
+  StatusBanner,
 } from "../components/ui";
 import { DateField, TimeField } from "../components/DateTimeFields";
 import { formatAud } from "../lib/currency";
@@ -79,7 +80,14 @@ type CartScreenProps = {
   onUpdateQuantity: (productId: string, quantity: number) => void;
   onRemoveFromCart: (productId: string) => void;
   onPlaceOrder: () => void;
+  checkoutError?: string | null;
 };
+
+function pickupTimeAlreadyPassed(date: string, time: string): boolean {
+  const planned = new Date(`${date}T${time}:00`);
+  if (Number.isNaN(planned.getTime())) return false;
+  return planned.getTime() <= Date.now() - 5 * 60 * 1000;
+}
 
 export function CartScreen({
   cart,
@@ -132,12 +140,20 @@ export function CartScreen({
   onPaymentMethodChange,
   onDeliveryPreferenceChange,
   onDeliveryPreferenceNoteChange,
-  onToggleWalletCredit,  onUpdateQuantity,
+  onToggleWalletCredit,
+  onUpdateQuantity,
   onRemoveFromCart,
   onPlaceOrder,
+  checkoutError = null,
 }: CartScreenProps) {
   const activeFulfillment = fulfillmentOptions.find((o) => o.type === fulfillmentType);
   const hasItems = Boolean(cart && cart.items.length > 0);
+  const pickupPassed = fulfillmentType === 0 && pickupTimeAlreadyPassed(pickupDate, pickupTime);
+  const pickupPastMessage =
+    "That pickup time has already passed. Choose a later date or time when you will collect.";
+  const placeBlockReason = pickupPassed
+    ? pickupPastMessage
+    : checkoutError;
 
   return (
     <>
@@ -210,6 +226,11 @@ export function CartScreen({
                 minimumDate={new Date()}
               />
               <TimeField label="Pickup time" value={pickupTime} onChange={onPickupTimeChange} />
+              {pickupPassed ? (
+                <View style={{ marginTop: 8 }}>
+                  <StatusBanner type="error" message={pickupPastMessage} />
+                </View>
+              ) : null}
               <Text style={typography.body}>Pay in store when you collect — no online payment for pickup.</Text>
               <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>
                 Show this Inficart order at the counter so your app price is applied. Walk-in shelf prices may differ.
@@ -411,9 +432,18 @@ export function CartScreen({
             <PrimaryButton
               label="Place order"
               onPress={onPlaceOrder}
-              disabled={loading || !fulfillmentOptions.some((o) => o.type === fulfillmentType && o.available)}
+              disabled={
+                loading ||
+                pickupPassed ||
+                !fulfillmentOptions.some((o) => o.type === fulfillmentType && o.available)
+              }
             />
           </ButtonRow>
+          {placeBlockReason ? (
+            <View style={{ marginTop: 10 }}>
+              <StatusBanner type="error" message={placeBlockReason} />
+            </View>
+          ) : null}
         </Card>
       ) : null}
     </>

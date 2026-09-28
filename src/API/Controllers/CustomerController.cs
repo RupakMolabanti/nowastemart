@@ -225,6 +225,14 @@ public sealed class CustomerController : ControllerBase
         => Ok(await _enquiries.GetMineAsync(enquiryId, cancellationToken));
 
     [Authorize(Roles = "Customer")]
+    [HttpPost("enquiries/{enquiryId:guid}/follow-up")]
+    public async Task<ActionResult<StoreEnquiryDto>> FollowUpEnquiry(
+        Guid enquiryId,
+        [FromBody] CustomerFollowUpRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _enquiries.CustomerFollowUpAsync(enquiryId, request, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
     [HttpPost("cart/schedule-pickup")]
     public async Task<ActionResult<PickupVisitDto>> SchedulePickup(
         [FromBody] SchedulePickupRequest request,

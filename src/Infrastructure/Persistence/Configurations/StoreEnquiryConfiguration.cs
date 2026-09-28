@@ -12,7 +12,7 @@ public sealed class StoreEnquiryConfiguration : IEntityTypeConfiguration<StoreEn
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.Subject).HasMaxLength(160).IsRequired();
-        builder.Property(x => x.Message).HasMaxLength(2000).IsRequired();
+        builder.Property(x => x.Message).HasMaxLength(8000).IsRequired();
         builder.Property(x => x.OwnerReply).HasMaxLength(2000);
 
         builder.HasIndex(x => x.CustomerId);

@@ -13,6 +13,7 @@ import {
   BottomNav,
   HelpSupport,
   LoadingSpinner,
+  StatusBanner,
 } from "./components/ui";
 import {
   AccountScreen,
@@ -527,11 +528,25 @@ function AppRoot() {
 
   useEffect(() => {
     if (!accessToken) return;
-    if (screen !== "pickupVisits" && screen !== "orderDetails" && screen !== "scheduleConfirm") return;
+    if (
+      screen !== "pickupVisits" &&
+      screen !== "orderDetails" &&
+      screen !== "scheduleConfirm" &&
+      screen !== "enquiries"
+    ) {
+      return;
+    }
 
     let cancelled = false;
     async function poll() {
       try {
+        if (screen === "enquiries") {
+          const res = await authedFetch(`/api/customer/enquiries`, { method: "GET" });
+          if (!res.ok || cancelled) return;
+          const body = await res.json().catch(() => []);
+          setMyEnquiries((Array.isArray(body) ? body : []).map(normalizeEnquiry));
+          return;
+        }
         if (screen === "orderDetails" && lastOrder?.orderId) {
           const refreshed = await refreshOrder(authedFetch, lastOrder.orderId);
           if (cancelled) return;
@@ -553,6 +568,7 @@ function AppRoot() {
       }
     }
 
+    void poll();
     const id = setInterval(() => void poll(), ORDER_POLL_MS);
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") void poll();
@@ -985,6 +1001,40 @@ function AppRoot() {
       if (listRes.ok) {
         const list = await listRes.json().catch(() => []);
         setMyEnquiries((Array.isArray(list) ? list : []).map(normalizeEnquiry));
+      }
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function followUpEnquiry(enquiryId: string, message: string) {
+    if (!enquiryId || !message.trim()) {
+      setError("Type a reply message.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/enquiries/${enquiryId}/follow-up`, {
+        method: "POST",
+        body: JSON.stringify({ message: message.trim() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.message ?? body?.title ?? `Could not send reply (${res.status})`);
+        return;
+      }
+      setNotice("Reply sent to the store.");
+      const listRes = await authedFetch(`/api/customer/enquiries`, { method: "GET" });
+      if (listRes.ok) {
+        const list = await listRes.json().catch(() => []);
+        setMyEnquiries((Array.isArray(list) ? list : []).map(normalizeEnquiry));
+      } else {
+        setMyEnquiries((prev) =>
+          prev.map((item) => (item.enquiryId === enquiryId ? normalizeEnquiry(body) : item))
+        );
       }
     } catch (err) {
       setError(describeCaughtError(err));
@@ -2081,13 +2131,16 @@ function AppRoot() {
       if (fulfillmentType === 0) {
         const planned = new Date(`${pickupDate}T${pickupTime}:00`);
         if (Number.isNaN(planned.getTime())) {
-          setError("Enter a valid pickup date and time.");
+          const msg = "Enter a valid pickup date and time.";
+          setError(msg);
+          Alert.alert("Can't place order", msg);
           return;
         }
         if (planned.getTime() <= Date.now() - 5 * 60 * 1000) {
-          setError(
-            "Pickup time must be in the future. The store can be closed right now — pick a later date/time when you will collect."
-          );
+          const msg =
+            "That pickup time has already passed. Choose a later date or time when you will collect.";
+          setError(msg);
+          Alert.alert("Can't place order", msg);
           return;
         }
         plannedPickupAtUtc = planned.toISOString();
@@ -2147,7 +2200,13 @@ function AppRoot() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body?.message ?? body?.title ?? `Checkout failed (${res.status})`);
+        const msg =
+          body?.message ??
+          body?.detail ??
+          body?.title ??
+          `Checkout failed (${res.status})`;
+        setError(msg);
+        Alert.alert("Can't place order", String(msg));
         return;
       }
       const order = normalizeOrder(body);
@@ -2668,6 +2727,7 @@ function AppRoot() {
           />
         ) : (
           <ScreenBody>
+            {error ? <StatusBanner type="error" message={error} /> : null}
             {screen === "account" ? (
               <AccountScreen
                 accountProfile={accountProfile}
@@ -2936,8 +2996,14 @@ function AppRoot() {
                 }}
                 onDeliveryPreferenceChange={setDeliveryPreference}
                 onDeliveryPreferenceNoteChange={setDeliveryPreferenceNote}
-                onPickupDateChange={setPickupDate}
-                onPickupTimeChange={setPickupTime}
+                onPickupDateChange={(v) => {
+                  setError(null);
+                  setPickupDate(v);
+                }}
+                onPickupTimeChange={(v) => {
+                  setError(null);
+                  setPickupTime(v);
+                }}
                 onPickupNotesChange={setPickupNotes}
                 onToggleBrandSubstitution={() => setAllowBrandSubstitution((v) => !v)}
                 onApplyAddress={applyAddressToForm}
@@ -2979,6 +3045,7 @@ function AppRoot() {
                 onUpdateQuantity={(productId, quantity) => void updateCartQuantity(productId, quantity)}
                 onRemoveFromCart={(productId) => void removeFromCart(productId)}
                 onPlaceOrder={() => void placeOrder()}
+                checkoutError={error}
               />
             ) : null}
 
@@ -2995,6 +3062,7 @@ function AppRoot() {
                 onSubjectChange={setEnquirySubject}
                 onMessageChange={setEnquiryMessage}
                 onSubmit={() => void submitEnquiry()}
+                onFollowUp={(enquiryId, message) => void followUpEnquiry(enquiryId, message)}
               />
             ) : null}
 

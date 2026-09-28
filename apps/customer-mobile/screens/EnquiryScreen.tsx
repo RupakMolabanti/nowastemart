@@ -7,6 +7,7 @@ import {
   PrimaryButton,
   SecondaryButton,
   SectionTitle,
+  StatusBanner,
 } from "../components/ui";
 import { formatVisitWhen } from "../lib/normalize";
 import type { NormalizedStore } from "../lib/normalize";
@@ -25,6 +26,7 @@ type EnquiryScreenProps = {
   onSubjectChange: (value: string) => void;
   onMessageChange: (value: string) => void;
   onSubmit: () => void;
+  onFollowUp: (enquiryId: string, message: string) => void;
 };
 
 export function EnquiryScreen({
@@ -39,8 +41,10 @@ export function EnquiryScreen({
   onSubjectChange,
   onMessageChange,
   onSubmit,
+  onFollowUp,
 }: EnquiryScreenProps) {
   const [storeQuery, setStoreQuery] = useState("");
+  const [followUpDrafts, setFollowUpDrafts] = useState<Record<string, string>>({});
   const selectedStore = useMemo(
     () => enquiryStores.find((s) => s.storeId === enquiryStoreId) ?? null,
     [enquiryStores, enquiryStoreId]
@@ -71,7 +75,7 @@ export function EnquiryScreen({
         </Text>
       ) : (
         <Text style={typography.body}>
-          Ask about stock, hours, or your order. The store replies in their dashboard — you’ll get a notification.
+          Ask about stock, hours, or your order. Store replies show below — you can reply back here.
         </Text>
       )}
       {enquiryProduct ? (
@@ -152,23 +156,80 @@ export function EnquiryScreen({
       <PrimaryButton label="Send inquiry" onPress={onSubmit} disabled={loading} />
 
       <Text style={{ ...typography.label, marginTop: 16 }}>Your inquiries</Text>
+      <Text style={{ ...typography.caption, color: colors.muted, marginBottom: 8 }}>
+        Updates appear automatically while you stay on this screen.
+      </Text>
       {myEnquiries.length === 0 ? (
         <EmptyState title="No inquiries yet" hint="Messages you send will appear here." />
       ) : (
-        myEnquiries.map((item) => (
-          <View key={item.enquiryId} style={{ gap: 6, marginBottom: 14 }}>
-            <Text style={typography.body}>
-              {item.subject} · {item.storeName}
-            </Text>
-            <Text style={typography.caption}>
-              {item.status} · {formatVisitWhen(item.createdAtUtc)}
-            </Text>
-            <Text style={typography.body}>{item.message}</Text>
-            {item.ownerReply ? (
-              <Text style={{ ...typography.body, color: colors.primary }}>Store reply: {item.ownerReply}</Text>
-            ) : null}
-          </View>
-        ))
+        myEnquiries.map((item) => {
+          const canReply = item.status !== "Closed";
+          const draft = followUpDrafts[item.enquiryId] ?? "";
+          return (
+            <View
+              key={item.enquiryId}
+              style={{
+                gap: 6,
+                marginBottom: 14,
+                padding: 12,
+                borderRadius: 12,
+                backgroundColor: colors.bgInput,
+              }}
+            >
+              <Text style={typography.body}>
+                {item.subject} · {item.storeName}
+              </Text>
+              <Text style={typography.caption}>
+                {item.status} · {formatVisitWhen(item.createdAtUtc)}
+              </Text>
+              <Text style={typography.body}>{item.message}</Text>
+              {item.ownerReply ? (
+                <View
+                  style={{
+                    marginTop: 4,
+                    padding: 10,
+                    borderRadius: 10,
+                    backgroundColor: colors.primaryDim,
+                    gap: 4,
+                  }}
+                >
+                  <Text style={{ color: colors.primary, fontWeight: "700" }}>Store reply</Text>
+                  <Text style={typography.body}>{item.ownerReply}</Text>
+                </View>
+              ) : (
+                <Text style={typography.caption}>Waiting for the store to reply…</Text>
+              )}
+              {canReply ? (
+                <>
+                  <PremiumInput
+                    value={draft}
+                    onChangeText={(value) =>
+                      setFollowUpDrafts((prev) => ({ ...prev, [item.enquiryId]: value }))
+                    }
+                    placeholder={item.ownerReply ? "Reply to the store…" : "Add more detail…"}
+                    multiline
+                  />
+                  <PrimaryButton
+                    label="Send reply"
+                    disabled={loading || !draft.trim()}
+                    onPress={() => {
+                      const text = draft.trim();
+                      if (!text) return;
+                      onFollowUp(item.enquiryId, text);
+                      setFollowUpDrafts((prev) => {
+                        const next = { ...prev };
+                        delete next[item.enquiryId];
+                        return next;
+                      });
+                    }}
+                  />
+                </>
+              ) : (
+                <StatusBanner type="info" message="This inquiry is closed." />
+              )}
+            </View>
+          );
+        })
       )}
     </Card>
   );

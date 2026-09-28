@@ -50,8 +50,8 @@ public sealed class StoreEnquiryService : IStoreEnquiryService
             throw new InvalidOperationException("Subject must be 160 characters or fewer.");
         if (string.IsNullOrWhiteSpace(message))
             throw new InvalidOperationException("Message is required.");
-        if (message.Length > 2000)
-            throw new InvalidOperationException("Message must be 2000 characters or fewer.");
+        if (message.Length > 8000)
+            throw new InvalidOperationException("Message must be 8000 characters or fewer.");
 
         var store = await _db.Stores.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == request.StoreId && s.IsActive, cancellationToken)
@@ -182,6 +182,17 @@ public sealed class StoreEnquiryService : IStoreEnquiryService
         if (reply.Length > 2000)
             throw new InvalidOperationException("Reply must be 2000 characters or fewer.");
 
+        // Keep prior store replies in the thread so customers can still read history.
+        if (!string.IsNullOrWhiteSpace(enquiry.OwnerReply) &&
+            !string.Equals(enquiry.OwnerReply.Trim(), reply, StringComparison.Ordinal))
+        {
+            var priorStamp = enquiry.RepliedAtUtc?.ToString("u") ?? "earlier";
+            var archived = $"{enquiry.Message}\n\n---\nStore reply ({priorStamp}):\n{enquiry.OwnerReply.Trim()}";
+            if (archived.Length > 8000)
+                throw new InvalidOperationException("This inquiry thread is full. Close it and start a new inquiry.");
+            enquiry.Message = archived;
+        }
+
         enquiry.OwnerReply = reply;
         enquiry.RepliedAtUtc = DateTime.UtcNow;
         enquiry.Status = request.Close ? EnquiryStatus.Closed : EnquiryStatus.Answered;
@@ -202,6 +213,80 @@ public sealed class StoreEnquiryService : IStoreEnquiryService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Customer enquiry reply notify failed for {EnquiryId}", enquiryId);
+        }
+
+        return await MapAsync(enquiryId, cancellationToken)
+            ?? throw new InvalidOperationException("Enquiry could not be loaded.");
+    }
+
+    public async Task<StoreEnquiryDto> CustomerFollowUpAsync(
+        Guid enquiryId,
+        CustomerFollowUpRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var enquiry = await _db.StoreEnquiries
+            .Include(e => e.Store)
+            .FirstOrDefaultAsync(e => e.Id == enquiryId, cancellationToken)
+            ?? throw new InvalidOperationException("Enquiry not found.");
+
+        if (enquiry.CustomerId != _currentUser.UserId)
+            throw new UnauthorizedAccessException("Not your enquiry.");
+
+        if (enquiry.Status == EnquiryStatus.Closed)
+            throw new InvalidOperationException("This inquiry is closed. Send a new inquiry if you still need help.");
+
+        var followUp = (request.Message ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(followUp))
+            throw new InvalidOperationException("Type a reply message.");
+        if (followUp.Length > 2000)
+            throw new InvalidOperationException("Reply must be 2000 characters or fewer.");
+
+        var stamp = DateTime.UtcNow.ToString("u");
+        var appended = $"{enquiry.Message}\n\n---\nYou ({stamp}):\n{followUp}";
+        if (appended.Length > 8000)
+            throw new InvalidOperationException("This inquiry thread is full. Start a new inquiry.");
+
+        enquiry.Message = appended;
+        enquiry.Status = EnquiryStatus.Open;
+        enquiry.ClosedAtUtc = null;
+        enquiry.UpdatedAtUtc = DateTime.UtcNow;
+
+        var customer = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == enquiry.CustomerId, cancellationToken);
+
+        _db.Notifications.Add(new Notification
+        {
+            UserId = enquiry.Store.OwnerId,
+            Title = $"Inquiry reply — {enquiry.Store.Name}",
+            Message = $"{customer?.FullName ?? "Customer"} replied on “{enquiry.Subject}”:\n\n{followUp}",
+            Type = NotificationType.CustomerEnquiry,
+            IsRead = false,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var ownerEmail = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == enquiry.Store.OwnerId)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(ownerEmail))
+        {
+            try
+            {
+                await _emailSender.SendAsync(
+                    ownerEmail,
+                    $"Customer replied — {enquiry.Store.Name}",
+                    $"{customer?.FullName ?? "Customer"} ({customer?.Email}) replied on “{enquiry.Subject}”:\n\n{followUp}",
+                    cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Enquiry follow-up email failed for store {StoreId}", enquiry.StoreId);
+            }
         }
 
         return await MapAsync(enquiryId, cancellationToken)

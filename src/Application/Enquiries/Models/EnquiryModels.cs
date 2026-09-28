@@ -20,3 +20,5 @@ public sealed record StoreEnquiryDto(
 public sealed record CreateEnquiryRequest(Guid StoreId, string Subject, string Message);
 
 public sealed record ReplyEnquiryRequest(string Reply, bool Close = false);
+
+public sealed record CustomerFollowUpRequest(string Message);

@@ -218,9 +218,15 @@ export default function EnquiriesPage() {
               <p style={{ whiteSpace: "pre-wrap" }}>{selected.message ?? selected.Message}</p>
               {(selected.ownerReply ?? selected.OwnerReply) ? (
                 <div style={{ marginTop: 12, padding: 12, background: "var(--bg-elevated, #f8fafc)", borderRadius: 8 }}>
-                  <strong>Your reply</strong>
+                  <strong>Your latest reply</strong>
                   <p style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{selected.ownerReply ?? selected.OwnerReply}</p>
                 </div>
+              ) : null}
+              {statusLabel(selected.status ?? selected.Status) === "Open" &&
+              (selected.ownerReply ?? selected.OwnerReply) ? (
+                <p className="muted" style={{ marginTop: 8 }}>
+                  Customer sent a follow-up — reply again below.
+                </p>
               ) : null}
               {statusLabel(selected.status ?? selected.Status) !== "Closed" ? (
                 <>

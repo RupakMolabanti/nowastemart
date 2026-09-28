@@ -19,5 +19,10 @@ public interface IStoreEnquiryService
         ReplyEnquiryRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<StoreEnquiryDto> CustomerFollowUpAsync(
+        Guid enquiryId,
+        CustomerFollowUpRequest request,
+        CancellationToken cancellationToken = default);
+
     Task<StoreEnquiryDto> CloseAsync(Guid enquiryId, CancellationToken cancellationToken = default);
 }

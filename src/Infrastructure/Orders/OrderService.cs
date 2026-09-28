@@ -126,7 +126,8 @@ public sealed class OrderService : IOrderService
             if (request.PlannedPickupAtUtc is null)
                 throw new InvalidOperationException("Pickup time is required.");
             if (request.PlannedPickupAtUtc <= DateTime.UtcNow.AddMinutes(-5))
-                throw new InvalidOperationException("Pickup time must be in the future.");
+                throw new InvalidOperationException(
+                    "That pickup time has already passed. Choose a later date or time when you will collect.");
         }
         else
         {
