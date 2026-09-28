@@ -1311,7 +1311,7 @@ function AppRoot() {
         page: String(page),
         pageSize: String(PAGE_SIZE),
       });
-      const q = query.trim();
+      const q = String(query ?? "").trim();
       if (q) params.set("q", q);
       for (const id of productIds) {
         params.append("productIds", id);
@@ -1335,7 +1335,7 @@ function AppRoot() {
   }
 
   function submitStoreCatalogSearch(term?: string) {
-    const next = term ?? storeCatalogQuery;
+    const next = typeof term === "string" ? term : storeCatalogQuery;
     setStoreCatalogQuery(next);
     if (!storeCatalogStoreId) return;
     void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, 1, false, next);

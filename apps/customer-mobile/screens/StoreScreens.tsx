@@ -79,7 +79,7 @@ export function StoreDetailsScreen({
             <TextInput
               value={storeSearch}
               onChangeText={onStoreSearchChange}
-              onSubmitEditing={onSubmitStoreSearch}
+              onSubmitEditing={() => onSubmitStoreSearch()}
               placeholder={`Search in ${store.name}`}
               placeholderTextColor={colors.muted}
               returnKeyType="search"

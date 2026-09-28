@@ -129,7 +129,7 @@ export function CatalogSearchBar({
           placeholder={mode === "stores" ? "Store name or suburb" : "Search products"}
           placeholderTextColor={colors.muted}
           returnKeyType="search"
-          onSubmitEditing={onSubmit}
+          onSubmitEditing={() => onSubmit()}
           style={styles.searchInput}
         />
         <Pressable
