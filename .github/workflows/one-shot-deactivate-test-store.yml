@@ -32,8 +32,8 @@ jobs:
           python-version: "3.12"
       - name: Deactivate Presence Test Store
         env:
-          STORE_NAME: Presence Test Store
-          OWNER_EMAIL: test@nowastemart.com
+          STORE_NAME: Test Store
+          STORE_ID: e65f47d0-37f2-405a-9849-3324936ea18d
         run: |
           pip install "psycopg[binary]==3.2.9"
           python tools/deactivate-test-store.py
