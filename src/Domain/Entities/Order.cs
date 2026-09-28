@@ -21,7 +21,7 @@ public sealed class Order : AuditableEntity
     public decimal DiscountAmount { get; set; }
     public decimal DeliveryFee { get; set; }
 
-    /// <summary>Marketplace fee: 5% of (discounted goods + delivery) + A$0.40.</summary>
+    /// <summary>Marketplace service fee on goods+delivery: ≤150 A$0.99; ≤250 A$1.49; else A$1.99.</summary>
     public decimal PlatformFeeAmount { get; set; }
 
     public decimal TotalAmount { get; set; }

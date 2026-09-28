@@ -23,17 +23,14 @@ type PendingItem = {
   Quantity?: number;
 };
 
-type InventoryTab = "pending" | "scan" | "import" | "mapping" | "discount";
+type InventoryTab = "pending" | "scan" | "import" | "mapping";
 
 export default function InventoryPage() {
   const [token, setToken] = useState<string | null>(null);
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("");
   const [pending, setPending] = useState<PendingItem[]>([]);
-  const [inventoryId, setInventoryId] = useState("");
-  const [discount, setDiscount] = useState("30");
   const [result, setResult] = useState("");
-  const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<InventoryTab>("pending");
   const [expiryDrafts, setExpiryDrafts] = useState<Record<string, string>>({});
   const [savingExpiryId, setSavingExpiryId] = useState<string | null>(null);
@@ -104,13 +101,8 @@ export default function InventoryPage() {
         setResult(String(json.message ?? json.title ?? `Could not set expiry (${res.status})`));
         return;
       }
-      const discountPct = json.discountPercent ?? json.DiscountPercent;
       const name = item.productName ?? item.ProductName ?? (barcode || sku);
-      setResult(
-        discountPct != null
-          ? `Expiry set for ${name} — ${discountPct}% discount applied.`
-          : `Expiry set for ${name}.`
-      );
+      setResult(`Expiry set for ${name}. Set app deals from the Deals tab.`);
       setExpiryDrafts((prev) => {
         const next = { ...prev };
         delete next[rowId];
@@ -119,25 +111,6 @@ export default function InventoryPage() {
       refreshPending();
     } finally {
       setSavingExpiryId(null);
-    }
-  }
-
-  async function overrideDiscount() {
-    setLoading(true);
-    setResult("");
-    try {
-      const res = await apiFetch("/api/inventory/override-discount", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inventoryItemId: inventoryId, discountPercent: Number(discount) }),
-      });
-      if (res.status === 401) {
-        setResult("Please login first.");
-        return;
-      }
-      setResult(res.ok ? "Discount override submitted successfully." : `Request failed (${res.status})`);
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -156,7 +129,7 @@ export default function InventoryPage() {
     <section>
       <PageHeader
         title="Inventory"
-        subtitle="Pending expiry, scan receive, imports, and discount overrides."
+        subtitle="Pending expiry, scan receive, imports, and stock-code mapping. App deals are set under Deals."
       />
 
       <div className="toolbar">
@@ -180,7 +153,6 @@ export default function InventoryPage() {
             ["scan", "Scan receive"],
             ["import", "Barcode import"],
             ["mapping", "Stock codes"],
-            ["discount", "Discount override"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -198,7 +170,7 @@ export default function InventoryPage() {
       {result ? (
         <div
           className={`panel ${
-            result.includes("Received") || result.includes("Added") || result.includes("success")
+            result.includes("Received") || result.includes("Added") || result.includes("success") || result.includes("Expiry set")
               ? "success"
               : result.includes("failed") || result.includes("Please")
                 ? "error"
@@ -214,7 +186,8 @@ export default function InventoryPage() {
         <div className="panel" id="pending-expiry">
           <h2>Pending expiry ({pending.length})</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Products still waiting for an expiry date after sync.
+            Products still waiting for an expiry date after sync. Setting expiry does not create an app deal —
+            use the Deals tab for discount % or selling price.
           </p>
           {pending.length === 0 ? (
             <p className="success">No products waiting for expiry.</p>
@@ -245,7 +218,8 @@ export default function InventoryPage() {
                         <td>
                           <input
                             className="input"
-                            type="date" aria-label="Expiry date"
+                            type="date"
+                            aria-label="Expiry date"
                             style={{ maxWidth: 160 }}
                             value={expiryDrafts[rowId] ?? ""}
                             onChange={(e) =>
@@ -291,32 +265,6 @@ export default function InventoryPage() {
 
       {tab === "mapping" ? (
         <StockCodeMappingPanel storeId={storeId} onMapped={(message) => setResult(message)} />
-      ) : null}
-
-      {tab === "discount" ? (
-        <div className="panel">
-          <h2>Override discount</h2>
-          <p className="muted" style={{ marginTop: 0 }}>
-            Set a custom discount for a specific inventory item.
-          </p>
-          <div style={{ display: "grid", gap: 10, maxWidth: 420 }}>
-            <input
-              className="input"
-              placeholder="Inventory Item ID"
-              value={inventoryId}
-              onChange={(e) => setInventoryId(e.target.value)}
-            />
-            <input
-              className="input"
-              placeholder="Discount %"
-              value={discount}
-              onChange={(e) => setDiscount(e.target.value)}
-            />
-            <button className="btn" disabled={loading || !inventoryId} onClick={() => void overrideDiscount()}>
-              {loading ? "Submitting…" : "Apply override"}
-            </button>
-          </div>
-        </div>
       ) : null}
     </section>
   );

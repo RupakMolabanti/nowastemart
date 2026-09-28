@@ -41,7 +41,7 @@ export default function ClearancePage() {
       <section>
         <PageHeader
           title="Imperfect Sale"
-          subtitle="Posters for marked-down, short-dated, or imperfect stock."
+          subtitle="Build posters with a discount % or selling price. App catalog deals are published from the Deals tab."
         />
         <PromoPosterBuilder token={token} variant="clearance" />
       </section>

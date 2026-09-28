@@ -100,7 +100,7 @@ public sealed class InventoryService : IInventoryService
 
             if (existing is null)
             {
-                var discount = ResolveDiscount(row.ExpiryDate);
+                // App deals are set only via Deals (set-deal); expiry upload does not create discounts.
                 _db.Inventory.Add(new InventoryItem
                 {
                     ProductId = row.ProductId,
@@ -108,8 +108,8 @@ public sealed class InventoryService : IInventoryService
                     ReservedQuantity = 0,
                     ExpiryDate = row.ExpiryDate,
                     LotNumber = row.LotNumber,
-                    DiscountPercent = discount,
-                    DiscountedUnitPrice = product.UnitPrice * (1m - (discount / 100m)),
+                    DiscountPercent = 0m,
+                    DiscountedUnitPrice = product.UnitPrice,
                     IsManualExpiryOverride = true,
                     NeedsOwnerExpiry = false
                 });
@@ -121,12 +121,6 @@ public sealed class InventoryService : IInventoryService
                 existing.ExpiryDate = row.ExpiryDate;
                 existing.IsManualExpiryOverride = true;
                 existing.NeedsOwnerExpiry = false;
-                if (!existing.IsManualDiscountOverride)
-                {
-                    var discount = ResolveDiscount(existing.ExpiryDate);
-                    existing.DiscountPercent = discount;
-                    existing.DiscountedUnitPrice = product.UnitPrice * (1m - (discount / 100m));
-                }
                 updated++;
             }
         }
@@ -135,28 +129,12 @@ public sealed class InventoryService : IInventoryService
         return new InventoryUploadResult(created, updated, failed, errors);
     }
 
-    public async Task<int> ApplyDiscountsAsync(CancellationToken cancellationToken = default)
+    public Task<int> ApplyDiscountsAsync(CancellationToken cancellationToken = default)
     {
-        var accessibleStoreIds = _storeScope.CanAccessAllStores
-            ? null
-            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
-
-        IQueryable<InventoryItem> query = _db.Inventory.Include(i => i.Product);
-        if (accessibleStoreIds is not null)
-            query = query.Where(i => accessibleStoreIds.Contains(i.Product.StoreId));
-
-        var items = await query.ToListAsync(cancellationToken);
-
-        foreach (var item in items)
-        {
-            if (item.IsManualDiscountOverride) continue;
-            var discount = ResolveDiscount(item.ExpiryDate);
-            item.DiscountPercent = discount;
-            item.DiscountedUnitPrice = item.Product.UnitPrice * (1m - (discount / 100m));
-        }
-
-        await _db.SaveChangesAsync(cancellationToken);
-        return items.Count;
+        // App deals are published only from the manager Deals tab (set-deal).
+        // Expiry-based auto-discounts are no longer applied.
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(0);
     }
 
     public async Task<OwnerInventoryAlertResult> ProcessOwnerInventoryAlertsAsync(
@@ -610,29 +588,12 @@ public sealed class InventoryService : IInventoryService
         return map;
     }
 
-    public async Task OverrideDiscountAsync(DiscountOverrideRequest request, CancellationToken cancellationToken = default)
+    public Task OverrideDiscountAsync(DiscountOverrideRequest request, CancellationToken cancellationToken = default)
     {
-        if (request.DiscountPercent < 0 || request.DiscountPercent > 95)
-            throw new InvalidOperationException("Discount must be between 0 and 95.");
-
-        List<Guid>? accessibleStoreIds = _storeScope.CanAccessAllStores
-            ? null
-            : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
-
-        InventoryItem item = accessibleStoreIds is null
-            ? await _db.Inventory.Include(i => i.Product)
-                .FirstOrDefaultAsync(i => i.Id == request.InventoryItemId, cancellationToken)
-            : await _db.Inventory.Include(i => i.Product)
-                .FirstOrDefaultAsync(i => i.Id == request.InventoryItemId && accessibleStoreIds.Contains(i.Product.StoreId), cancellationToken);
-
-        if (item is null)
-            throw new InvalidOperationException("Inventory item not found.");
-
-        item.IsManualDiscountOverride = true;
-        item.DiscountPercent = request.DiscountPercent;
-        item.DiscountedUnitPrice = item.Product.UnitPrice * (1m - (request.DiscountPercent / 100m));
-
-        await _db.SaveChangesAsync(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _ = request;
+        throw new InvalidOperationException(
+            "App deals can only be set from the Deals tab (discount % or selling price).");
     }
 
     public async Task<SetProductDealResult> SetProductDealAsync(
@@ -750,19 +711,7 @@ public sealed class InventoryService : IInventoryService
 
         item.IsDamaged = true;
         item.DamageNotes = request.DamageNotes?.Trim();
-
-        if (request.DiscountPercent.HasValue)
-        {
-            var discount = Math.Clamp(request.DiscountPercent.Value, 0, 95);
-            item.IsManualDiscountOverride = true;
-            item.DiscountPercent = discount;
-            item.DiscountedUnitPrice = item.Product.UnitPrice * (1m - (discount / 100m));
-        }
-        else if (!item.IsManualDiscountOverride)
-        {
-            item.DiscountPercent = Math.Max(item.DiscountPercent, 50m);
-            item.DiscountedUnitPrice = item.Product.UnitPrice * (1m - (item.DiscountPercent / 100m));
-        }
+        // Ignore any discount on this request — app deals are set only from the Deals tab.
 
         await _db.SaveChangesAsync(cancellationToken);
     }
@@ -1176,14 +1125,7 @@ public sealed class InventoryService : IInventoryService
             .ToList();
     }
 
-    private static decimal ResolveDiscount(DateOnly expiryDate)
-    {
-        var daysLeft = expiryDate.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;
-        if (daysLeft <= 1) return 50m;
-        if (daysLeft <= 3) return 30m;
-        if (daysLeft <= 7) return 15m;
-        return 0m;
-    }
+    // Expiry-based auto-discounts removed — deals are set only via Deals (set-deal).
 
     private static async Task<List<InventoryUploadRow>> ParseRowsAsync(Stream stream, string fileName, CancellationToken cancellationToken)
     {
@@ -1339,13 +1281,7 @@ public sealed class InventoryService : IInventoryService
         inventory.ExpiryDate = expiryDate;
         inventory.NeedsOwnerExpiry = false;
         inventory.IsManualExpiryOverride = true;
-
-        if (!inventory.IsManualDiscountOverride)
-        {
-            var discount = ResolveDiscount(expiryDate);
-            inventory.DiscountPercent = discount;
-            inventory.DiscountedUnitPrice = product.UnitPrice * (1m - discount / 100m);
-        }
+        // Do not auto-apply expiry discounts — deals are created only from the Deals tab.
 
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -1406,7 +1342,6 @@ public sealed class InventoryService : IInventoryService
 
         if (inventory is null)
         {
-            var discount = ResolveDiscount(request.ExpiryDate);
             inventory = new InventoryItem
             {
                 ProductId = product.Id,
@@ -1414,8 +1349,8 @@ public sealed class InventoryService : IInventoryService
                 ReservedQuantity = 0,
                 ExpiryDate = request.ExpiryDate,
                 LotNumber = lot,
-                DiscountPercent = discount,
-                DiscountedUnitPrice = product.UnitPrice * (1m - discount / 100m),
+                DiscountPercent = 0m,
+                DiscountedUnitPrice = product.UnitPrice,
                 NeedsOwnerExpiry = false,
                 IsManualExpiryOverride = true,
                 IsManualDiscountOverride = false,
@@ -1431,12 +1366,7 @@ public sealed class InventoryService : IInventoryService
             inventory.ExpiryDate = request.ExpiryDate;
             inventory.NeedsOwnerExpiry = false;
             inventory.IsManualExpiryOverride = true;
-            if (!inventory.IsManualDiscountOverride)
-            {
-                var discount = ResolveDiscount(request.ExpiryDate);
-                inventory.DiscountPercent = discount;
-                inventory.DiscountedUnitPrice = product.UnitPrice * (1m - discount / 100m);
-            }
+            // Preserve any deal set from the Deals tab; do not auto-discount on receive.
         }
 
         await _db.SaveChangesAsync(cancellationToken);

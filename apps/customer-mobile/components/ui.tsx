@@ -576,7 +576,7 @@ export function CartSummary({
 }: {
   subtotal: number;
   deliveryFee: number;
-  /** When omitted, fee is estimated as 5% + A$0.40 (same as server). */
+  /** When omitted, fee is estimated from tiered service fee (same as server). */
   platformFee?: number;
   fulfillmentLabel?: string;
   itemCount: number;

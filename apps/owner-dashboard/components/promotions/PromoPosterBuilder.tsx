@@ -56,6 +56,8 @@ export function PromoPosterBuilder({
   const [imageUrl, setImageUrl] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
   const [salePrice, setSalePrice] = useState("");
+  const [discountPercentInput, setDiscountPercentInput] = useState("20");
+  const [priceMode, setPriceMode] = useState<"percent" | "price">("percent");
   const [validUntil, setValidUntil] = useState("");
   const isClearance = variant === "clearance";
   const offerTypes = isClearance ? [CLEARANCE_OFFER_TYPE] : PROMO_OFFER_TYPES;
@@ -153,14 +155,32 @@ export function PromoPosterBuilder({
     const unit = p.unitPrice ?? p.UnitPrice ?? 0;
     setOriginalPrice(unit > 0 ? String(unit) : "");
     const discount = p.maxDiscountPercent ?? p.MaxDiscountPercent ?? 0;
-    const suggested = suggestedSalePrice(unit, discount);
-    setSalePrice(suggested !== null ? String(suggested) : "");
+    if (isClearance) {
+      const pct = discount > 0 ? discount : 20;
+      setDiscountPercentInput(String(pct));
+      setPriceMode("percent");
+      const suggested = suggestedSalePrice(unit, pct);
+      setSalePrice(suggested !== null ? String(suggested) : "");
+    } else {
+      const suggested = suggestedSalePrice(unit, discount);
+      setSalePrice(suggested !== null ? String(suggested) : "");
+    }
     setValidUntil(formatValidUntil(p.nearestExpiry ?? p.NearestExpiry));
     setIssueDescription("");
     clearUploadedImage();
     setPosterUrl(null);
     setPosterBlob(null);
     setStatus("");
+  }
+
+  function clearancePreviewSale(original: number): number | null {
+    if (priceMode === "percent") {
+      const pct = Number(discountPercentInput);
+      if (!Number.isFinite(pct) || pct < 0 || pct > 95) return null;
+      if (pct === 0) return original;
+      return Math.round(original * (1 - pct / 100) * 100) / 100;
+    }
+    return parseOptionalPrice(salePrice);
   }
 
   function clearUploadedImage() {
@@ -203,7 +223,19 @@ export function PromoPosterBuilder({
       return;
     }
 
-    const previewSale = parseOptionalPrice(salePrice);
+    const previewSale = isClearance ? clearancePreviewSale(original) : parseOptionalPrice(salePrice);
+    if (isClearance && previewSale === null) {
+      setStatus(
+        priceMode === "percent"
+          ? "Enter a discount percent between 0 and 95."
+          : "Enter a valid selling price."
+      );
+      return;
+    }
+    if (isClearance && previewSale !== null && previewSale > original) {
+      setStatus("Selling price cannot be higher than the original price.");
+      return;
+    }
     const discount =
       previewSale !== null && previewSale < original
         ? discountPercentFromPrices(original, previewSale)
@@ -287,7 +319,7 @@ export function PromoPosterBuilder({
     const caption = buildWhatsAppCaption(
       productName,
       original,
-      parseOptionalPrice(salePrice),
+      isClearance ? clearancePreviewSale(original) : parseOptionalPrice(salePrice),
       currentStore.name ?? currentStore.Name ?? "Our store",
       isClearance ? issueDescription : null,
       isClearance ? null : offerHeadline
@@ -333,7 +365,11 @@ export function PromoPosterBuilder({
   }
 
   const previewOriginal = Number(originalPrice);
-  const previewSale = parseOptionalPrice(salePrice);
+  const previewSale = isClearance
+    ? Number.isFinite(previewOriginal) && previewOriginal > 0
+      ? clearancePreviewSale(previewOriginal)
+      : null
+    : parseOptionalPrice(salePrice);
   const showSuggestedHint =
     previewSale !== null &&
     Number.isFinite(previewOriginal) &&
@@ -488,36 +524,117 @@ export function PromoPosterBuilder({
             </label>
           ) : null}
 
-          <div className="promo-price-row">
-            <label className="promo-label">
-              Original price ($)
-              <input
-                className="input"
-                type="number"
-                min="0"
-                step="0.01"
-                value={originalPrice}
-                onChange={(e) => setOriginalPrice(e.target.value)}
-              />
-            </label>
-            <label className="promo-label">
-              Sale price ($)
-              <input
-                className="input"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="Leave empty for original only"
-                value={salePrice}
-                onChange={(e) => setSalePrice(e.target.value)}
-              />
-              {showSuggestedHint ? (
-                <span className="muted promo-hint">Suggested from expiry discount rules.</span>
+          {isClearance ? (
+            <>
+              <label className="promo-label">
+                Original price ($)
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={originalPrice}
+                  onChange={(e) => setOriginalPrice(e.target.value)}
+                />
+              </label>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className={priceMode === "percent" ? "btn" : "btn-secondary"}
+                  onClick={() => setPriceMode("percent")}
+                >
+                  Discount %
+                </button>
+                <button
+                  type="button"
+                  className={priceMode === "price" ? "btn" : "btn-secondary"}
+                  onClick={() => setPriceMode("price")}
+                >
+                  Selling price
+                </button>
+              </div>
+              {priceMode === "percent" ? (
+                <label className="promo-label">
+                  Discount percent
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    max={95}
+                    step={1}
+                    value={discountPercentInput}
+                    onChange={(e) => {
+                      setDiscountPercentInput(e.target.value);
+                      const original = Number(originalPrice);
+                      const pct = Number(e.target.value);
+                      if (Number.isFinite(original) && original > 0 && Number.isFinite(pct) && pct >= 0 && pct <= 95) {
+                        setSalePrice((Math.round(original * (1 - pct / 100) * 100) / 100).toFixed(2));
+                      }
+                    }}
+                  />
+                  <span className="muted promo-hint">Same as Deals tab — poster uses this % or the derived selling price.</span>
+                </label>
               ) : (
-                <span className="muted promo-hint">Empty = poster shows original price only.</span>
+                <label className="promo-label">
+                  Selling price (AUD)
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    step={0.01}
+                    value={salePrice}
+                    onChange={(e) => setSalePrice(e.target.value)}
+                  />
+                  <span className="muted promo-hint">Must be at or below the original price.</span>
+                </label>
               )}
-            </label>
-          </div>
+              {showSuggestedHint && previewSale !== null ? (
+                <p className="muted promo-hint" style={{ margin: 0 }}>
+                  Customers see <strong>{formatAud(previewSale)}</strong>
+                  {posterDiscountPercent > 0 ? (
+                    <>
+                      {" "}
+                      (<strong>{posterDiscountPercent}% off</strong> was {formatAud(previewOriginal)})
+                    </>
+                  ) : null}
+                  .
+                </p>
+              ) : (
+                <span className="muted promo-hint">Enter a valid discount % or selling price for the poster.</span>
+              )}
+            </>
+          ) : (
+            <div className="promo-price-row">
+              <label className="promo-label">
+                Original price ($)
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={originalPrice}
+                  onChange={(e) => setOriginalPrice(e.target.value)}
+                />
+              </label>
+              <label className="promo-label">
+                Sale price ($)
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="Leave empty for original only"
+                  value={salePrice}
+                  onChange={(e) => setSalePrice(e.target.value)}
+                />
+                {showSuggestedHint ? (
+                  <span className="muted promo-hint">Suggested from current catalog discount.</span>
+                ) : (
+                  <span className="muted promo-hint">Empty = poster shows original price only.</span>
+                )}
+              </label>
+            </div>
+          )}
           {posterDiscountPercent > 0 && showDiscountPercent ? (
             <p className="muted promo-hint" style={{ margin: "-0.25rem 0 0" }}>
               Poster discount badge: <strong>-{posterDiscountPercent}%</strong> (from was/now prices)
@@ -534,7 +651,11 @@ export function PromoPosterBuilder({
             Show discount percentage on poster
           </label>
           {!showSuggestedHint ? (
-            <span className="muted promo-hint">Add a sale price lower than original to enable the discount badge.</span>
+            <span className="muted promo-hint">
+              {isClearance
+                ? "Enter a discount % or selling price below the original to enable the discount badge."
+                : "Add a sale price lower than original to enable the discount badge."}
+            </span>
           ) : null}
 
           <label className="promo-label">

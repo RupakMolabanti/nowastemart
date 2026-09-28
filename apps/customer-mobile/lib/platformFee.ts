@@ -1,9 +1,13 @@
-/** Matches server PlatformFee: 5% of goods+delivery + A$0.40 flat. No max cap. */
-export const PLATFORM_FEE_PERCENT = 0.05;
-export const PLATFORM_FEE_FLAT_AUD = 0.4;
+/** Matches server PlatformFee tiers on goods+delivery (AUD). */
+export const PLATFORM_FEE_TIER1_MAX_AUD = 150;
+export const PLATFORM_FEE_TIER2_MAX_AUD = 250;
+export const PLATFORM_FEE_TIER1_AUD = 0.99;
+export const PLATFORM_FEE_TIER2_AUD = 1.49;
+export const PLATFORM_FEE_TIER3_AUD = 1.99;
 
 export function calculatePlatformFee(merchandiseAndDeliveryAud: number): number {
   const base = Math.max(0, merchandiseAndDeliveryAud);
-  const percentPart = Math.round(base * PLATFORM_FEE_PERCENT * 100) / 100;
-  return Math.round((percentPart + PLATFORM_FEE_FLAT_AUD) * 100) / 100;
+  if (base <= PLATFORM_FEE_TIER1_MAX_AUD) return PLATFORM_FEE_TIER1_AUD;
+  if (base <= PLATFORM_FEE_TIER2_MAX_AUD) return PLATFORM_FEE_TIER2_AUD;
+  return PLATFORM_FEE_TIER3_AUD;
 }
