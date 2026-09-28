@@ -749,18 +749,28 @@ export default function OrdersPage() {
                         {pick<number>(order as Record<string, unknown>, "totalAmount", "TotalAmount")?.toFixed(2)}
                         {fee && fee > 0 ? ` (incl. $${fee.toFixed(2)} fee)` : ""}
                       </div>
-                      <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                        {items
-                          .map(
-                            (item) =>
-                              `${pick(item as Record<string, unknown>, "productName", "ProductName")} × ${pick(
-                                item as Record<string, unknown>,
-                                "quantity",
-                                "Quantity"
-                              )}`
-                          )
-                          .join(" · ")}
-                      </div>
+                      <ul
+                        className="muted"
+                        style={{
+                          fontSize: 12,
+                          margin: "4px 0 0",
+                          padding: 0,
+                          listStyle: "none",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 2,
+                        }}
+                      >
+                        {items.map((item, idx) => {
+                          const name = pick(item as Record<string, unknown>, "productName", "ProductName");
+                          const qty = pick(item as Record<string, unknown>, "quantity", "Quantity");
+                          return (
+                            <li key={`${orderId}-${idx}`}>
+                              · {String(name ?? "Product")} × {String(qty ?? 0)}
+                            </li>
+                          );
+                        })}
+                      </ul>
                       {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes") ? (
                         <p className="muted" style={{ margin: "4px 0 0", fontSize: 12 }}>
                           Note: {pick<string>(order as Record<string, unknown>, "customerNotes", "CustomerNotes")}
