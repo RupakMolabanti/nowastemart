@@ -5,6 +5,7 @@ import { CategoryGrid, type CategoryTileItem } from "../components/CategoryGrid"
 import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBannerCarousel";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
 import { ProductFilters } from "../components/ProductFilters";
+import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { mergeAllCategories } from "../lib/categoryIcons";
 import { colors, radii, spacing } from "../theme";
@@ -80,6 +81,8 @@ export function HomeScreen({
           <Ionicons name="person-outline" size={20} color={colors.onChrome} />
         </Pressable>
       </View>
+
+      <ScrollingNoticeBanner text={APP_ONLY_OFFERS_NOTICE} />
 
       <PromoBannerCarousel banners={banners} onPressBanner={onBannerPress} />
 
