@@ -2953,3 +2953,60 @@ pre {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Deals page product/deal pickers — always left-aligned rows */
+.deals-workspace-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: start;
+}
+.deal-pick-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  justify-items: start;
+  align-items: start;
+  justify-content: start;
+  background: var(--bg-surface-solid);
+  color: var(--text-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.deal-pick-row strong {
+  color: var(--text);
+  font-weight: 700;
+  text-align: left;
+  width: 100%;
+}
+.deal-pick-row .muted,
+.deal-pick-row span {
+  text-align: left;
+  width: 100%;
+  font-weight: 500;
+}
+.deal-pick-row--plain {
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+.deal-pick-row:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.deal-pick-row--plain:hover {
+  border: none;
+  background: transparent;
+}
+@media (max-width: 900px) {
+  .deals-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}

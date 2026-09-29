@@ -380,17 +380,9 @@ export default function DealsPage() {
                 >
                   <button
                     type="button"
-                    className="btn-secondary"
+                    className="deal-pick-row deal-pick-row--plain"
                     onClick={() => setSelectedId(id)}
-                    style={{
-                      flex: "1 1 220px",
-                      textAlign: "left",
-                      display: "grid",
-                      gap: 2,
-                      border: "none",
-                      background: "transparent",
-                      padding: 0,
-                    }}
+                    style={{ flex: "1 1 220px" }}
                   >
                     <strong>{pname(p)}</strong>
                     <span className="muted" style={{ fontSize: 12 }}>
@@ -415,7 +407,7 @@ export default function DealsPage() {
         )}
       </div>
 
-      <div style={{ display: "grid", gap: 16, gridTemplateColumns: "minmax(0, 1.1fr) minmax(0, 0.9fr)" }}>
+      <div className="deals-workspace-grid">
         <div className="panel">
           <h2 style={{ marginTop: 0 }}>Products</h2>
           <input
@@ -437,12 +429,9 @@ export default function DealsPage() {
                   <button
                     key={id}
                     type="button"
-                    className="btn-secondary"
+                    className="deal-pick-row"
                     onClick={() => setSelectedId(id)}
                     style={{
-                      textAlign: "left",
-                      display: "grid",
-                      gap: 4,
                       borderColor: active ? "var(--accent, #0f766e)" : undefined,
                       background: active ? "rgba(15, 118, 110, 0.08)" : undefined,
                     }}
