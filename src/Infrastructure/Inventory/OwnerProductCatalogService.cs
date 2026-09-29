@@ -29,6 +29,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         bool clearanceOnly = false,
         bool outOfStockOnly = false,
         bool inStockOnly = false,
+        bool dealsOnly = false,
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
@@ -49,6 +50,12 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 p.InventoryItems.Any(i => i.IsDamaged && i.Quantity > i.ReservedQuantity));
         }
 
+        if (dealsOnly)
+        {
+            query = query.Where(p =>
+                p.InventoryItems.Any(i => i.DiscountPercent > 0));
+        }
+
         if (inStockOnly && !outOfStockOnly)
         {
             query = query.Where(p =>
@@ -62,8 +69,12 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var rows = await query
-            .OrderBy(p => p.Name)
+        var ordered = dealsOnly
+            ? query.OrderByDescending(p => p.InventoryItems.Max(i => (decimal?)i.DiscountPercent) ?? 0m)
+                .ThenBy(p => p.Name)
+            : query.OrderBy(p => p.Name);
+
+        var rows = await ordered
             .Skip(skip)
             .Take(pageSize)
             .Select(p => new
