@@ -15,7 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { formatAud } from "../lib/currency";
 import { calculatePlatformFee } from "../lib/platformFee";
 import { displayProductCode } from "../lib/normalize";
-import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_MARK, SUPPORT_EMAIL } from "../lib/brand";
+import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK, SUPPORT_EMAIL } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
 /** Tinted page wash; auth adds soft amber orbs on top. */
@@ -38,10 +38,15 @@ export function BrandHeader({ subtitle }: { subtitle?: string }) {
     <View style={styles.hero}>
       <View style={styles.brandRow}>
         <View style={styles.brandMark}>
-          <Text style={styles.brandMarkText}>{CUSTOMER_BRAND_MARK}</Text>
+          <Image source={CUSTOMER_BRAND_LOGO} style={styles.brandMarkImage} contentFit="contain" />
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.brandTitle}>{CUSTOMER_APP_NAME}</Text>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Image
+            source={CUSTOMER_BRAND_WORDMARK}
+            style={styles.brandWordmark}
+            contentFit="contain"
+            accessibilityLabel={CUSTOMER_APP_NAME}
+          />
           <Text style={styles.brandSub}>
             {subtitle ?? CUSTOMER_APP_TAGLINE}
           </Text>
@@ -841,23 +846,21 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   brandMark: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: radii.md,
-    backgroundColor: colors.chrome,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  brandMarkText: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: colors.primary,
+  brandMarkImage: {
+    width: 44,
+    height: 44,
   },
-  brandTitle: {
-    fontSize: 24,
-    fontWeight: "700",
-    color: colors.text,
-    letterSpacing: -0.3,
+  brandWordmark: {
+    width: 150,
+    height: 54,
   },
   brandSub: {
     marginTop: 4,

@@ -1,7 +1,8 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { CUSTOMER_APP_NAME, CUSTOMER_BRAND_MARK } from "../lib/brand";
+import { CUSTOMER_APP_NAME, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
 export function AppTopBar({
@@ -28,7 +29,7 @@ export function AppTopBar({
           </Pressable>
         ) : (
           <View style={styles.topBarMark}>
-            <Text style={styles.topBarMarkText}>{CUSTOMER_BRAND_MARK}</Text>
+            <Image source={CUSTOMER_BRAND_LOGO} style={styles.topBarMarkImage} contentFit="contain" />
           </View>
         )}
         <View style={styles.topBarTitles}>
@@ -69,9 +70,14 @@ export function AuthHero() {
   return (
     <View style={styles.authHero}>
       <View style={styles.authLogo}>
-        <Text style={styles.authLogoText}>{CUSTOMER_BRAND_MARK}</Text>
+        <Image source={CUSTOMER_BRAND_LOGO} style={styles.authLogoImage} contentFit="contain" />
       </View>
-      <Text style={styles.authTitle}>{CUSTOMER_APP_NAME}</Text>
+      <Image
+        source={CUSTOMER_BRAND_WORDMARK}
+        style={styles.authWordmark}
+        contentFit="contain"
+        accessibilityLabel={CUSTOMER_APP_NAME}
+      />
       <Text style={styles.authTagline}>Fresh deals on near-expiry groceries near you</Text>
     </View>
   );
@@ -216,17 +222,17 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   topBarMark: {
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
     borderRadius: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  topBarMarkText: {
-    color: colors.onPrimary,
-    fontSize: 18,
-    fontWeight: "700",
+  topBarMarkImage: {
+    width: 36,
+    height: 36,
   },
   topBarTitles: {
     flex: 1,
@@ -292,23 +298,22 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   authLogo: {
-    width: 64,
-    height: 64,
-    borderRadius: 18,
-    backgroundColor: colors.chrome,
+    width: 88,
+    height: 88,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
     ...shadows.card,
   },
-  authLogoText: {
-    color: colors.primary,
-    fontSize: 32,
-    fontWeight: "700",
+  authLogoImage: {
+    width: 80,
+    height: 80,
   },
-  authTitle: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: colors.text,
+  authWordmark: {
+    width: 220,
+    height: 78,
   },
   authTagline: {
     fontSize: 14,

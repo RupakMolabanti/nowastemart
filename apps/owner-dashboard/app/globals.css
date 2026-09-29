@@ -236,11 +236,11 @@ html[data-theme-mode="dark"] .noise-overlay {
 }
 
 .brand-logo-full {
-  width: 100%;
+  width: min(100%, 160px);
   height: auto;
   display: block;
-  border-radius: 10px;
-  min-height: 96px;
+  margin: 0 auto;
+  border-radius: 12px;
   object-fit: contain;
 }
 
@@ -2488,6 +2488,12 @@ pre {
   background: transparent;
 }
 
+.store-logo-img--app {
+  max-height: 96px;
+  width: 96px;
+  height: auto;
+}
+
 .store-logo-name {
   font-size: 13px;
   font-weight: 600;
@@ -3009,4 +3015,12 @@ pre {
   .deals-workspace-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.store-logo-wordmark {
+  display: block;
+  width: min(100%, 150px);
+  height: auto;
+  margin: 4px auto 0;
+  object-fit: contain;
 }
