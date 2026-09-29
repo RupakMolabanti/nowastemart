@@ -1,7 +1,9 @@
 import React from "react";
 import { Pressable, Text, View, StyleSheet } from "react-native";
+import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { iconForCategory, shortCategoryLabel, toneForCategory } from "../lib/categoryIcons";
+import { imageForCategory } from "../lib/categoryImages";
 import { colors } from "../theme";
 
 export type CategoryTileItem = { name: string; offerCount: number };
@@ -17,6 +19,8 @@ export function CategoryTile({
   onPress: () => void;
   showCount?: boolean;
 }) {
+  const photo = imageForCategory(category.name);
+
   return (
     <Pressable
       style={styles.tile}
@@ -24,11 +28,17 @@ export function CategoryTile({
       accessibilityRole="button"
       accessibilityLabel={category.name}
     >
-      <View style={[styles.card, { backgroundColor: toneForCategory(category.name, index) }]}>
-        <View style={styles.iconHalo}>
-          <Ionicons name={iconForCategory(category.name)} size={28} color={colors.chrome} />
+      {photo ? (
+        <View style={styles.photoCard}>
+          <Image source={photo} style={styles.photo} contentFit="cover" transition={150} />
         </View>
-      </View>
+      ) : (
+        <View style={[styles.card, { backgroundColor: toneForCategory(category.name, index) }]}>
+          <View style={styles.iconHalo}>
+            <Ionicons name={iconForCategory(category.name)} size={28} color={colors.chrome} />
+          </View>
+        </View>
+      )}
       <Text style={styles.label} numberOfLines={2}>
         {shortCategoryLabel(category.name)}
       </Text>
@@ -83,6 +93,17 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+  },
+  photoCard: {
+    width: "100%",
+    aspectRatio: 0.92,
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: colors.bgMuted,
+  },
+  photo: {
+    width: "100%",
+    height: "100%",
   },
   iconHalo: {
     width: 52,
