@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiFetch } from "../../lib/api";
+import { apiFetch, formatApiError } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
 import { ImageDropZone } from "../images/ImageDropZone";
 import { CLEARANCE_OFFER_TYPE, getOfferMeta, PROMO_OFFER_TYPES } from "../../lib/promotions/offerTypes";
@@ -76,6 +76,8 @@ export function PromoPosterBuilder({
   const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
   const [status, setStatus] = useState("");
   const [generating, setGenerating] = useState(false);
+  const [publishingDeal, setPublishingDeal] = useState(false);
+  const [dealPublished, setDealPublished] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [posterUsage, setPosterUsage] = useState<{ used: number; limit: number; remaining: number } | null>(
     null
@@ -170,6 +172,7 @@ export function PromoPosterBuilder({
     clearUploadedImage();
     setPosterUrl(null);
     setPosterBlob(null);
+    setDealPublished(false);
     setStatus("");
   }
 
@@ -204,6 +207,62 @@ export function PromoPosterBuilder({
     setPosterBlob(null);
     setPhotoPickerOpen(false);
     setStatus("");
+  }
+
+  async function publishDealFromPoster(saleOverride?: number | null): Promise<boolean> {
+    if (!selectedProductId) {
+      setStatus("Select a product first so the deal can be linked to it.");
+      return false;
+    }
+    const original = Number(originalPrice);
+    if (!Number.isFinite(original) || original <= 0) {
+      setStatus("Enter a valid original price before publishing a deal.");
+      return false;
+    }
+    const sale =
+      saleOverride !== undefined
+        ? saleOverride
+        : isClearance
+          ? clearancePreviewSale(original)
+          : parseOptionalPrice(salePrice);
+    if (sale === null || !Number.isFinite(sale) || sale < 0 || sale >= original) {
+      setStatus("Enter a selling price lower than the original to publish a deal.");
+      return false;
+    }
+
+    setPublishingDeal(true);
+    try {
+      const res = await apiFetch("/api/inventory/set-deal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId: selectedProductId, salePrice: sale }),
+      });
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        setStatus(formatApiError(body, `Could not publish deal (${res.status})`));
+        return false;
+      }
+      const name = String(body.productName ?? body.ProductName ?? productName.trim());
+      const pct = Number(body.discountPercent ?? body.DiscountPercent ?? discountPercentFromPrices(original, sale));
+      const liveSale = Number(body.salePrice ?? body.SalePrice ?? sale);
+      setDealPublished(true);
+      setStatus(
+        `Deal live for ${name}: ${pct}% off → ${formatAud(liveSale)} (shows in the customer app Deals).`
+      );
+      return true;
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Could not publish deal.");
+      return false;
+    } finally {
+      setPublishingDeal(false);
+    }
+  }
+
+  function offerPublishDealPrompt(sale: number, original: number) {
+    const pct = discountPercentFromPrices(original, sale);
+    return window.confirm(
+      `Publish this offer as a deal in the customer app?\n\n${productName.trim()}\nWas ${formatAud(original)} → now ${formatAud(sale)} (${pct}% off)\n\nYou can skip and still download or share the poster.`
+    );
   }
 
   async function generatePoster(regenerate = false) {
@@ -245,6 +304,7 @@ export function PromoPosterBuilder({
     setStatus(regenerate ? "AI is creating a new poster design…" : "AI is designing your poster…");
     setPosterUrl(null);
     setPosterBlob(null);
+    setDealPublished(false);
 
     try {
       const result = await fetchAiPoster(
@@ -290,6 +350,14 @@ export function PromoPosterBuilder({
       setPosterUrl(url);
       setPosterBlob(result.blob);
       setStatus(result.message ?? "Poster ready — download or share on WhatsApp.");
+
+      const canOfferDeal =
+        !!selectedProductId &&
+        previewSale !== null &&
+        previewSale < original;
+      if (canOfferDeal && offerPublishDealPrompt(previewSale, original)) {
+        await publishDealFromPoster(previewSale);
+      }
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Failed to generate poster.");
     } finally {
@@ -739,6 +807,9 @@ export function PromoPosterBuilder({
             {(status.includes("slot") || status.toLowerCase().includes("banner")) && status.includes("Free") ? (
               <Link href="/banners">Open Banners</Link>
             ) : null}
+            {status.toLowerCase().includes("deal live") ? (
+              <Link href="/deals">Open Deals</Link>
+            ) : null}
           </p>
         ) : null}
       </div>
@@ -759,10 +830,20 @@ export function PromoPosterBuilder({
                 type="button"
                 className="btn"
                 onClick={() => void onPromoteToBanner()}
-                disabled={generating || !selectedProductId}
+                disabled={generating || publishingDeal || !selectedProductId}
               >
                 Promote to app banner
               </button>
+              {showSuggestedHint && selectedProductId ? (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void publishDealFromPoster()}
+                  disabled={generating || publishingDeal || dealPublished}
+                >
+                  {dealPublished ? "Deal published" : publishingDeal ? "Publishing deal…" : "Publish as deal"}
+                </button>
+              ) : null}
             </div>
 
             <div className="promo-retry-section">
