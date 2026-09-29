@@ -158,36 +158,102 @@ internal static class PosterPhotoComposite
 
     private static void DrawProductCard(SKCanvas canvas, SKBitmap product)
     {
-        var card = SKRect.Create(88, 200, Width - 176, 720);
-        using var shadow = new SKPaint
-        {
-            Color = new SKColor(0, 0, 0, 90),
-            IsAntialias = true,
-            MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 18)
-        };
-        var shadowRect = new SKRect(card.Left + 6, card.Top + 10, card.Right + 6, card.Bottom + 10);
-        canvas.DrawRoundRect(shadowRect, 28, 28, shadow);
-
-        using var cardPaint = new SKPaint { Color = new SKColor(255, 255, 255, 235), IsAntialias = true };
-        canvas.DrawRoundRect(card, 28, 28, cardPaint);
-
-        var inset = SKRect.Inflate(card, -36, -36);
-        var scale = Math.Min(inset.Width / product.Width, inset.Height / product.Height);
-        var drawW = product.Width * scale;
-        var drawH = product.Height * scale;
+        // No frosted card — paste the real photo (studio white knocked out) onto the AI backdrop.
+        using var cut = KnockOutStudioBackground(product);
+        var area = SKRect.Create(64, 180, Width - 128, 760);
+        var scale = Math.Min(area.Width / cut.Width, area.Height / cut.Height) * 0.92f;
+        var drawW = cut.Width * scale;
+        var drawH = cut.Height * scale;
         var dest = SKRect.Create(
-            inset.Left + (inset.Width - drawW) / 2f,
-            inset.Top + (inset.Height - drawH) / 2f,
+            area.Left + (area.Width - drawW) / 2f,
+            area.Top + (area.Height - drawH) / 2f,
             drawW,
             drawH);
 
-        canvas.Save();
-        using var clip = new SKPath();
-        clip.AddRoundRect(SKRect.Inflate(card, -12, -12), 22, 22);
-        canvas.ClipPath(clip, antialias: true);
+        var shadowDest = new SKRect(dest.Left + 10, dest.Top + 14, dest.Right + 10, dest.Bottom + 14);
+        using var shadowPaint = new SKPaint
+        {
+            Color = new SKColor(0, 0, 0, 80),
+            IsAntialias = true,
+            MaskFilter = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 18)
+        };
+        canvas.DrawBitmap(cut, shadowDest, shadowPaint);
+
         using var bmpPaint = new SKPaint { IsAntialias = true };
-        canvas.DrawBitmap(product, dest, bmpPaint);
-        canvas.Restore();
+        canvas.DrawBitmap(cut, dest, bmpPaint);
+    }
+
+    /// <summary>
+    /// Makes edge-connected near-white studio backgrounds transparent so catalog
+    /// product squares do not show as a white box on the poster.
+    /// </summary>
+    private static SKBitmap KnockOutStudioBackground(SKBitmap source)
+    {
+        var w = source.Width;
+        var h = source.Height;
+        var result = new SKBitmap(w, h, SKColorType.Rgba8888, SKAlphaType.Premul);
+        if (!source.CopyTo(result))
+        {
+            using (result)
+                return source.Copy() ?? source;
+        }
+
+        static bool IsStudioBg(SKColor c)
+            => c.Alpha > 8 && c.Red >= 232 && c.Green >= 232 && c.Blue >= 232;
+
+        var visited = new bool[w * h];
+        var queue = new Queue<(int x, int y)>(w + h);
+
+        void EnqueueIfBg(int x, int y)
+        {
+            if ((uint)x >= (uint)w || (uint)y >= (uint)h) return;
+            var i = y * w + x;
+            if (visited[i]) return;
+            var c = result.GetPixel(x, y);
+            if (!IsStudioBg(c)) return;
+            visited[i] = true;
+            queue.Enqueue((x, y));
+        }
+
+        for (var x = 0; x < w; x++)
+        {
+            EnqueueIfBg(x, 0);
+            EnqueueIfBg(x, h - 1);
+        }
+        for (var y = 0; y < h; y++)
+        {
+            EnqueueIfBg(0, y);
+            EnqueueIfBg(w - 1, y);
+        }
+
+        while (queue.Count > 0)
+        {
+            var (x, y) = queue.Dequeue();
+            result.SetPixel(x, y, SKColors.Transparent);
+            EnqueueIfBg(x + 1, y);
+            EnqueueIfBg(x - 1, y);
+            EnqueueIfBg(x, y + 1);
+            EnqueueIfBg(x, y - 1);
+        }
+
+        // Soften fringe: light pixels next to cleared background fade out.
+        for (var y = 1; y < h - 1; y++)
+        {
+            for (var x = 1; x < w - 1; x++)
+            {
+                var c = result.GetPixel(x, y);
+                if (c.Alpha == 0 || !IsStudioBg(c)) continue;
+                var nearClear =
+                    result.GetPixel(x + 1, y).Alpha == 0 ||
+                    result.GetPixel(x - 1, y).Alpha == 0 ||
+                    result.GetPixel(x, y + 1).Alpha == 0 ||
+                    result.GetPixel(x, y - 1).Alpha == 0;
+                if (nearClear)
+                    result.SetPixel(x, y, SKColors.Transparent);
+            }
+        }
+
+        return result;
     }
 
     private static float DrawPrices(
