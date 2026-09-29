@@ -547,14 +547,3 @@ a {
     align-self: stretch;
   }
 }
-.brand-wordmark {
-  display: block;
-  height: 42px;
-  width: auto;
-  max-width: min(220px, 55vw);
-  object-fit: contain;
-}
-
-.legal-top .brand-wordmark {
-  height: 32px;
-}

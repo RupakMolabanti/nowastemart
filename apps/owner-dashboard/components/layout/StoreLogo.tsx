@@ -1,10 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { AUTH_CHANGED_EVENT, apiFetch, getAccessToken } from "../../lib/api";
-import { OWNER_APP_NAME, OWNER_LOGO_PATH, OWNER_WORDMARK_PATH } from "../../lib/brand";
 
 type ProfileLogo = {
   storeName?: string | null;
@@ -22,7 +20,7 @@ function pick(obj: ProfileLogo | null, camel: string, pascal: string): string | 
 }
 
 /**
- * Sidebar brand: owner's store logo when set, otherwise the Inficart app logo.
+ * Sidebar brand: owner's store logo when set, otherwise upload prompt (no NoWasteMart mark).
  */
 export function StoreLogo() {
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
@@ -64,22 +62,6 @@ export function StoreLogo() {
   if (!signedIn) {
     return (
       <div className="store-logo-block">
-        <Image
-          src={OWNER_LOGO_PATH}
-          alt={OWNER_APP_NAME}
-          width={120}
-          height={120}
-          className="store-logo-img store-logo-img--app"
-          priority
-        />
-        <Image
-          src={OWNER_WORDMARK_PATH}
-          alt="InfiCart"
-          width={168}
-          height={60}
-          className="store-logo-wordmark"
-          priority
-        />
         <p className="store-logo-title">Manager</p>
         <p className="store-logo-hint muted">Sign in to continue</p>
       </div>
@@ -97,21 +79,10 @@ export function StoreLogo() {
 
   return (
     <Link href={hasStore ? "/profile#store-logo" : "/store/setup"} className="store-logo-block store-logo-upload">
-      <Image
-        src={OWNER_LOGO_PATH}
-        alt={OWNER_APP_NAME}
-        width={120}
-        height={120}
-        className="store-logo-img store-logo-img--app"
-      />
-      <Image
-        src={OWNER_WORDMARK_PATH}
-        alt="InfiCart"
-        width={168}
-        height={60}
-        className="store-logo-wordmark"
-      />
-      <span className="store-logo-title">{storeName ?? (hasStore ? "Add your store logo" : "Set up your store")}</span>
+      <span className="store-logo-upload-mark" aria-hidden>
+        +
+      </span>
+      <span className="store-logo-title">{hasStore ? "Upload your logo" : "Set up your store"}</span>
       <span className="store-logo-hint muted">
         {hasStore ? "Shown here in your sidebar" : "Then add a logo on Profile"}
       </span>

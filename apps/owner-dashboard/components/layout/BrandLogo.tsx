@@ -11,8 +11,8 @@ export function BrandLogo({ className = "brand-logo-full", priority = false }: B
     <Image
       src={OWNER_LOGO_PATH}
       alt={OWNER_APP_NAME}
-      width={240}
-      height={240}
+      width={300}
+      height={110}
       className={className}
       priority={priority}
     />
