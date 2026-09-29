@@ -66,17 +66,21 @@ const CAT_SEP = " / ";
 
 function normalizeGroups(raw: CategoryGroup[]): { name: string; subcategories: string[] }[] {
   return raw
-    .map((g) => ({
-      name: (g.name ?? g.Name ?? "").trim(),
-      subcategories: (g.subcategories ?? g.Subcategories ?? []).map((s) => s.trim()).filter(Boolean),
-    }))
-    .filter((g) => g.name && g.subcategories.length > 0);
+    .map((g) => {
+      const name = (g.name ?? g.Name ?? "").trim();
+      const subs = (g.subcategories ?? g.Subcategories ?? []).map((s) => s.trim()).filter(Boolean);
+      // Leaf departments (Rice, Pooja Items, …) ship with an empty subcategory list —
+      // keep them and use the department name as the only option.
+      return { name, subcategories: subs.length > 0 ? subs : name ? [name] : [] };
+    })
+    .filter((g) => g.name);
 }
 
 function formatCategory(parent: string, sub: string) {
   const p = parent.trim();
   const s = sub.trim();
-  if (!p || p === "General" || !s || s === "General") return "General";
+  if (!p) return "General";
+  if (!s || s.toLowerCase() === p.toLowerCase()) return p;
   return `${p}${CAT_SEP}${s}`;
 }
 
