@@ -11,6 +11,7 @@ import { AppTopBar, ScreenBody, type CatalogSearchMode, type SearchSuggestion } 
 import {
   AmbientBackground,
   BottomNav,
+  BrandLoading,
   HelpSupport,
   LoadingSpinner,
   StatusBanner,
@@ -60,7 +61,7 @@ import {
 } from "./lib/normalize";
 import { phoneValidationMessage } from "./lib/phone";
 import { ensureNotificationPermission, registerForPushNotifications } from "./lib/push";
-import { colors, shared, typography } from "./theme";
+import { colors, shared } from "./theme";
 import { createOrderCheckout, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
 
 installGlobalErrorHandlers();
@@ -93,7 +94,7 @@ export default function App() {
   if (publishableKey === null) {
     return (
       <SafeAreaView style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.bg }}>
-        <LoadingSpinner />
+        <BrandLoading />
       </SafeAreaView>
     );
   }
@@ -2690,8 +2691,7 @@ function AppRoot() {
       <SafeAreaView style={shared.safe}>
         <AmbientBackground />
         <View style={shared.center}>
-          <LoadingSpinner />
-          <Text style={typography.caption}>Starting Inficart…</Text>
+          <BrandLoading message="Starting Inficart…" />
         </View>
       </SafeAreaView>
     );
