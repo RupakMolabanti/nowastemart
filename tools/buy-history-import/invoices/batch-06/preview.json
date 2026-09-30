@@ -1,0 +1,563 @@
+{
+    "status":  "preview",
+    "note":  "NOT written to DB. Chetak page 1 of 2 only. SPG Idli Rice cost unknown.",
+    "rules":  {
+                  "chetak":  "qty = QTY SHIPPED * (N); unitCost = UNIT PRICE / N; skip shipped 0",
+                  "amba":  "qty = Qty pcs; unitCost = Unit Cost (after discount)",
+                  "sabrini":  "qty = QTY * N from Ctn Of N; unitCost = UNIT PRICE*; skip Discount line",
+                  "spg":  "qty = round(Delivery Quantity); unitCost = Unit Price Ex GST"
+              },
+    "invoices":  [
+                     {
+                         "supplier":  "Chetak Melbourne",
+                         "invoice":  "322933",
+                         "date":  "2026-06-18",
+                         "pages":  "1/2 incomplete",
+                         "lines":  12,
+                         "samples":  [
+                                         {
+                                             "sku":  "CAS BHPT",
+                                             "name":  "Bhagwati Palak Thepla 8Pcs",
+                                             "quantity":  24,
+                                             "unitCostPrice":  2.25,
+                                             "packs":  24,
+                                             "shipped":  1
+                                         },
+                                         {
+                                             "sku":  "CAS BR31",
+                                             "name":  "Deep Bre FmlyPk 20pcParatha",
+                                             "quantity":  16,
+                                             "unitCostPrice":  7.75,
+                                             "packs":  8,
+                                             "shipped":  2
+                                         },
+                                         {
+                                             "sku":  "CAS BR51",
+                                             "name":  "Deep Bre Rice Roti 10 pcs",
+                                             "quantity":  20,
+                                             "unitCostPrice":  3.5,
+                                             "packs":  20,
+                                             "shipped":  1
+                                         }
+                                     ]
+                     },
+                     {
+                         "supplier":  "Amba Foods",
+                         "invoice":  "SI-26-05224",
+                         "date":  "2026-06-19",
+                         "lines":  13
+                     },
+                     {
+                         "supplier":  "Sabrini Foods",
+                         "invoice":  "IS142094",
+                         "date":  "2026-06-18",
+                         "lines":  35
+                     },
+                     {
+                         "supplier":  "SPG International",
+                         "invoice":  "39401",
+                         "date":  "2026-07-02",
+                         "lines":  2
+                     },
+                     {
+                         "supplier":  "SPG International",
+                         "invoice":  "39147",
+                         "date":  "2026-06-25",
+                         "lines":  3,
+                         "note":  "handwritten Idli Rice x2 — $0 pending"
+                     }
+                 ],
+    "lineCount":  65,
+    "chetak":  [
+                   {
+                       "sku":  "CAS BHPT",
+                       "name":  "Bhagwati Palak Thepla 8Pcs",
+                       "quantity":  24,
+                       "unitCostPrice":  2.25,
+                       "packs":  24,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS BR31",
+                       "name":  "Deep Bre FmlyPk 20pcParatha",
+                       "quantity":  16,
+                       "unitCostPrice":  7.75,
+                       "packs":  8,
+                       "shipped":  2
+                   },
+                   {
+                       "sku":  "CAS BR51",
+                       "name":  "Deep Bre Rice Roti 10 pcs",
+                       "quantity":  20,
+                       "unitCostPrice":  3.5,
+                       "packs":  20,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS 30HDV",
+                       "name":  "Deep F A FP Dahi Vada 30pcs",
+                       "quantity":  8,
+                       "unitCostPrice":  6.95,
+                       "packs":  8,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS DIQ42",
+                       "name":  "Deep IQF ShreddedCoconut340",
+                       "quantity":  24,
+                       "unitCostPrice":  3.25,
+                       "packs":  24,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS DIQ41",
+                       "name":  "Deep IQF ShreddedCoconut680",
+                       "quantity":  12,
+                       "unitCostPrice":  5.95,
+                       "packs":  12,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS DIQ43",
+                       "name":  "Deep IQF GreenChili(Hot)340",
+                       "quantity":  48,
+                       "unitCostPrice":  1.9,
+                       "packs":  24,
+                       "shipped":  2
+                   },
+                   {
+                       "sku":  "CAS DIQ19",
+                       "name":  "Deep IQF Methi Blocks 340g",
+                       "quantity":  24,
+                       "unitCostPrice":  2.3,
+                       "packs":  24,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS DIQ4",
+                       "name":  "Deep IQF Q.C.GrenChili283g",
+                       "quantity":  24,
+                       "unitCostPrice":  2.3,
+                       "packs":  24,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS BP33L",
+                       "name":  "Bansi Gr Punjabi Wadi 500gm",
+                       "quantity":  12,
+                       "unitCostPrice":  4.5,
+                       "packs":  12,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS F53",
+                       "name":  "Deep Flo Udad Flour 907g",
+                       "quantity":  20,
+                       "unitCostPrice":  4.5,
+                       "packs":  20,
+                       "shipped":  1
+                   },
+                   {
+                       "sku":  "CAS DFB2",
+                       "name":  "Deep Fru GreenMangoBites220",
+                       "quantity":  18,
+                       "unitCostPrice":  2.27,
+                       "packs":  18,
+                       "shipped":  1
+                   }
+               ],
+    "amba":  [
+                 {
+                     "sku":  "P-00588",
+                     "name":  "Makhana Wirsa 400gm",
+                     "quantity":  100,
+                     "unitCostPrice":  13
+                 },
+                 {
+                     "sku":  "P-00812",
+                     "name":  "MASALA GUR IN JAR 1KG X 12",
+                     "quantity":  60,
+                     "unitCostPrice":  2.75
+                 },
+                 {
+                     "sku":  "P-00762",
+                     "name":  "MOTICHOOR LADOO ORANGE 42 GM 1KG (TH)",
+                     "quantity":  5,
+                     "unitCostPrice":  13
+                 },
+                 {
+                     "sku":  "P-00761",
+                     "name":  "MOTICHOOR LADOO YELLOW 42GM 1KG (TH)",
+                     "quantity":  5,
+                     "unitCostPrice":  13
+                 },
+                 {
+                     "sku":  "P-00234",
+                     "name":  "Panipuri Wholesale 50Pcs",
+                     "quantity":  20,
+                     "unitCostPrice":  6
+                 },
+                 {
+                     "sku":  "P-00816",
+                     "name":  "PESI GUR IN JAR 1KG X 12",
+                     "quantity":  60,
+                     "unitCostPrice":  2.75
+                 },
+                 {
+                     "sku":  "P-00815",
+                     "name":  "PESI GUR IN JAR 2KG X 6",
+                     "quantity":  30,
+                     "unitCostPrice":  5.5
+                 },
+                 {
+                     "sku":  "P-00009",
+                     "name":  "Punjab Cham Cham Pink CH(1.362 Kg)",
+                     "quantity":  6,
+                     "unitCostPrice":  21.79
+                 },
+                 {
+                     "sku":  "P-00008",
+                     "name":  "Punjab Cham Cham Yellow LONG CH(1.362Kg)",
+                     "quantity":  6,
+                     "unitCostPrice":  21.79
+                 },
+                 {
+                     "sku":  "P-00813",
+                     "name":  "PUNJABI SHAKKAR IN JAR 1KG X 12",
+                     "quantity":  60,
+                     "unitCostPrice":  2.75
+                 },
+                 {
+                     "sku":  "P-00814",
+                     "name":  "PUNJABI SHAKKAR IN JAR 2KG X 6",
+                     "quantity":  30,
+                     "unitCostPrice":  5.5
+                 },
+                 {
+                     "sku":  "P-00790",
+                     "name":  "SANDWICH TRIANGLE CHAM CHAM YELLOW 1 KG (TH)",
+                     "quantity":  5,
+                     "unitCostPrice":  18
+                 },
+                 {
+                     "sku":  "P-00498",
+                     "name":  "Sohna Mustard Oil PP 5 Litre",
+                     "quantity":  12,
+                     "unitCostPrice":  20
+                 }
+             ],
+    "sabrini":  [
+                    {
+                        "sku":  "L CPK1001",
+                        "name":  "Chickpea Kabuli (10mm) 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  4.9,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L CPT01",
+                        "name":  "Chickpea Tyson 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  1.85,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L CD01",
+                        "name":  "Channa Dhall 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  1.85,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L MSD01",
+                        "name":  "Masoor Gota 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  2.35,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L MMM01",
+                        "name":  "Mung Masoor Mix 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  2.92,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L MGI01",
+                        "name":  "Mung Dhall (Small) 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  3.05,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L UWB01",
+                        "name":  "Urid Whole Black 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  3.2,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L RKD01",
+                        "name":  "Red Kidney Beans Dark 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  3.95,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L RKL01",
+                        "name":  "Red Kidney Beans Light 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  3.95,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L BL01",
+                        "name":  "Black Lentils 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  1.95,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "L TDI02",
+                        "name":  "Toor Dhall 2kg / Pattu",
+                        "quantity":  8,
+                        "unitCostPrice":  5.7,
+                        "cartons":  1,
+                        "packs":  8
+                    },
+                    {
+                        "sku":  "L MGI02",
+                        "name":  "Mung Dhall (Small) 2kg / Pattu",
+                        "quantity":  8,
+                        "unitCostPrice":  5.9,
+                        "cartons":  1,
+                        "packs":  8
+                    },
+                    {
+                        "sku":  "L CD02",
+                        "name":  "Channa Dhall 2kg / Pattu",
+                        "quantity":  8,
+                        "unitCostPrice":  3.5,
+                        "cartons":  1,
+                        "packs":  8
+                    },
+                    {
+                        "sku":  "L RKL02",
+                        "name":  "Red Kidney Beans Light 2kg / Pattu",
+                        "quantity":  16,
+                        "unitCostPrice":  7.7,
+                        "cartons":  2,
+                        "packs":  8
+                    },
+                    {
+                        "sku":  "L MBC02",
+                        "name":  "Mung Beans Celera 2kg / Pattu",
+                        "quantity":  16,
+                        "unitCostPrice":  6.8,
+                        "cartons":  2,
+                        "packs":  8
+                    },
+                    {
+                        "sku":  "L RLA02",
+                        "name":  "Red Split Lentils (Aust) 2kg / Pattu",
+                        "quantity":  16,
+                        "unitCostPrice":  3.6,
+                        "cartons":  2,
+                        "packs":  8
+                    },
+                    {
+                        "sku":  "L CPT02",
+                        "name":  "Chickpea Tyson 2kg / Pattu",
+                        "quantity":  16,
+                        "unitCostPrice":  3.5,
+                        "cartons":  2,
+                        "packs":  8
+                    },
+                    {
+                        "sku":  "L CPK1002",
+                        "name":  "Chickpea Kabuli (Large) 2kg / Pattu",
+                        "quantity":  16,
+                        "unitCostPrice":  9.6,
+                        "cartons":  2,
+                        "packs":  8
+                    },
+                    {
+                        "sku":  "L UWB04",
+                        "name":  "Urid Whole Black 4kg / Pattu",
+                        "quantity":  4,
+                        "unitCostPrice":  11.6,
+                        "cartons":  1,
+                        "packs":  4
+                    },
+                    {
+                        "sku":  "L CPT04",
+                        "name":  "Chickpea Tyson 4kg / Pattu",
+                        "quantity":  4,
+                        "unitCostPrice":  6.75,
+                        "cartons":  1,
+                        "packs":  4
+                    },
+                    {
+                        "sku":  "L RKL04",
+                        "name":  "Red Kidney Beans Light 4kg / Pattu",
+                        "quantity":  4,
+                        "unitCostPrice":  15.2,
+                        "cartons":  1,
+                        "packs":  4
+                    },
+                    {
+                        "sku":  "L RKD04",
+                        "name":  "Red Kidney Beans Dark 4kg / Pattu",
+                        "quantity":  4,
+                        "unitCostPrice":  15.2,
+                        "cartons":  1,
+                        "packs":  4
+                    },
+                    {
+                        "sku":  "L MGI04",
+                        "name":  "Mung Dhall (Small) 4kg / Pattu",
+                        "quantity":  4,
+                        "unitCostPrice":  11.6,
+                        "cartons":  1,
+                        "packs":  4
+                    },
+                    {
+                        "sku":  "F SC01",
+                        "name":  "Semolina Coarse 1kg / Pattu",
+                        "quantity":  60,
+                        "unitCostPrice":  2.05,
+                        "cartons":  5,
+                        "packs":  12
+                    },
+                    {
+                        "sku":  "F SF01",
+                        "name":  "Semolina Fine 1kg / Pattu",
+                        "quantity":  60,
+                        "unitCostPrice":  2.05,
+                        "cartons":  5,
+                        "packs":  12
+                    },
+                    {
+                        "sku":  "L SAB01",
+                        "name":  "Sabudana (Ind) 1kg / Pattu",
+                        "quantity":  20,
+                        "unitCostPrice":  2.44,
+                        "cartons":  1,
+                        "packs":  20
+                    },
+                    {
+                        "sku":  "L SEG005",
+                        "name":  "Sago Seed (Thai) 500g / Pattu",
+                        "quantity":  20,
+                        "unitCostPrice":  2.08,
+                        "cartons":  1,
+                        "packs":  20
+                    },
+                    {
+                        "sku":  "S CLW001",
+                        "name":  "Cloves Whole 100g / Pattu",
+                        "quantity":  20,
+                        "unitCostPrice":  3.33,
+                        "cartons":  1,
+                        "packs":  20
+                    },
+                    {
+                        "sku":  "S CLW002",
+                        "name":  "Cloves Whole 200g / Pattu",
+                        "quantity":  24,
+                        "unitCostPrice":  6.14,
+                        "cartons":  1,
+                        "packs":  24
+                    },
+                    {
+                        "sku":  "L SES01",
+                        "name":  "Sesame Seed White 1kg / Pattu",
+                        "quantity":  15,
+                        "unitCostPrice":  5.95,
+                        "cartons":  1,
+                        "packs":  15
+                    },
+                    {
+                        "sku":  "S AMP001",
+                        "name":  "Amchur Powder 100g / Pattu",
+                        "quantity":  20,
+                        "unitCostPrice":  1.49,
+                        "cartons":  1,
+                        "packs":  20
+                    },
+                    {
+                        "sku":  "S ANP001",
+                        "name":  "Anardana Powder 100g / Pattu",
+                        "quantity":  20,
+                        "unitCostPrice":  2.58,
+                        "cartons":  1,
+                        "packs":  20
+                    },
+                    {
+                        "sku":  "S AJW001",
+                        "name":  "Ajwain Seed 100g / Pattu",
+                        "quantity":  20,
+                        "unitCostPrice":  1.38,
+                        "cartons":  1,
+                        "packs":  20
+                    },
+                    {
+                        "sku":  "S MSB002",
+                        "name":  "Mustard Seed Brown 200g / Pattu",
+                        "quantity":  24,
+                        "unitCostPrice":  1.24,
+                        "cartons":  1,
+                        "packs":  24
+                    },
+                    {
+                        "sku":  "S MSB004",
+                        "name":  "Mustard Seed Brown 400g / Pattu",
+                        "quantity":  24,
+                        "unitCostPrice":  1.96,
+                        "cartons":  1,
+                        "packs":  24
+                    }
+                ],
+    "spg39401":  [
+                     {
+                         "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                         "quantity":  20,
+                         "unitCostPrice":  17.9,
+                         "note":  "20.4 kg rounded"
+                     },
+                     {
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 2kg",
+                         "quantity":  16,
+                         "unitCostPrice":  8.25
+                     }
+                 ],
+    "spg39147":  [
+                     {
+                         "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                         "quantity":  21,
+                         "unitCostPrice":  17.9,
+                         "note":  "20.76 kg rounded"
+                     },
+                     {
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 1kg",
+                         "quantity":  8,
+                         "unitCostPrice":  4.75
+                     },
+                     {
+                         "name":  "Idli Rice (handwritten)",
+                         "quantity":  2,
+                         "unitCostPrice":  0,
+                         "note":  "handwritten x2 bags — cost unknown, flag"
+                     }
+                 ]
+}

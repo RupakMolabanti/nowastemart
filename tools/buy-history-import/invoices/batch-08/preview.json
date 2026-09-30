@@ -1,0 +1,767 @@
+{
+    "status":  "preview",
+    "note":  "NOT written. Taj INV-77705 page 1/11 only. Chetak 323860 incomplete (5 of 7 pages uploaded; gaps between pages). Free/zero-cost skipped.",
+    "rules":  {
+                  "taj":  "Cartons * N from PKT/JAR/BOX/Pce; unitCost = Disc Price",
+                  "gbf":  "Qty as printed; *4pcs master =\u003e Qty * 4, cost = unit/4",
+                  "chetak":  "SHIPPED * (N); unitCost = UNIT PRICE / N; skip shipped 0",
+                  "malabar":  "QTY * packs from (Nx…) or (x N); unitCost = RATE / packs"
+              },
+    "invoices":  [
+                     {
+                         "date":  "2026-07-12",
+                         "lines":  22,
+                         "pages":  "1/11",
+                         "supplier":  "Taj Indian Foods",
+                         "invoice":  "INV-77705"
+                     },
+                     {
+                         "date":  "2026-07-17",
+                         "lines":  2,
+                         "supplier":  "Global Best Foods",
+                         "invoice":  "19906"
+                     },
+                     {
+                         "date":  "2026-07-31",
+                         "lines":  97,
+                         "pages":  "partial ~5/7",
+                         "supplier":  "Chetak Melbourne",
+                         "invoice":  "323860"
+                     },
+                     {
+                         "date":  "2026-08-17",
+                         "lines":  2,
+                         "supplier":  "Malabar Foods",
+                         "invoice":  "SO-26-03626"
+                     }
+                 ],
+    "lineCount":  123,
+    "taj":  [
+                {
+                    "quantity":  24,
+                    "name":  "ALOO MASALA CHIPS 24 PKT",
+                    "unitCostPrice":  2.45
+                },
+                {
+                    "quantity":  6,
+                    "name":  "PICKLE MIXED 6 JAR 908 G",
+                    "unitCostPrice":  8.4
+                },
+                {
+                    "quantity":  6,
+                    "name":  "PICKLE AMLA 6 JAR 908 G",
+                    "unitCostPrice":  9.45
+                },
+                {
+                    "quantity":  6,
+                    "name":  "PICKLE RED CHILLI 6 JAR 908 G",
+                    "unitCostPrice":  8.4
+                },
+                {
+                    "quantity":  18,
+                    "name":  "BLACK AAM PAPAD 18 Pkt 1 ctn",
+                    "unitCostPrice":  3.79
+                },
+                {
+                    "quantity":  6,
+                    "name":  "PICKLE GOBHI GAJAR 6 JAR",
+                    "unitCostPrice":  8.4
+                },
+                {
+                    "quantity":  6,
+                    "name":  "PICKLE GREEN CHILLI 6 JAR 908 G",
+                    "unitCostPrice":  8.4
+                },
+                {
+                    "quantity":  25,
+                    "name":  "DHAGA MISRI THREAD 25 Pkt",
+                    "unitCostPrice":  2.63
+                },
+                {
+                    "quantity":  6,
+                    "name":  "PICKLE MANGO 6JAR 908G",
+                    "unitCostPrice":  8.4
+                },
+                {
+                    "quantity":  8,
+                    "name":  "MANCHURIAN BALLS 1KG 8 PKT",
+                    "unitCostPrice":  14.44
+                },
+                {
+                    "quantity":  12,
+                    "name":  "COCKTAIL ALOO TIKKI 1.6KG 6 PKT",
+                    "unitCostPrice":  16.45
+                },
+                {
+                    "quantity":  24,
+                    "name":  "KULCHEY CHOLLEY 24 Pce 320 G",
+                    "unitCostPrice":  4.9
+                },
+                {
+                    "quantity":  12,
+                    "name":  "CORN CUTLETS 12 Pkt 340g",
+                    "unitCostPrice":  4.55
+                },
+                {
+                    "quantity":  24,
+                    "name":  "WRAP PANEER TIKKA 24 Pce 1 ctn",
+                    "unitCostPrice":  3.53
+                },
+                {
+                    "quantity":  24,
+                    "name":  "CORIANDER KULCHA 8 PKT 240g",
+                    "unitCostPrice":  2.89
+                },
+                {
+                    "quantity":  36,
+                    "name":  "PANEER ALOO TIKKI 12 Pkt 580 g",
+                    "unitCostPrice":  10.5
+                },
+                {
+                    "quantity":  24,
+                    "name":  "WRAP SHAMMI KEBAB 24 Pce 1 ctn",
+                    "unitCostPrice":  3.53
+                },
+                {
+                    "quantity":  24,
+                    "name":  "WRAP SOYA CHOP MASALA 24 Pkt 1CTN",
+                    "unitCostPrice":  3.53
+                },
+                {
+                    "quantity":  24,
+                    "name":  "WRAP MIX VEG 24 Pkt 1 ctn",
+                    "unitCostPrice":  3.53
+                },
+                {
+                    "quantity":  12,
+                    "name":  "SMALL PACK SPRING ROLL 12PKT 370G",
+                    "unitCostPrice":  5.08
+                },
+                {
+                    "quantity":  20,
+                    "name":  "ONION KACHORI 20 PKT 400 G",
+                    "unitCostPrice":  6.3
+                },
+                {
+                    "quantity":  12,
+                    "name":  "VEG SHAMMI KEBAB 12 PKT 300G",
+                    "unitCostPrice":  5.6
+                }
+            ],
+    "gbf":  [
+                {
+                    "quantity":  25,
+                    "name":  "CHEF\u0027S TASTY CHOICE CLASSIC 20 KG",
+                    "unitCostPrice":  54,
+                    "sku":  "CTC20KG"
+                },
+                {
+                    "note":  "10 boxes x 4pcs",
+                    "quantity":  40,
+                    "name":  "CHEF\u0027S TASTY CHOICE CLASSIC 5KG*4pcs MASTER BOX",
+                    "unitCostPrice":  14,
+                    "sku":  "CTC05KG"
+                }
+            ],
+    "chetak":  {
+                   "value":  [
+                                 {
+                                     "sku":  "CAS BHMTF",
+                                     "name":  "Bhagwati Methi Thepla FP32P",
+                                     "quantity":  8,
+                                     "unitCostPrice":  8.25
+                                 },
+                                 {
+                                     "sku":  "CAS BHDC",
+                                     "name":  "Bhagwati Org.Class.Handvo31",
+                                     "quantity":  12,
+                                     "unitCostPrice":  2.50
+                                 },
+                                 {
+                                     "sku":  "CAS BKH",
+                                     "name":  "Bhagwati Surti Khaman311g",
+                                     "quantity":  12,
+                                     "unitCostPrice":  2.50
+                                 },
+                                 {
+                                     "sku":  "CAS BPV",
+                                     "name":  "Bhagwati Vata Patra 454g",
+                                     "quantity":  12,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS BPV",
+                                     "name":  "Bhagwati Vata Patra 454g",
+                                     "quantity":  12,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS BR16",
+                                     "name":  "Deep Bre Tandoori Naan 16PC",
+                                     "quantity":  40,
+                                     "unitCostPrice":  6.88
+                                 },
+                                 {
+                                     "sku":  "CAS BR31",
+                                     "name":  "Deep Bre FmlyPk 20PcParatha",
+                                     "quantity":  40,
+                                     "unitCostPrice":  7.75
+                                 },
+                                 {
+                                     "sku":  "CAS BR31",
+                                     "name":  "Deep Bre FmlyPk 20PcParatha",
+                                     "quantity":  8,
+                                     "unitCostPrice":  7.75
+                                 },
+                                 {
+                                     "sku":  "CAS BR37",
+                                     "name":  "Deep Bre FPPaneerParatha16P",
+                                     "quantity":  16,
+                                     "unitCostPrice":  9.95
+                                 },
+                                 {
+                                     "sku":  "CAS BR66",
+                                     "name":  "Deep Bre GobiParatha FP16P",
+                                     "quantity":  16,
+                                     "unitCostPrice":  11.75
+                                 },
+                                 {
+                                     "sku":  "CAS 30HDV",
+                                     "name":  "Deep F A FP Dahi Vada 30pcs",
+                                     "quantity":  8,
+                                     "unitCostPrice":  6.95
+                                 },
+                                 {
+                                     "sku":  "CAS DP11",
+                                     "name":  "Deep F A PotatoOnionPuff6PC",
+                                     "quantity":  12,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "CAS DBA1",
+                                     "name":  "Deep F B Aloo Tikki 400Gm",
+                                     "quantity":  18,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "CAS DBA8",
+                                     "name":  "Deep F B AlooTikkiTang.Chili",
+                                     "quantity":  18,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "CAS DBA10",
+                                     "name":  "Deep F B SpiVegizZingyburger",
+                                     "quantity":  18,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "CAS DBA3",
+                                     "name":  "Deep F B SpicyVeggiBurger4p",
+                                     "quantity":  18,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "CAS DBA3L",
+                                     "name":  "Deep F B SpicyVeggiBurger14P",
+                                     "quantity":  6,
+                                     "unitCostPrice":  12.50
+                                 },
+                                 {
+                                     "sku":  "CAS DBA4",
+                                     "name":  "Deep F B VeggiMasalaPattie7",
+                                     "quantity":  18,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "CAS 30MPS",
+                                     "name":  "Deep F S 30Punj.Cockt.Samos",
+                                     "quantity":  12,
+                                     "unitCostPrice":  5.25
+                                 },
+                                 {
+                                     "sku":  "CAS 70MPS",
+                                     "name":  "Deep F S 70Punj.Cockt.Samos",
+                                     "quantity":  8,
+                                     "unitCostPrice":  10.95
+                                 },
+                                 {
+                                     "sku":  "CAS DDSC",
+                                     "name":  "Deep F S Del.Samo.w/Chut680",
+                                     "quantity":  12,
+                                     "unitCostPrice":  6.50
+                                 },
+                                 {
+                                     "sku":  "CAS JPS",
+                                     "name":  "Deep F S Jumbo Punjbi 8pc",
+                                     "quantity":  40,
+                                     "unitCostPrice":  5.50
+                                 },
+                                 {
+                                     "sku":  "CAS IMDK",
+                                     "name":  "Deep F S Moong Dl Kachori70",
+                                     "quantity":  6,
+                                     "unitCostPrice":  5.95
+                                 },
+                                 {
+                                     "sku":  "CAS DF12",
+                                     "name":  "Deep F S Spinach Pakora283g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS FC11",
+                                     "name":  "Deep Fro CoconutChutney283g",
+                                     "quantity":  12,
+                                     "unitCostPrice":  2.50
+                                 },
+                                 {
+                                     "sku":  "CAS FC15",
+                                     "name":  "Deep Fro PaniPuri Pani283g",
+                                     "quantity":  12,
+                                     "unitCostPrice":  2.50
+                                 },
+                                 {
+                                     "sku":  "CAS KRAT",
+                                     "name":  "Deep Fro KR Aloo Tikki 200g",
+                                     "quantity":  48,
+                                     "unitCostPrice":  2.96
+                                 },
+                                 {
+                                     "sku":  "CAS KRTP",
+                                     "name":  "Deep Fro KR TawaPaneer200g",
+                                     "quantity":  48,
+                                     "unitCostPrice":  2.96
+                                 },
+                                 {
+                                     "sku":  "CAS KRPC",
+                                     "name":  "Deep Fro KRPaneerChilli200g",
+                                     "quantity":  48,
+                                     "unitCostPrice":  2.96
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ87",
+                                     "name":  "Deep IQF LargeShredCoconut",
+                                     "quantity":  48,
+                                     "unitCostPrice":  3.25
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ42",
+                                     "name":  "Deep IQF ShreddedCoconut340",
+                                     "quantity":  48,
+                                     "unitCostPrice":  3.25
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ41",
+                                     "name":  "Deep IQF ShreddedCoconut680",
+                                     "quantity":  24,
+                                     "unitCostPrice":  5.95
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ13",
+                                     "name":  "Deep IQF Chikoo Slices340g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  2.50
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ93",
+                                     "name":  "Deep IQF Jamun 340g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ97",
+                                     "name":  "Deep IQF Mango Pulp 850g",
+                                     "quantity":  12,
+                                     "unitCostPrice":  6.50
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ49",
+                                     "name":  "Deep IQF Green Chana 340g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  2.30
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ11",
+                                     "name":  "Deep IQF Baby Bhindi 340g",
+                                     "quantity":  48,
+                                     "unitCostPrice":  1.90
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ12",
+                                     "name":  "Deep IQF Bhindi Cut 340g",
+                                     "quantity":  120,
+                                     "unitCostPrice":  1.90
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ37",
+                                     "name":  "Deep IQF Bhindi Cut 680g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  3.50
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ55",
+                                     "name":  "Deep IQF Bhindi Cut 907g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  4.50
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ14",
+                                     "name":  "Deep IQF Drumsticks 340g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  1.90
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ6",
+                                     "name":  "Deep IQF Garlic Clove 340gm",
+                                     "quantity":  24,
+                                     "unitCostPrice":  4.25
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ63",
+                                     "name":  "Deep IQF Green Peas 907g",
+                                     "quantity":  12,
+                                     "unitCostPrice":  3.50
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ19",
+                                     "name":  "Deep IQF Methi Blocks 340g",
+                                     "quantity":  48,
+                                     "unitCostPrice":  2.30
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ72",
+                                     "name":  "Deep IQF Methi Chopped 283g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  1.90
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ39",
+                                     "name":  "Deep IQF Palak 340g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  1.90
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ31",
+                                     "name":  "Deep IQF SuratiUndhiuMix340g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS L11",
+                                     "name":  "Deep Dal ToorDal Oily1.81kg",
+                                     "quantity":  10,
+                                     "unitCostPrice":  8.15
+                                 },
+                                 {
+                                     "sku":  "CAS L96",
+                                     "name":  "Deep Dal ToorDal Oily3.63kg",
+                                     "quantity":  5,
+                                     "unitCostPrice":  15.75
+                                 },
+                                 {
+                                     "sku":  "CAS L16",
+                                     "name":  "Deep Udad Dal 907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.50
+                                 },
+                                 {
+                                     "sku":  "CAS L65",
+                                     "name":  "Deep Dal Udad Dal Chlka907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.35
+                                 },
+                                 {
+                                     "sku":  "CAS L97",
+                                     "name":  "Deep Dal Udad Dal3.63kg",
+                                     "quantity":  5,
+                                     "unitCostPrice":  12.50
+                                 },
+                                 {
+                                     "sku":  "CAS L66",
+                                     "name":  "Deep Dal UdadDalChilkal.8kg",
+                                     "quantity":  10,
+                                     "unitCostPrice":  6.50
+                                 },
+                                 {
+                                     "sku":  "CAS F29",
+                                     "name":  "Deep Flo Bajri Flour 907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  2.10
+                                 },
+                                 {
+                                     "sku":  "CAS F35",
+                                     "name":  "Deep Flo Besan 1.81kg",
+                                     "quantity":  10,
+                                     "unitCostPrice":  6.30
+                                 },
+                                 {
+                                     "sku":  "CAS F56",
+                                     "name":  "Deep Flo Besan Flour 907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.25
+                                 },
+                                 {
+                                     "sku":  "CAS F44",
+                                     "name":  "Deep Flo Corn Flour 907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  2.10
+                                 },
+                                 {
+                                     "sku":  "CAS F14",
+                                     "name":  "Deep Flo 5StarPre.Atta1.81k",
+                                     "quantity":  20,
+                                     "unitCostPrice":  4.25
+                                 },
+                                 {
+                                     "sku":  "CAS F15",
+                                     "name":  "Deep Flo 5StarPre.Atta4.53k",
+                                     "quantity":  16,
+                                     "unitCostPrice":  10.50
+                                 },
+                                 {
+                                     "sku":  "CAS F97",
+                                     "name":  "Deep Flo MultiGrainFlour9.0",
+                                     "quantity":  6,
+                                     "unitCostPrice":  19.95
+                                 },
+                                 {
+                                     "sku":  "CAS F77",
+                                     "name":  "Deep Flo RoastedUpmaMix907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  2.50
+                                 },
+                                 {
+                                     "sku":  "CAS BS33",
+                                     "name":  "Deep Kha Jeera khari 200g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  2.40
+                                 },
+                                 {
+                                     "sku":  "CAS BS38",
+                                     "name":  "Deep Kha Masala Khari 400g",
+                                     "quantity":  18,
+                                     "unitCostPrice":  4.25
+                                 },
+                                 {
+                                     "sku":  "CAS BS36",
+                                     "name":  "Deep Kha Methi Khari 400g",
+                                     "quantity":  18,
+                                     "unitCostPrice":  4.25
+                                 },
+                                 {
+                                     "sku":  "CAS BS32",
+                                     "name":  "Deep Kha Original Khari400g",
+                                     "quantity":  18,
+                                     "unitCostPrice":  4.25
+                                 },
+                                 {
+                                     "sku":  "CAS BS34",
+                                     "name":  "Deep Kha jeera Khari 400g",
+                                     "quantity":  18,
+                                     "unitCostPrice":  4.25
+                                 },
+                                 {
+                                     "sku":  "CAS K68",
+                                     "name":  "Deep SI MysoreMurmura300g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS BY.r1",
+                                     "name":  "Deep SI By.who.redchilli20",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.50
+                                 },
+                                 {
+                                     "sku":  "CAS K121",
+                                     "name":  "Deep SI Byadgi ChiliPwd200",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.50
+                                 },
+                                 {
+                                     "sku":  "CAS S63S",
+                                     "name":  "Deep Spi Black Salt 100g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "CAS S102",
+                                     "name":  "Deep Spi Dry Dates 200g",
+                                     "quantity":  40,
+                                     "unitCostPrice":  0.65
+                                 },
+                                 {
+                                     "sku":  "CAS S112",
+                                     "name":  "Deep Spi Sendhav Salt 100g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  2.75
+                                 },
+                                 {
+                                     "sku":  "CAS S112",
+                                     "name":  "Deep Spi Sendhav Salt 100g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  0.75
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ32",
+                                     "name":  "Deep IQF Tindora 340g",
+                                     "quantity":  48,
+                                     "unitCostPrice":  1.90
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ38",
+                                     "name":  "Deep IQF Tindora 680g",
+                                     "quantity":  12,
+                                     "unitCostPrice":  3.50
+                                 },
+                                 {
+                                     "sku":  "CAS DIQ26",
+                                     "name":  "Deep IQF Tuver Lilva 680gm",
+                                     "quantity":  12,
+                                     "unitCostPrice":  4.30
+                                 },
+                                 {
+                                     "sku":  "CAS UMD",
+                                     "name":  "Deep SI Masala Dosa 4pc",
+                                     "quantity":  12,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS UMM",
+                                     "name":  "Deep SI MysoreMasalaDosa4pc",
+                                     "quantity":  12,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS G18",
+                                     "name":  "Bansi Gr Dalia Split 400g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  2.50
+                                 },
+                                 {
+                                     "sku":  "CAS G30",
+                                     "name":  "Bansi Gr Jaggery 900g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  4.10
+                                 },
+                                 {
+                                     "sku":  "BAG K62",
+                                     "name":  "Bansi Gr Kolh. Murmura 400g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  4.50
+                                 },
+                                 {
+                                     "sku":  "BAG K69",
+                                     "name":  "Bansi Gr Kolh. Murmura 908g",
+                                     "quantity":  10,
+                                     "unitCostPrice":  8.75
+                                 },
+                                 {
+                                     "sku":  "BAG G13P",
+                                     "name":  "Bansi Gr Murmura 453.5g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.95
+                                 },
+                                 {
+                                     "sku":  "BAG G139",
+                                     "name":  "Bansi Gr Murmura 908g",
+                                     "quantity":  10,
+                                     "unitCostPrice":  6.50
+                                 },
+                                 {
+                                     "sku":  "CAS G19PT",
+                                     "name":  "Bansi Gr Poha SuperThin907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS G144L",
+                                     "name":  "Bansi Gr Poha Thick 1.81kg",
+                                     "quantity":  10,
+                                     "unitCostPrice":  5.50
+                                 },
+                                 {
+                                     "sku":  "CAS G14PT",
+                                     "name":  "Bansi Gr Poha Thick 907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  2.75
+                                 },
+                                 {
+                                     "sku":  "CAS G16B",
+                                     "name":  "Bansi Gr Poha Thin 1.81kg",
+                                     "quantity":  20,
+                                     "unitCostPrice":  5.90
+                                 },
+                                 {
+                                     "sku":  "CAS G16PT",
+                                     "name":  "Bansi Gr Poha Thin 907g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.75
+                                 },
+                                 {
+                                     "sku":  "CAS G55",
+                                     "name":  "Bansi Gr Tamrind Slab 200g",
+                                     "quantity":  50,
+                                     "unitCostPrice":  1.38
+                                 },
+                                 {
+                                     "sku":  "CAS G54",
+                                     "name":  "Bansi Gr Tamrind Slab 400g",
+                                     "quantity":  25,
+                                     "unitCostPrice":  2.20
+                                 },
+                                 {
+                                     "sku":  "CAS G191",
+                                     "name":  "Bansi Gr Wheat Murmura 454g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.54
+                                 },
+                                 {
+                                     "sku":  "CAS BP51",
+                                     "name":  "Bansi Sn Fen. PenutGajak400g",
+                                     "quantity":  24,
+                                     "unitCostPrice":  2.08
+                                 },
+                                 {
+                                     "sku":  "CAS G27",
+                                     "name":  "Bansi Sn RoastedChana400g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  2.95
+                                 },
+                                 {
+                                     "sku":  "CAS G51",
+                                     "name":  "Bansi Sn Rst MslaChana400g",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.25
+                                 },
+                                 {
+                                     "sku":  "CAS G53",
+                                     "name":  "Bansi Sn Rst. GulabiChana400",
+                                     "quantity":  20,
+                                     "unitCostPrice":  3.25
+                                 },
+                                 {
+                                     "sku":  "CAS G45",
+                                     "name":  "Bansi Sn Rstd SaltVatana200",
+                                     "quantity":  20,
+                                     "unitCostPrice":  1.95
+                                 }
+                             ],
+                   "Count":  97
+               },
+    "malabar":  [
+                    {
+                        "quantity":  24,
+                        "name":  "Malabar Porotta (8x1816g) (Long Pouch)",
+                        "unitCostPrice":  10.5,
+                        "note":  "3 ctn x 8"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Rose Kaima Rice (5Kg x 4)",
+                        "unitCostPrice":  26.8,
+                        "note":  "2 ctn x 4 @ $26.80/Pc"
+                    }
+                ]
+}

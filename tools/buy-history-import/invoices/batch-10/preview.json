@@ -1,0 +1,1198 @@
+{
+  "status": "preview",
+  "note": "NOT written. Taj INV-78114 SKIPPED (already batch-02). Chetak lines are missing-page supplements for partially imported invoices. CHMFOODS pack expansion from extract—confirm on approve.",
+  "skipped": [
+    {
+      "invoice": "INV-78114",
+      "reason": "Already imported batch-02"
+    }
+  ],
+  "lineCount": 177,
+  "invoices": [
+    {
+      "supplier": "Chetak Melbourne",
+      "invoice": "323860",
+      "date": "2026-07-31",
+      "note": "supplemental missing pages only",
+      "lines": 32
+    },
+    {
+      "supplier": "Chetak Melbourne",
+      "invoice": "324142",
+      "date": "2026-08-13",
+      "note": "supplemental missing pages only",
+      "lines": 19
+    },
+    {
+      "supplier": "Chetak Melbourne",
+      "invoice": "324467",
+      "date": "2026-08-27",
+      "note": "supplemental missing pages only",
+      "lines": 18
+    },
+    {
+      "supplier": "Amba Foods International",
+      "invoice": "SI-26-06968",
+      "date": "2026-08-14",
+      "note": "Page 1 only; qty=Qty pcs, unitCost=Unit Item Cost",
+      "lines": 19
+    },
+    {
+      "supplier": "Cherab's Pty Ltd",
+      "invoice": "SI-26-01568",
+      "date": "2026-07-28",
+      "note": "qty=Qty pcs, unitCost=price pcs",
+      "lines": 14
+    },
+    {
+      "supplier": "Sabrini Foods Pty Ltd",
+      "invoice": "IS145458",
+      "date": "2026-07-30",
+      "note": "qty=QTY*pack size; unitCost=UNIT PRICE*; discount lines skipped",
+      "lines": 36
+    },
+    {
+      "supplier": "CHMFOODS",
+      "invoice": "ORD-016299",
+      "date": "2026-07-20",
+      "note": "page 1-2 from extract; pack expansion from description (verify)",
+      "lines": 34
+    },
+    {
+      "supplier": "Gold Leaf Dairy",
+      "invoice": "18036",
+      "date": "2026-07-20",
+      "note": "qty=QTY @ RATE",
+      "lines": 5
+    }
+  ],
+  "data": [
+    {
+      "supplier": "Chetak Melbourne",
+      "invoiceNumber": "323860",
+      "date": "2026-07-31",
+      "note": "supplemental missing pages only",
+      "lines": [
+        {
+          "sku": "CAS G46",
+          "name": "Bansi Sn RstdSaltVatana400g",
+          "quantity": 20,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS G47",
+          "name": "Bansi Sn SaltKabuliChana200",
+          "quantity": 20,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS G48",
+          "name": "Bansi Sn SaltKabuliChana400",
+          "quantity": 20,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS G21",
+          "name": "Bansi Sn Salted Chana 400g",
+          "quantity": 20,
+          "unitCostPrice": 2.5
+        },
+        {
+          "sku": "CAS G68",
+          "name": "Bansi Sn TangyTur.chana200g",
+          "quantity": 20,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS BP11",
+          "name": "Bansi Sp Kash.Chi.Whl 100g",
+          "quantity": 20,
+          "unitCostPrice": 2.25
+        },
+        {
+          "sku": "CAS BP14",
+          "name": "Bansi Sp Kash.Chili Pdr200g",
+          "quantity": 20,
+          "unitCostPrice": 3.95
+        },
+        {
+          "sku": "CAS BS44",
+          "name": "Deep Bak Nankhatai 400g",
+          "quantity": 20,
+          "unitCostPrice": 3.5
+        },
+        {
+          "sku": "CAS CK4",
+          "name": "Deep Chi Peanut Chikki 200g",
+          "quantity": 24,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS CK3",
+          "name": "Deep Chi Rajgaro Chikki100g",
+          "quantity": 24,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS DCH1",
+          "name": "Deep Chu CorianderChnty220g",
+          "quantity": 12,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS DCH3",
+          "name": "Deep Chu GreenChiliChnty220",
+          "quantity": 12,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS DCH2",
+          "name": "Deep Chu Mint Chutney220gm",
+          "quantity": 12,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS DCH5",
+          "name": "Deep Chu PaniPuriConcentrat",
+          "quantity": 12,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS P110",
+          "name": "Deep Chu Tam.DateChutney5K",
+          "quantity": 4,
+          "unitCostPrice": 19.95
+        },
+        {
+          "sku": "CAS L91",
+          "name": "Deep Dal Chana Dal 3.63kg",
+          "quantity": 5,
+          "unitCostPrice": 11.8
+        },
+        {
+          "sku": "CAS L14",
+          "name": "Deep Dal Channa Dal 907g",
+          "quantity": 20,
+          "unitCostPrice": 2.88
+        },
+        {
+          "sku": "CAS L17",
+          "name": "Deep Dal Masoor Dal 1.81kg",
+          "quantity": 10,
+          "unitCostPrice": 5.48
+        },
+        {
+          "sku": "CAS L92",
+          "name": "Deep Dal Masoor Dal 3.63kg",
+          "quantity": 5,
+          "unitCostPrice": 11.8
+        },
+        {
+          "sku": "CAS L18",
+          "name": "Deep Dal Masoor Dal 907g",
+          "quantity": 20,
+          "unitCostPrice": 3.25
+        },
+        {
+          "sku": "CAS L93",
+          "name": "Deep Dal Moong Dal 3.63kg",
+          "quantity": 10,
+          "unitCostPrice": 12.25
+        },
+        {
+          "sku": "CAS L67",
+          "name": "Deep Dal MoongDalChilka1.81",
+          "quantity": 10,
+          "unitCostPrice": 6.95
+        },
+        {
+          "sku": "CAS L95",
+          "name": "Deep Dal Toor Dal Dry3.63kg",
+          "quantity": 10,
+          "unitCostPrice": 15.75
+        },
+        {
+          "sku": "CAS L73",
+          "name": "Deep Dal Toor Dal Dry907g",
+          "quantity": 40,
+          "unitCostPrice": 4.25
+        },
+        {
+          "sku": "CAS L12",
+          "name": "Deep Dal Toor Dal Oily 907g",
+          "quantity": 20,
+          "unitCostPrice": 4.25
+        },
+        {
+          "sku": "CAS L74",
+          "name": "Deep Dal Toor dal Dry1.81kg",
+          "quantity": 20,
+          "unitCostPrice": 8.15
+        },
+        {
+          "sku": "CAS R15",
+          "name": "Generic Eno Fruit Salt100g",
+          "quantity": 48,
+          "unitCostPrice": 3.25
+        },
+        {
+          "sku": "CAS KU1",
+          "name": "Kurkure Masala Kurkure100g",
+          "quantity": 168,
+          "unitCostPrice": 1
+        },
+        {
+          "sku": "CAS T46L",
+          "name": "Maggi Hot&SweetSauce1Kg",
+          "quantity": 12,
+          "unitCostPrice": 5.5
+        },
+        {
+          "sku": "CAS T46",
+          "name": "Maggi Hot&SweetSauce500g",
+          "quantity": 12,
+          "unitCostPrice": 3.95
+        },
+        {
+          "sku": "CAS T38L",
+          "name": "Maggi Ketchup 1Kg",
+          "quantity": 12,
+          "unitCostPrice": 4.5
+        },
+        {
+          "sku": "CAS T35B",
+          "name": "Maggi Maggi Jain Sauc1Kg",
+          "quantity": 12,
+          "unitCostPrice": 5.5
+        }
+      ]
+    },
+    {
+      "supplier": "Chetak Melbourne",
+      "invoiceNumber": "324142",
+      "date": "2026-08-13",
+      "note": "supplemental missing pages only",
+      "lines": [
+        {
+          "sku": "CAS G30",
+          "name": "Bansi Gr Jaggery 900g",
+          "quantity": 24,
+          "unitCostPrice": 4.1
+        },
+        {
+          "sku": "CAS K109",
+          "name": "Bansi Gr KolhapuriJaggery5k",
+          "quantity": 4,
+          "unitCostPrice": 12.75
+        },
+        {
+          "sku": "CAS CK2",
+          "name": "Deep Chi Sesame Chikki 200g",
+          "quantity": 24,
+          "unitCostPrice": 1.95
+        },
+        {
+          "sku": "CAS F38",
+          "name": "Deep Flo Juwar Flour 907g",
+          "quantity": 20,
+          "unitCostPrice": 2.1
+        },
+        {
+          "sku": "CAS F57",
+          "name": "Deep Flo Chapati Fl Ind9.07",
+          "quantity": 10,
+          "unitCostPrice": 17
+        },
+        {
+          "sku": "CAS F62",
+          "name": "Deep Flo Chapati Flour4.5kg",
+          "quantity": 20,
+          "unitCostPrice": 9
+        },
+        {
+          "sku": "CAS F95",
+          "name": "Deep Flo MultiGrainFlour4.5",
+          "quantity": 20,
+          "unitCostPrice": 10.95
+        },
+        {
+          "sku": "CAS F97",
+          "name": "Deep Flo MultiGrainFlour9.0",
+          "quantity": 10,
+          "unitCostPrice": 19.95
+        },
+        {
+          "sku": "CAS 139",
+          "name": "Deep Kha BajriDhebraKhakhri",
+          "quantity": 32,
+          "unitCostPrice": 2
+        },
+        {
+          "sku": "CAS 122",
+          "name": "Deep Kha Dbl.Methi.Msla200g",
+          "quantity": 64,
+          "unitCostPrice": 2
+        },
+        {
+          "sku": "CAS 113",
+          "name": "Deep Kha MasalaKhakhra200g",
+          "quantity": 32,
+          "unitCostPrice": 2
+        },
+        {
+          "sku": "CAS 111",
+          "name": "Deep Kha Methi Khakhra 200g",
+          "quantity": 64,
+          "unitCostPrice": 2
+        },
+        {
+          "sku": "CAS 112",
+          "name": "Deep Kha OriginalKhakhra200",
+          "quantity": 32,
+          "unitCostPrice": 2
+        },
+        {
+          "sku": "TRY P46",
+          "name": "Deep Pic Garlic Pickle 283g",
+          "quantity": 12,
+          "unitCostPrice": 3.25
+        },
+        {
+          "sku": "TRY P66",
+          "name": "Deep Pic HotMangoPkl 720g",
+          "quantity": 12,
+          "unitCostPrice": 4.25
+        },
+        {
+          "sku": "CAS F26",
+          "name": "Deep SI Ragi Flour 1.81Kg",
+          "quantity": 10,
+          "unitCostPrice": 4.5
+        },
+        {
+          "sku": "CAS F27",
+          "name": "Deep SI Ragi Flour907g",
+          "quantity": 20,
+          "unitCostPrice": 2.4
+        },
+        {
+          "sku": "CAS K72",
+          "name": "Deep SI Jaggery Pwd 454g",
+          "quantity": 20,
+          "unitCostPrice": 2.75
+        },
+        {
+          "sku": "CAS K72L",
+          "name": "Deep SI Jaggery Pwd 908g",
+          "quantity": 10,
+          "unitCostPrice": 4.95
+        }
+      ]
+    },
+    {
+      "supplier": "Chetak Melbourne",
+      "invoiceNumber": "324467",
+      "date": "2026-08-27",
+      "note": "supplemental missing pages only",
+      "lines": [
+        {
+          "sku": "CAS BHMT",
+          "name": "Bhagwati Methi Thepla 8Pcs",
+          "quantity": 24,
+          "unitCostPrice": 2.25
+        },
+        {
+          "sku": "CAS BMT",
+          "name": "Bhagwati Muthia 340g",
+          "quantity": 48,
+          "unitCostPrice": 2.5
+        },
+        {
+          "sku": "CAS BPR",
+          "name": "Bhagwati Patra 255g",
+          "quantity": 12,
+          "unitCostPrice": 2.5
+        },
+        {
+          "sku": "CAS BSD",
+          "name": "Bhagwati SandwichDhokla255g",
+          "quantity": 12,
+          "unitCostPrice": 2.5
+        },
+        {
+          "sku": "CAS BKH",
+          "name": "Bhagwati Surti Khaman311g",
+          "quantity": 12,
+          "unitCostPrice": 2.5
+        },
+        {
+          "sku": "CAS BPV",
+          "name": "Bhagwati Vata Patra 454g",
+          "quantity": 12,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR26",
+          "name": "Deep Bre Bhatura 5pc",
+          "quantity": 24,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR57",
+          "name": "Deep Bre AmritsariKulcha4P",
+          "quantity": 24,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR38",
+          "name": "Deep Bre F.P.GarlicNaan12Pc",
+          "quantity": 16,
+          "unitCostPrice": 8.25
+        },
+        {
+          "sku": "CAS BR18",
+          "name": "Deep Bre Garlic Naan 4 pc",
+          "quantity": 24,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR17",
+          "name": "Deep Bre Tandoori Naan 5 pc",
+          "quantity": 24,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR13",
+          "name": "Deep Bre Hm StyleParatha5pc",
+          "quantity": 24,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR12",
+          "name": "Deep Bre LachchaParatha340g",
+          "quantity": 24,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR21",
+          "name": "Deep Bre Tandoori Roti 5pc",
+          "quantity": 72,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR11",
+          "name": "Deep Bre Aloo Paratha 4 pc",
+          "quantity": 24,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR55",
+          "name": "Deep Bre Gobi Paratha 4pcs",
+          "quantity": 24,
+          "unitCostPrice": 2.95
+        },
+        {
+          "sku": "CAS BR24",
+          "name": "Deep Bre Paneer Paratha 4pc",
+          "quantity": 24,
+          "unitCostPrice": 3.5
+        },
+        {
+          "sku": "CAS DP13",
+          "name": "Deep F A CornCapsicumPuf6PC",
+          "quantity": 12,
+          "unitCostPrice": 3.95
+        }
+      ]
+    },
+    {
+      "supplier": "Amba Foods International",
+      "invoiceNumber": "SI-26-06968",
+      "date": "2026-08-14",
+      "note": "Page 1 only; qty=Qty pcs, unitCost=Unit Item Cost",
+      "lines": [
+        {
+          "quantity": 20,
+          "name": "Rajdhani Besan 1kg",
+          "unitCostPrice": 3,
+          "sku": "P-00323"
+        },
+        {
+          "quantity": 12,
+          "name": "Sohna Mixed Pickle 1 Kg",
+          "unitCostPrice": 3.75,
+          "sku": "P-00493"
+        },
+        {
+          "quantity": 12,
+          "name": "Sohna Mustard Oil 1 Litre",
+          "unitCostPrice": 4.5,
+          "sku": "P-00500"
+        },
+        {
+          "quantity": 8,
+          "name": "Sohna Mustard Oil 2 Litre",
+          "unitCostPrice": 9,
+          "sku": "P-00499"
+        },
+        {
+          "quantity": 4,
+          "name": "Sohna Mustard Oil PP 5 Litre",
+          "unitCostPrice": 20,
+          "sku": "P-00498"
+        },
+        {
+          "quantity": 6,
+          "name": "Punjabi Cham Cham Pink CH (1.362 Kg)",
+          "unitCostPrice": 21.79,
+          "sku": "P-00009"
+        },
+        {
+          "quantity": 6,
+          "name": "Punjabi Cham Cham Yellow Long CH (1.362Kg)",
+          "unitCostPrice": 21.79,
+          "sku": "P-00008"
+        },
+        {
+          "quantity": 5,
+          "name": "Motichoor Ladoo Orange 42gm 1kg (TH)",
+          "unitCostPrice": 13,
+          "sku": "P-00762"
+        },
+        {
+          "quantity": 15,
+          "name": "Gur Para Wholesale (250Gm)",
+          "unitCostPrice": 3.95,
+          "sku": "P-00240"
+        },
+        {
+          "quantity": 15,
+          "name": "Methi Mathi Wholesale (250Gm)",
+          "unitCostPrice": 3.95,
+          "sku": "P-00236"
+        },
+        {
+          "quantity": 40,
+          "name": "Panipuri Wholesale 50Pcs",
+          "unitCostPrice": 6,
+          "sku": "P-00234"
+        },
+        {
+          "quantity": 15,
+          "name": "Plain Mathi Wholesale (250Gm)",
+          "unitCostPrice": 3.95,
+          "sku": "P-00238"
+        },
+        {
+          "quantity": 15,
+          "name": "Punjabi Matri Wholesale (250Gm)",
+          "unitCostPrice": 3.95,
+          "sku": "P-00232"
+        },
+        {
+          "quantity": 15,
+          "name": "Shakar Para Wholesale (250Gm)",
+          "unitCostPrice": 3.95,
+          "sku": "P-00242"
+        },
+        {
+          "quantity": 144,
+          "name": "Chat Papdi Wirsa (400 Gm X 24)",
+          "unitCostPrice": 3.5,
+          "sku": "P-01007"
+        },
+        {
+          "quantity": 24,
+          "name": "Cheese n Herbs Makhana Wirsa 80gm",
+          "unitCostPrice": 4,
+          "sku": "P-00594"
+        },
+        {
+          "quantity": 50,
+          "name": "Makhana Wirsa 100gm",
+          "unitCostPrice": 3.75,
+          "sku": "P-00586"
+        },
+        {
+          "quantity": 40,
+          "name": "Makhana Wirsa 200gm",
+          "unitCostPrice": 7,
+          "sku": "P-00587"
+        },
+        {
+          "quantity": 80,
+          "name": "Makhana Wirsa 400gm",
+          "unitCostPrice": 12,
+          "sku": "P-00588"
+        }
+      ]
+    },
+    {
+      "supplier": "Cherab's Pty Ltd",
+      "invoiceNumber": "SI-26-01568",
+      "date": "2026-07-28",
+      "note": "qty=Qty pcs, unitCost=price pcs",
+      "lines": [
+        {
+          "quantity": 12,
+          "name": "Cake rusk cherry (900 gm)",
+          "unitCostPrice": 8.18,
+          "sku": "P-00041"
+        },
+        {
+          "quantity": 12,
+          "name": "Desi ghee atta cookies (950 gm)",
+          "unitCostPrice": 10,
+          "sku": "P-00046"
+        },
+        {
+          "quantity": 12,
+          "name": "Gur and saunf cookies (950 gm)",
+          "unitCostPrice": 8.18,
+          "sku": "P-00045"
+        },
+        {
+          "quantity": 30,
+          "name": "Eggless fruit cake (200 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00050"
+        },
+        {
+          "quantity": 30,
+          "name": "Fruit cake (250 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00049"
+        },
+        {
+          "quantity": 14,
+          "name": "Ajwain cookies (320 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00025"
+        },
+        {
+          "quantity": 14,
+          "name": "Almonds cookies (300 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00030"
+        },
+        {
+          "quantity": 14,
+          "name": "Coconut cookies (280 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00024"
+        },
+        {
+          "quantity": 14,
+          "name": "Dry fruit biscuit (300 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00056"
+        },
+        {
+          "quantity": 14,
+          "name": "Eggless Atta biscuits (320 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00052"
+        },
+        {
+          "quantity": 14,
+          "name": "Eggless butter pista (260 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00033"
+        },
+        {
+          "quantity": 14,
+          "name": "Jam cookies (280 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00037"
+        },
+        {
+          "quantity": 14,
+          "name": "Kaju cookies (300 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00001"
+        },
+        {
+          "quantity": 14,
+          "name": "Kesar badam (260 gm)",
+          "unitCostPrice": 3.64,
+          "sku": "P-00055"
+        }
+      ]
+    },
+    {
+      "supplier": "Sabrini Foods Pty Ltd",
+      "invoiceNumber": "IS145458",
+      "date": "2026-07-30",
+      "note": "qty=QTY*pack size; unitCost=UNIT PRICE*; discount lines skipped",
+      "lines": [
+        {
+          "quantity": 24,
+          "name": "Bombay Sandwich Spread Pattu 280g",
+          "unitCostPrice": 2.89,
+          "sku": "PT 2BB"
+        },
+        {
+          "quantity": 12,
+          "name": "Desi All in One Chutney Pattu 280g",
+          "unitCostPrice": 3.1,
+          "sku": "PT 2DA"
+        },
+        {
+          "quantity": 24,
+          "name": "Date and Tamarind Chutney Pattu 330g",
+          "unitCostPrice": 3.1,
+          "sku": "PT 2DT"
+        },
+        {
+          "quantity": 12,
+          "name": "Mint Chutney Pattu 280g",
+          "unitCostPrice": 3.1,
+          "sku": "PT 2MC"
+        },
+        {
+          "quantity": 20,
+          "name": "Ajwain Seed 100g Pattu",
+          "unitCostPrice": 1.38,
+          "sku": "S AJW001"
+        },
+        {
+          "quantity": 24,
+          "name": "Ajwain Seed 200g Pattu",
+          "unitCostPrice": 2.26,
+          "sku": "S AJW002"
+        },
+        {
+          "quantity": 10,
+          "name": "Ajwain Seed 1kg Pattu",
+          "unitCostPrice": 7.39,
+          "sku": "S AJW01"
+        },
+        {
+          "quantity": 30,
+          "name": "Cardamom Green 50g Pattu",
+          "unitCostPrice": 3.6,
+          "sku": "S CDG0005"
+        },
+        {
+          "quantity": 24,
+          "name": "Chilli Powder Hot Premium 200g Pattu",
+          "unitCostPrice": 2.77,
+          "sku": "S CHPH0002"
+        },
+        {
+          "quantity": 12,
+          "name": "Chilli Powder Hot 500g Pattu",
+          "unitCostPrice": 5.33,
+          "sku": "S CHPH005"
+        },
+        {
+          "quantity": 12,
+          "name": "Chilli Powder Hot 1kg Pattu",
+          "unitCostPrice": 9.5,
+          "sku": "S CHPH01"
+        },
+        {
+          "quantity": 24,
+          "name": "Chilli Powder Kashmiri 200g Pattu",
+          "unitCostPrice": 2.87,
+          "sku": "S CHPK001"
+        },
+        {
+          "quantity": 12,
+          "name": "Chilli Powder Kashmiri 400g Pattu",
+          "unitCostPrice": 5.24,
+          "sku": "S CHPK004"
+        },
+        {
+          "quantity": 12,
+          "name": "Chilli Powder Kashmiri 1kg Pattu",
+          "unitCostPrice": 10.5,
+          "sku": "S CHPK01"
+        },
+        {
+          "quantity": 20,
+          "name": "Chilli Whole Kashmiri 100g Pattu",
+          "unitCostPrice": 4.43,
+          "sku": "S CHWK001"
+        },
+        {
+          "quantity": 15,
+          "name": "Chilli Whole Kashmiri 200g Pattu",
+          "unitCostPrice": 8.24,
+          "sku": "S CHWK002A"
+        },
+        {
+          "quantity": 20,
+          "name": "Chilli Whole Stemless 100g Pattu",
+          "unitCostPrice": 1.9,
+          "sku": "S CHWS0001"
+        },
+        {
+          "quantity": 15,
+          "name": "Chilli Whole Stemless 200g Pattu",
+          "unitCostPrice": 3.33,
+          "sku": "S CHWS002A"
+        },
+        {
+          "quantity": 10,
+          "name": "Chilli Whole Stemless 1kg Pattu",
+          "unitCostPrice": 12.56,
+          "sku": "S CHWS01"
+        },
+        {
+          "quantity": 20,
+          "name": "Cinnamon Powder 100g Pattu",
+          "unitCostPrice": 1.94,
+          "sku": "S CINP001"
+        },
+        {
+          "quantity": 24,
+          "name": "Cumin Seed 400g Pattu",
+          "unitCostPrice": 3.55,
+          "sku": "S CMS004"
+        },
+        {
+          "quantity": 24,
+          "name": "Coriander Powder Premium 200g Pattu",
+          "unitCostPrice": 1.44,
+          "sku": "S COP002"
+        },
+        {
+          "quantity": 12,
+          "name": "Coriander Powder 500g Pattu",
+          "unitCostPrice": 3,
+          "sku": "S COP005"
+        },
+        {
+          "quantity": 12,
+          "name": "Coriander Powder 1kg Premium Pattu",
+          "unitCostPrice": 4.6,
+          "sku": "S COP01P"
+        },
+        {
+          "quantity": 10,
+          "name": "Fenugreek Seed 1kg Pattu",
+          "unitCostPrice": 3.85,
+          "sku": "S FGS01"
+        },
+        {
+          "quantity": 24,
+          "name": "Garam Masala 1kg Pattu",
+          "unitCostPrice": 11.28,
+          "sku": "S GM001"
+        },
+        {
+          "quantity": 20,
+          "name": "Mace Whole 50g Pattu",
+          "unitCostPrice": 3.62,
+          "sku": "S MV0005"
+        },
+        {
+          "quantity": 24,
+          "name": "Black Pepper Powder 200g Pattu",
+          "unitCostPrice": 3.46,
+          "sku": "S PPB002"
+        },
+        {
+          "quantity": 20,
+          "name": "Black Pepper Whole 100g Pattu",
+          "unitCostPrice": 2.06,
+          "sku": "S PRB001"
+        },
+        {
+          "quantity": 10,
+          "name": "Black Pepper Whole 1kg Pattu",
+          "unitCostPrice": 13.9,
+          "sku": "S PRB01"
+        },
+        {
+          "quantity": 24,
+          "name": "Turmeric Powder Premium 200g Pattu",
+          "unitCostPrice": 1.75,
+          "sku": "S TP002"
+        },
+        {
+          "quantity": 12,
+          "name": "Bhelpuri Chutney Sabrini 340gm",
+          "unitCostPrice": 6.5,
+          "sku": "SB 2BP"
+        },
+        {
+          "quantity": 12,
+          "name": "Date and Tamarind Chutney 1kg Sabrini",
+          "unitCostPrice": 2.95,
+          "sku": "SB 2DT1"
+        },
+        {
+          "quantity": 12,
+          "name": "Hot Chilli Garlic Chutney Sabrini 340gm",
+          "unitCostPrice": 2.95,
+          "sku": "SB 2HCG"
+        },
+        {
+          "quantity": 12,
+          "name": "Mint Chutney Sabrini 340gm",
+          "unitCostPrice": 2.95,
+          "sku": "SB 2MC"
+        },
+        {
+          "quantity": 12,
+          "name": "Mint Chutney 930g x12 Sabrini",
+          "unitCostPrice": 6.5,
+          "sku": "SB 2MC1"
+        }
+      ]
+    },
+    {
+      "supplier": "CHMFOODS",
+      "invoiceNumber": "ORD-016299",
+      "date": "2026-07-20",
+      "note": "page 1-2 from extract; pack expansion from description (verify)",
+      "lines": [
+        {
+          "quantity": 40,
+          "name": "Five star chocolate 20.2 gm (40 In a Outer) 40 In a outer",
+          "unitCostPrice": 0.6,
+          "sku": ""
+        },
+        {
+          "quantity": 30,
+          "name": "Perk Choclate (30PCx20.6G) 1 OUTER(30",
+          "unitCostPrice": 0.5,
+          "sku": ""
+        },
+        {
+          "quantity": 144,
+          "name": "BIGEN POWER HAIR COLOR N20 12 IN Sleeve",
+          "unitCostPrice": 0.23,
+          "sku": ""
+        },
+        {
+          "quantity": 12,
+          "name": "Boroline 20gm Tube",
+          "unitCostPrice": 1.75,
+          "sku": ""
+        },
+        {
+          "quantity": 144,
+          "name": "Castor oil 100 gm 12 in a OUTER",
+          "unitCostPrice": 0.15,
+          "sku": ""
+        },
+        {
+          "quantity": 144,
+          "name": "Castor oil 200ml 12 In Outer",
+          "unitCostPrice": 0.25,
+          "sku": ""
+        },
+        {
+          "quantity": 12,
+          "name": "Colgate Herbal 200gm",
+          "unitCostPrice": 3.7,
+          "sku": ""
+        },
+        {
+          "quantity": 72,
+          "name": "Fem Gold Bleach 40gm 6 In Sleeve,96 In",
+          "unitCostPrice": 0.37,
+          "sku": ""
+        },
+        {
+          "quantity": 72,
+          "name": "Fitkari Nice cool (shaving) 6 in a sleeve",
+          "unitCostPrice": 0.17,
+          "sku": ""
+        },
+        {
+          "quantity": 12,
+          "name": "Glycerin oil 100ml x12",
+          "unitCostPrice": 1.6,
+          "sku": ""
+        },
+        {
+          "quantity": 100,
+          "name": "Godrej Black Brown colour 10 In sleeve",
+          "unitCostPrice": 0.11,
+          "sku": ""
+        },
+        {
+          "quantity": 100,
+          "name": "Godrej Natural Black Colour 10 in a sleeve",
+          "unitCostPrice": 0.11,
+          "sku": ""
+        },
+        {
+          "quantity": 144,
+          "name": "ITCH GUARD 12 gm x 12 12 IN OUTER",
+          "unitCostPrice": 0.22,
+          "sku": ""
+        },
+        {
+          "quantity": 72,
+          "name": "Moov Cream 50g Single Unit (12 in outer)",
+          "unitCostPrice": 0.42,
+          "sku": ""
+        },
+        {
+          "quantity": 36,
+          "name": "Moov Spray 35g 6 IN OUTER",
+          "unitCostPrice": 0.67,
+          "sku": ""
+        },
+        {
+          "quantity": 360,
+          "name": "Patanjali AloeVera Face Gel Green 150ml",
+          "unitCostPrice": 0.05,
+          "sku": ""
+        },
+        {
+          "quantity": 1152,
+          "name": "Toothpaste Close up 150gm 96 In Box",
+          "unitCostPrice": 0.03,
+          "sku": ""
+        },
+        {
+          "quantity": 36,
+          "name": "Toothpaste Dabur Meswak 200GM 6 IN SLEEVE, 36",
+          "unitCostPrice": 0.54,
+          "sku": ""
+        },
+        {
+          "quantity": 12,
+          "name": "RED LABEL NATURAL CARE TEA 1 KG 12 PCS IN A BOX",
+          "unitCostPrice": 12.5,
+          "sku": ""
+        },
+        {
+          "quantity": 648,
+          "name": "Dabur Honitus Cough Syrup100ml 54 in box",
+          "unitCostPrice": 0.05,
+          "sku": ""
+        },
+        {
+          "quantity": 12,
+          "name": "Hamdard Joshanda 33GM Single Piece , 100",
+          "unitCostPrice": 1.3,
+          "sku": ""
+        },
+        {
+          "quantity": 40,
+          "name": "Chakki Atta (2x10Kg) 2 BAGS IN 1",
+          "unitCostPrice": 13,
+          "sku": ""
+        },
+        {
+          "quantity": 16,
+          "name": "Chakki Atta (4x5Kg) 4 IN MASTER BAG",
+          "unitCostPrice": 7.5,
+          "sku": ""
+        },
+        {
+          "quantity": 20,
+          "name": "RG Multigrain Atta (2x10Kg) 2 Bags In Master",
+          "unitCostPrice": 15,
+          "sku": ""
+        },
+        {
+          "quantity": 16,
+          "name": "RG Multigrain Atta (4x5Kg) 4 IN MASTER BAG",
+          "unitCostPrice": 8.5,
+          "sku": ""
+        },
+        {
+          "quantity": 36,
+          "name": "Dabur Red Toothpaste 200gm 6 In Sleeve,36 In",
+          "unitCostPrice": 0.5,
+          "sku": ""
+        },
+        {
+          "quantity": 144,
+          "name": "Fitkari Alum 200gm 12 In a sleeve x6",
+          "unitCostPrice": 0.17,
+          "sku": ""
+        },
+        {
+          "quantity": 12,
+          "name": "RG Alsi Whole (Flaxseeds) 1KG X 12 12 IN A BOX",
+          "unitCostPrice": 4,
+          "sku": ""
+        },
+        {
+          "quantity": 24,
+          "name": "Chings Dark Soy (24 x 750) 24 in Box",
+          "unitCostPrice": 2.5,
+          "sku": ""
+        },
+        {
+          "quantity": 24,
+          "name": "Chings Green Chilli (24 x 190ml) 24 Bottles in Box",
+          "unitCostPrice": 1.9,
+          "sku": ""
+        },
+        {
+          "quantity": 24,
+          "name": "Chings Green Chilli (24 x 680ml) 24 BOTTLES IN",
+          "unitCostPrice": 2.5,
+          "sku": ""
+        },
+        {
+          "quantity": 24,
+          "name": "Chings Red Chilli (24 x 200ml) 24 Bottles in Box",
+          "unitCostPrice": 1.9,
+          "sku": ""
+        },
+        {
+          "quantity": 24,
+          "name": "Chings Schezwan chutney (24 x 250ml) 24 Bottles in Box",
+          "unitCostPrice": 2.1,
+          "sku": ""
+        },
+        {
+          "quantity": 12,
+          "name": "CHINGS SCHEZWAN CHUTNEY 1KG X 12 PCS",
+          "unitCostPrice": 4.5,
+          "sku": ""
+        }
+      ],
+      "page": "1-2"
+    },
+    {
+      "supplier": "Gold Leaf Dairy",
+      "invoiceNumber": "18036",
+      "date": "2026-07-20",
+      "note": "qty=QTY @ RATE",
+      "lines": [
+        {
+          "sku": "",
+          "name": "NZ Ghee 400ml",
+          "quantity": 24,
+          "unitCostPrice": 9.74
+        },
+        {
+          "sku": "",
+          "name": "NZ Ghee 800ml",
+          "quantity": 24,
+          "unitCostPrice": 15.73
+        },
+        {
+          "sku": "",
+          "name": "NZ Ghee 1600ml",
+          "quantity": 18,
+          "unitCostPrice": 31.24
+        },
+        {
+          "sku": "",
+          "name": "NZ Ghee 5 Litre Tin",
+          "quantity": 8,
+          "unitCostPrice": 76.6
+        },
+        {
+          "sku": "",
+          "name": "NZ Ghee 10 Litre Tin AU",
+          "quantity": 5,
+          "unitCostPrice": 135.8
+        }
+      ]
+    }
+  ]
+}

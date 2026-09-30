@@ -1,0 +1,305 @@
+{
+    "invoices":  [
+                     {
+                         "date":  "2026-09-17",
+                         "lines":  4,
+                         "pages":  "1/11 incomplete",
+                         "supplier":  "Taj Indian Foods",
+                         "invoice":  "INV-79071"
+                     },
+                     {
+                         "date":  "2026-06-19",
+                         "lines":  12,
+                         "supplier":  "AMMAAS / Bharathma",
+                         "invoice":  "013829"
+                     },
+                     {
+                         "date":  "2026-07-21",
+                         "lines":  15,
+                         "pages":  "1-2",
+                         "supplier":  "A\u0026I Imports / Environs",
+                         "invoice":  "1461"
+                     },
+                     {
+                         "date":  "2024-05-29",
+                         "lines":  9,
+                         "supplier":  "Kumars Sweets",
+                         "invoice":  "6810321"
+                     }
+                 ],
+    "kumarsSample":  [
+                         {
+                             "quantity":  6,
+                             "name":  "Motichoor Ladoo 1 kg",
+                             "unitCostPrice":  34.95,
+                             "rawQty":  6.04
+                         },
+                         {
+                             "quantity":  6,
+                             "name":  "Milk Cake Barfi 1 kg",
+                             "unitCostPrice":  36.95,
+                             "rawQty":  6.02
+                         },
+                         {
+                             "quantity":  8,
+                             "name":  "Kaju Katli 1 kg",
+                             "unitCostPrice":  34.95,
+                             "rawQty":  8.03
+                         },
+                         {
+                             "quantity":  2,
+                             "name":  "Kaju Pista Roll 1 kg",
+                             "unitCostPrice":  37.95,
+                             "rawQty":  2.01
+                         },
+                         {
+                             "quantity":  3,
+                             "name":  "Ice cream Barfi 1 kg",
+                             "unitCostPrice":  34.95,
+                             "rawQty":  3.225
+                         },
+                         {
+                             "quantity":  2,
+                             "name":  "Besan Ladoo 1 kg",
+                             "unitCostPrice":  34.95,
+                             "rawQty":  2.04
+                         },
+                         {
+                             "quantity":  2,
+                             "name":  "Roasted Kalakand 1 kg",
+                             "unitCostPrice":  34.95,
+                             "rawQty":  2.15
+                         },
+                         {
+                             "quantity":  2,
+                             "name":  "Anjeer Kalakand 1 kg",
+                             "unitCostPrice":  35.95,
+                             "rawQty":  2.255
+                         },
+                         {
+                             "quantity":  20,
+                             "name":  "Malai Roll 1 piece",
+                             "unitCostPrice":  2.5,
+                             "rawQty":  20
+                         }
+                     ],
+    "tajSample":  [
+                      {
+                          "packs":  10,
+                          "quantity":  30,
+                          "name":  "GIFT PACK MAZEDAR KISSEY 10 PKT",
+                          "cartons":  3,
+                          "unitCostPrice":  16.8
+                      },
+                      {
+                          "packs":  10,
+                          "quantity":  50,
+                          "name":  "GIFT PACK MANPASAND DELIGHT 10 PKT",
+                          "cartons":  5,
+                          "unitCostPrice":  16.8
+                      },
+                      {
+                          "packs":  12,
+                          "quantity":  48,
+                          "name":  "GIFT PACK MEETHA BHI NAMKEEN BHI 12 Pkt",
+                          "cartons":  4,
+                          "unitCostPrice":  14.7
+                      },
+                      {
+                          "packs":  12,
+                          "quantity":  48,
+                          "name":  "GIFT PACK THODHA MEETHA 12 PACK",
+                          "cartons":  4,
+                          "unitCostPrice":  14.7
+                      }
+                  ],
+    "bharathmaSample":  [
+                            {
+                                "quantity":  676,
+                                "name":  "Bambino Vermicelli Norml-1kg",
+                                "unitCostPrice":  0.11,
+                                "sku":  "G-BVN1"
+                            },
+                            {
+                                "quantity":  80,
+                                "name":  "Chitti Muthyalu-5kgs",
+                                "unitCostPrice":  2.99,
+                                "sku":  "CM05"
+                            },
+                            {
+                                "quantity":  10,
+                                "name":  "Chitti Muthyalu-10kgs",
+                                "unitCostPrice":  21.5,
+                                "sku":  "CM10"
+                            },
+                            {
+                                "quantity":  400,
+                                "name":  "Tamarind (Seedless)-1 kg",
+                                "unitCostPrice":  0.31,
+                                "sku":  "TA1"
+                            },
+                            {
+                                "quantity":  625,
+                                "name":  "Tamarind (Seedless)-250g",
+                                "unitCostPrice":  0.09,
+                                "sku":  "TA250"
+                            },
+                            {
+                                "quantity":  16,
+                                "name":  "Cast Iron Paniyaram 12 Pits",
+                                "unitCostPrice":  4.71,
+                                "sku":  "15B"
+                            },
+                            {
+                                "quantity":  1,
+                                "name":  "Idly Cooker S/S 6 Plates",
+                                "unitCostPrice":  34.95,
+                                "sku":  "U-IC6"
+                            },
+                            {
+                                "quantity":  16,
+                                "name":  "BrownTop Millet-1kg",
+                                "unitCostPrice":  4.5,
+                                "sku":  "MBT1"
+                            },
+                            {
+                                "quantity":  16,
+                                "name":  "Proso Millet-1kg",
+                                "unitCostPrice":  4.5,
+                                "sku":  "MP1"
+                            },
+                            {
+                                "quantity":  16,
+                                "name":  "Barnyard Millet-1kg",
+                                "unitCostPrice":  4.25,
+                                "sku":  "MB1"
+                            },
+                            {
+                                "quantity":  16,
+                                "name":  "Foxtail Millet-1kg",
+                                "unitCostPrice":  4.25,
+                                "sku":  "MF1"
+                            },
+                            {
+                                "quantity":  16,
+                                "name":  "Little Millet-1kg",
+                                "unitCostPrice":  4.25,
+                                "sku":  "ML1"
+                            }
+                        ],
+    "status":  "preview",
+    "note":  "NOT written to DB. Taj page 1 of 11 only.",
+    "aiSample":  [
+                     {
+                         "quantity":  2500,
+                         "name":  "Carry Bags Large 500Pcs/Ctn",
+                         "unitCostPrice":  0.07,
+                         "via":  "pc/ctn",
+                         "sku":  "HCC-L"
+                     },
+                     {
+                         "quantity":  16,
+                         "name":  "Deep 5-Compartment Tray 200pc/ctn (25pcs x 8)",
+                         "unitCostPrice":  6.25,
+                         "via":  "x packs",
+                         "sku":  "TR5-25 EQUO"
+                     },
+                     {
+                         "quantity":  16,
+                         "name":  "Deep 6-Compartment Tray 200pc/ctn (25pcs x 8)",
+                         "unitCostPrice":  11.25,
+                         "via":  "x packs",
+                         "sku":  "6CP25-8"
+                     },
+                     {
+                         "quantity":  20,
+                         "name":  "10`\" 3-Compartment Round Plate 500pc/ctn (25pcs x 20)",
+                         "unitCostPrice":  3.75,
+                         "via":  "x packs",
+                         "sku":  "YP10-3-EQUO"
+                     },
+                     {
+                         "quantity":  8,
+                         "name":  "Rectangular 3-Compartment Tray 200pc/ctn (25 Pcs x 8)",
+                         "unitCostPrice":  6.25,
+                         "via":  "x packs",
+                         "sku":  "STT93-EQUO"
+                     },
+                     {
+                         "quantity":  10,
+                         "name":  "Wooden Spoon 1000pc/ctn (100 pcs x 10)",
+                         "unitCostPrice":  2.5,
+                         "via":  "x packs",
+                         "sku":  "WS-160"
+                     },
+                     {
+                         "quantity":  10,
+                         "name":  "Wooden Fork 1000pc/ctn (100 pcs x 10)",
+                         "unitCostPrice":  2.2,
+                         "via":  "x packs",
+                         "sku":  "WF-160"
+                     },
+                     {
+                         "quantity":  20,
+                         "name":  "12`\" Round Plate 250pc/ctn (25 pcs x 10)",
+                         "unitCostPrice":  5.2,
+                         "via":  "x packs",
+                         "sku":  "YP12-EQUO"
+                     },
+                     {
+                         "quantity":  24,
+                         "name":  "Thermal Paper Rolls 80x80mm 24 Rolls/Ctn",
+                         "unitCostPrice":  1.33,
+                         "via":  "pc/ctn",
+                         "sku":  "TPR8080*70G"
+                     },
+                     {
+                         "quantity":  200,
+                         "name":  "DETPAK Lunch Box With PLA Window Small 200Pc/Ctn",
+                         "unitCostPrice":  0.33,
+                         "via":  "pc/ctn",
+                         "sku":  "LBW3- DETPAK"
+                     },
+                     {
+                         "quantity":  200,
+                         "name":  "DETPAK Kraft Lunch Box with window Medium 200Pc/Ctn",
+                         "unitCostPrice":  0.35,
+                         "via":  "pc/ctn",
+                         "sku":  "D-L590S0010"
+                     },
+                     {
+                         "quantity":  200,
+                         "name":  "DETPAK Lunch Box With PLA Window Large 200Pc/Ctn",
+                         "unitCostPrice":  0.49,
+                         "via":  "pc/ctn",
+                         "sku":  "LBW6- DETPAK"
+                     },
+                     {
+                         "quantity":  20,
+                         "name":  "7`\" Sugarcane Round Plate 1000pc/ctn 50 PCs x 20",
+                         "unitCostPrice":  3.5,
+                         "via":  "x packs",
+                         "sku":  "SC7RND-PF"
+                     },
+                     {
+                         "quantity":  20,
+                         "name":  "8oz Bowl 600pc/ctn 50pc x 20",
+                         "unitCostPrice":  1.75,
+                         "via":  "x packs",
+                         "sku":  "TW08-EQUO"
+                     },
+                     {
+                         "quantity":  25,
+                         "name":  "8oz SW Paper Cups 1000pc/Ctn (Retail Pack) 40pcs x 25",
+                         "unitCostPrice":  2.4,
+                         "via":  "x packs",
+                         "sku":  "PHC8S-EQUO-R"
+                     }
+                 ],
+    "rules":  {
+                  "bharathma":  "qty = QTY * N after *; unitCost = PRICE/N; no * =\u003e QTY @ PRICE; skip $0 free",
+                  "ai_imports":  "PROPOSED: prefer (pcs x M) packs M; else N Pcs|Rolls/Ctn; unitCost = carton price / packs",
+                  "kumars":  "PROPOSED: qty = round(Qty Serve); unitCost = Unit Price (pre-discount)",
+                  "taj":  "qty = Cartons * N from name (N PKT|PACK|packets); unitCost = Unit/Disc Price (already per pack)"
+              }
+}

@@ -1,0 +1,4637 @@
+{
+  "storeId": "8ccbe878-a19b-4959-9a0f-d41c41b7c5be",
+  "storeName": "Ashok Bombay",
+  "source": "Ashok_Bombay_Mapped_Products.xlsx",
+  "productCountMapped": 1492,
+  "updateCount": 574,
+  "unchangedCount": 918,
+  "unmatchedCount": 0,
+  "ambiguousCount": 0,
+  "categoryDistribution": {
+    "General": 453,
+    "Spices & Masala": 212,
+    "Lentils & Pulses": 132,
+    "Snacks & Namkeen / Snacks": 119,
+    "Frozen Foods": 108,
+    "Atta & Flour": 92,
+    "Ready to Eat": 56,
+    "General / Pickles & Chutneys": 49,
+    "General / Oil & Ghee": 44,
+    "Dry Fruits & Nuts": 37,
+    "Biscuits & Cookies": 37,
+    "Snacks & Namkeen / Namkeen": 31,
+    "Dairy & Eggs / Dairy": 20,
+    "Rice": 17,
+    "Beverages / Tea & Coffee": 13,
+    "General / Sugar & Jaggery": 12,
+    "General / Sauces & Condiments": 10,
+    "Sweets & Bakery / Indian Sweets": 10,
+    "General / Salt": 9,
+    "Snacks & Namkeen / Chips": 9,
+    "Household / Kitchen & Household": 4,
+    "Personal Care / Oral Care": 3,
+    "Dairy & Eggs / Eggs": 3,
+    "Personal Care / Skin Care": 3,
+    "Beverages / Juices": 2,
+    "Pooja Items": 2,
+    "Personal Care / Bath & Body": 2,
+    "Sweets & Bakery / Bakery": 2,
+    "Beverages / Soft Drinks": 1
+  },
+  "updates": [
+    {
+      "id": "74b427c6-f097-488e-abca-85ee88137ee5",
+      "name": "AAHA FOOD TASTY TUBES CHILLI",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7073",
+      "barcode": "0746160048970"
+    },
+    {
+      "id": "d4133977-407f-472b-92c8-63e270a90ba7",
+      "name": "ADUKALE BUTTER MURUKU",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7558",
+      "barcode": "8906095291199"
+    },
+    {
+      "id": "c51691b8-637c-4923-b4d5-ff1c2a9badfd",
+      "name": "ADUKALE CHIVDA POHA",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7553",
+      "barcode": "8906095290291"
+    },
+    {
+      "id": "d0524807-cbd6-4c9f-9cb1-f18723018955",
+      "name": "ADUKALE CONGRESS KADLEKAYI",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7379",
+      "barcode": "8906095290901"
+    },
+    {
+      "id": "9c865f5c-7364-4f5f-81c9-6d5804c85404",
+      "name": "ADUKALE CORN FLAKES MIX",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "7556",
+      "barcode": "8906095290697"
+    },
+    {
+      "id": "48197fe0-2a48-4a91-97a1-477984565c14",
+      "name": "ADUKALE KESARI BHATH MIX",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "7360",
+      "barcode": "8906095290062"
+    },
+    {
+      "id": "ebf412e5-c1fb-448f-963a-93a126e66b1b",
+      "name": "ADUKALE KHARA MURUKKU",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7434",
+      "barcode": "8906095290338"
+    },
+    {
+      "id": "2678a076-73a5-4eac-933a-9c55e3d5fc28",
+      "name": "ADUKALE MADDUR VADE",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7378",
+      "barcode": "8906095290642"
+    },
+    {
+      "id": "390e7421-7db1-40f2-b0e9-7c97bef1ea0c",
+      "name": "ADUKALE MENTHYA HITTU",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "7427",
+      "barcode": "8906095290499"
+    },
+    {
+      "id": "501d1fb6-51ff-43b3-aae1-87d0e940f44d",
+      "name": "ADUKALE METHI KODBOLE RINGS",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "7441",
+      "barcode": "8906095290857"
+    },
+    {
+      "id": "fa0cf96e-fe45-4f29-a3d1-66cef0098638",
+      "name": "ADUKALE NIPPATTU",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7383",
+      "barcode": "8906095290284"
+    },
+    {
+      "id": "93f779ae-a496-40de-b74d-d88076ddb4a5",
+      "name": "ADUKALE PLAIN MURUKKU",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7422",
+      "barcode": "8906095290321"
+    },
+    {
+      "id": "a951cdda-fc12-483c-bb8c-748334b0dbf1",
+      "name": "ADUKALE RASAM POWDER",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "7429",
+      "barcode": "8906095290390"
+    },
+    {
+      "id": "faf58b75-f1fc-480f-9ecf-ed2118e25aa4",
+      "name": "ADUKALE RIBBON PAKODA",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7551",
+      "barcode": "8906095291120"
+    },
+    {
+      "id": "c82dc5c5-dca3-4ecc-af93-02fd331a50e3",
+      "name": "ADUKALE RICE KODUBALE RINGS",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "7375",
+      "barcode": "8906095290628"
+    },
+    {
+      "id": "5d499155-ca02-4aa4-9699-c5b64dc97c1c",
+      "name": "ADUKALE SHAVIGE PAYASAM",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "7418",
+      "barcode": "8906095290208"
+    },
+    {
+      "id": "15e7e2d2-1f3d-4f77-b519-8384a6b4c00f",
+      "name": "AHMED CORIANDER SAUCE 300GM",
+      "from": "Spices & Masala",
+      "to": "General / Sauces & Condiments",
+      "sku": "5737",
+      "barcode": "054529510885"
+    },
+    {
+      "id": "d329456c-3cb8-460a-8d66-b3c35c161319",
+      "name": "AHMED FALOODA VERMICELLI 500G",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "7320",
+      "barcode": "054529517181"
+    },
+    {
+      "id": "c0babb40-b9d8-478b-bcd3-5fdd35eadec4",
+      "name": "AHMED GULKAND 435GM",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "General",
+      "sku": "4692",
+      "barcode": "054529507762"
+    },
+    {
+      "id": "58674a1b-9130-4756-adb1-fc03cbe65e44",
+      "name": "AHMED MIX PICKLE 1KG",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "AH 06",
+      "barcode": "054529001062"
+    },
+    {
+      "id": "fa03eeca-120e-49cf-bece-071e20a304a3",
+      "name": "AHMED ROSE WATER 250ML",
+      "from": "Spices & Masala",
+      "to": "Beverages / Juices",
+      "sku": "6022",
+      "barcode": "054529017018"
+    },
+    {
+      "id": "a8797bb7-fef0-49e2-b47f-acbf5b72894a",
+      "name": "AHMED TAMARIND SAUCE",
+      "from": "Spices & Masala",
+      "to": "General / Sauces & Condiments",
+      "sku": "2246",
+      "barcode": "054529508516"
+    },
+    {
+      "id": "f068e348-b489-440d-8e7a-e384def4de39",
+      "name": "AHMED XTRA HOT MIXED PICKLE",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "4038",
+      "barcode": "054529512469"
+    },
+    {
+      "id": "4b6f972a-aa52-4d18-8190-9d649bc3d152",
+      "name": "AMBA GURPARA",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "General",
+      "sku": "AB 04",
+      "barcode": "9348629000065"
+    },
+    {
+      "id": "57d64ac5-73dc-4d71-b7f6-288d57f68a23",
+      "name": "AMBA PLAIN MATHI",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "AB 06",
+      "barcode": "9348629000270"
+    },
+    {
+      "id": "4eb33ed1-de07-4fa2-a1c4-b71516ce4cdc",
+      "name": "AMBA ROASTED CASHEW SKIN ON",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Dry Fruits & Nuts",
+      "sku": "6484",
+      "barcode": "9348629002274"
+    },
+    {
+      "id": "ad63de99-d344-4c38-b1ae-b140a5086943",
+      "name": "AMBA SHAKARPARA",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "AB 05",
+      "barcode": "9348629000041"
+    },
+    {
+      "id": "29b4dede-b0ca-482d-9be6-5a7b6668fbdc",
+      "name": "AMBICA APLAM PAPAD 225G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "T113",
+      "barcode": "8906043630063"
+    },
+    {
+      "id": "4a369ff2-a609-498a-aa33-961c1be74792",
+      "name": "AMMAAS BARNYARD MILLET 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7752",
+      "barcode": null
+    },
+    {
+      "id": "7ee52b63-caff-4002-84c7-f56b9e7a9f46",
+      "name": "AMMAAS BROWNTOP MILLET 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7750",
+      "barcode": null
+    },
+    {
+      "id": "218ce3d6-d4ff-4b87-ba78-305bf81b37c3",
+      "name": "Ammaas Dry Coconut Fine 200g",
+      "from": "Dry Fruits & Nuts",
+      "to": "General",
+      "sku": "1031",
+      "barcode": "9350814009104"
+    },
+    {
+      "id": "8090782b-40ac-4a42-9b8e-481c585d02d7",
+      "name": "Ammaas Dry Coconut Fine 500g",
+      "from": "Dry Fruits & Nuts",
+      "to": "General",
+      "sku": "1033",
+      "barcode": "9350814009111"
+    },
+    {
+      "id": "726d788e-517f-47cc-b36f-829ab92f1b6c",
+      "name": "Ammaas Dry Ginger Whole 100g",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "1034",
+      "barcode": "9350814003027"
+    },
+    {
+      "id": "e1ccb9f2-e0c8-4cec-a6bd-ed5577ec8fec",
+      "name": "AMMAAS FOX TAIL MILLET 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7748",
+      "barcode": null
+    },
+    {
+      "id": "55b96c36-c15d-417e-afee-f0f37ba1680b",
+      "name": "AMMAAS FRYUMS PLAIN 200G",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7951",
+      "barcode": null
+    },
+    {
+      "id": "770e8a9d-6364-41b8-bca4-7d595a20625c",
+      "name": "AMMAAS KODO MILLET 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7749",
+      "barcode": null
+    },
+    {
+      "id": "9e8db498-e5bd-4256-afb6-c06d68aa7580",
+      "name": "AMMAAS LITTLE MILLET 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7753",
+      "barcode": null
+    },
+    {
+      "id": "c40b38fa-7f66-4466-8174-44eb47b58aa5",
+      "name": "AMMAAS PROSO MILLET 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7751",
+      "barcode": null
+    },
+    {
+      "id": "bd3c3755-196b-4a4a-b2aa-0259d4c958c9",
+      "name": "AMMA ROASTED CHANNA 500G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "5810",
+      "barcode": "9350814008893"
+    },
+    {
+      "id": "bbcb8820-29e3-4194-9be3-27a776cedcb5",
+      "name": "AMMAS BAY LEAVES 50GMS",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "4051",
+      "barcode": "9350814000682"
+    },
+    {
+      "id": "a3f28b24-9507-48e2-9db7-2aa405322b75",
+      "name": "AMMAS CHITTI MUTHAYLU 5KG",
+      "from": "Lentils & Pulses",
+      "to": "Rice",
+      "sku": "AC R 03",
+      "barcode": "9350814000002"
+    },
+    {
+      "id": "f912dc4f-5ae4-4d1f-a2c2-52cf8879b68d",
+      "name": "AMMAS CHITTI MUTHYALU 10KGS",
+      "from": "Lentils & Pulses",
+      "to": "Rice",
+      "sku": "AC R 02",
+      "barcode": null
+    },
+    {
+      "id": "3d260954-0d4a-4c32-afbf-f0d948bc66bb",
+      "name": "AMMAS CHITTI MUTHYALU 25KG",
+      "from": "Lentils & Pulses",
+      "to": "Rice",
+      "sku": "AC R 01",
+      "barcode": null
+    },
+    {
+      "id": "e8bd02fe-3079-46a1-a7f5-9e6e7051cc9e",
+      "name": "AMMAS COCONUT SHREDDED 500GMS",
+      "from": "Dry Fruits & Nuts",
+      "to": "General",
+      "sku": "AMMAS G 01",
+      "barcode": "9350814009227"
+    },
+    {
+      "id": "0a99c80c-a363-49ba-ab16-0db7e951a1f2",
+      "name": "AMMAS FRYUM HEX",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "AMMA PAPAD 04",
+      "barcode": "9350814000910"
+    },
+    {
+      "id": "a17b0d1b-4cd4-4ac4-b382-c5a79adbc1cf",
+      "name": "AMMAS FRYUMS OKRA",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "4851",
+      "barcode": "9350814009326"
+    },
+    {
+      "id": "e5ddcd8e-8667-4a6c-b9ba-f2f0e1da712f",
+      "name": "ammas kasuri methi 100g",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "7896",
+      "barcode": null
+    },
+    {
+      "id": "98f88e10-9382-4cbd-981b-64b21606f537",
+      "name": "AMMAS ROASTED CHANNA 500G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "AMMAS G 09",
+      "barcode": "9350814001160"
+    },
+    {
+      "id": "d81b5dd6-89ea-4aba-aa40-805c4508b1ce",
+      "name": "AMMAS ROASTED GRM 1KG",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "AMMAS G 19",
+      "barcode": "9350814009531"
+    },
+    {
+      "id": "29fb1a99-247a-48d8-ba31-287854e6a8a8",
+      "name": "AMMAS SABUDANA 1KG",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "AMMA L 01",
+      "barcode": "9350814005182"
+    },
+    {
+      "id": "f0850e8c-388d-46c7-bf82-0ed94c3d89f9",
+      "name": "AMMAS SAGO 500G",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "AMMA L 14",
+      "barcode": "9350814002280"
+    },
+    {
+      "id": "677cf497-ec2f-40f4-8714-cd2d63d1252e",
+      "name": "AMMAS SOYA CHUNKS 200G",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "2779",
+      "barcode": null
+    },
+    {
+      "id": "2f81ebcc-cd87-44da-a03e-390c410ffa0f",
+      "name": "AMMAS SOYA CHUNKS 500 GMS",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "AMMAS G 20",
+      "barcode": "9350814009630"
+    },
+    {
+      "id": "78535957-970c-4506-ac84-a6b31ff99cea",
+      "name": "AMMAS SOYA CHUNKS BIG 200GMS",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "AMMAS G 22",
+      "barcode": "9350814001757"
+    },
+    {
+      "id": "55d39f10-155a-4171-ac00-e95ef03ab2f0",
+      "name": "AMMAS TAMARIND 1KG",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "AMMAS G 13",
+      "barcode": "9350814000699"
+    },
+    {
+      "id": "36761a4b-9ff5-4deb-9c28-88abe69bc418",
+      "name": "AMMAS TAMARIND 500G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "AMMAS G 03",
+      "barcode": "9350814009883"
+    },
+    {
+      "id": "fb3cfd2f-a05f-474a-b20f-66b46bdb1e7d",
+      "name": "AMUL ALOO TIKKI",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7712",
+      "barcode": null
+    },
+    {
+      "id": "cf4bae4c-58e7-43e0-ace8-c804a78bbe43",
+      "name": "AP CHARGOOND 400G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7787",
+      "barcode": null
+    },
+    {
+      "id": "25769fcb-b008-4b26-bdac-858450faf3d7",
+      "name": "ASHOKA PJ PANCH PIC OLIVE 300G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "ASKPICOL03",
+      "barcode": "8901552018920"
+    },
+    {
+      "id": "d1b4f341-24ee-4fea-82c0-fdeb6b872184",
+      "name": "BAJRI WHOLE 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "1668",
+      "barcode": "8984758295340"
+    },
+    {
+      "id": "1786b5dc-1172-4f2a-a266-9448c198c83a",
+      "name": "BAKERI CLASSIC",
+      "from": "Biscuits & Cookies",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "PAK B 05",
+      "barcode": "8961003011719"
+    },
+    {
+      "id": "4a26ed0e-9921-48a8-8eec-26234832e08b",
+      "name": "BAMBINO MACARONI 800GM",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "5976",
+      "barcode": "8901242136903"
+    },
+    {
+      "id": "7a99673b-7444-4984-8de4-fb4b05c99353",
+      "name": "Bambino Roasted Vermicelli 900",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Ready to Eat",
+      "sku": "49",
+      "barcode": null
+    },
+    {
+      "id": "b1e5d461-75d8-4b79-86ee-f96fcd636066",
+      "name": "BAMBINO VERMICELLI 900GMS",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "48",
+      "barcode": "8901242114307"
+    },
+    {
+      "id": "15bd53a2-5d7f-4694-bfcf-3cc4d55cc7c2",
+      "name": "BANSI FEN.PEANUT GACHAK",
+      "from": "Dry Fruits & Nuts",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS BP51",
+      "barcode": "011433161756"
+    },
+    {
+      "id": "6223b3d8-0f6e-4dfd-8dcd-b2c2248b1a4f",
+      "name": "BANSI JUVAR DHANI",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "692",
+      "barcode": "011433155632"
+    },
+    {
+      "id": "f0b85e42-12ad-475e-83c3-40c9367bec3a",
+      "name": "BANSI KASHMIRI CHILLI POW 200G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "6621",
+      "barcode": "011433154369"
+    },
+    {
+      "id": "4a33b38d-70d4-4d5d-9105-fe1e03771b59",
+      "name": "BANSI MAIZE POHA 453G",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "CAS G22P",
+      "barcode": "011433156349"
+    },
+    {
+      "id": "3f4cd1cd-925b-41e9-b873-0ed3d0857985",
+      "name": "BANSI NYLON POHA 907G",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "G19PT",
+      "barcode": "011433157636"
+    },
+    {
+      "id": "e233c2ad-a180-4d51-8194-a63cdb5f5d26",
+      "name": "BANSI POHA THICK 907G",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "G14PT",
+      "barcode": "011433115674"
+    },
+    {
+      "id": "577c4650-578d-4201-b64c-1a7aa6c87be4",
+      "name": "BANSI POHA THIN 907G",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "G16PT",
+      "barcode": "011433115681"
+    },
+    {
+      "id": "3b321a7f-7343-4d9a-92ac-708843e4a600",
+      "name": "BANSI PUNJABI WADI 200G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "BP33",
+      "barcode": "011433154192"
+    },
+    {
+      "id": "f774e8e5-4058-47a5-bd6d-f579185bb4b5",
+      "name": "BANSI ROASTED CHANA 400G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "G27",
+      "barcode": "011433110723"
+    },
+    {
+      "id": "10974a43-8dc8-42bf-b566-61fd404287b3",
+      "name": "BANSI ROASTED GULABI CHANA 200",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "G52",
+      "barcode": "011433152563"
+    },
+    {
+      "id": "0a4a5e04-121d-4177-a72f-0a7043bf225a",
+      "name": "BANSI ROASTED SLTD KABULI 200G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "2216",
+      "barcode": "011433152617"
+    },
+    {
+      "id": "03e17e8a-d1bb-4875-a325-f47146368a7b",
+      "name": "BANSI ROAST GULABI CHANA 400G",
+      "from": "Lentils & Pulses",
+      "to": "General",
+      "sku": "G53",
+      "barcode": "011433152556"
+    },
+    {
+      "id": "1d25cd70-f93a-4291-ab83-b9b2090b4d11",
+      "name": "BANSI ROAST MASALA CHANA 400G",
+      "from": "Lentils & Pulses",
+      "to": "Spices & Masala",
+      "sku": "G51",
+      "barcode": "011433152587"
+    },
+    {
+      "id": "7fc91806-057c-413b-b462-742c68d55694",
+      "name": "BANSI ROAST SALTED VATANA 400G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General / Salt",
+      "sku": "G46",
+      "barcode": "011433152648"
+    },
+    {
+      "id": "d9d27649-65a1-4d8d-81eb-ad0df91ece47",
+      "name": "BANSI TAMARIND 200G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "G55",
+      "barcode": "011433151771"
+    },
+    {
+      "id": "a4d92748-d21b-4047-8336-ca9ee4dbedb9",
+      "name": "BAY LEAVES 50GMS",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "776",
+      "barcode": "9325566021261"
+    },
+    {
+      "id": "ae8314f6-7e7b-4c4d-bd6a-0ebc8d01522a",
+      "name": "BHAGWATI METHI THELPA 8PC",
+      "from": "Frozen Foods",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS BHMT",
+      "barcode": "011433160070"
+    },
+    {
+      "id": "b446849a-8484-4d6b-aada-48ed69a50410",
+      "name": "BHAGWATI PALAK THELPA 8PC",
+      "from": "Frozen Foods",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS BHPT",
+      "barcode": "011433160063"
+    },
+    {
+      "id": "05c3d739-b957-4247-8cfe-2955f0af49d7",
+      "name": "BHAGWATI VATA PATRA 454G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS BPV",
+      "barcode": "011433150613"
+    },
+    {
+      "id": "90bf774a-a007-4d34-ab69-eb456165c68f",
+      "name": "BHAKTI DEEPAM OIL 1LTR",
+      "from": "General / Oil & Ghee",
+      "to": "Pooja Items",
+      "sku": "5838",
+      "barcode": "749565001892"
+    },
+    {
+      "id": "c469a917-9bc6-46d6-98ce-96dc5aa3f041",
+      "name": "BHARATBHOJBLACKPEPPERWHOLE250G",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "7445",
+      "barcode": "5949998400568"
+    },
+    {
+      "id": "5a522dc6-4d23-454d-9af0-11e7bfaafe62",
+      "name": "BOURN VITA 1KG",
+      "from": "General",
+      "to": "Beverages / Tea & Coffee",
+      "sku": "7740",
+      "barcode": null
+    },
+    {
+      "id": "f2f8bd32-6447-4da4-ad3d-7998216d9d5f",
+      "name": "BOURN VITA 500GM",
+      "from": "General",
+      "to": "Beverages / Tea & Coffee",
+      "sku": "7741",
+      "barcode": null
+    },
+    {
+      "id": "df8956ac-5e98-4c06-9151-c2de390390eb",
+      "name": "BRITANNIA 50-50 VALUE PK 372GM",
+      "from": "Biscuits & Cookies",
+      "to": "General",
+      "sku": "BRI OB 02",
+      "barcode": "6291007906417"
+    },
+    {
+      "id": "5cc2be8f-f64d-4400-b609-5751d39ac47f",
+      "name": "BRITANNIA BOUBON CAPPUCCINO",
+      "from": "Biscuits & Cookies",
+      "to": "General",
+      "sku": "BRI BO 06",
+      "barcode": "6291007906820"
+    },
+    {
+      "id": "a87e9844-7484-4817-a1d1-767d67ea03aa",
+      "name": "BRITANNIA BOURBON 196G",
+      "from": "Biscuits & Cookies",
+      "to": "General",
+      "sku": "BRI BO 02",
+      "barcode": "8901063136328"
+    },
+    {
+      "id": "539a8c2c-6c64-40e0-b863-c9826409aefa",
+      "name": "BRITANNIA BOURBON CREAM 97G",
+      "from": "Biscuits & Cookies",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "BRI BO 01",
+      "barcode": "8901063136311"
+    },
+    {
+      "id": "3c507ee4-4531-4d89-803a-4b43d3e024c7",
+      "name": "BRITANNIA MASKA CHASKA VAL PK",
+      "from": "Biscuits & Cookies",
+      "to": "General",
+      "sku": "BRI OB 01",
+      "barcode": "6291007906400"
+    },
+    {
+      "id": "1d418bba-ee8f-4cb2-8323-359dc0ee82e0",
+      "name": "BRU SUPER STRONG 500GM",
+      "from": "General",
+      "to": "Beverages / Tea & Coffee",
+      "sku": "6053",
+      "barcode": "8901030950858"
+    },
+    {
+      "id": "c1dd6557-ba59-4b51-abb8-a139164d9e66",
+      "name": "CB BHEL MIX 1KG",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7720",
+      "barcode": null
+    },
+    {
+      "id": "9e0ce1d9-b622-46be-92f8-d5a0ff10fa35",
+      "name": "CB FARALI BHEL 500G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7671",
+      "barcode": null
+    },
+    {
+      "id": "aeb4047a-e77d-4357-940b-1b02d459be5c",
+      "name": "CB MASALA SING 300G",
+      "from": "Spices & Masala",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7663",
+      "barcode": null
+    },
+    {
+      "id": "5324fba3-903f-493d-b90e-d5ef54747f59",
+      "name": "CHARGOOND 100G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "198",
+      "barcode": "685441001245"
+    },
+    {
+      "id": "de2f3827-0867-4b1b-b798-78df925d7dce",
+      "name": "CHERABS ATTA BISCUIT 330GMS",
+      "from": "Biscuits & Cookies",
+      "to": "Atta & Flour",
+      "sku": "CC 03",
+      "barcode": "140220044443"
+    },
+    {
+      "id": "7cb63700-496d-4277-a546-932d9c8fc922",
+      "name": "CHERABS GUR SAUNF BISC 1KG",
+      "from": "General / Sugar & Jaggery",
+      "to": "General",
+      "sku": "1714",
+      "barcode": "1445658989892"
+    },
+    {
+      "id": "b4eb097f-0b57-413e-9b19-dc1f771f27d6",
+      "name": "CHERABS NAN KHATAI 300GMS",
+      "from": "Frozen Foods",
+      "to": "Biscuits & Cookies",
+      "sku": "CC 14",
+      "barcode": "140220777778"
+    },
+    {
+      "id": "9527e1f7-d7d5-4913-85a6-7a7b3fe14898",
+      "name": "CHINGS CHILLI VINEGAR 170ML",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "3802",
+      "barcode": "8901595852321"
+    },
+    {
+      "id": "3b3decbb-7800-4899-82aa-91717d584002",
+      "name": "CHINGS CHOWMEIN 560GM",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "7086",
+      "barcode": "8901595934683"
+    },
+    {
+      "id": "484533b7-5772-4b8b-81f2-a043dfad185e",
+      "name": "CHINGS DARK SOYA SAUCE 750G",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "CH 1DSC",
+      "barcode": "8901595852352"
+    },
+    {
+      "id": "52004630-269e-4d7f-94cb-1dfce9f4ea3d",
+      "name": "CHINGS DARK SOY SAUCE 200GM",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "CH 1DS",
+      "barcode": "8901595862726"
+    },
+    {
+      "id": "3c744854-4c05-4c23-9f87-fd3a02506a26",
+      "name": "CHINGS GREEN CHILLI SAUCE 190G",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "CH 1GC",
+      "barcode": "8901595862733"
+    },
+    {
+      "id": "e1a54495-1238-48aa-96cb-2c82c8bb1472",
+      "name": "CHINGS GREEN CHILLI SAUCE 680G",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "CH 1GCC",
+      "barcode": "8901595852338"
+    },
+    {
+      "id": "e1b674d8-d1b4-45e9-b5b0-e1f3c9178c33",
+      "name": "CHINGS MANCHURIAN NOODLES 240G",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "CH 7M",
+      "barcode": "8901595963348"
+    },
+    {
+      "id": "7270a725-f743-4a9d-b5c7-ed69be035930",
+      "name": "CHINGS M HAKKA 50G",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "CH 6MHN",
+      "barcode": "8901595972258"
+    },
+    {
+      "id": "d07fc177-b49c-4395-811f-6466ee9aba73",
+      "name": "CHINGS RED CHILLI SAUCE 200GM",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "CH 1RC",
+      "barcode": "8901595862740"
+    },
+    {
+      "id": "20b928eb-4827-4ae4-9923-12ee9f099699",
+      "name": "CHINGS RED CHILLI SAUCE 680ML",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "5032",
+      "barcode": "8901595852345"
+    },
+    {
+      "id": "b224f93c-f306-4f81-b1c7-4be99ce4fc9f",
+      "name": "CHINGS SCHEZWAN CHU 250GM",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "CH 1SC",
+      "barcode": "8901595862962"
+    },
+    {
+      "id": "73d28a09-eef7-4023-b727-09ee4e0725e6",
+      "name": "CHINGS SCHEZWAN CHUTNEY 1KG",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "3720",
+      "barcode": "8901595863044"
+    },
+    {
+      "id": "44d2874c-5e47-4ec6-8e28-f84e266c1eef",
+      "name": "CHINGS SINGAPORE CURRY NOODLES",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CH 7SGC",
+      "barcode": "8901595963416"
+    },
+    {
+      "id": "1c14ec2e-72df-4f51-ac87-277ec5c58740",
+      "name": "CHITALE BAKARWADI 250G",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7202",
+      "barcode": "846203004625"
+    },
+    {
+      "id": "bb29b1c4-c4e6-434f-9a32-a42f8de0ecdc",
+      "name": "CHITALE CHAKLI0200GM",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7854",
+      "barcode": null
+    },
+    {
+      "id": "3f733e98-45ac-4422-be11-3c0376cd622c",
+      "name": "CHITALE CORNFLAKES CHIVDA",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7858",
+      "barcode": null
+    },
+    {
+      "id": "ed6a1168-b8cb-40ee-9349-a4f394b26fbc",
+      "name": "CHITALE LITE CHIVDA",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7857",
+      "barcode": null
+    },
+    {
+      "id": "77a6ecff-e6d4-4fa4-9775-89fdd1ff44a1",
+      "name": "CHITALE SHANKARPALI",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7855",
+      "barcode": null
+    },
+    {
+      "id": "dd5a71cb-16d2-4aff-b318-bfbef29e2c2c",
+      "name": "CLASSIC CHOCOLATE SANDWICH",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Beverages / Soft Drinks",
+      "sku": "7894",
+      "barcode": null
+    },
+    {
+      "id": "cfa7c3e6-dd82-41e0-be2d-afc38f47c91d",
+      "name": "CQV BARLEY SEEDS JAU 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7911",
+      "barcode": null
+    },
+    {
+      "id": "2c3763a5-cac3-4efc-b03e-4f09e60be7fe",
+      "name": "CQV CRACKED BARLEY 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7142",
+      "barcode": "9340091007610"
+    },
+    {
+      "id": "2fe4babf-0599-4d20-9507-64ccbafc914e",
+      "name": "CQV FOXTAIL MILLET 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7141",
+      "barcode": "9340091002844"
+    },
+    {
+      "id": "654b06cc-39c5-4aa4-978a-ad78ea94fd55",
+      "name": "CQV KWATI NEPAL MIX 1KG",
+      "from": "Lentils & Pulses",
+      "to": "Ready to Eat",
+      "sku": "CQV L 61",
+      "barcode": "9340091007405"
+    },
+    {
+      "id": "d8407bed-6cec-4156-822e-ce2297c71b77",
+      "name": "CQV PEANUT SHELL ROASTED 350G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Dry Fruits & Nuts",
+      "sku": "7471",
+      "barcode": "9340091009003"
+    },
+    {
+      "id": "ddd0ef20-6fc7-4723-abac-d82e52ef100b",
+      "name": "CQV PEANUTS SMALL 500G",
+      "from": "General",
+      "to": "Dry Fruits & Nuts",
+      "sku": "1231",
+      "barcode": "9340091001403"
+    },
+    {
+      "id": "6c118be6-f84b-4a91-9ee3-337d07ef3bc3",
+      "name": "CQV SEMOLIA FINE 2KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "5788",
+      "barcode": "9340091006736"
+    },
+    {
+      "id": "5d169218-80f2-402f-8f1d-f0cd3ea91d14",
+      "name": "CQV SESAME SEEDS 200G",
+      "from": "Spices & Masala",
+      "to": "Dry Fruits & Nuts",
+      "sku": "2611",
+      "barcode": "9340091004244"
+    },
+    {
+      "id": "f9a68d4b-3401-427f-84a5-e32af049a7f0",
+      "name": "CQV SESAME SEEDS WHITE 400G",
+      "from": "Spices & Masala",
+      "to": "Dry Fruits & Nuts",
+      "sku": "7467",
+      "barcode": "9340091001151"
+    },
+    {
+      "id": "0d1c1e33-b799-4365-b624-44058568878d",
+      "name": "CQV SESAME SEED WHITE 1KG",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7469",
+      "barcode": "9340091004176"
+    },
+    {
+      "id": "7b7ae875-b780-47ea-979c-ae03cf77cac5",
+      "name": "CQV WHITE CORNFLOUR 1KG",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "6602",
+      "barcode": "9340091007849"
+    },
+    {
+      "id": "f99f939c-0606-4e0d-a870-566757dcf4bf",
+      "name": "DAAWAT BIRIYANI 1KG",
+      "from": "Rice",
+      "to": "General",
+      "sku": "DAW R 10",
+      "barcode": "8901537071018"
+    },
+    {
+      "id": "3d875bf7-a856-46d6-9a39-25bd9ad985e4",
+      "name": "DAAWAT BIRYANI 5KG - 20% EXT",
+      "from": "Rice",
+      "to": "General",
+      "sku": "DAW R 07",
+      "barcode": null
+    },
+    {
+      "id": "7dde5b5d-f310-4b8b-9b5c-ff62b7ca8393",
+      "name": "DABUR HAJMOLA ANARDANA",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Spices & Masala",
+      "sku": "DAB M 02",
+      "barcode": "8901207019234"
+    },
+    {
+      "id": "6d3293c2-4664-4fca-9cb0-9d15b30f9298",
+      "name": "DABUR HAJMOLA IMLI",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "DAB M 03",
+      "barcode": "8901207062865"
+    },
+    {
+      "id": "7d12dc6e-2bb8-4574-a5e5-105ee6b6cb65",
+      "name": "DABUR HAJMOLA PUDINA",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "DAB M 04",
+      "barcode": "8901207007545"
+    },
+    {
+      "id": "41daebe0-8ba5-4340-8726-d88f03a8af35",
+      "name": "DABUR HAJMOLA REGULAR",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "DAB M 05",
+      "barcode": "8901207900839"
+    },
+    {
+      "id": "bd85401b-eff0-4e33-a7ec-c4aae18bcd9f",
+      "name": "DEEP 70PUNJ COCKTAIL SAMOSA",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "6781",
+      "barcode": "011433164207"
+    },
+    {
+      "id": "01857226-d408-4ad0-b243-e5db7661a73a",
+      "name": "DEEP ALOO MATAR 283G",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "7782",
+      "barcode": null
+    },
+    {
+      "id": "951c4ec4-99f0-4583-9b96-90a2e5e37751",
+      "name": "DEEP AMLA 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ73",
+      "barcode": "011433159869"
+    },
+    {
+      "id": "14171a05-5067-4b9c-88cb-75567ae8a752",
+      "name": "DEEP AMLA SLICES",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "DIQ69",
+      "barcode": "011433152464"
+    },
+    {
+      "id": "47f41f43-76c3-4cd2-9939-77fae0acaba5",
+      "name": "DEEP ANARDANA",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "CAS S68",
+      "barcode": "011433116046"
+    },
+    {
+      "id": "40e385d8-0d82-4b9a-b255-c789cf5fdf2a",
+      "name": "DEEP BABY BHINDI 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ11",
+      "barcode": "011433115339"
+    },
+    {
+      "id": "789f48cd-f102-404e-b4fd-867770947d6e",
+      "name": "DEEP BAJRI DHEBRA KHAKRA 180G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS 139",
+      "barcode": "011433153348"
+    },
+    {
+      "id": "441be3a2-1540-490e-8b54-8003307c72f0",
+      "name": "DEEP BAKHRI BHAJI METHI 200G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "3337",
+      "barcode": "011433160995"
+    },
+    {
+      "id": "e84bd8f7-1ea7-4eaa-bfaf-a9b8c3dae8ae",
+      "name": "DEEP BHINDI CUT 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ12",
+      "barcode": "011433117562"
+    },
+    {
+      "id": "c2a6191b-d23f-4290-bb61-3d5688b058ab",
+      "name": "DEEP BHINDI CUT 907G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "6266",
+      "barcode": "011433164887"
+    },
+    {
+      "id": "ab02fa16-95af-4f0c-b8e1-02ef4ca264f8",
+      "name": "DEEP BLACK PEPPER WAFER",
+      "from": "Biscuits & Cookies",
+      "to": "Spices & Masala",
+      "sku": "DP1",
+      "barcode": "011433159586"
+    },
+    {
+      "id": "35fbea22-fe41-4ebf-9ebd-d494ff95a110",
+      "name": "deep bread pakora414g",
+      "from": "Sweets & Bakery / Bakery",
+      "to": "Frozen Foods",
+      "sku": "2617",
+      "barcode": "011433162814"
+    },
+    {
+      "id": "3f0447e2-8709-4c6d-8ec4-b3903722e1f1",
+      "name": "DEEP CHAKKI AATA  4.54KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "F62",
+      "barcode": "011433158381"
+    },
+    {
+      "id": "c70912fc-bbba-46c7-9afb-a4ddb0e74f98",
+      "name": "DEEP CHIKOO SLICES 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ13",
+      "barcode": "011433117555"
+    },
+    {
+      "id": "6c0bd295-6337-4d2f-ac09-726cf47678c6",
+      "name": "DEEP CKTL DAL SAMOSA 50PCS",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "CAS 15C",
+      "barcode": "011433150453"
+    },
+    {
+      "id": "20871442-ebfc-4077-8da6-5d13f4080a72",
+      "name": "DEEP CKTL POTATO SAMOSA 50PCS",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "CAS I5P",
+      "barcode": "011433150446"
+    },
+    {
+      "id": "9a3b8799-5bf0-4200-ba36-8aa2a5f451ab",
+      "name": "Deep cocktail samosa 30 pcs",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "5665",
+      "barcode": "011433164191"
+    },
+    {
+      "id": "de8e924a-1182-467a-9fa5-f9381ae7474d",
+      "name": "DEEP COCONUT SLICE 340G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "DIQ77",
+      "barcode": "011433160674"
+    },
+    {
+      "id": "e8f0a955-88dc-453c-8701-4b4f2bb2f67d",
+      "name": "deep corn capsicum360g",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "2612",
+      "barcode": null
+    },
+    {
+      "id": "e218ebec-9fa5-4466-aa73-a9691509f585",
+      "name": "DEEP CORN FLOUR 907G",
+      "from": "Frozen Foods",
+      "to": "Atta & Flour",
+      "sku": "F44",
+      "barcode": "011433158428"
+    },
+    {
+      "id": "8c7e18f8-8758-429c-8bf4-4b6a552ad3ce",
+      "name": "DEEP CRACKED WHEAT KANSAR 1.8K",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "6860",
+      "barcode": "011433158220"
+    },
+    {
+      "id": "924b77fe-f0e9-4f43-8cd2-dc6f193c0a9a",
+      "name": "DEEP CRACKWHEAT KANSAR 907G",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "F71",
+      "barcode": "011433158237"
+    },
+    {
+      "id": "23f8e2f0-6fd8-488d-8595-da43ef633293",
+      "name": "DEEP DAL TADKA 283G",
+      "from": "Lentils & Pulses",
+      "to": "Frozen Foods",
+      "sku": "7783",
+      "barcode": null
+    },
+    {
+      "id": "2ebece57-9618-4e17-af79-dc45fd6d38b4",
+      "name": "Deep Date n Tamarind chutney 5",
+      "from": "Spices & Masala",
+      "to": "General / Pickles & Chutneys",
+      "sku": "7777",
+      "barcode": null
+    },
+    {
+      "id": "a46bbd1f-3b6f-4d28-a7eb-e988e92fb0b1",
+      "name": "DEEP DBL METHI MSLA 200G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS 122",
+      "barcode": "011433160315"
+    },
+    {
+      "id": "cdff989a-f13e-4ed3-92a5-bda193246072",
+      "name": "DEEP DHOKLA FL 907G",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "F36",
+      "barcode": "011433113748"
+    },
+    {
+      "id": "080cfc3c-bab0-4d8a-82d7-5ba8f358e704",
+      "name": "DEEP DRY FRUIT PANCRATAN",
+      "from": "Frozen Foods",
+      "to": "Dry Fruits & Nuts",
+      "sku": "CAS 104",
+      "barcode": "011433161701"
+    },
+    {
+      "id": "d23e4584-c0e4-4098-80e1-74984047df1f",
+      "name": "DEEP EASY BAKE SAMOSA 354G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "CZ5P",
+      "barcode": "011433134743"
+    },
+    {
+      "id": "b5000e04-3369-4de1-bbd5-e56baa663589",
+      "name": "DEEP FARALI CHEVDA",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "4183",
+      "barcode": null
+    },
+    {
+      "id": "866d9b78-a7c0-494e-a8cf-9fba4f30a7d2",
+      "name": "DEEP FRO CHORAL FAFDA 200G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "CAS BR27",
+      "barcode": "011433150583"
+    },
+    {
+      "id": "1b93896f-cd46-4d4f-bb80-9eba38214b3e",
+      "name": "DEEP FRO KR PAN.CHILLI 200GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "6462",
+      "barcode": "011433161930"
+    },
+    {
+      "id": "01bcabac-49b4-41c8-999a-ab7ba8ff5895",
+      "name": "DEEP FRO KR TAWA PANEER 200GM",
+      "from": "Frozen Foods",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "6461",
+      "barcode": "011433160261"
+    },
+    {
+      "id": "479cca07-077f-4f18-ae4c-982e61e1e486",
+      "name": "DEEP FRO MATHIA 200G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "BR25",
+      "barcode": "011433159685"
+    },
+    {
+      "id": "72dc362d-9d90-4f1b-ad56-8c67905bf4a1",
+      "name": "DEEP GREEN CHILLI CUBES 200G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "1194",
+      "barcode": "011433161558"
+    },
+    {
+      "id": "082008de-2dbd-494e-a1d8-579cf5f838b8",
+      "name": "DEEP GREEN CHILLI WAFERS",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Chips",
+      "sku": "DP4",
+      "barcode": "011433159609"
+    },
+    {
+      "id": "39f38a85-5823-4d9a-8509-132e9f4f1e36",
+      "name": "DEEP GREEN MANGO 340G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ98",
+      "barcode": "011433153157"
+    },
+    {
+      "id": "d40cc751-295c-4ea1-b50e-3a793c492e39",
+      "name": "DEEP GREEN MANGO BITES",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "DFB2",
+      "barcode": "011433163187"
+    },
+    {
+      "id": "aa788cd2-37e4-4839-8dc2-a69852155b68",
+      "name": "DEEP GREEN PEAS 340G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "DIQ48",
+      "barcode": "011433165372"
+    },
+    {
+      "id": "7201acc0-4525-4828-b789-1e27af0c7611",
+      "name": "DEEP GREEN PEAS 907GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ63",
+      "barcode": "011433131650"
+    },
+    {
+      "id": "ad56fdb9-f051-4d2f-b3bd-8d3932092d2a",
+      "name": "DEEP HANDVA FL 907G",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "F46",
+      "barcode": "011433113786"
+    },
+    {
+      "id": "c9b98240-1fad-442b-8156-b72008a40b4c",
+      "name": "DEEP JAVETRI POWDER",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "4032",
+      "barcode": "011433114622"
+    },
+    {
+      "id": "5af9d38f-403f-480c-ab5a-896532c15efa",
+      "name": "DEEP JEERA KHARI 400G",
+      "from": "Biscuits & Cookies",
+      "to": "Spices & Masala",
+      "sku": "BS34",
+      "barcode": "011433156363"
+    },
+    {
+      "id": "3202f3e8-ef3e-4394-9127-5ca67106658e",
+      "name": "DEEP JEERA PAPAD 200G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Spices & Masala",
+      "sku": "DP2",
+      "barcode": "011433159579"
+    },
+    {
+      "id": "6387cd2b-cebb-4790-8b56-ff6036f349a2",
+      "name": "DEEP JUMBO SAMOSA 15 PCS",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "CAS IJPS",
+      "barcode": "011433150606"
+    },
+    {
+      "id": "1db5565d-2c91-444e-9e2a-3de760991d7e",
+      "name": "DEEP KANTOLA 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ17",
+      "barcode": "011433117517"
+    },
+    {
+      "id": "1e1dfcae-9cfd-4e51-9d34-e36cd5123f67",
+      "name": "DEEP KARELA CUT 340G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ18",
+      "barcode": "011433115360"
+    },
+    {
+      "id": "483ae40a-2d8f-4373-b039-527c71951cda",
+      "name": "DEEP LADU FLOUR 907G",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "Atta & Flour",
+      "sku": "F39",
+      "barcode": "011433113779"
+    },
+    {
+      "id": "2a27cc91-ac3c-4c0b-bdea-3cd57dd00175",
+      "name": "DEEP MANGO PULP 400GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ99",
+      "barcode": "011433160308"
+    },
+    {
+      "id": "7a8eeb35-b510-496f-8091-6e7426fb62c6",
+      "name": "DEEP MASALA KHAKRA 200G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS 113",
+      "barcode": "011433159708"
+    },
+    {
+      "id": "ad303019-722e-4d83-a36d-a5659b85059d",
+      "name": "DEEP MASALA KHARI 400G",
+      "from": "Biscuits & Cookies",
+      "to": "Spices & Masala",
+      "sku": "BS38",
+      "barcode": "011433156042"
+    },
+    {
+      "id": "78cdaa37-86de-4ea2-b60d-2cac5663bc2a",
+      "name": "DEEP METHI BLOCKS 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ19",
+      "barcode": "011433117494"
+    },
+    {
+      "id": "a3c7f14f-aa19-467c-a88f-7a7dadec3a3d",
+      "name": "DEEP METHI CHOPPED",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "5056",
+      "barcode": "011433152075"
+    },
+    {
+      "id": "b85ddbb3-db1b-48f3-8c4f-8c715fee6cb9",
+      "name": "DEEP METHI KHAKHRA 200G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS 111",
+      "barcode": "011433159715"
+    },
+    {
+      "id": "bf2e17cd-e1c5-48ee-8815-7522f1365725",
+      "name": "DEEP METHI KHARI 400G",
+      "from": "Biscuits & Cookies",
+      "to": "General",
+      "sku": "BS36",
+      "barcode": "011433156356"
+    },
+    {
+      "id": "b43a82e3-0cae-448f-a4b1-3b7730dd8826",
+      "name": "DEEP MIXED FRUIT BITES 220GM",
+      "from": "Frozen Foods",
+      "to": "Ready to Eat",
+      "sku": "6464",
+      "barcode": "011433164320"
+    },
+    {
+      "id": "aca16717-604e-4249-9ced-1c1d4aa54e2d",
+      "name": "DEEP MIX PICKLE 5KG",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "DEEP BULK PICKLE",
+      "barcode": "011433151955"
+    },
+    {
+      "id": "62727948-ab31-4d0a-8c75-940ca5b2d062",
+      "name": "DEEP MIX VEG 4WAY 907G",
+      "from": "Frozen Foods",
+      "to": "Ready to Eat",
+      "sku": "CAS DIQ65",
+      "barcode": "011433131636"
+    },
+    {
+      "id": "b5c0d23b-6543-451d-9073-d4f6e429785d",
+      "name": "DEEP NANKATAI 400G",
+      "from": "General",
+      "to": "Biscuits & Cookies",
+      "sku": "BS44",
+      "barcode": "011433155625"
+    },
+    {
+      "id": "eef30969-6937-4c44-9b64-fe50170809f7",
+      "name": "DEEP ORIG KHAKHRA 200G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS 112",
+      "barcode": "011433159722"
+    },
+    {
+      "id": "dd4b0770-b5a2-4dd4-913f-becc2743d805",
+      "name": "DEEP PALAK 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ39",
+      "barcode": "011433159951"
+    },
+    {
+      "id": "9be123f1-e7c8-4e5d-898e-d3e0adcb5d9e",
+      "name": "DEEP PANI PURI CONC 220G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "DCH5",
+      "barcode": "011433162258"
+    },
+    {
+      "id": "60e1c5d3-5c5c-4a32-abdf-f9810cf4e365",
+      "name": "DEEP PANI PURI PANI 283G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "CAS FC15",
+      "barcode": "011433150576"
+    },
+    {
+      "id": "3f93e6d8-5ffc-467a-9040-1fb01612cd68",
+      "name": "DEEP PAV BHAJI",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "5295",
+      "barcode": "011433161169"
+    },
+    {
+      "id": "326a6bd2-f23f-487f-b9a9-8fe604aa9449",
+      "name": "DEEP PIC AMBA HALDAR 283G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "P67",
+      "barcode": "011433158343"
+    },
+    {
+      "id": "56339b68-1b9e-4bb3-a86a-c16ff4054867",
+      "name": "DEEP PIC GORKERI 340G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "P49",
+      "barcode": "011433113809"
+    },
+    {
+      "id": "59c1d7bb-2df2-4605-9336-54337b1e0970",
+      "name": "DEEP PIC GORKERI 850G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "P37",
+      "barcode": "011433113946"
+    },
+    {
+      "id": "9849b5ef-977f-477e-81b8-7b6da28ad940",
+      "name": "DEEP PIC GREEN CHIL 283G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "P47",
+      "barcode": "011433113885"
+    },
+    {
+      "id": "1f73bb92-6c12-421b-859a-628ff014ea88",
+      "name": "DEEP PIC GREEN CHILLI 700G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "P34",
+      "barcode": "011433113564"
+    },
+    {
+      "id": "bd1027a3-bf4e-45a2-b522-729ea6af285e",
+      "name": "DEEP PIC HOT MANGO PKL 740G",
+      "from": "Frozen Foods",
+      "to": "General / Pickles & Chutneys",
+      "sku": "P66",
+      "barcode": "011433156158"
+    },
+    {
+      "id": "f7bf3ce2-33fa-4f35-8691-24a466160307",
+      "name": "DEEP PIC MIX PKL 283G",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "P45",
+      "barcode": "011433113830"
+    },
+    {
+      "id": "f1384e32-1df9-49b8-9fe5-d48f0ad8837b",
+      "name": "DEEP PIC MIX PKL 740G",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "P33",
+      "barcode": "011433113960"
+    },
+    {
+      "id": "7d50329c-8b64-469e-ae12-e08c21859e83",
+      "name": "DEEP PLAIN KHARI 200G",
+      "from": "Biscuits & Cookies",
+      "to": "General",
+      "sku": "BS31",
+      "barcode": "011433156400"
+    },
+    {
+      "id": "fcaaf8fd-66e2-444c-82e2-da220987ea82",
+      "name": "DEEP PUNJABI WAFERS",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Chips",
+      "sku": "DP3",
+      "barcode": "011433159593"
+    },
+    {
+      "id": "60aafec8-8af5-4ec0-bf74-98e182da33d6",
+      "name": "DEEP PURAN POLI 4PCS",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS BR23",
+      "barcode": "011433150019"
+    },
+    {
+      "id": "292ba38b-39a8-4b07-addf-59321b995d95",
+      "name": "DEEP RAI KURIA 400G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "S70",
+      "barcode": "011433115988"
+    },
+    {
+      "id": "4d7e0b74-673e-433b-857d-72636ade0790",
+      "name": "DEEP RED BABY ONION 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ47",
+      "barcode": "011433159944"
+    },
+    {
+      "id": "c5a6010a-9c50-4fe5-837f-e6c759ff3caa",
+      "name": "DEEP RED CHIL PWDR 200G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "S51",
+      "barcode": "011433073110"
+    },
+    {
+      "id": "8a7fddc5-ea08-449d-ac8a-691ba0ec6502",
+      "name": "DEEP RED CHIL X HOT 200G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "S30",
+      "barcode": "011433111751"
+    },
+    {
+      "id": "058a5d45-10b9-4d15-8bb5-60646e171381",
+      "name": "DEEP RNDBANANACHIPSMASALA 794G",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "4865",
+      "barcode": "011433163743"
+    },
+    {
+      "id": "7ba4ef11-a69b-4665-9be0-20df7db527ba",
+      "name": "DEEP ROASTED UPMA MIX 907G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Ready to Eat",
+      "sku": "F77",
+      "barcode": "011433156592"
+    },
+    {
+      "id": "c673fee4-3d9f-4d73-ac25-f0734bf85f7e",
+      "name": "Deep Samosa with chutney 12 pc",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "1048",
+      "barcode": null
+    },
+    {
+      "id": "76263e00-be36-41bd-81be-ccbb86fe58c7",
+      "name": "DEEP SESAME SEEDS 200G",
+      "from": "Spices & Masala",
+      "to": "Dry Fruits & Nuts",
+      "sku": "S78",
+      "barcode": "011433158978"
+    },
+    {
+      "id": "23e233cd-902d-40e2-8e35-a02c399f06b7",
+      "name": "DEEP SHREDDED COCONUT 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ42",
+      "barcode": "011433159937"
+    },
+    {
+      "id": "4afccbec-c5aa-4396-ae30-3467fe251c86",
+      "name": "DEEP SINGODA",
+      "from": "Atta & Flour",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS DIQ61",
+      "barcode": "011433153126"
+    },
+    {
+      "id": "33df8ebb-ba1a-4637-a47d-af07a7fba6dc",
+      "name": "DEEP SPI JAVENTRI WHOLE 100G",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "3334",
+      "barcode": "011433159425"
+    },
+    {
+      "id": "d88bb227-c5ca-4aa0-a167-ee3afb1f8b21",
+      "name": "DEEP SURAN 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ27",
+      "barcode": "011433115407"
+    },
+    {
+      "id": "a9cc6b02-8d95-479c-9ba1-eee988b5409b",
+      "name": "DEEP TINDORA 340GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ32",
+      "barcode": "011433117388"
+    },
+    {
+      "id": "c5e85d6c-b431-4f81-8b53-530f0a028c48",
+      "name": "DEEP TINDORA 680GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "CAS DIQ38",
+      "barcode": "011433151474"
+    },
+    {
+      "id": "3ba44b57-678e-4d36-80d5-6c5a7c875a3f",
+      "name": "DEEP TUVAR LILVA 340GM",
+      "from": "Frozen Foods",
+      "to": "Lentils & Pulses",
+      "sku": "CAS DIQ45",
+      "barcode": "011433159883"
+    },
+    {
+      "id": "7a11c11e-1944-49c1-97d8-693c425948bc",
+      "name": "DEEP UDAD CHILKA 1.8KG",
+      "from": "Lentils & Pulses",
+      "to": "General",
+      "sku": "L66",
+      "barcode": "011433113427"
+    },
+    {
+      "id": "61877d25-c26c-4ec0-9ea0-3c3e44275537",
+      "name": "DEEP VATA PATRA SLICE",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "4928",
+      "barcode": "011433164085"
+    },
+    {
+      "id": "b378ddf0-3aef-4765-960b-a75356fe5ae3",
+      "name": "Deep Veggie Burgers Fmly 1.4kg",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "6688",
+      "barcode": "011433165365"
+    },
+    {
+      "id": "0f0462d4-361e-4512-9185-155891118dd5",
+      "name": "DEEP VEGGIE MASLA PATTIES",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "5433",
+      "barcode": "011433161985"
+    },
+    {
+      "id": "bbfdb07d-3c84-4dd7-925a-d5b4339bde1b",
+      "name": "DEEP WHITE CHILLI",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "4453",
+      "barcode": "011433162289"
+    },
+    {
+      "id": "2a264ee0-7838-400d-9dbe-040dc8016666",
+      "name": "DEVAAYA DAAWAT 5KG",
+      "from": "Rice",
+      "to": "General",
+      "sku": "R BDD05",
+      "barcode": "8901537061026"
+    },
+    {
+      "id": "1e2e88a2-d8c3-4350-b1eb-1b59b024426a",
+      "name": "DHARA PEANUT OIL 5LTR",
+      "from": "General / Oil & Ghee",
+      "to": "Dry Fruits & Nuts",
+      "sku": "5485",
+      "barcode": "9334625007573"
+    },
+    {
+      "id": "a9ae2910-9bac-4be9-a58e-c25f03967943",
+      "name": "EASTERN EGG MASALA 165G",
+      "from": "Dairy & Eggs / Eggs",
+      "to": "Spices & Masala",
+      "sku": "E 12",
+      "barcode": "8901440209416"
+    },
+    {
+      "id": "29faacac-1338-4864-981c-fc552be0121e",
+      "name": "EASTERN RASAM POWDER",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "E 09",
+      "barcode": "8901440209362"
+    },
+    {
+      "id": "726028aa-6d31-40bb-9691-9c860a965f85",
+      "name": "Everest Egg Curry 50g",
+      "from": "Spices & Masala",
+      "to": "Dairy & Eggs / Eggs",
+      "sku": "EVE 16",
+      "barcode": "8901786480500"
+    },
+    {
+      "id": "12a890ad-3075-4757-b7ea-8d6b994b1071",
+      "name": "FAIR AND LOVELY",
+      "from": "General",
+      "to": "Personal Care / Skin Care",
+      "sku": "7948",
+      "barcode": null
+    },
+    {
+      "id": "36fcf39a-1a59-4f25-b5d9-75e1708f1404",
+      "name": "FENUGREEK POWDER 100GM",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "S FGP001",
+      "barcode": "9325566007555"
+    },
+    {
+      "id": "7c6a5546-4030-43d1-aa13-3a036c5333f6",
+      "name": "FENUGREEK SEEDS 400GMS",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "S FGS006",
+      "barcode": "9325566031918"
+    },
+    {
+      "id": "d9d76748-a84e-449d-ab23-c10bb26b3af1",
+      "name": "FENUGREEK SEEDS PATTU 1KG",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "S FGS01",
+      "barcode": "9325566002451"
+    },
+    {
+      "id": "7eeadc39-f87b-43b1-b5d8-c0449c08c521",
+      "name": "FENUGREEK SEEDS PATTU 200G",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "S FGS002",
+      "barcode": "9325566030409"
+    },
+    {
+      "id": "a1b55da3-0f08-4141-8eef-a8347c0b9412",
+      "name": "FRESHCO FLAX SEEDS 1KG",
+      "from": "General",
+      "to": "Dry Fruits & Nuts",
+      "sku": "6449",
+      "barcode": "726684606566"
+    },
+    {
+      "id": "11beb248-34d7-47cc-8bca-ce9619373d44",
+      "name": "FRESHCO KASURI METHI 50GM",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "6895",
+      "barcode": "726684606177"
+    },
+    {
+      "id": "0b4bc92b-aa00-45fe-b2dc-a9f0f76bdeb0",
+      "name": "FRESHCO KOKAM WET 200GM",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "6445",
+      "barcode": "726684607006"
+    },
+    {
+      "id": "73cf9b51-d16a-4b74-9981-24d6b63f02b2",
+      "name": "FRESHCO NUTMEG WHOLE 25G",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "7317",
+      "barcode": "726684607136"
+    },
+    {
+      "id": "beee0793-d4e2-4cbe-810a-ec917b159053",
+      "name": "FRESHCO RICE PUFF 300G",
+      "from": "Rice",
+      "to": "General",
+      "sku": "7178",
+      "barcode": "746935926991"
+    },
+    {
+      "id": "14bfb519-9a5a-4873-8760-4f6e9df577c3",
+      "name": "Frontier Royal Mix Coocki 750g",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "6587",
+      "barcode": "9352348001487"
+    },
+    {
+      "id": "9341a62d-52c5-417e-bb32-59a247c149f9",
+      "name": "FRYUMS ABC COLOR 200G",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7325",
+      "barcode": "9350814009302"
+    },
+    {
+      "id": "58076eb3-10e2-4119-a028-60ae30d993f6",
+      "name": "FRYUMS WHEEL COLOUR 200G",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7328",
+      "barcode": "9350814009296"
+    },
+    {
+      "id": "cdd451ae-e771-45a9-9077-b76d26cbb1f5",
+      "name": "GANESH FARSAN",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "4634",
+      "barcode": "8906063160366"
+    },
+    {
+      "id": "f1118be9-808c-4a26-80c9-1be61eec1be3",
+      "name": "GE SESAME SEEDS 600G",
+      "from": "Spices & Masala",
+      "to": "Dry Fruits & Nuts",
+      "sku": "1320",
+      "barcode": "9350814007193"
+    },
+    {
+      "id": "8c65dc27-26c4-45ca-983e-e4688a7d0b2d",
+      "name": "GITS JALEBI MIX 120G",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "Ready to Eat",
+      "sku": "1512",
+      "barcode": "8901155105225"
+    },
+    {
+      "id": "a7c891ff-6e73-42f0-98a8-8534c36efc85",
+      "name": "GITS KHATTA DHOKLA 1KG",
+      "from": "Ready to Eat",
+      "to": "Atta & Flour",
+      "sku": "3868",
+      "barcode": "8901155106413"
+    },
+    {
+      "id": "3fd8f875-b148-4358-aa23-9e5add28330f",
+      "name": "GITS KHATTA DHOKLA MIX 500G",
+      "from": "Ready to Eat",
+      "to": "Atta & Flour",
+      "sku": "637",
+      "barcode": "8901155106321"
+    },
+    {
+      "id": "2eb4f10e-0486-40ed-9436-13836aefd057",
+      "name": "GITS NYLON KHAMAN DHOKLA 500G",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "GM-N02",
+      "barcode": "8901155133310"
+    },
+    {
+      "id": "7325e3ae-e064-4b3c-a792-06fd8455560a",
+      "name": "GITS PAKORA SNACK MIX 500GM",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "6515",
+      "barcode": "8901155111318"
+    },
+    {
+      "id": "eb766500-c57c-47dc-8520-b73aa24e6725",
+      "name": "GITS RAVA IDLI MIX 500GM",
+      "from": "Ready to Eat",
+      "to": "Atta & Flour",
+      "sku": "641",
+      "barcode": "8901155109322"
+    },
+    {
+      "id": "03b3408f-a90e-41d1-9c66-10ea5dbaba07",
+      "name": "GITS RICE IDLI MIX 1KG",
+      "from": "Ready to Eat",
+      "to": "Rice",
+      "sku": "4614",
+      "barcode": "8901155102415"
+    },
+    {
+      "id": "5089ae31-1a27-4da5-99b7-38b7e45d0fcc",
+      "name": "GITS RICE IDLI MIX 500GM",
+      "from": "Ready to Eat",
+      "to": "Rice",
+      "sku": "638",
+      "barcode": "8901155102323"
+    },
+    {
+      "id": "dac1302a-7494-455e-8092-da8a3c3d02cf",
+      "name": "HALDIRAMS BHEL PURI 150G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "3691",
+      "barcode": "8904004401523"
+    },
+    {
+      "id": "e3d918ff-b329-4273-ab78-0c3d6eb22761",
+      "name": "Haldirams Punjabi Pakoda 150gm",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7110",
+      "barcode": "8904063220936"
+    },
+    {
+      "id": "ff6ba9c2-66ac-435d-ba15-9c67237ca519",
+      "name": "HF CHOLEY BHATURE 2PCS",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "6497",
+      "barcode": "8904063227744"
+    },
+    {
+      "id": "0242fb5a-ee10-4c3c-ba40-4308f5fa9437",
+      "name": "HF COCKTAIL ALOO TIKKI 1.6KG",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "HS SN B 06",
+      "barcode": "8904063256645"
+    },
+    {
+      "id": "10555759-2ded-4e39-bf3c-03a597aceb94",
+      "name": "HF COCKTAIL SAMOSA 1.4KG",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "HS SN B 05",
+      "barcode": "8904063252821"
+    },
+    {
+      "id": "d4d27dcd-15a0-4ba8-a6b2-fcc8e32ff840",
+      "name": "HF GREEN CHILLI 312G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "7290",
+      "barcode": "8904063226990"
+    },
+    {
+      "id": "09fd98ff-9494-4ffb-8598-6ef653cfbfe9",
+      "name": "HF HARA BHARA KEBAB",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "HF SN 10",
+      "barcode": "8904063259257"
+    },
+    {
+      "id": "fac7836e-21d8-4c0e-a638-346ebcc10821",
+      "name": "HF HOT SAMOSA 650GM",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "HS SN 13",
+      "barcode": "8904063211460"
+    },
+    {
+      "id": "8d09a499-118a-4723-9c2b-9851d9eb2d2d",
+      "name": "HF JUMBO ALOO TIKKI 1.76",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "HS SN B 07",
+      "barcode": "8904063252883"
+    },
+    {
+      "id": "9888091a-f7da-41d0-8f05-43dd1c977557",
+      "name": "HF KHATTA MEETHI CHUTNEY 350GM",
+      "from": "General / Pickles & Chutneys",
+      "to": "Atta & Flour",
+      "sku": "HF C 03",
+      "barcode": "8904063253699"
+    },
+    {
+      "id": "4f50945b-c46a-4c92-8bc7-51377d9c6aad",
+      "name": "HF MIXED VEG WRAP 156G",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "7784",
+      "barcode": null
+    },
+    {
+      "id": "24625812-e4d3-4d34-bdfa-7d8e629216c6",
+      "name": "HF MOTICHOOR LADOO FROZEN",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "Frozen Foods",
+      "sku": "1968",
+      "barcode": "8904063281319"
+    },
+    {
+      "id": "860e7fce-27a8-4b72-80a6-4224e45bd611",
+      "name": "HF PANEER MINT FINGERS",
+      "from": "Frozen Foods",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "4903",
+      "barcode": "8904063220196"
+    },
+    {
+      "id": "78fd0de1-6503-410e-aef8-2ac94e01203e",
+      "name": "HF PANIPURI CHUTNEY",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "HF C 01",
+      "barcode": "8904063253712"
+    },
+    {
+      "id": "45f7a68c-841a-4fc7-a5d6-d498a3b54027",
+      "name": "HF SABUDANA TIKKI 320GM",
+      "from": "Ready to Eat",
+      "to": "Frozen Foods",
+      "sku": "HF SN 08",
+      "barcode": "8904063259240"
+    },
+    {
+      "id": "398db092-0788-40d2-b92d-bf9ac02711d0",
+      "name": "HF SCHEZWAN CHILLI WRAP",
+      "from": "Spices & Masala",
+      "to": "Frozen Foods",
+      "sku": "HF SN 04",
+      "barcode": "8904063259615"
+    },
+    {
+      "id": "7f42c9fa-5e87-484c-80e0-7e88493bf27b",
+      "name": "HF SHAMI KEBAB WRAP",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "HF SN 03",
+      "barcode": "8904063259622"
+    },
+    {
+      "id": "05159c82-e5f7-4fb0-8d82-ef9cf9b75325",
+      "name": "HF SHREDDED COCONUT 312 GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "6505",
+      "barcode": "8904063227225"
+    },
+    {
+      "id": "65d1e428-54ac-4643-87f7-27e6db5a20dc",
+      "name": "HF SMALL COCKTAIL SAMOSA 500G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Frozen Foods",
+      "sku": "HS SN 14",
+      "barcode": "8904063201942"
+    },
+    {
+      "id": "91137d91-4fd1-4a70-8375-1b28f8c9f44d",
+      "name": "HF SOYA CHAAP WRAP",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "6193",
+      "barcode": "8904063259363"
+    },
+    {
+      "id": "76a93329-53e6-4ee1-8c76-e0d96aaad20f",
+      "name": "HF TINDORA 312G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "6540",
+      "barcode": "8904063226983"
+    },
+    {
+      "id": "0bb33e71-4e99-46d1-a380-fccf8344b04a",
+      "name": "HOT CHILLI GARLIC CHUTNEY 290G",
+      "from": "Spices & Masala",
+      "to": "General / Pickles & Chutneys",
+      "sku": "SB 2HCG",
+      "barcode": "9325566030263"
+    },
+    {
+      "id": "953d5737-8316-4540-ab6a-40f7fd22af30",
+      "name": "HR ALL IN 1 400G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "HSS 18",
+      "barcode": "8904063230164"
+    },
+    {
+      "id": "1bb15b3f-1177-417f-b649-af72b4b27390",
+      "name": "HR ALL IN ONE 1KG",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "HSB 11",
+      "barcode": "8904063206329"
+    },
+    {
+      "id": "d99a5f29-9dde-4ae5-9a76-f3eb1b76f800",
+      "name": "HR ALOO PYAZ PARATHA 1.6KG",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "3378",
+      "barcode": null
+    },
+    {
+      "id": "a852e85b-8e92-4f9f-b43e-4a38447f93e0",
+      "name": "HR BIRYANI HYDERABADI",
+      "from": "Rice",
+      "to": "General",
+      "sku": "HR RTE 02",
+      "barcode": "8904063230959"
+    },
+    {
+      "id": "57319ce6-f9b8-4807-b635-7f638dda1af9",
+      "name": "HR Bombay Mix 200g",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "7151",
+      "barcode": "8904063200365"
+    },
+    {
+      "id": "5608994c-ce52-4176-8103-2c77edfa9f55",
+      "name": "HR CHANACHUR 200G",
+      "from": "General",
+      "to": "Snacks & Namkeen / Namkeen",
+      "sku": "3301",
+      "barcode": "8904063209672"
+    },
+    {
+      "id": "2a2a637d-749d-4d20-a00f-9fa640aeb6c8",
+      "name": "HR CHANAJOR GARAM 400G",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "HSS 13",
+      "barcode": "8904063230188"
+    },
+    {
+      "id": "a76c3dac-5873-427a-8498-9c62917df224",
+      "name": "HR DAL MAKHANI 283G",
+      "from": "Lentils & Pulses",
+      "to": "General",
+      "sku": "3390",
+      "barcode": "8904063216236"
+    },
+    {
+      "id": "cb1402ee-099a-4cc4-b180-442f629e2ae5",
+      "name": "HR DAL PALAK",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "HR RTE 05",
+      "barcode": "8904063259783"
+    },
+    {
+      "id": "afbb96a4-f7ca-44d3-b4c4-6dbca13a5f23",
+      "name": "HR FARALI CHIWDA 200G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7921",
+      "barcode": null
+    },
+    {
+      "id": "3c6cbc30-0ffd-4c8e-b7b4-d186bbb0fb5b",
+      "name": "Hr Farali Mix Plain 400g",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "3332",
+      "barcode": "8904063213167"
+    },
+    {
+      "id": "b7513bc8-8e89-41d9-b113-240c0dbb2b71",
+      "name": "HR FARALI TEEKA MEETHA 400G",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "3326",
+      "barcode": "8904063213174"
+    },
+    {
+      "id": "29434bb9-ed8c-4fba-b28c-a41c36e72b39",
+      "name": "HR GOLDEN MIX. 150G",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "3317",
+      "barcode": "8904063206848"
+    },
+    {
+      "id": "48b260bd-1e9f-42fe-af81-4c978cccb5d9",
+      "name": "HR GULAB JAMIUN FRO 12PCS",
+      "from": "Frozen Foods",
+      "to": "Sweets & Bakery / Indian Sweets",
+      "sku": "6052",
+      "barcode": "8904063253552"
+    },
+    {
+      "id": "307c336f-a792-419e-97e0-af6d0525227f",
+      "name": "HR KADHI PAKODA RTE",
+      "from": "Ready to Eat",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "HR RTE 06",
+      "barcode": "8904063237255"
+    },
+    {
+      "id": "ce0bf763-639b-4117-b1f8-7aa42ac6a56b",
+      "name": "HR Khatta Meetha",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "—",
+      "barcode": null
+    },
+    {
+      "id": "eca0eafd-57cb-4355-93d8-0d9ce264cdc2",
+      "name": "HR KHATTA MEETHA 1KG",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "HSB 08",
+      "barcode": "8904063240262"
+    },
+    {
+      "id": "53eded37-74d9-488f-936d-286e87f02d28",
+      "name": "HR KHATTA MEETHA 200G",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "111",
+      "barcode": "8904063200181"
+    },
+    {
+      "id": "a23cc9cf-b45e-451a-abc7-412d0c4abe58",
+      "name": "HR KHATTA MEETHA 400G",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "HSS 09",
+      "barcode": "8904063230140"
+    },
+    {
+      "id": "2e35eeae-df01-4913-91e1-2a2eca5bb30f",
+      "name": "HR MASALA MOONG DAL 200G",
+      "from": "Lentils & Pulses",
+      "to": "Spices & Masala",
+      "sku": "7608",
+      "barcode": "8904063200143"
+    },
+    {
+      "id": "04204a8e-bcd0-455a-b0e6-06551113c3d1",
+      "name": "HR MATHRI 400G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "HSS 03",
+      "barcode": "8904063253293"
+    },
+    {
+      "id": "0d7ec1cb-84e9-40e6-b05a-eb77770e60bb",
+      "name": "HR mini bakarwadi 200g",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "106",
+      "barcode": "8904063200587"
+    },
+    {
+      "id": "5a0e994e-7535-424c-a85b-64283aa28f77",
+      "name": "HR MUTTER PANEER",
+      "from": "Frozen Foods",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "HR RTE 07",
+      "barcode": "8904063234254"
+    },
+    {
+      "id": "da8de744-2a3d-460b-9e08-0f7801e39012",
+      "name": "HR NAVRATTAN 1KG",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "HSB 05",
+      "barcode": "8904063240255"
+    },
+    {
+      "id": "e731705f-800b-4612-a803-392bef48f681",
+      "name": "HR NAVRATTAN 400G",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "HSS 14",
+      "barcode": "8904063230126"
+    },
+    {
+      "id": "4cab939d-46fc-4e3e-83f8-0580a8318d9b",
+      "name": "HRN SABJI PAKODA 350G",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "3663",
+      "barcode": "8904004400311"
+    },
+    {
+      "id": "3468ab42-24d6-443d-bb91-d902e7ff27ad",
+      "name": "HR NUT CRACKER 1KG",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "HSB 09",
+      "barcode": "8904063200983"
+    },
+    {
+      "id": "0c7a151a-49a8-4d14-bc2f-a55d6544bf69",
+      "name": "HR NUT CRACKER 200G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "3293",
+      "barcode": "8904063200198"
+    },
+    {
+      "id": "20b62762-e4db-4b1e-bb94-2934cb834656",
+      "name": "HR NUT CRACKER 400G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "HSS 30",
+      "barcode": "8904063230072"
+    },
+    {
+      "id": "e2832e5a-808c-4b45-96f8-4cb8a99d7735",
+      "name": "HR PALAK PANEER RTE",
+      "from": "Frozen Foods",
+      "to": "Ready to Eat",
+      "sku": "HR RTE 08",
+      "barcode": "8904063238252"
+    },
+    {
+      "id": "c5c41e3b-2061-4ab5-a9fc-34f9071dc614",
+      "name": "HR PANCHRATTAN 400G",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "HSS 33",
+      "barcode": "8904063230058"
+    },
+    {
+      "id": "35fbbcc5-4c23-457f-ae73-2168065ba0aa",
+      "name": "HR Sabudana Flakes",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "6831",
+      "barcode": "8904063224132"
+    },
+    {
+      "id": "80902874-a155-4c83-a5a6-17679ef5c37d",
+      "name": "HR SARSON KA SAAG RTE",
+      "from": "Frozen Foods",
+      "to": "Ready to Eat",
+      "sku": "HR RTE 12",
+      "barcode": "8904063230553"
+    },
+    {
+      "id": "90340f68-28ef-497e-8a5c-8408519e476b",
+      "name": "HR SHAHI PANEER",
+      "from": "Frozen Foods",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "HR RTE 13",
+      "barcode": "8904063209573"
+    },
+    {
+      "id": "86b4d617-6fdf-40a2-8e61-1433a67d9070",
+      "name": "HR Southern Delights Murukku",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7150",
+      "barcode": "8904063200419"
+    },
+    {
+      "id": "fb97d1e4-4d80-4c2f-98bb-bcf3827385f9",
+      "name": "HR SPINACH PAKODA 283G",
+      "from": "Frozen Foods",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "3379",
+      "barcode": "8904063259226"
+    },
+    {
+      "id": "8793a928-4753-434d-bdcf-e5015118e219",
+      "name": "HR UPMA 64G CUP",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "5755",
+      "barcode": "8904063204134"
+    },
+    {
+      "id": "4341c241-c840-4a87-933b-10c78bc433dd",
+      "name": "INDIRA RAGI HURI HITTU KIDS400",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "2183",
+      "barcode": "8908000106055"
+    },
+    {
+      "id": "66bcac90-777a-4667-8e17-7d558e613718",
+      "name": "INDIRAS CHILLI GOJJU",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7362",
+      "barcode": "8908009192707"
+    },
+    {
+      "id": "4c54e9ae-bf1a-4813-9baa-3621de20d58b",
+      "name": "INDIRAS TOMATO PASTE",
+      "from": "General / Sauces & Condiments",
+      "to": "General",
+      "sku": "7356",
+      "barcode": "8908000106130"
+    },
+    {
+      "id": "06690907-03a3-43f1-8ffc-7762b5dd3d0a",
+      "name": "JAM DELIGHT",
+      "from": "Sweets & Bakery / Cakes & Desserts",
+      "to": "General",
+      "sku": "PAK B 33",
+      "barcode": "8964000685969"
+    },
+    {
+      "id": "02a85ec2-0301-4b3f-8f3e-7fe8a040962b",
+      "name": "JAM SLICE MANGO",
+      "from": "Sweets & Bakery / Cakes & Desserts",
+      "to": "General",
+      "sku": "7373",
+      "barcode": "8908021896461"
+    },
+    {
+      "id": "f50884c3-b6c0-45d5-9c54-86e89eae688e",
+      "name": "JAM SLICE STRAWBERRY",
+      "from": "Sweets & Bakery / Cakes & Desserts",
+      "to": "General",
+      "sku": "7372",
+      "barcode": "8908021896485"
+    },
+    {
+      "id": "ff452b77-bc2d-450b-b00c-e588333f6098",
+      "name": "KALKATTA MEETHA PAN 1KG",
+      "from": "General",
+      "to": "Atta & Flour",
+      "sku": "188",
+      "barcode": null
+    },
+    {
+      "id": "e1e80cd7-5b0c-4f38-91ac-6302f3ab6c80",
+      "name": "Karla Aralu Sandige",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7405",
+      "barcode": "8904157602068"
+    },
+    {
+      "id": "55497b27-6a63-454d-9c31-0f8bd35f09bb",
+      "name": "KARLA BEETROOT PAPAD",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7437",
+      "barcode": "8904157601566"
+    },
+    {
+      "id": "4c3ae0af-7a0b-48ac-9c92-71b6d87f0f0f",
+      "name": "Karla Peni Sandige",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7398",
+      "barcode": "8904157601672"
+    },
+    {
+      "id": "6c1355e9-840e-47d4-8b74-041eff8235e9",
+      "name": "Karla Plain urad Papad",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Lentils & Pulses",
+      "sku": "7404",
+      "barcode": "8904157601863"
+    },
+    {
+      "id": "e271c019-1f94-4593-b17e-eb2bcab1bad8",
+      "name": "Karla Pudina Papad",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7401",
+      "barcode": "8904157601542"
+    },
+    {
+      "id": "e1ffbca6-f56a-4dd1-8a1f-893863c37bd0",
+      "name": "Karla Spicy Urad Papad",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Lentils & Pulses",
+      "sku": "7403",
+      "barcode": "8904157601870"
+    },
+    {
+      "id": "55a2579d-b6f3-49c6-80bb-5296b5461b7d",
+      "name": "KARNAVATGI VADA PAV MASALA 200",
+      "from": "Sweets & Bakery / Bakery",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7470",
+      "barcode": null
+    },
+    {
+      "id": "5e6d7c30-1840-4fdd-8481-86bb29b7fd7d",
+      "name": "KATOOMBA RED KIDNEY DARK 1KG",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "KAT L 10",
+      "barcode": "9317471189075"
+    },
+    {
+      "id": "3ce9a447-a87f-44cb-a861-8f8197dacc45",
+      "name": "KATOOMBA RED KIDNEY LIGHT1KG",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "KAT L 01",
+      "barcode": "9317471189167"
+    },
+    {
+      "id": "94467945-6ee5-4e65-9737-5fc18edc1178",
+      "name": "LAXMINARAYN CHIWDA",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "4611",
+      "barcode": "8906151420242"
+    },
+    {
+      "id": "2badee3f-4fef-4f60-a19b-461b684208c3",
+      "name": "LK ANARDANA GOLI",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "7606",
+      "barcode": "8906026814091"
+    },
+    {
+      "id": "c949a312-3bc6-40d5-a00e-dc161b283067",
+      "name": "LK BLACK AAM PAPAD 150G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "3281",
+      "barcode": "9352348000442"
+    },
+    {
+      "id": "c0ac3929-d1c0-4a31-a8b3-c8b8d61aea43",
+      "name": "LK DALIA 1KG JAR",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "LK F 01",
+      "barcode": "8906013374379"
+    },
+    {
+      "id": "64236d66-474f-4c45-af40-35af3ade1d08",
+      "name": "LK HEENG GOLI",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "7918",
+      "barcode": null
+    },
+    {
+      "id": "0f2d991f-a67c-42e2-914b-92072add1c73",
+      "name": "LK LEMON CHILLI MIX 908GM",
+      "from": "Spices & Masala",
+      "to": "Ready to Eat",
+      "sku": "6826",
+      "barcode": "9352348001722"
+    },
+    {
+      "id": "19256757-29cc-42c7-9949-cb53cb17a498",
+      "name": "LK MEETHA AAM PAPAD",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "LK G 16",
+      "barcode": "8906013371057"
+    },
+    {
+      "id": "5320f586-1436-4a49-ab8f-6603fa6c2633",
+      "name": "LK MISRI DHAGA 150G",
+      "from": "General",
+      "to": "General / Sugar & Jaggery",
+      "sku": "4642",
+      "barcode": "9352348000527"
+    },
+    {
+      "id": "42c8574d-a8aa-48ee-bc8f-a8a98aba2207",
+      "name": "LK MIXED PICKLE 908GM",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "6823",
+      "barcode": "9352348001616"
+    },
+    {
+      "id": "6071b664-23ed-4bee-8056-94b5ff3fcd04",
+      "name": "MAGGI ATTA NOODLES 300GM",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Atta & Flour",
+      "sku": "MAGGI ATTA",
+      "barcode": "8901058854091"
+    },
+    {
+      "id": "2433707d-fa4c-49bd-a52c-390ce8b0fb3c",
+      "name": "Maggi Masala Noodles",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "7049",
+      "barcode": "8901058023800"
+    },
+    {
+      "id": "49d5dc45-059a-47cf-8c7d-521c07ab4a74",
+      "name": "MAGGI TOMATO KETCHUP 960G",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "General / Sauces & Condiments",
+      "sku": "7180",
+      "barcode": "8901058013979"
+    },
+    {
+      "id": "5c3cc31f-825a-4d41-98f4-1c31999b41ab",
+      "name": "MAGGI TOMATO SAUCE 970G NONG",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "General / Sauces & Condiments",
+      "sku": "7888",
+      "barcode": null
+    },
+    {
+      "id": "1fae7eea-783b-4fca-9feb-039853dd2e02",
+      "name": "MARIO MASALA NOODLES",
+      "from": "Snacks & Namkeen / Noodles",
+      "to": "Spices & Masala",
+      "sku": "4589",
+      "barcode": "8904300200646"
+    },
+    {
+      "id": "e72de307-5e98-409f-b888-54da952bd252",
+      "name": "MCCAINS ALOO TIKKI 400G",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "2578",
+      "barcode": "8906000610336"
+    },
+    {
+      "id": "293e60d8-6cef-4038-8c0c-62d91ce57e1a",
+      "name": "MCCAINS VEG BURGER PATTY 360G",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "3497",
+      "barcode": "8906000610251"
+    },
+    {
+      "id": "534fba86-2044-4119-9b5c-9222fa8b7b49",
+      "name": "MDH BAINGAN BHARTAA 100G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH06",
+      "barcode": "8902167001000"
+    },
+    {
+      "id": "e22e2116-4b53-4c21-bfdc-ffc3167791ee",
+      "name": "MDH BOMBAY BIRYANI MAS 100GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH07",
+      "barcode": "8902167001239"
+    },
+    {
+      "id": "2519c6cc-b14e-42fd-93b1-971f23e67bc9",
+      "name": "MDH BUTTER CHICKEN 100GM",
+      "from": "Spices & Masala",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "MDH08",
+      "barcode": "8902167001079"
+    },
+    {
+      "id": "6d2fb891-a6a3-4862-ba13-54b0755fcd0f",
+      "name": "MDH CHICKEN CURRY 500G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH BIG 01",
+      "barcode": "8902167000225"
+    },
+    {
+      "id": "c4b5f19a-6bb4-4b29-9395-950fe2b16d47",
+      "name": "MDH CHKN CURRY MAS 100GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH38",
+      "barcode": "8902167000218"
+    },
+    {
+      "id": "9458ef0a-1416-4f7a-a246-a90b4643fd4a",
+      "name": "MDH CHUNKY CHAT 100GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH37",
+      "barcode": "8902167000065"
+    },
+    {
+      "id": "1a59c1ae-6b18-45ac-bc98-74f30bab11e9",
+      "name": "MDH CHUTNEY PUDINA 100G",
+      "from": "Spices & Masala",
+      "to": "General / Pickles & Chutneys",
+      "sku": "MDH10",
+      "barcode": "8902167000386"
+    },
+    {
+      "id": "28dbc094-a62f-4ab8-bb33-147e3c086cb0",
+      "name": "MDH DAHI VADA RAITHA 100GM",
+      "from": "Spices & Masala",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "MDH36",
+      "barcode": "8902167000355"
+    },
+    {
+      "id": "8dbac7d4-c910-4af8-aa90-ba7feebd9ac5",
+      "name": "MDH GARAM MAS 500G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH BIG 08",
+      "barcode": "8902167000133"
+    },
+    {
+      "id": "761ab2b1-e0a6-4e8b-b3e6-0765d3f0caeb",
+      "name": "MDH KITCHEN KING 500G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH BIG 04",
+      "barcode": "8902167000119"
+    },
+    {
+      "id": "e5fefe48-5e78-4aad-8a6c-d59589d6bb94",
+      "name": "MDH MADARS CURRY",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH18",
+      "barcode": "8902167000263"
+    },
+    {
+      "id": "28545abb-e38f-44b2-8751-dea9c1f75914",
+      "name": "MDH MEAT CURRY 100GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH26",
+      "barcode": "8902167000140"
+    },
+    {
+      "id": "f81cdd37-cec5-4755-8218-0666be0fd806",
+      "name": "MDH PAKORA MASALA",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "MDH14",
+      "barcode": "8902167000430"
+    },
+    {
+      "id": "34988b00-6c19-482c-a834-b1046c05c74f",
+      "name": "MDH STUFFED PARATHA MASALA 100",
+      "from": "Frozen Foods",
+      "to": "Spices & Masala",
+      "sku": "MDH15",
+      "barcode": "8902167000676"
+    },
+    {
+      "id": "4a584e56-24df-4086-ab6e-c75de56ec553",
+      "name": "MDH TANDOORI BBQ MSL 100GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH19",
+      "barcode": "8902167000232"
+    },
+    {
+      "id": "78fc79b8-f294-415c-b6a1-c62dc395f10a",
+      "name": "MDH T-PLUS 35G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MDH39",
+      "barcode": "8902167000294"
+    },
+    {
+      "id": "736d33cc-77e6-48ea-96bd-196bee99793e",
+      "name": "MITCHELL'S KALAY CHANAY 450G",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "6645",
+      "barcode": "8961005100350"
+    },
+    {
+      "id": "06b6f944-4695-4c77-8d91-16f84ea853be",
+      "name": "MM AGRA DAL MOTH 340",
+      "from": "Lentils & Pulses",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "55MM",
+      "barcode": "011433158015"
+    },
+    {
+      "id": "3706e736-0ece-4534-8cad-594c8db30e26",
+      "name": "MM ALOO PURI",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "ML17",
+      "barcode": "011433118347"
+    },
+    {
+      "id": "9866d38f-8093-4029-9cce-f37120883829",
+      "name": "MM CHANA JOR GARAM",
+      "from": "Lentils & Pulses",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS 66M",
+      "barcode": "011433161718"
+    },
+    {
+      "id": "7b45af67-1493-4c10-9199-245fcd7b5cf1",
+      "name": "MM DAL PURI 450G",
+      "from": "Lentils & Pulses",
+      "to": "General",
+      "sku": "ML16",
+      "barcode": "011433118330"
+    },
+    {
+      "id": "12b98474-5afe-4adc-9f01-8cc99c895cc5",
+      "name": "MM DIET BHEL 567G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "77M",
+      "barcode": "011433152105"
+    },
+    {
+      "id": "f51ffcb6-65f8-4947-b28a-03d6c34229f0",
+      "name": "MM KOLKATA JHAL CHANACHUR 340G",
+      "from": "General",
+      "to": "Snacks & Namkeen / Namkeen",
+      "sku": "3911",
+      "barcode": "011433161466"
+    },
+    {
+      "id": "46d2ce71-ad2f-437c-9a31-0d9aac5a8307",
+      "name": "MM MALWA MIX 340G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Ready to Eat",
+      "sku": "62M",
+      "barcode": "011433157964"
+    },
+    {
+      "id": "0876093c-75ea-47ab-8a3b-da4fd03980ac",
+      "name": "MM MASTANA MIX 340GM",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Ready to Eat",
+      "sku": "CAS 58M",
+      "barcode": "011433157995"
+    },
+    {
+      "id": "3191e598-3f28-4201-835e-bf54be444b65",
+      "name": "MM PAPAD BHEL 283GM",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "CAS 72M",
+      "barcode": "011433152389"
+    },
+    {
+      "id": "baaef61e-3f12-47c2-a5eb-45fb98ffbe7f",
+      "name": "MM PARATHA 25PCS",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "ML 21",
+      "barcode": "011433119269"
+    },
+    {
+      "id": "e6c8cfe7-4103-45a2-8c59-7e56c2861441",
+      "name": "MM ROTI 30PC",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "ML25",
+      "barcode": "011433134477"
+    },
+    {
+      "id": "5350b542-6aaa-4c61-bf53-c9ad97ea3174",
+      "name": "MM SANDWICH BHAKRWD 283G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "76M",
+      "barcode": "011433152327"
+    },
+    {
+      "id": "444c0735-f6e9-4d96-aa7d-51f5ab4d202a",
+      "name": "MM TIKHA MITHA MIX",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "0112",
+      "barcode": "011433161817"
+    },
+    {
+      "id": "aa858ec8-0ccd-4538-a8ed-f2541125d59e",
+      "name": "MOTHER CAROT&amp; CHILI PICKL 500G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "MOTHER PIC 08",
+      "barcode": null
+    },
+    {
+      "id": "bdaf9772-08c4-4101-a68e-5736669f0200",
+      "name": "MOTHER MANGO&amp;CHILLI PICKL 500G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "MOTHER PIC 18",
+      "barcode": null
+    },
+    {
+      "id": "5de75eef-bdcf-407a-8416-cb5a08b71cda",
+      "name": "MOTHER PUNJAB MANGO PICKL 500G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "MOTHER PIC 23",
+      "barcode": "8906001055488"
+    },
+    {
+      "id": "0f4ab8e0-b778-41fe-85c1-3f658476421b",
+      "name": "MOTHER PUNJAB TEEK MANGO 500G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "MOTHER PIC 25",
+      "barcode": "8906001055600"
+    },
+    {
+      "id": "7fccc5c0-4050-4c6c-b344-719e829aab68",
+      "name": "MOTHERS BENGALI MIXED PKL 500G",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "MOTHER PIC 03",
+      "barcode": "8906001057314"
+    },
+    {
+      "id": "86cd440e-590d-44d4-b1ac-9f21e0d1d05f",
+      "name": "MOTHERS PUNJABI MIXED PICKLE",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "3792",
+      "barcode": "8907316007964"
+    },
+    {
+      "id": "27395081-b6e2-4af8-80ad-924c2fcd8703",
+      "name": "MOTHERS TAMARIND PASTE 1KG",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MOT P 06",
+      "barcode": "8907316000781"
+    },
+    {
+      "id": "f6b8f1ff-0ddb-4dd5-9218-e049d47e0163",
+      "name": "MOTHERS TAMARIND PASTE 320G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "5044",
+      "barcode": "8906001056058"
+    },
+    {
+      "id": "f4b02477-84a3-40da-abdd-3ca521f70b09",
+      "name": "MOTHER STUFF RED CHILLI 500GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "MOTHER PIC 27",
+      "barcode": "8906001055549"
+    },
+    {
+      "id": "1e7600b9-7cb0-420e-b7d5-dc3a4a04c53e",
+      "name": "MS KESAR DRYFRUITS MILK MASALA",
+      "from": "Dairy & Eggs / Dairy",
+      "to": "Spices & Masala",
+      "sku": "7651",
+      "barcode": "9421025121265"
+    },
+    {
+      "id": "13a89f11-2fe5-418c-962a-e6a0278928ec",
+      "name": "MS MARATHI MOGGU",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "7715",
+      "barcode": "9421025123412"
+    },
+    {
+      "id": "f8cc94db-6807-4c7a-a524-6f141eb917d9",
+      "name": "MS SESAME SEEDS CHUTNEY",
+      "from": "Spices & Masala",
+      "to": "Dry Fruits & Nuts",
+      "sku": "7603",
+      "barcode": "9421025120954"
+    },
+    {
+      "id": "355fa0a7-4c9e-4ef5-b5a2-c5fa66b64a4c",
+      "name": "MTR M.SAMBHAR PWD 200G",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "M MIX 18",
+      "barcode": "8901042954714"
+    },
+    {
+      "id": "d02f4114-6e3b-4506-b7f9-0c209734f38e",
+      "name": "MYSORE SANDAL GIFT PACK 450GM",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "MYS 02",
+      "barcode": "8901287100518"
+    },
+    {
+      "id": "d7004d4f-e2cb-4e26-9db8-30a56dabac37",
+      "name": "NANAK FRIED PANEER 1KG",
+      "from": "Dairy & Eggs / Dairy",
+      "to": "Frozen Foods",
+      "sku": "NANAK PANNER 01",
+      "barcode": "797677703500"
+    },
+    {
+      "id": "30024af7-e3e5-446c-a7d5-40d56777888f",
+      "name": "NANAK KESAR RASMALAI",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "NANAK F 05",
+      "barcode": "797677719105"
+    },
+    {
+      "id": "013f0ad8-fda8-45d5-97fe-2227a8b632d4",
+      "name": "NANAK MANGO RASMALAI 850G",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "NANAK F 07",
+      "barcode": "797677714605"
+    },
+    {
+      "id": "a5631282-d92f-4cae-afae-e2e8fdc43128",
+      "name": "NANAK PANEER CUBES 1kg",
+      "from": "Dairy & Eggs / Dairy",
+      "to": "Frozen Foods",
+      "sku": "NANAK PANEER 03",
+      "barcode": "797677703401"
+    },
+    {
+      "id": "9feb33a1-9934-497e-8107-8e807f507ef6",
+      "name": "NANAK PANEER PAKORA 454G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Frozen Foods",
+      "sku": "NANAK SN 03",
+      "barcode": "797677701308"
+    },
+    {
+      "id": "b56ca85c-1d79-4b52-bedd-f6e783d1644f",
+      "name": "NANAK RASMALAI",
+      "from": "General",
+      "to": "Frozen Foods",
+      "sku": "NANAK F 11",
+      "barcode": "797677600083"
+    },
+    {
+      "id": "8a30d9b2-29cf-4383-a054-2c8e5e3a332f",
+      "name": "NESTLE EVERYDAY KASHMIRI CHAI",
+      "from": "Beverages / Tea & Coffee",
+      "to": "General",
+      "sku": "6434",
+      "barcode": "8961008300450"
+    },
+    {
+      "id": "af581a0b-105f-4d07-bfe1-3172db19639a",
+      "name": "PAPRIKA SWEET 200GM",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "Spices & Masala",
+      "sku": "S PPM002",
+      "barcode": "9325566028994"
+    },
+    {
+      "id": "f0663387-1b0d-4cc3-8f02-6d61a1ac3dc8",
+      "name": "PARLE-G GOLD 1KG",
+      "from": "Biscuits & Cookies",
+      "to": "General",
+      "sku": "5305",
+      "barcode": "8901719909221"
+    },
+    {
+      "id": "2866c1b3-cf9d-49d4-9d35-c871e7a45305",
+      "name": "PATTU ANARDANA POWDER 100GM",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "5151",
+      "barcode": "9325566015888"
+    },
+    {
+      "id": "7dcf067a-43c0-4261-8650-b041058f5bdd",
+      "name": "PATTU ANISEED STAR WHOLE 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "S ASW0005",
+      "barcode": "9325566024286"
+    },
+    {
+      "id": "b0a72354-0c06-4f6c-8e27-98132a2edc32",
+      "name": "PATTU BARLEY PEARLED 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "L BYP01",
+      "barcode": "9325566008743"
+    },
+    {
+      "id": "9c965e49-258a-4643-9c78-6a43414a5b67",
+      "name": "PATTU BLUE PEAS WHOLE 1KG",
+      "from": "Lentils & Pulses",
+      "to": "General",
+      "sku": "L BPW01",
+      "barcode": "9325566004981"
+    },
+    {
+      "id": "7b5cb310-f6b8-4027-8655-8ae600188ec7",
+      "name": "PATTU BLUE PEAS WHOLE 2KG",
+      "from": "Lentils & Pulses",
+      "to": "General",
+      "sku": "L BPW02",
+      "barcode": "9325566024354"
+    },
+    {
+      "id": "cd9a7d1b-6798-4619-90b1-4eb73dc0e941",
+      "name": "PATTU BULGOR COARSE 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "PAT L BC01",
+      "barcode": "9325566019770"
+    },
+    {
+      "id": "e9231df2-69e1-40dc-8076-1c9ce76d860c",
+      "name": "PATTU CHANNA DHALL 4KG",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "6794",
+      "barcode": "9325566035039"
+    },
+    {
+      "id": "24963064-1f4b-4d59-993f-5f2bde918b85",
+      "name": "PATTU CHICK. KABULI 8-9MM 4KG",
+      "from": "Lentils & Pulses",
+      "to": "General",
+      "sku": "L CPK804",
+      "barcode": "9325566035084"
+    },
+    {
+      "id": "6cd8f082-0c56-4bfc-a4e7-7d3a5d37f9cd",
+      "name": "PATTU CHILLI CRUSH 200G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "S CHC002",
+      "barcode": "8886326056097"
+    },
+    {
+      "id": "aa4f9786-0ae2-4f57-ab4d-97d26c38f844",
+      "name": "PATTU DATE &amp; TAM CHUTNEY",
+      "from": "Dry Fruits & Nuts",
+      "to": "General / Pickles & Chutneys",
+      "sku": "PT 2DT",
+      "barcode": null
+    },
+    {
+      "id": "c816edc4-1ddf-4fca-a427-491282f72675",
+      "name": "PATTU DESI ALL IN ONE 280G",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "PT 2DA",
+      "barcode": "9325566029830"
+    },
+    {
+      "id": "f0dee739-efa1-4729-8542-c4d961a86303",
+      "name": "PATTU DRY GINGER 100GMS",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "S DG001",
+      "barcode": "9325566013440"
+    },
+    {
+      "id": "5a211958-6e20-4967-b134-4eca52667e4a",
+      "name": "PATTU FENUGREEK SEEDS 100GM",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "S FGS001",
+      "barcode": "9325566002482"
+    },
+    {
+      "id": "537a60ee-3168-46a2-b12f-54a13aa0a77d",
+      "name": "PATTU GREEN CHILLI CHT 280G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "PT 2GRC",
+      "barcode": "9325566029847"
+    },
+    {
+      "id": "2233dc38-2b8f-4eae-a1ad-b10d7e544ff3",
+      "name": "PATTU KEWDA WATER 180ML",
+      "from": "General",
+      "to": "Beverages / Juices",
+      "sku": "5312",
+      "barcode": "9325566024446"
+    },
+    {
+      "id": "94ab7e9c-c71c-45f1-9b0a-3e29279049bb",
+      "name": "PATTU MADRAS PAPPAD",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "PAT PAPAD 01",
+      "barcode": "9325566013785"
+    },
+    {
+      "id": "9b2fc432-f290-48c1-80d3-1557f9b1fdff",
+      "name": "PATTU MINT CHT 280G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "PT 2MC",
+      "barcode": "9325566029823"
+    },
+    {
+      "id": "fd55964b-f906-4e62-a764-fd099a4bb4eb",
+      "name": "PATTU MIXED DHALL",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "L MD01",
+      "barcode": "2001780567274"
+    },
+    {
+      "id": "b33aa47e-cf48-4d5f-bb73-28c0c7bb8b0d",
+      "name": "PATTU MIXED PUNJABI DHALL 1KG",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "5711",
+      "barcode": "9325566034087"
+    },
+    {
+      "id": "94b3f7d0-8f3c-4f7b-bdb9-fd5edbee8f57",
+      "name": "PATTU MUSTARD CRUSHED 100G",
+      "from": "General / Sauces & Condiments",
+      "to": "General",
+      "sku": "7301",
+      "barcode": "9325566019664"
+    },
+    {
+      "id": "4b343356-a6a0-4d69-8122-a5810bb367cf",
+      "name": "PATTU PAKODA CHUTNEY",
+      "from": "General / Pickles & Chutneys",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "3973",
+      "barcode": "9325566023739"
+    },
+    {
+      "id": "ed5159fc-4fa0-422a-ae3f-be4757caf463",
+      "name": "PATTU PAPRIKA SWEET 400G",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "Spices & Masala",
+      "sku": "7157",
+      "barcode": "9325566031536"
+    },
+    {
+      "id": "feb11546-e090-4c23-8b3e-7080af960ac4",
+      "name": "PATTU SAGO SEEDS 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "L SAB01",
+      "barcode": "9325566015420"
+    },
+    {
+      "id": "ea28b171-bc30-4772-8f07-400da76ab300",
+      "name": "PATTU SAGO SEEDS THAI  500g",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "L SEG005",
+      "barcode": "9325566010654"
+    },
+    {
+      "id": "423972cd-06b5-42a7-af59-56541c9d7911",
+      "name": "PATTU SESAME SEEDS WHITE 1KG",
+      "from": "Spices & Masala",
+      "to": "Dry Fruits & Nuts",
+      "sku": "L SES01",
+      "barcode": "9325566009405"
+    },
+    {
+      "id": "6dc5b528-c3b6-46a7-9c7d-7839be79f902",
+      "name": "PATTU WHITE PEAS WHOLE 1KG",
+      "from": "General",
+      "to": "Lentils & Pulses",
+      "sku": "L WPW01",
+      "barcode": "9325566032427"
+    },
+    {
+      "id": "0452b973-702f-4ceb-9aca-c464cf4c3b67",
+      "name": "PATTU WHOLE MACE 50G",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "3933",
+      "barcode": "9325566003175"
+    },
+    {
+      "id": "6165865c-beb1-4cd6-b793-e3da76e4379a",
+      "name": "PEAK FREANS NAN KHATAI CLASSIC",
+      "from": "Frozen Foods",
+      "to": "Biscuits & Cookies",
+      "sku": "PAK B 14",
+      "barcode": "8964000685181"
+    },
+    {
+      "id": "7793112d-8ca3-4b9d-9778-b1d60f03eaae",
+      "name": "PEANUTS BLANCH 500G AUS",
+      "from": "General",
+      "to": "Dry Fruits & Nuts",
+      "sku": "1019",
+      "barcode": "9340091001397"
+    },
+    {
+      "id": "624d64ad-d050-4f23-ae4d-74bdd7dd9509",
+      "name": "PEANUTS BLANCHED 1KG AUS",
+      "from": "General",
+      "to": "Dry Fruits & Nuts",
+      "sku": "1020",
+      "barcode": "9340091001700"
+    },
+    {
+      "id": "66234dc7-8c5a-4f0a-ba97-83fc21165225",
+      "name": "PEANUTS RAW LARGE 500G",
+      "from": "General",
+      "to": "Dry Fruits & Nuts",
+      "sku": "N PR005",
+      "barcode": "9325566004356"
+    },
+    {
+      "id": "d772f327-fe97-4e53-938e-ca349ac78ba5",
+      "name": "PEANUTS RAW S 500GM",
+      "from": "General",
+      "to": "Dry Fruits & Nuts",
+      "sku": "N PRSM005",
+      "barcode": "9325566022404"
+    },
+    {
+      "id": "52e963e1-cac6-446d-9aed-7e2c72b651ea",
+      "name": "PEANUTS SMALL CQV 1KG",
+      "from": "General",
+      "to": "Dry Fruits & Nuts",
+      "sku": "1230",
+      "barcode": "9340091001694"
+    },
+    {
+      "id": "935fe237-528e-4324-94b0-a53d35e7186d",
+      "name": "PHENI 200G",
+      "from": "General",
+      "to": "Sweets & Bakery / Bakery",
+      "sku": "1344",
+      "barcode": "8964000825068"
+    },
+    {
+      "id": "b557e14f-83ee-4934-b019-bbcceee0d841",
+      "name": "PONDS LAVENDER POWDER",
+      "from": "General",
+      "to": "Personal Care / Skin Care",
+      "sku": "7950",
+      "barcode": null
+    },
+    {
+      "id": "d9083f03-b4e4-4d29-bbc5-69e38c08cda3",
+      "name": "PONDS SANDAL POWDER",
+      "from": "General",
+      "to": "Personal Care / Skin Care",
+      "sku": "7949",
+      "barcode": null
+    },
+    {
+      "id": "1aa9d238-7e1e-418e-82e6-efe432f03116",
+      "name": "PRAKASH KOLHAPURI THECHA",
+      "from": "General",
+      "to": "General / Pickles & Chutneys",
+      "sku": "5181",
+      "barcode": "8906027031855"
+    },
+    {
+      "id": "c3bc4333-44d7-4c87-838b-41837147e764",
+      "name": "PREETHI PLATINUM MIXER",
+      "from": "General",
+      "to": "Household / Kitchen & Household",
+      "sku": "2318",
+      "barcode": "8901225781397"
+    },
+    {
+      "id": "b132a1cd-035f-4dde-99b3-8eee847753dc",
+      "name": "PRIYA RICE RAWA 1KG",
+      "from": "Rice",
+      "to": "General",
+      "sku": "7147",
+      "barcode": "785018155286"
+    },
+    {
+      "id": "325b751a-bd02-4a7e-949f-738f69cfe64b",
+      "name": "PTU PANI PURI CON 360G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "PT 2PP",
+      "barcode": "9325566023760"
+    },
+    {
+      "id": "af5a61c5-d70c-40d4-8b6e-2ad638219531",
+      "name": "PUNJABI WORLD SHAKKAR",
+      "from": "General",
+      "to": "General / Sugar & Jaggery",
+      "sku": "4896",
+      "barcode": "054321015489"
+    },
+    {
+      "id": "864f0c07-e537-4264-baca-e9f1c55dc0cf",
+      "name": "RED CHILLI THECHA",
+      "from": "Spices & Masala",
+      "to": "General / Pickles & Chutneys",
+      "sku": "3581",
+      "barcode": "9421025120152"
+    },
+    {
+      "id": "9f32c8b7-1ba9-462c-ac2c-61985a5d7f68",
+      "name": "RIWAYAT SHEERMAL",
+      "from": "General",
+      "to": "Sweets & Bakery / Bakery",
+      "sku": "6349",
+      "barcode": "609456735018"
+    },
+    {
+      "id": "1dddc285-0e72-4dbd-915b-aaee61dfcc6b",
+      "name": "SABRINI BUTTER CHICKEN SAUCE",
+      "from": "Spices & Masala",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "6983",
+      "barcode": "9325566033608"
+    },
+    {
+      "id": "ceb53e17-fb8d-4a8f-832a-35daec17db75",
+      "name": "SABRINI DATE N TAMARIND 1KG",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "6614",
+      "barcode": null
+    },
+    {
+      "id": "b030e28f-555f-4ae0-9223-f342eef32e96",
+      "name": "SABRINI GREEN CHILLI CHUTNEY",
+      "from": "Spices & Masala",
+      "to": "General / Pickles & Chutneys",
+      "sku": "3915",
+      "barcode": "9325566030201"
+    },
+    {
+      "id": "07f517cd-c2d0-47ee-8c49-0e12bdb95493",
+      "name": "SABRINI PANI PURI CONC",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "SB2PP",
+      "barcode": "9325566030164"
+    },
+    {
+      "id": "016900fd-ab54-494d-a628-f09d2d5d4234",
+      "name": "SAFFOLA MAS CLASSIC OATS 400G",
+      "from": "General",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "1670",
+      "barcode": "8901088129824"
+    },
+    {
+      "id": "324b59fa-fd91-4c2b-8c9f-5bae00126ed1",
+      "name": "SAFFOLA VEGGIE TWIST OATS 400G",
+      "from": "General",
+      "to": "Dairy & Eggs / Eggs",
+      "sku": "1671",
+      "barcode": "8901088071291"
+    },
+    {
+      "id": "6bd7adf4-b8d9-437f-a460-2c18e86e6ca5",
+      "name": "SAFFRON COLOUR 150GMS",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "S SC001",
+      "barcode": "9325566005353"
+    },
+    {
+      "id": "3529cb5f-2400-4762-ad2b-e05caea72140",
+      "name": "sai blacksalt400g",
+      "from": "General",
+      "to": "General / Salt",
+      "sku": "2644",
+      "barcode": null
+    },
+    {
+      "id": "778f7c17-6f73-4978-80b6-3da6086bf339",
+      "name": "SAMARAT KELA WAFER 300G",
+      "from": "Biscuits & Cookies",
+      "to": "General",
+      "sku": "7687",
+      "barcode": "839423004155"
+    },
+    {
+      "id": "86cbe851-0624-4987-850a-94dd8c14e985",
+      "name": "SAMRAT POTATO CHIPS CREAM&amp;ONIO",
+      "from": "Snacks & Namkeen / Chips",
+      "to": "Dairy & Eggs / Dairy",
+      "sku": "7805",
+      "barcode": null
+    },
+    {
+      "id": "939de717-7d15-4d46-83e2-11e3e8e13f63",
+      "name": "SEHAJ MITHA SODA 200G",
+      "from": "Beverages / Soft Drinks",
+      "to": "General",
+      "sku": "4291",
+      "barcode": null
+    },
+    {
+      "id": "e2b3de5d-b60a-441f-922e-2fa85ce2f8b5",
+      "name": "SGB BIKANERI PAPAD",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7883",
+      "barcode": null
+    },
+    {
+      "id": "4efd3077-c7b3-43f0-9031-b36eb9d04895",
+      "name": "SGB BOMBAY MIX 400GM",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "7851",
+      "barcode": null
+    },
+    {
+      "id": "c017dccf-0ed5-488b-8869-7f60e022c7ab",
+      "name": "SGB FAFDA 340GM",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "7845",
+      "barcode": null
+    },
+    {
+      "id": "2d0d8b09-f30d-462d-b5ff-8097a7073c33",
+      "name": "SGB FARALI BISCUIT",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7886",
+      "barcode": null
+    },
+    {
+      "id": "65928709-dea4-409e-9181-783a182ebb03",
+      "name": "SGB FARALI CHIEVDA MILD",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7877",
+      "barcode": null
+    },
+    {
+      "id": "70670a7d-6e64-4876-a1c6-827edb0a0adc",
+      "name": "SGB INSTANT BHEL 700GM",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7876",
+      "barcode": null
+    },
+    {
+      "id": "b6a732c2-7dca-4f1f-9ca9-633bee80d85d",
+      "name": "SGB MASALA SING BHUJIYA",
+      "from": "Spices & Masala",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7884",
+      "barcode": null
+    },
+    {
+      "id": "8bc1720d-a6e2-462b-80f6-dc39fad8efd3",
+      "name": "SGB NADIADI MIX CHAVANU",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "7837",
+      "barcode": null
+    },
+    {
+      "id": "76320094-311c-4c12-8478-f63bc95572a9",
+      "name": "SGB NYLON POHA",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "7850",
+      "barcode": null
+    },
+    {
+      "id": "558dee0d-5dde-4563-bbae-68d2758acf9d",
+      "name": "SGB SUKI LILO CHEVDO",
+      "from": "General",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7882",
+      "barcode": null
+    },
+    {
+      "id": "2b6fdaca-adfa-4dd1-ba0b-9653bea6e296",
+      "name": "SHAN ALOO BHAJI 50G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RALO",
+      "barcode": "788821043146"
+    },
+    {
+      "id": "f909c7bd-c0e3-4d20-bf37-ba80b2a5fbff",
+      "name": "SHAN BIHARI KEBAB 50GMS",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RBK",
+      "barcode": "788821044020"
+    },
+    {
+      "id": "90ced87d-722d-4a2a-8e2e-fbc196f22562",
+      "name": "SHAN BIRYANI 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RB",
+      "barcode": "788821122124"
+    },
+    {
+      "id": "778c81ad-dbdf-4481-aa48-3f510addff40",
+      "name": "SHAN CHANNA CHAT 50G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RCC",
+      "barcode": "788821027023"
+    },
+    {
+      "id": "6be931ed-468e-4da5-bd3e-96fc9e48eaf8",
+      "name": "SHAN CHAPLI KABAB 100GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RCKB",
+      "barcode": "788821036025"
+    },
+    {
+      "id": "704d48cc-92ea-4ded-9358-eca96d179964",
+      "name": "SHAN CHICKEN 65",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "824",
+      "barcode": "788821007544"
+    },
+    {
+      "id": "c747648c-89a0-463a-9078-dc1d5d0c044a",
+      "name": "SHAN CHICKEN BROAST 125GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RCB",
+      "barcode": "788821028051"
+    },
+    {
+      "id": "20c2acaf-2ff0-4211-bb02-088b9a12965d",
+      "name": "SHAN CHICKEN GINGER 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RCG",
+      "barcode": "788821066022"
+    },
+    {
+      "id": "c362e226-064c-4315-9336-8aaab7c2627c",
+      "name": "SHAN CHICKEN HANDI 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RCH",
+      "barcode": "788821096098"
+    },
+    {
+      "id": "453e37be-1b12-4484-9dc0-b80198721d7c",
+      "name": "SHAN CHICKEN JALFREZI 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RCJ",
+      "barcode": "788821089090"
+    },
+    {
+      "id": "1bc40263-2514-4321-bad7-21c393ec8893",
+      "name": "SHAN CHICKEN TIKKA 50G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RCT",
+      "barcode": "788821013149"
+    },
+    {
+      "id": "72ba44b8-fb2e-4421-bf65-42856e7fdcfa",
+      "name": "SHAN CHICKEN WHITE KORMA 40GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RCKO",
+      "barcode": "788821078056"
+    },
+    {
+      "id": "dd0fe5b1-83f8-41f9-b8b1-30d5bda7b43d",
+      "name": "SHAN CHINESE CHOPSYE",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SHAN",
+      "barcode": "788821001658"
+    },
+    {
+      "id": "f7e3f030-7fa0-4d68-84cd-d954be243059",
+      "name": "SHAN DAAL MIX 100GM",
+      "from": "Spices & Masala",
+      "to": "Ready to Eat",
+      "sku": "SH RDA",
+      "barcode": "788821069016"
+    },
+    {
+      "id": "94528775-bb43-4c73-b012-b67c19f22aad",
+      "name": "SHAN DAHI BARA MIX",
+      "from": "Spices & Masala",
+      "to": "Ready to Eat",
+      "sku": "1390",
+      "barcode": "788821065094"
+    },
+    {
+      "id": "defd0c18-1cfc-4962-926d-3a9c648b37f5",
+      "name": "SHAN EASY COOK HALEEM MIX 300G",
+      "from": "Spices & Masala",
+      "to": "Ready to Eat",
+      "sku": "SH RHL3",
+      "barcode": "788821016034"
+    },
+    {
+      "id": "68933077-a50b-4592-8ed0-860a6aa7559b",
+      "name": "SHAN EGG SEASONING 50GMS",
+      "from": "Spices & Masala",
+      "to": "Dairy & Eggs / Eggs",
+      "sku": "SH REG",
+      "barcode": "788821025142"
+    },
+    {
+      "id": "fd69f515-00f3-4226-8858-8e9c355f1948",
+      "name": "SHAN FISH BIRYANI 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RFB",
+      "barcode": "788821060051"
+    },
+    {
+      "id": "8f0eab54-7162-423c-8007-a2b6f0310ce2",
+      "name": "SHAN FRUIT CHAAT 50G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SHRFRC",
+      "barcode": "788821017024"
+    },
+    {
+      "id": "d2797d88-f4bc-4190-9e0a-6c6005af5a29",
+      "name": "SHAN HALEEM 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RHL",
+      "barcode": "788821067142"
+    },
+    {
+      "id": "4f9c4065-c8b2-4992-8501-0aa406762a3b",
+      "name": "SHAN KABSA RICE",
+      "from": "Spices & Masala",
+      "to": "Rice",
+      "sku": "SH AKBS",
+      "barcode": "788821004291"
+    },
+    {
+      "id": "9e87173b-2276-4ee8-a43d-40b1b93bfd45",
+      "name": "SHAN KARACHI BEEF BIRYANI 60GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RKBB",
+      "barcode": "788821032027"
+    },
+    {
+      "id": "2d268e20-c78a-40b4-871c-acb779dd9432",
+      "name": "SHAN KARAHI 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RKAR",
+      "barcode": "788821011145"
+    },
+    {
+      "id": "0fd2b01b-baa3-4135-9fdc-038706e34d65",
+      "name": "SHAN KAT A KAT 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RKK",
+      "barcode": "788821119025"
+    },
+    {
+      "id": "c236cb81-d69b-4491-aff5-d35e573412f4",
+      "name": "SHAN KEEMA 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RKE",
+      "barcode": "788821033147"
+    },
+    {
+      "id": "de999446-4585-4e30-9875-457a37850930",
+      "name": "SHAN KITCHEN KING",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "5190",
+      "barcode": "788821017604"
+    },
+    {
+      "id": "2b281295-03de-4365-b01b-66438721c680",
+      "name": "SHAN KOFTA 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RKF",
+      "barcode": "788821024022"
+    },
+    {
+      "id": "ec50385a-c96f-467f-9d44-21140065ad9e",
+      "name": "SHAN LAHORI CHARGA 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RLC",
+      "barcode": "788821037183"
+    },
+    {
+      "id": "fd4e6cdb-2fca-4efe-8025-232cb2a8a99c",
+      "name": "SHAN LAHORI FISH 100GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RLF",
+      "barcode": "788821008022"
+    },
+    {
+      "id": "746e39d9-a76e-4247-86bf-4cbd1c3ae19a",
+      "name": "SHAN MALAI BOTI 40G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7697",
+      "barcode": "788821022295"
+    },
+    {
+      "id": "4d9cad09-3169-466e-b8cc-e2875cb3a274",
+      "name": "SHAN MEAT TENDERIZER 40GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RMT",
+      "barcode": "788821088055"
+    },
+    {
+      "id": "229a1712-9ff7-4b66-9392-f74e4c202071",
+      "name": "SHAN MURGH CHOLAY 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RMC",
+      "barcode": "788821002020"
+    },
+    {
+      "id": "52660140-79e4-4289-97fa-08cd6f1f651f",
+      "name": "SHAN NIHARI 60GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RNH",
+      "barcode": "788821005144"
+    },
+    {
+      "id": "03722650-8093-4be4-abfe-bb09a8606065",
+      "name": "SHAN PANI PURI MASALA 100GM",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Spices & Masala",
+      "sku": "SH RPPM",
+      "barcode": "788821101051"
+    },
+    {
+      "id": "c41d0ef4-9e33-478f-9637-faf935565341",
+      "name": "SHAN PAYA MIX 50GM",
+      "from": "Spices & Masala",
+      "to": "Ready to Eat",
+      "sku": "SH RPAY",
+      "barcode": "788821015143"
+    },
+    {
+      "id": "69bf81c0-6add-48a3-994e-a24cd525ebe4",
+      "name": "SHAN PILAU BIRYANI 50G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RPB",
+      "barcode": "788821041142"
+    },
+    {
+      "id": "3091eece-5f02-4563-afff-9f829694959a",
+      "name": "SHAN PUNJABI YAKHNI PILAU 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RPY",
+      "barcode": "788821038029"
+    },
+    {
+      "id": "e6e7ff8f-26bf-40bf-ae74-ef3980bcc52f",
+      "name": "SHAN RESHMI KEBAB 50G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7698",
+      "barcode": "788821022288"
+    },
+    {
+      "id": "3b01e95c-4a91-446d-bea8-27235e4f593b",
+      "name": "SHAN ROGANJOSH KASMIRI 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RKRM",
+      "barcode": "788821070142"
+    },
+    {
+      "id": "18f39e32-7ccc-4077-bf73-e936c5d7373b",
+      "name": "SHAN SHAMI KABAB 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RSHK",
+      "barcode": "788821023148"
+    },
+    {
+      "id": "bc9bdfb4-6d4a-4853-a20c-88fb0121edf8",
+      "name": "SHAN SINDHI BIRYANI 60G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RSB",
+      "barcode": "788821019141"
+    },
+    {
+      "id": "044c87b7-b7a1-41c5-9525-397473383e22",
+      "name": "SHAN SPECIAL BOMBAY BIRYANI",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RSBB",
+      "barcode": "788821001146"
+    },
+    {
+      "id": "2cd816f9-f99b-4ea7-bcbf-34bd759dc748",
+      "name": "SHAN TIKKA 50G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RTK",
+      "barcode": "788821099099"
+    },
+    {
+      "id": "896ae488-a796-47ba-99af-821eaaaaab28",
+      "name": "SHAN TIKKA SEEKH KABAB 50GM",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "SH RTSK",
+      "barcode": "788821012029"
+    },
+    {
+      "id": "7f04ed85-6478-4653-ad30-9a84b0a64ad9",
+      "name": "SHAN TIKKIYA KABAB 50G",
+      "from": "Spices & Masala",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7700",
+      "barcode": "788821029027"
+    },
+    {
+      "id": "d745651e-2efc-457b-bf86-b3abc17580b8",
+      "name": "SHAN VEGETABLE MIX",
+      "from": "Spices & Masala",
+      "to": "Ready to Eat",
+      "sku": "SHVEG",
+      "barcode": null
+    },
+    {
+      "id": "ace32b0c-7ff3-4743-916d-03e9cc919d9c",
+      "name": "SMARAT POTATO SALTED",
+      "from": "General",
+      "to": "General / Salt",
+      "sku": "7804",
+      "barcode": null
+    },
+    {
+      "id": "a39c3091-4254-479b-9633-fca8d1ac7d65",
+      "name": "SOHNA AMLA CANDY  500G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "6067",
+      "barcode": "8906001211891"
+    },
+    {
+      "id": "4f1d0561-2ec6-4f5c-babc-d6af8453e72b",
+      "name": "SOHNA AMLA CHATPATA CANDY 500G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "6593",
+      "barcode": "8906001211907"
+    },
+    {
+      "id": "9e8a0fb2-2270-4ce9-bdca-29a74e4b81dd",
+      "name": "SOHNA GAJAR MURRABA 1KG",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "General",
+      "sku": "5157",
+      "barcode": "8906001210337"
+    },
+    {
+      "id": "27c3f3c4-4a87-485e-9bb1-c3e4661b6a69",
+      "name": "SOHNA MIXED PICKLE 1KG",
+      "from": "General / Pickles & Chutneys",
+      "to": "Ready to Eat",
+      "sku": "1870",
+      "barcode": "8906001210399"
+    },
+    {
+      "id": "74fe650b-467e-4db2-9158-f506909d894e",
+      "name": "SOHNA SARSON KA SAAG 450G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "8906001210139",
+      "barcode": "8906001210139"
+    },
+    {
+      "id": "5a177fd7-61a6-40c5-b3a9-5fd5d35a5daa",
+      "name": "SOHNA SARSON KA SAAG 850GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "285",
+      "barcode": "8906001210146"
+    },
+    {
+      "id": "7e9a0099-de06-4237-bae2-b33e664ef798",
+      "name": "SOHUM CHAKLI BHAJANI 500GM",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "6839",
+      "barcode": "8906025370475"
+    },
+    {
+      "id": "73599415-5cbf-4514-848d-60653b9d2fc2",
+      "name": "SOOPER ELAICHI",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "PAK B 36",
+      "barcode": "8964000684733"
+    },
+    {
+      "id": "ae8fc4c2-4309-4dc3-8934-d61c29af5352",
+      "name": "SWASTIK ACHAR MASALA KHAKRA 40",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7485",
+      "barcode": "648564490969"
+    },
+    {
+      "id": "634cc7d9-a275-4a54-b3ab-a07ee33594f5",
+      "name": "SWASTIK BAJRI GARLIC KHAKRA",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7487",
+      "barcode": "648564490952"
+    },
+    {
+      "id": "e6a56d39-996b-441c-bd85-6b9aaee7ad96",
+      "name": "SWASTIK BLUE PEAS 1KG",
+      "from": "Lentils & Pulses",
+      "to": "General",
+      "sku": "7531",
+      "barcode": "648564507575"
+    },
+    {
+      "id": "ecd5e4b5-3250-4c1f-a65e-204f110d9ac2",
+      "name": "SWASTIK CRUSHED MUSTARDSEEDS 2",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7812",
+      "barcode": null
+    },
+    {
+      "id": "52ab5e4c-c24a-426a-9078-72e322ad1fa3",
+      "name": "SWASTIK FARALI KHAKRA 400G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7488",
+      "barcode": "648564490976"
+    },
+    {
+      "id": "6864d3b1-7d8a-4365-b524-b0005d2b7222",
+      "name": "SWASTIK FENUGREEK SEEDS 500G",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "7642",
+      "barcode": "700580652322"
+    },
+    {
+      "id": "f94fa581-5dd2-4080-aca7-a41936275b25",
+      "name": "SWASTIK GULKAND ROSE FLAV",
+      "from": "Sweets & Bakery / Indian Sweets",
+      "to": "General",
+      "sku": "7807",
+      "barcode": null
+    },
+    {
+      "id": "1a0e272d-6741-4fb7-baea-008be354eadd",
+      "name": "SWASTIK JALJEERA SHOT 200G",
+      "from": "General",
+      "to": "Spices & Masala",
+      "sku": "7659",
+      "barcode": "648564490518"
+    },
+    {
+      "id": "55b749ef-fe0d-406f-b4b1-52bfeb176cd5",
+      "name": "SWASTIK JEERA KHAKRA 400G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7486",
+      "barcode": "648564490938"
+    },
+    {
+      "id": "5e5f3378-e81a-48df-860c-87b0bee63a84",
+      "name": "SWASTIK MANGO CANDY",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7477",
+      "barcode": "700580644358"
+    },
+    {
+      "id": "4d9e6f10-8229-499a-8624-d63e83d98342",
+      "name": "SWASTIK MANGO CHILLI CHUTNEY 1",
+      "from": "Spices & Masala",
+      "to": "General / Pickles & Chutneys",
+      "sku": "7798",
+      "barcode": null
+    },
+    {
+      "id": "52e48897-1e98-40b7-bc62-2a50d572dcff",
+      "name": "SWASTIK MASALA KHAKRA 400G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7484",
+      "barcode": "648564490921"
+    },
+    {
+      "id": "bb2e0d75-e5f3-428e-8fd7-165830df5b91",
+      "name": "SWASTIK MORAIYO 1KG",
+      "from": "Atta & Flour",
+      "to": "General",
+      "sku": "7382",
+      "barcode": "700580651073"
+    },
+    {
+      "id": "55c193b2-a8fc-440f-92a5-7ea8b293b8b0",
+      "name": "SWASTIK PAPAD 400G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7848",
+      "barcode": null
+    },
+    {
+      "id": "241c44db-3b63-403e-9fd5-f2074beaad5c",
+      "name": "SWASTIK PLAIN KHAKRA 400G",
+      "from": "Biscuits & Cookies",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "7489",
+      "barcode": "648564490945"
+    },
+    {
+      "id": "d799ab95-a89b-4589-b728-917336aed7e4",
+      "name": "SWASTIK PRE FIGS STRING 500G",
+      "from": "General",
+      "to": "Dry Fruits & Nuts",
+      "sku": "7620",
+      "barcode": "648564507537"
+    },
+    {
+      "id": "6dc6db1a-4fcb-435b-b662-eda1d5289622",
+      "name": "SWASTIK PREMIUM MANGO CHU 450G",
+      "from": "General / Pickles & Chutneys",
+      "to": "General",
+      "sku": "7799",
+      "barcode": null
+    },
+    {
+      "id": "4adc71b5-8066-4a0d-8df3-0277867f9d0e",
+      "name": "SWASTIK RED CHILLI PASTE 400G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7795",
+      "barcode": null
+    },
+    {
+      "id": "91db7066-b3a2-4407-b198-8e7886e486fc",
+      "name": "SWASTIK ROASTED FENNEL 500G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Spices & Masala",
+      "sku": "7674",
+      "barcode": "700580652261"
+    },
+    {
+      "id": "c7a8aa88-d67f-4a78-852b-81aa276a4b27",
+      "name": "SWASTIK SESAME SEEDS 200GM",
+      "from": "Spices & Masala",
+      "to": "Dry Fruits & Nuts",
+      "sku": "7824",
+      "barcode": null
+    },
+    {
+      "id": "3ff170de-6c17-4327-a610-abf065b88c7f",
+      "name": "SWASTIK SESAME SEEDS 500GM",
+      "from": "Spices & Masala",
+      "to": "Dry Fruits & Nuts",
+      "sku": "7811",
+      "barcode": null
+    },
+    {
+      "id": "acc73f4c-aee0-43d3-85d6-030be8e82a80",
+      "name": "TAPAL TEABAGS",
+      "from": "General",
+      "to": "Beverages / Tea & Coffee",
+      "sku": "3900",
+      "barcode": null
+    },
+    {
+      "id": "74dfa732-dcc5-472c-a31e-a552d6b8bb9c",
+      "name": "TATA GINGER CHAI BAGS",
+      "from": "Beverages / Tea & Coffee",
+      "to": "General",
+      "sku": "4978",
+      "barcode": "8901052005956"
+    },
+    {
+      "id": "da109c55-cdcd-4727-a53f-d2910d97494d",
+      "name": "TATA MASALA CHAI BAGS",
+      "from": "Beverages / Tea & Coffee",
+      "to": "Spices & Masala",
+      "sku": "4977",
+      "barcode": "8901052005468"
+    },
+    {
+      "id": "17f6e0cc-b1cf-4870-a214-f558b82bf0ed",
+      "name": "UDUPI BYADGI WHOL CHILLI 200G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "BY1",
+      "barcode": "011433155991"
+    },
+    {
+      "id": "3153eb0a-37ce-41a6-afbd-6a2cab50390a",
+      "name": "UDUPI MENDUVADA 8PCS",
+      "from": "Snacks & Namkeen / Namkeen",
+      "to": "General",
+      "sku": "CAS UMV",
+      "barcode": "011433150248"
+    },
+    {
+      "id": "38cb63ea-db67-4866-ba91-6b32e0ba3fb3",
+      "name": "UPVAS SABUDANA 454G",
+      "from": "Ready to Eat",
+      "to": "General",
+      "sku": "UP18",
+      "barcode": "011433153591"
+    },
+    {
+      "id": "751786a2-f7ea-4b93-a528-8313dc7bfcd9",
+      "name": "UPVAS SINGODA FLOUR 800G",
+      "from": "Atta & Flour",
+      "to": "Snacks & Namkeen / Snacks",
+      "sku": "F89",
+      "barcode": "011433153607"
+    },
+    {
+      "id": "67307a13-3245-4537-b0b9-eff299e0e5ba",
+      "name": "UTTAM KASHMIRI CHILLI 100G",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "UT PS 04",
+      "barcode": "8904017007569"
+    },
+    {
+      "id": "249b7606-b40e-49bb-8f72-fe2f44bc15bd",
+      "name": "UTTAM KHADI SHAKKAR  200GM",
+      "from": "General",
+      "to": "General / Sugar & Jaggery",
+      "sku": "6945",
+      "barcode": "8904017008122"
+    },
+    {
+      "id": "965a6ed8-15e7-4ada-aef4-69b7660a7fae",
+      "name": "Vad Ginger Garlic Cubes 150 gm",
+      "from": "Spices & Masala",
+      "to": "General",
+      "sku": "7691",
+      "barcode": "8901777098059"
+    },
+    {
+      "id": "2723a47d-3528-4ad7-8426-6e973d1e010d",
+      "name": "VADILAL AVIAL MIX 312GM",
+      "from": "General",
+      "to": "Ready to Eat",
+      "sku": "6192",
+      "barcode": "8901777073667"
+    },
+    {
+      "id": "ca543b02-2445-4814-977a-8a967965062a",
+      "name": "VADILAL COCONUT SLICES 312GM",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "6288",
+      "barcode": "8901777071663"
+    },
+    {
+      "id": "96697b65-a486-4fa2-8393-ef72b4487479",
+      "name": "VADILAL GREEN PEAS",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "2877",
+      "barcode": "8901777001660"
+    },
+    {
+      "id": "ede0042b-b264-489f-adba-a086c38d3810",
+      "name": "VADILAL PALAK 312G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "1611",
+      "barcode": "8901777031667"
+    },
+    {
+      "id": "3b14832b-759b-47da-b95a-7587ae417ed6",
+      "name": "VADILAL PUNJABI TINDA 312G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "ZSS SPJ1",
+      "barcode": "8901777035665"
+    },
+    {
+      "id": "6e076daf-8559-4a3b-9c9c-39b398a0f356",
+      "name": "Vadilal Ratalu 312 gm",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "6671",
+      "barcode": "8901777044667"
+    },
+    {
+      "id": "065c0847-2dc0-46cd-b177-61ce5ad60e6e",
+      "name": "Vadilal Sponge Gourd 312 gm",
+      "from": "General",
+      "to": "Household / Kitchen & Household",
+      "sku": "6675",
+      "barcode": "8901777095669"
+    },
+    {
+      "id": "11cffdf0-0123-4b7e-a6b9-78812e56ea8b",
+      "name": "Vadilal Suran 312 gm",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "6673",
+      "barcode": "8901777030660"
+    },
+    {
+      "id": "c4255429-18da-45dc-82bf-6133ef21d4d9",
+      "name": "VADILAL TUVER LILVA 312G",
+      "from": "Frozen Foods",
+      "to": "General",
+      "sku": "3561",
+      "barcode": "8901777002667"
+    },
+    {
+      "id": "f12ce93a-5fce-456d-a51b-2b4927e31997",
+      "name": "WAGH BAKRI MASALA TEA BAGS",
+      "from": "Beverages / Tea & Coffee",
+      "to": "Spices & Masala",
+      "sku": "WAGH T 07",
+      "barcode": "8901747003694"
+    },
+    {
+      "id": "87de3e87-32c9-4e83-b845-ee76eb96316f",
+      "name": "WAGH BAKRI NAVCHETAN 1KG",
+      "from": "Beverages / Tea & Coffee",
+      "to": "General",
+      "sku": "7744",
+      "barcode": null
+    },
+    {
+      "id": "291c6ac8-0f96-49b6-ab9e-6092a43075c1",
+      "name": "WAGH BAKRI  SPICED TEA 250G",
+      "from": "Beverages / Tea & Coffee",
+      "to": "Spices & Masala",
+      "sku": "WAGH T 08",
+      "barcode": "8901747002093"
+    },
+    {
+      "id": "53a85365-12ec-435a-a37b-fae967052d8a",
+      "name": "WIRSA MASALA CHANA 300G",
+      "from": "Lentils & Pulses",
+      "to": "Spices & Masala",
+      "sku": "7764",
+      "barcode": null
+    },
+    {
+      "id": "b5b60ca3-8ad2-42b8-b9ee-87d809d2ebf7",
+      "name": "WIRSA MASALA PEANUT 450G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "Spices & Masala",
+      "sku": "7762",
+      "barcode": null
+    },
+    {
+      "id": "29aa2919-142f-4123-bedb-5c93eddac5ed",
+      "name": "WIRSA PESI GUR 1KG",
+      "from": "General / Sugar & Jaggery",
+      "to": "General",
+      "sku": "7593",
+      "barcode": "9348629004285"
+    },
+    {
+      "id": "af9118ae-0376-4efb-98c2-ed3cc8d144f4",
+      "name": "WIRSA PESI GUR 2KG",
+      "from": "General / Sugar & Jaggery",
+      "to": "General",
+      "sku": "7747",
+      "barcode": null
+    },
+    {
+      "id": "3e027f61-611f-47e8-8a0b-47b50c8f9bc5",
+      "name": "WIRSA PUNJABI SHAKKAR 1KG",
+      "from": "General",
+      "to": "General / Sugar & Jaggery",
+      "sku": "7591",
+      "barcode": "9348629004261"
+    },
+    {
+      "id": "45806ad0-cd32-4f12-b0e9-e9b78abc172d",
+      "name": "WIRSA ROASTED CHANA 300G",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7761",
+      "barcode": null
+    },
+    {
+      "id": "13e2abc6-b705-41d7-9b4e-100d48b9e927",
+      "name": "WIRSA ROASTED CHANA SWWET MAK",
+      "from": "Snacks & Namkeen / Snacks",
+      "to": "General",
+      "sku": "7763",
+      "barcode": null
+    },
+    {
+      "id": "accad84b-b77f-41ae-94d3-4564379c0c80",
+      "name": "YOGHURT SHARMA 5KGS",
+      "from": "Dairy & Eggs / Dairy",
+      "to": "General",
+      "sku": "SHARMA Y5",
+      "barcode": "9325420000043"
+    },
+    {
+      "id": "bf99a510-2dba-4479-8b83-064b8158ef13",
+      "name": "YOGHURT SHARMAS 1KG",
+      "from": "Dairy & Eggs / Dairy",
+      "to": "General",
+      "sku": "SHARMA Y1",
+      "barcode": "9325420000029"
+    },
+    {
+      "id": "bcf76825-384e-42cc-bef6-283dc3f67d6b",
+      "name": "YOGHURT SHARMAS 2KG",
+      "from": "Dairy & Eggs / Dairy",
+      "to": "General",
+      "sku": "SHARMA Y2",
+      "barcode": "9325420000036"
+    }
+  ],
+  "unmatched": [],
+  "ambiguous": []
+}

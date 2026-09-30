@@ -1,0 +1,390 @@
+{
+  "status": "preview",
+  "note": "NOT written. Chetak 322933 p2 + Sabrini IS142094 are fill-ins for invoices already started in batch-06. Global Punjab 11389 page 1 only. Kumar discount not applied to unit cost.",
+  "skipped": [
+    {
+      "invoice": "323259",
+      "reason": "Free CAS BR16 line skipped"
+    },
+    {
+      "invoice": "322933",
+      "reason": "Free TRY C9 + shipped 0* ThumpsUp/Limca skipped"
+    },
+    {
+      "invoice": "IS142094",
+      "reason": "Only visible lines — photo incomplete vs  total"
+    },
+    {
+      "invoice": "11389",
+      "reason": "Page 2 of 2 not uploaded"
+    }
+  ],
+  "lineCount": 48,
+  "invoices": [
+    {
+      "supplier": "Kumars Sweets",
+      "invoice": "6928627",
+      "date": "2024-07-17",
+      "note": "qty rounded to int (Serve kg); list unit price (invoice discount not applied, same as batch-05)",
+      "lines": 9
+    },
+    {
+      "supplier": "Ark Australian Products",
+      "invoice": "INV-0093",
+      "date": "2026-07-23",
+      "note": "NxM/Box expand: qty=QTY*M, unitCost=Price/M; plain lines qty@price",
+      "lines": 9
+    },
+    {
+      "supplier": "Chetak Melbourne",
+      "invoice": "323259",
+      "date": "2026-07-02",
+      "note": "shipped×(N); Free line skipped",
+      "lines": 1
+    },
+    {
+      "supplier": "Village Dairy",
+      "invoice": "40255",
+      "date": "2026-06-29",
+      "note": "qty=QTY @ unit price",
+      "lines": 4
+    },
+    {
+      "supplier": "Sabrini Foods",
+      "invoice": "IS142094",
+      "date": "2026-06-18",
+      "note": "FILL-IN (batch-06 had other pages). qty=QTY*Ctn pack; unitCost=UNIT PRICE. Partial photo — more lines may exist",
+      "lines": 6
+    },
+    {
+      "supplier": "Chetak Melbourne",
+      "invoice": "322933",
+      "date": "2026-06-18",
+      "note": "page 2 FILL-IN (page 1 in batch-06). shipped×(N); Free and 0* skipped",
+      "lines": 7
+    },
+    {
+      "supplier": "Global Punjab 22",
+      "invoice": "11389",
+      "date": "2026-09-18",
+      "note": "page 1 of 2; Atta plain qty@rate; (N kg x M) expand qty*M cost/rate. Page 2 missing",
+      "lines": 12
+    }
+  ],
+  "data": [
+    {
+      "supplier": "Kumars Sweets",
+      "invoiceNumber": "6928627",
+      "date": "2024-07-17",
+      "note": "qty rounded to int (Serve kg); list unit price (invoice discount not applied, same as batch-05)",
+      "lines": [
+        {
+          "name": "Motichoor Ladoo 1 kg",
+          "quantity": 6,
+          "unitCostPrice": 35.95
+        },
+        {
+          "name": "Milk Cake Barfi 1 kg",
+          "quantity": 4,
+          "unitCostPrice": 37.95
+        },
+        {
+          "name": "Kaju Katli 1 kg",
+          "quantity": 8,
+          "unitCostPrice": 36.95
+        },
+        {
+          "name": "Kaju Pista Roll 1 kg",
+          "quantity": 3,
+          "unitCostPrice": 39.95
+        },
+        {
+          "name": "Ice cream Barfi 1 kg",
+          "quantity": 3,
+          "unitCostPrice": 35.95
+        },
+        {
+          "name": "Roasted Kalakand 1 kg",
+          "quantity": 3,
+          "unitCostPrice": 35.95
+        },
+        {
+          "name": "Malai Roll 1 piece",
+          "quantity": 20,
+          "unitCostPrice": 2.95
+        },
+        {
+          "name": "Elaichi Peda 1 kg",
+          "quantity": 3,
+          "unitCostPrice": 35.95
+        },
+        {
+          "name": "Roasted Peda 1 kg",
+          "quantity": 2,
+          "unitCostPrice": 35.95
+        }
+      ]
+    },
+    {
+      "supplier": "Ark Australian Products",
+      "invoiceNumber": "INV-0093",
+      "date": "2026-07-23",
+      "note": "NxM/Box expand: qty=QTY*M, unitCost=Price/M; plain lines qty@price",
+      "lines": [
+        {
+          "name": "Suraj Atta 5kgx4",
+          "quantity": 4,
+          "unitCostPrice": 6.5
+        },
+        {
+          "name": "Bhakri Flour 4kgx4",
+          "quantity": 4,
+          "unitCostPrice": 9.5
+        },
+        {
+          "name": "Besan Flour Fine 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 2.99
+        },
+        {
+          "name": "Ragi Flour 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 3.5
+        },
+        {
+          "name": "Makki Flour 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 3.9
+        },
+        {
+          "name": "Black Chickpea Flour 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 4.2
+        },
+        {
+          "name": "Bajra Flour",
+          "quantity": 10,
+          "unitCostPrice": 4.5
+        },
+        {
+          "name": "Bhakri Flour 900gx20",
+          "quantity": 20,
+          "unitCostPrice": 3.9
+        },
+        {
+          "name": "Besan Flour Coarse",
+          "quantity": 10,
+          "unitCostPrice": 2.99
+        }
+      ]
+    },
+    {
+      "supplier": "Chetak Melbourne",
+      "invoiceNumber": "323259",
+      "date": "2026-07-02",
+      "note": "shipped×(N); Free line skipped",
+      "lines": [
+        {
+          "name": "Deep Bre Tandoori Naan 16PC",
+          "quantity": 40,
+          "unitCostPrice": 8.25,
+          "sku": "CAS BR16"
+        }
+      ]
+    },
+    {
+      "supplier": "Village Dairy",
+      "invoiceNumber": "40255",
+      "date": "2026-06-29",
+      "note": "qty=QTY @ unit price",
+      "lines": [
+        {
+          "name": "1kg PANEER CHEESE - VD SMALL BLOCK",
+          "quantity": 30,
+          "unitCostPrice": 12,
+          "sku": "1KG VD PAN SMALL"
+        },
+        {
+          "name": "1kg INDIAN DAHI - VD Yoghurt",
+          "quantity": 11,
+          "unitCostPrice": 4.05,
+          "sku": "1KG VD IND"
+        },
+        {
+          "name": "2kg NATURAL YOGHURT - VD",
+          "quantity": 11,
+          "unitCostPrice": 6.84,
+          "sku": "2KG VD NAT"
+        },
+        {
+          "name": "2kg INDIAN DAHI - VD Yoghurt",
+          "quantity": 11,
+          "unitCostPrice": 6.84,
+          "sku": "2KG VD IND"
+        }
+      ]
+    },
+    {
+      "supplier": "Sabrini Foods",
+      "invoiceNumber": "IS142094",
+      "date": "2026-06-18",
+      "note": "FILL-IN (batch-06 had other pages). qty=QTY*Ctn pack; unitCost=UNIT PRICE. Partial photo — more lines may exist",
+      "lines": [
+        {
+          "name": "Mustard Seed Brown 1kg / Pattu",
+          "quantity": 10,
+          "unitCostPrice": 3.6,
+          "sku": "S MSB01"
+        },
+        {
+          "name": "Cumin Seed 100g / Pattu",
+          "quantity": 20,
+          "unitCostPrice": 1.26,
+          "sku": "S CMS001"
+        },
+        {
+          "name": "Cumin Seeds 200g / Pattu",
+          "quantity": 24,
+          "unitCostPrice": 2.02,
+          "sku": "S CMS002"
+        },
+        {
+          "name": "Cumin Seed 1kg / Pattu",
+          "quantity": 10,
+          "unitCostPrice": 6.95,
+          "sku": "S CMS01"
+        },
+        {
+          "name": "Poppy Seed White 200g / Pattu",
+          "quantity": 24,
+          "unitCostPrice": 3.8,
+          "sku": "S PSW002"
+        },
+        {
+          "name": "Masuri Rice/Pattu 20 kg",
+          "quantity": 5,
+          "unitCostPrice": 34,
+          "sku": "R SM20"
+        }
+      ]
+    },
+    {
+      "supplier": "Chetak Melbourne",
+      "invoiceNumber": "322933",
+      "date": "2026-06-18",
+      "note": "page 2 FILL-IN (page 1 in batch-06). shipped×(N); Free and 0* skipped",
+      "lines": [
+        {
+          "name": "Deep Fru MixFruitBite220g",
+          "quantity": 18,
+          "unitCostPrice": 2.27,
+          "sku": "CAS DFB4"
+        },
+        {
+          "name": "Deep Gro Alph.Mango.Pulp85",
+          "quantity": 30,
+          "unitCostPrice": 4.5,
+          "sku": "TRY C8"
+        },
+        {
+          "name": "Deep Gro Kesar MangoPulp851",
+          "quantity": 60,
+          "unitCostPrice": 4.5,
+          "sku": "TRY C9"
+        },
+        {
+          "name": "Generic Eno Fruit Salt100g",
+          "quantity": 12,
+          "unitCostPrice": 3.25,
+          "sku": "PK R15"
+        },
+        {
+          "name": "Maggi Hot&SweetSauce1Kg",
+          "quantity": 12,
+          "unitCostPrice": 5.5,
+          "sku": "CAS T46L"
+        },
+        {
+          "name": "Maggi Hot&SweetSauce500g",
+          "quantity": 12,
+          "unitCostPrice": 3.95,
+          "sku": "CAS T46"
+        },
+        {
+          "name": "Maggi Ketchup 1Kg",
+          "quantity": 12,
+          "unitCostPrice": 4.5,
+          "sku": "CAS T38L"
+        }
+      ]
+    },
+    {
+      "supplier": "Global Punjab 22",
+      "invoiceNumber": "11389",
+      "date": "2026-09-18",
+      "note": "page 1 of 2; Atta plain qty@rate; (N kg x M) expand qty*M cost/rate. Page 2 missing",
+      "lines": [
+        {
+          "name": "Grewal Chakki Atta 5 Kg",
+          "quantity": 20,
+          "unitCostPrice": 7
+        },
+        {
+          "name": "Multigrain Atta 5 Kg",
+          "quantity": 20,
+          "unitCostPrice": 8
+        },
+        {
+          "name": "Multigrain Atta 10 Kg",
+          "quantity": 20,
+          "unitCostPrice": 14.5
+        },
+        {
+          "name": "Whole Wheat Atta 10 Kg",
+          "quantity": 20,
+          "unitCostPrice": 13
+        },
+        {
+          "name": "Grewal Chakki Atta 10 kg",
+          "quantity": 50,
+          "unitCostPrice": 11
+        },
+        {
+          "name": "Besan (1 KG x 20 Bags)",
+          "quantity": 40,
+          "unitCostPrice": 2.75
+        },
+        {
+          "name": "Besan 2Kg x 10",
+          "quantity": 20,
+          "unitCostPrice": 5.3
+        },
+        {
+          "name": "Besan 5Kgx4",
+          "quantity": 20,
+          "unitCostPrice": 12.75
+        },
+        {
+          "name": "Makki Atta 1kgX 20",
+          "quantity": 40,
+          "unitCostPrice": 2.15
+        },
+        {
+          "name": "Makki Atta (2 Kg X 10)",
+          "quantity": 20,
+          "unitCostPrice": 4.2
+        },
+        {
+          "name": "Makki Atta (5kgx4)",
+          "quantity": 8,
+          "unitCostPrice": 10.25
+        },
+        {
+          "name": "GREWAL GLUTEN FREE FLOUR (5kg X 4)",
+          "quantity": 12,
+          "unitCostPrice": 19.5
+        }
+      ]
+    }
+  ]
+}

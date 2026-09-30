@@ -1,0 +1,372 @@
+{
+    "bharathmaRule":  "QTY * number after * in name; unitCost = (price after disc) / that number",
+    "invoices":  [
+                     {
+                         "date":  "2026-08-07",
+                         "lines":  16,
+                         "supplier":  "AMMAAS / Bharathma",
+                         "invoice":  "014005"
+                     },
+                     {
+                         "date":  "2026-08-07",
+                         "lines":  19,
+                         "supplier":  "AMMAAS / Bharathma",
+                         "invoice":  "014004"
+                     },
+                     {
+                         "date":  "2026-07-28",
+                         "lines":  9,
+                         "supplier":  "Trinity Group",
+                         "invoice":  "INV-000031"
+                     },
+                     {
+                         "date":  "2026-07-14",
+                         "lines":  23,
+                         "supplier":  "Singh Imports",
+                         "invoice":  "00016585"
+                     }
+                 ],
+    "totals":  {
+                   "trinity":  9,
+                   "ammaas014004":  19,
+                   "ammaas014005":  16,
+                   "all":  67,
+                   "singh":  23
+               },
+    "ammaas014004":  [
+                         {
+                             "sku":  "IR1",
+                             "name":  "Idly Rice-1kg",
+                             "printedQty":  16,
+                             "packs":  16,
+                             "quantity":  256,
+                             "unitCostPrice":  0.16,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "IR5",
+                             "name":  "Idly Rice-5 kg",
+                             "printedQty":  20,
+                             "packs":  4,
+                             "quantity":  80,
+                             "unitCostPrice":  2.74,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "CM25",
+                             "name":  "Chitti Muthyalu-25kgs",
+                             "printedQty":  6,
+                             "packs":  1,
+                             "quantity":  6,
+                             "unitCostPrice":  49.95,
+                             "expanded":  false
+                         },
+                         {
+                             "sku":  "CM05",
+                             "name":  "Chitti Muthyalu-5kgs",
+                             "printedQty":  12,
+                             "packs":  4,
+                             "quantity":  48,
+                             "unitCostPrice":  2.99,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "PRR5",
+                             "name":  "Ponni Rice (Raw)-5kg",
+                             "printedQty":  8,
+                             "packs":  4,
+                             "quantity":  32,
+                             "unitCostPrice":  2.74,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "BS1",
+                             "name":  "Bansi Sooji (RAVA)-1kg",
+                             "printedQty":  16,
+                             "packs":  16,
+                             "quantity":  256,
+                             "unitCostPrice":  0.18,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "CIB50",
+                             "name":  "Cinnamon Bark-50g",
+                             "printedQty":  30,
+                             "packs":  30,
+                             "quantity":  900,
+                             "unitCostPrice":  0.04,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "CIB100",
+                             "name":  "Cinnamon Bark-100g",
+                             "printedQty":  20,
+                             "packs":  20,
+                             "quantity":  400,
+                             "unitCostPrice":  0.11,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "G-BM400",
+                             "name":  "Bambino Macaroni Bb-400g",
+                             "printedQty":  20,
+                             "packs":  1,
+                             "quantity":  20,
+                             "unitCostPrice":  1.95,
+                             "expanded":  false
+                         },
+                         {
+                             "sku":  "IR200",
+                             "name":  "Indian Raisins-200g",
+                             "printedQty":  30,
+                             "packs":  30,
+                             "quantity":  900,
+                             "unitCostPrice":  0.08,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "IR500",
+                             "name":  "Indian Raisins-500g",
+                             "printedQty":  20,
+                             "packs":  20,
+                             "quantity":  400,
+                             "unitCostPrice":  0.30,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "SCS200",
+                             "name":  "Soya Chunks (Small)-200g",
+                             "printedQty":  20,
+                             "packs":  20,
+                             "quantity":  400,
+                             "unitCostPrice":  0.09,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "SCS500",
+                             "name":  "Soya Chunks (Small)-500g",
+                             "printedQty":  20,
+                             "packs":  20,
+                             "quantity":  400,
+                             "unitCostPrice":  0.15,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "SCB200",
+                             "name":  "Soya Chunks (Big)-200g",
+                             "printedQty":  20,
+                             "packs":  20,
+                             "quantity":  400,
+                             "unitCostPrice":  0.09,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "G-LH50",
+                             "name":  "LG Hing-50g",
+                             "printedQty":  60,
+                             "packs":  20,
+                             "quantity":  1200,
+                             "unitCostPrice":  0.10,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "G-LH100",
+                             "name":  "LG Hing-100g",
+                             "printedQty":  50,
+                             "packs":  10,
+                             "quantity":  500,
+                             "unitCostPrice":  0.35,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "G-LH500",
+                             "name":  "LG Hing-500g",
+                             "printedQty":  5,
+                             "packs":  20,
+                             "quantity":  100,
+                             "unitCostPrice":  0.72,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "KM100",
+                             "name":  "Kasuri Methi-100g",
+                             "printedQty":  20,
+                             "packs":  20,
+                             "quantity":  400,
+                             "unitCostPrice":  0.11,
+                             "expanded":  true
+                         },
+                         {
+                             "sku":  "RAF1.8",
+                             "name":  "Ragi Flour 1.8kg",
+                             "printedQty":  9,
+                             "packs":  9,
+                             "quantity":  81,
+                             "unitCostPrice":  0.55,
+                             "expanded":  true
+                         }
+                     ],
+    "ammaas014005":  [
+                         {
+                             "sku":  "W-ABS",
+                             "name":  "Agarbathi Stand",
+                             "printedQty":  12,
+                             "packs":  12,
+                             "quantity":  144,
+                             "unitCostPrice":  0.25,
+                             "expanded":  true,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "60424",
+                             "name":  "Prestige Weight",
+                             "printedQty":  12,
+                             "packs":  1,
+                             "quantity":  12,
+                             "unitCostPrice":  2.95,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "60113",
+                             "name":  "Prestige Metallic Safety Plug",
+                             "printedQty":  26,
+                             "packs":  1,
+                             "quantity":  26,
+                             "unitCostPrice":  2.25,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "60006",
+                             "name":  "Prestige Pop Juni Gasket 4,5,6L",
+                             "printedQty":  6,
+                             "packs":  1,
+                             "quantity":  6,
+                             "unitCostPrice":  2.95,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "60005",
+                             "name":  "Prestige Gasket Mini",
+                             "printedQty":  6,
+                             "packs":  1,
+                             "quantity":  6,
+                             "unitCostPrice":  2.95,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "HSS30",
+                             "name":  "Hawkins Cooker S Steel-3L (W)",
+                             "printedQty":  3,
+                             "packs":  1,
+                             "quantity":  3,
+                             "unitCostPrice":  58.28,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "HSS50",
+                             "name":  "Hawkins Cooker S Steel-5L",
+                             "printedQty":  4,
+                             "packs":  1,
+                             "quantity":  4,
+                             "unitCostPrice":  67.46,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "HSS80",
+                             "name":  "Hawkins Cooker S Steel-8L",
+                             "printedQty":  2,
+                             "packs":  1,
+                             "quantity":  2,
+                             "unitCostPrice":  80.96,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "NDT30",
+                             "name":  "Futura Dosa Tava 30cm 4.88mm",
+                             "printedQty":  4,
+                             "packs":  1,
+                             "quantity":  4,
+                             "unitCostPrice":  35.96,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "NDT33",
+                             "name":  "Futura Dosa Tava 33cm 4.88mm",
+                             "printedQty":  4,
+                             "packs":  6,
+                             "quantity":  24,
+                             "unitCostPrice":  7.19,
+                             "expanded":  true,
+                             "note":  "large X on invoice — included unless you exclude"
+                         },
+                         {
+                             "sku":  "NFT30P",
+                             "name":  "Futura NONStick Flat Tawa 30cm",
+                             "printedQty":  4,
+                             "packs":  1,
+                             "quantity":  4,
+                             "unitCostPrice":  35.96,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "NDT28",
+                             "name":  "Futura NONStick Flat Tawa 28cm",
+                             "printedQty":  4,
+                             "packs":  1,
+                             "quantity":  4,
+                             "unitCostPrice":  30.56,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "IAD375S",
+                             "name":  "Futura Deep FryPan 3.75L W/Lid",
+                             "printedQty":  2,
+                             "packs":  1,
+                             "quantity":  2,
+                             "unitCostPrice":  43.16,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "AD50S",
+                             "name":  "Futura Deep FryPan 5L W/SS Lid",
+                             "printedQty":  2,
+                             "packs":  1,
+                             "quantity":  2,
+                             "unitCostPrice":  48.56,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "30710",
+                             "name":  "Prestige OmgaSel+OmniTawa-275m",
+                             "printedQty":  2,
+                             "packs":  1,
+                             "quantity":  2,
+                             "unitCostPrice":  24.26,
+                             "expanded":  false,
+                             "note":  null
+                         },
+                         {
+                             "sku":  "30711",
+                             "name":  "Prestige OmgaSel+OmniTawa-300m",
+                             "printedQty":  2,
+                             "packs":  1,
+                             "quantity":  2,
+                             "unitCostPrice":  26.96,
+                             "expanded":  false,
+                             "note":  null
+                         }
+                     ],
+    "status":  "preview"
+}

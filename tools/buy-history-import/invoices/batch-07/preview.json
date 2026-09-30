@@ -1,0 +1,533 @@
+{
+    "status":  "preview",
+    "note":  "NOT written. Taj INV-78114 SKIPPED (already in batch-02). Sabrini IS145458 page 1/3 only. D213909 delivery note skipped (no unit prices). Free/100% disc lines skipped.",
+    "rules":  {
+                  "spg":  "round(Delivery Qty) @ Unit Price Ex GST",
+                  "global_punjab":  "QTY * last X N when present; unitCost = RATE / N; else QTY @ RATE",
+                  "cqv":  "Quantity @ Unit Price; skip 100% free",
+                  "kisaan":  "Quantity @ Unit Price; skip Free $0",
+                  "sabrini":  "QTY * Ctn Of N; unitCost = UNIT PRICE*"
+              },
+    "skipped":  [
+                    {
+                        "invoice":  "INV-78114",
+                        "reason":  "Already imported in batch-02 (95 lines)"
+                    },
+                    {
+                        "invoice":  "D213909",
+                        "reason":  "Delivery note — no unit prices (Daawat Biryani 30×Ctn Of 4)"
+                    },
+                    {
+                        "invoice":  "IS145458",
+                        "reason":  "Pages 2-3 missing"
+                    }
+                ],
+    "invoices":  [
+                     {
+                         "date":  "2026-07-09",
+                         "lines":  3,
+                         "supplier":  "SPG International",
+                         "invoice":  "39653"
+                     },
+                     {
+                         "date":  "2026-07-13",
+                         "lines":  9,
+                         "supplier":  "Global Punjab 22",
+                         "invoice":  "10934"
+                     },
+                     {
+                         "date":  "2026-07-16",
+                         "lines":  4,
+                         "supplier":  "SPG International",
+                         "invoice":  "39904"
+                     },
+                     {
+                         "date":  "2026-07-22",
+                         "lines":  8,
+                         "supplier":  "CQV",
+                         "invoice":  "00014666"
+                     },
+                     {
+                         "date":  "2026-08-01",
+                         "lines":  4,
+                         "supplier":  "Haryana Traders / Kisaan",
+                         "invoice":  "INV/26-27/01796"
+                     },
+                     {
+                         "date":  "2026-07-30",
+                         "lines":  38,
+                         "pages":  "1/3",
+                         "supplier":  "Sabrini Foods",
+                         "invoice":  "IS145458"
+                     },
+                     {
+                         "date":  "2026-08-06",
+                         "lines":  3,
+                         "supplier":  "SPG International",
+                         "invoice":  "40648"
+                     }
+                 ],
+    "lineCount":  69,
+    "globalPunjabSamples":  [
+                                {
+                                    "packs":  1,
+                                    "quantity":  20,
+                                    "name":  "Grewal Chakki Atta 5 Kg",
+                                    "unitCostPrice":  7,
+                                    "invoiceQty":  20
+                                },
+                                {
+                                    "packs":  1,
+                                    "quantity":  15,
+                                    "name":  "Multigrain Atta 5 Kg",
+                                    "unitCostPrice":  8,
+                                    "invoiceQty":  15
+                                },
+                                {
+                                    "packs":  1,
+                                    "quantity":  10,
+                                    "name":  "Whole Wheat Atta 10 Kg",
+                                    "unitCostPrice":  13,
+                                    "invoiceQty":  10
+                                },
+                                {
+                                    "packs":  4,
+                                    "quantity":  20,
+                                    "name":  "Besan 5KgX4",
+                                    "unitCostPrice":  12.75,
+                                    "invoiceQty":  5
+                                },
+                                {
+                                    "packs":  10,
+                                    "quantity":  10,
+                                    "name":  "Besan 2 Kg X 10",
+                                    "unitCostPrice":  5.3,
+                                    "invoiceQty":  1
+                                },
+                                {
+                                    "packs":  20,
+                                    "quantity":  40,
+                                    "name":  "Besan (1 KG x 20 Bags)",
+                                    "unitCostPrice":  2.75,
+                                    "invoiceQty":  2
+                                }
+                            ],
+    "spg39653":  [
+                     {
+                         "cost":  17.9,
+                         "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                         "note":  "20.6 rounded",
+                         "qty":  21
+                     },
+                     {
+                         "cost":  8.25,
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 2kg",
+                         "qty":  8
+                     },
+                     {
+                         "cost":  4.75,
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 1kg",
+                         "qty":  8
+                     }
+                 ],
+    "spg39904":  [
+                     {
+                         "cost":  17.9,
+                         "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                         "note":  "20.41 rounded",
+                         "qty":  20
+                     },
+                     {
+                         "cost":  17.95,
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 5kg",
+                         "qty":  2
+                     },
+                     {
+                         "cost":  8.25,
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 2kg",
+                         "qty":  8
+                     },
+                     {
+                         "cost":  4.75,
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 1kg",
+                         "qty":  8
+                     }
+                 ],
+    "spg40648":  [
+                     {
+                         "cost":  17.9,
+                         "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                         "note":  "20.5 rounded",
+                         "qty":  21
+                     },
+                     {
+                         "cost":  17.95,
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 5kg",
+                         "qty":  2
+                     },
+                     {
+                         "cost":  8.25,
+                         "name":  "Sharma\u0027s Kitchen Yoghurt 2kg",
+                         "qty":  8
+                     }
+                 ],
+    "globalPunjab":  [
+                         {
+                             "packs":  1,
+                             "quantity":  20,
+                             "name":  "Grewal Chakki Atta 5 Kg",
+                             "unitCostPrice":  7,
+                             "invoiceQty":  20
+                         },
+                         {
+                             "packs":  1,
+                             "quantity":  15,
+                             "name":  "Multigrain Atta 5 Kg",
+                             "unitCostPrice":  8,
+                             "invoiceQty":  15
+                         },
+                         {
+                             "packs":  1,
+                             "quantity":  10,
+                             "name":  "Whole Wheat Atta 10 Kg",
+                             "unitCostPrice":  13,
+                             "invoiceQty":  10
+                         },
+                         {
+                             "packs":  4,
+                             "quantity":  20,
+                             "name":  "Besan 5KgX4",
+                             "unitCostPrice":  12.75,
+                             "invoiceQty":  5
+                         },
+                         {
+                             "packs":  10,
+                             "quantity":  10,
+                             "name":  "Besan 2 Kg X 10",
+                             "unitCostPrice":  5.3,
+                             "invoiceQty":  1
+                         },
+                         {
+                             "packs":  20,
+                             "quantity":  40,
+                             "name":  "Besan (1 KG x 20 Bags)",
+                             "unitCostPrice":  2.75,
+                             "invoiceQty":  2
+                         },
+                         {
+                             "packs":  20,
+                             "quantity":  20,
+                             "name":  "Makki Atta 1kgX 20",
+                             "unitCostPrice":  2.15,
+                             "invoiceQty":  1
+                         },
+                         {
+                             "packs":  10,
+                             "quantity":  10,
+                             "name":  "Makki Atta (2 Kg X 10)",
+                             "unitCostPrice":  4.2,
+                             "invoiceQty":  1
+                         },
+                         {
+                             "packs":  1,
+                             "quantity":  8,
+                             "name":  "Besan 25 kg",
+                             "unitCostPrice":  58,
+                             "invoiceQty":  8
+                         }
+                     ],
+    "cqv":  [
+                {
+                    "cost":  6.95,
+                    "name":  "PNT RED RAW 1KG AUST",
+                    "qty":  27
+                },
+                {
+                    "cost":  5.7,
+                    "name":  "PEANUTS SMALL AUS 1KG",
+                    "qty":  27
+                },
+                {
+                    "cost":  3.7,
+                    "name":  "PNT RED RAW 500G AUST",
+                    "qty":  30
+                },
+                {
+                    "cost":  6.4,
+                    "name":  "PEANUT BLANCHED 1KG AUS",
+                    "qty":  9
+                },
+                {
+                    "cost":  2.35,
+                    "name":  "BARLEY SEED (JAU) 1KG AUST",
+                    "qty":  12
+                },
+                {
+                    "cost":  2.6,
+                    "name":  "BARLEY FLOUR 800GR AUST",
+                    "qty":  14
+                },
+                {
+                    "cost":  3.9,
+                    "name":  "REFINED SUGAR 2KG",
+                    "qty":  9
+                },
+                {
+                    "cost":  2.3,
+                    "name":  "SUGAR BROWN RAW 1KG AUST",
+                    "qty":  18
+                }
+            ],
+    "kisaan":  [
+                   {
+                       "cost":  3.83,
+                       "name":  "Milk 2Liter Cow",
+                       "qty":  18
+                   },
+                   {
+                       "cost":  13.79,
+                       "name":  "Kisaan Dahi 5Kg",
+                       "qty":  2
+                   },
+                   {
+                       "cost":  8.99,
+                       "name":  "Milk 2Liter Buffalo",
+                       "qty":  4
+                   },
+                   {
+                       "cost":  6.99,
+                       "name":  "Kisaan Dahi 2Kg",
+                       "qty":  12
+                   }
+               ],
+    "sabrini":  [
+                    {
+                        "quantity":  12,
+                        "name":  "Kewda Water / Pattu 190ml",
+                        "unitCostPrice":  1.85,
+                        "sku":  "EC KWK"
+                    },
+                    {
+                        "quantity":  12,
+                        "name":  "Garlic Crushed / Pattu 350gm",
+                        "unitCostPrice":  2.5,
+                        "sku":  "GG GA350C"
+                    },
+                    {
+                        "quantity":  12,
+                        "name":  "Ginger Garlic Crushed / Pattu 350gm",
+                        "unitCostPrice":  2.5,
+                        "sku":  "GG GG350C"
+                    },
+                    {
+                        "quantity":  12,
+                        "name":  "Ginger Crushed / Pattu 350gm",
+                        "unitCostPrice":  2.5,
+                        "sku":  "GG GI350C"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Black Eye Bean 1kg / Pattu",
+                        "unitCostPrice":  4.25,
+                        "sku":  "L BE01"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Black Eye Bean 2kg / Pattu",
+                        "unitCostPrice":  7.55,
+                        "sku":  "L BE02"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Channa Dhall 1kg / Pattu",
+                        "unitCostPrice":  1.85,
+                        "sku":  "L CD01"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Chickpea Kabuli (10mm) 1kg / Pattu",
+                        "unitCostPrice":  4.9,
+                        "sku":  "L CPK1001"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Chickpea Kabuli (Large) 2kg / Pattu",
+                        "unitCostPrice":  9.6,
+                        "sku":  "L CPK1002"
+                    },
+                    {
+                        "quantity":  30,
+                        "name":  "Chickpea Kabuli (9mm) 1kg / Pattu",
+                        "unitCostPrice":  2.18,
+                        "sku":  "L CPK901"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Chickpea Kabuli (9mm) 2kg / Pattu",
+                        "unitCostPrice":  4.19,
+                        "sku":  "L CPK902"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Chickpea Tyson 1kg / Pattu",
+                        "unitCostPrice":  1.85,
+                        "sku":  "L CPT01"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Green Lentils (Canadian Laird) 1kg / Pattu",
+                        "unitCostPrice":  2.96,
+                        "sku":  "L GRLC01"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Moth Beans 1kg / Pattu",
+                        "unitCostPrice":  2.59,
+                        "sku":  "L MB01"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Mung Beans Broken 1kg / Pattu",
+                        "unitCostPrice":  2.55,
+                        "sku":  "L MBB01"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Mung Beans Broken 2kg / Pattu",
+                        "unitCostPrice":  4.9,
+                        "sku":  "L MBB02"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Mung Dhall 1kg / Pattu",
+                        "unitCostPrice":  2.73,
+                        "sku":  "L MD01"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Mung Dhall (Small) 1kg / Pattu",
+                        "unitCostPrice":  3.05,
+                        "sku":  "L MG101"
+                    },
+                    {
+                        "quantity":  16,
+                        "name":  "Mung Dhall (Small) 2kg / Pattu",
+                        "unitCostPrice":  5.9,
+                        "sku":  "L MG102"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Mung Dhall (Small) 4kg / Pattu",
+                        "unitCostPrice":  11.6,
+                        "sku":  "L MG104"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Mung Split (With Skin) 1kg / Pattu",
+                        "unitCostPrice":  3.05,
+                        "sku":  "L MS01"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Mung Split (with skin) 2kg / Pattu",
+                        "unitCostPrice":  5.37,
+                        "sku":  "L MS02"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Mixed Urid Channa Dhall (Langar Dhall) 1kg / Pattu",
+                        "unitCostPrice":  3.04,
+                        "sku":  "L MUC01"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Mixed Beans 1kg / Pattu",
+                        "unitCostPrice":  3.05,
+                        "sku":  "L MXB01"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Red Kidney Beans Dark 2kg / Pattu",
+                        "unitCostPrice":  7.7,
+                        "sku":  "L RKD02"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Red Kidney Beans Light 2kg / Pattu",
+                        "unitCostPrice":  7.7,
+                        "sku":  "L RKL02"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Red Split Lentils (Aust) 1kg / Pattu",
+                        "unitCostPrice":  1.9,
+                        "sku":  "L RLA01"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Red Split Lentils (Aust) 4kg / Pattu",
+                        "unitCostPrice":  6.37,
+                        "sku":  "L RLA04"
+                    },
+                    {
+                        "quantity":  30,
+                        "name":  "Toor Dhall 1kg / Pattu",
+                        "unitCostPrice":  2.95,
+                        "sku":  "L TD101"
+                    },
+                    {
+                        "quantity":  16,
+                        "name":  "Toor Dhall 2kg / Pattu",
+                        "unitCostPrice":  5.7,
+                        "sku":  "L TD102"
+                    },
+                    {
+                        "quantity":  40,
+                        "name":  "Toor Dhall 4kg / Pattu",
+                        "unitCostPrice":  11.2,
+                        "sku":  "L TD104"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Urid Dhall White 1kg / Pattu",
+                        "unitCostPrice":  2.78,
+                        "sku":  "L URD01"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Urid Dhall White 2kg / Pattu",
+                        "unitCostPrice":  5.37,
+                        "sku":  "L URD02"
+                    },
+                    {
+                        "quantity":  16,
+                        "name":  "Urid Whole Black 2kg / Pattu",
+                        "unitCostPrice":  5.64,
+                        "sku":  "L UWB02"
+                    },
+                    {
+                        "quantity":  40,
+                        "name":  "Urid Whole Black 4kg / Pattu",
+                        "unitCostPrice":  11.6,
+                        "sku":  "L UWB04"
+                    },
+                    {
+                        "quantity":  4,
+                        "name":  "Urid Whole White 4kg / Pattu",
+                        "unitCostPrice":  11.46,
+                        "sku":  "L UWW04"
+                    },
+                    {
+                        "quantity":  15,
+                        "name":  "Vatana (White Peas Whole) 1kg / Pattu",
+                        "unitCostPrice":  1.96,
+                        "sku":  "L WPW01"
+                    },
+                    {
+                        "quantity":  8,
+                        "name":  "Yellow Split Peas 2kg / Pattu",
+                        "unitCostPrice":  3.28,
+                        "sku":  "L YSP02"
+                    }
+                ]
+}

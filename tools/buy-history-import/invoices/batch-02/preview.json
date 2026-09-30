@@ -1,0 +1,319 @@
+{
+    "conventions":  {
+                        "spg":  "Qty = delivery qty (paneer rounded 20.4-\u003e20); UnitCost = unit price ex GST",
+                        "kg":  "Qty = CTN/SL count; UnitCost = Net Pri (after disc)",
+                        "taj":  "Qty = Units (packs); UnitCost = amount/units after discount"
+                    },
+    "invoices":  [
+                     {
+                         "invoiceNumber":  "SINMEL260385260",
+                         "date":  "2026-03-04",
+                         "supplier":  "KG Foods",
+                         "incomplete":  true,
+                         "lineCount":  14,
+                         "lines":  [
+                                       {
+                                           "unitCost":  147.5,
+                                           "name":  "NANAK Kesar Rasmalai 850g X 10",
+                                           "qty":  1,
+                                           "sku":  "NA-R02"
+                                       },
+                                       {
+                                           "unitCost":  47.31,
+                                           "name":  "KT Chappatis 40g X 30pc X 6",
+                                           "note":  "handwritten: -8ct only 1 — using printed qty 2",
+                                           "qty":  2,
+                                           "sku":  "CHAP30"
+                                       },
+                                       {
+                                           "unitCost":  45.41,
+                                           "name":  "KT Roti Paratha 65g X 30pc X 4",
+                                           "qty":  6,
+                                           "sku":  "ROTI30"
+                                       },
+                                       {
+                                           "unitCost":  45.41,
+                                           "name":  "KT Wholemeal Roti Paratha 30pc X 4",
+                                           "qty":  6,
+                                           "sku":  "ROTIW30"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Butter Chicken Masala 100g X 10",
+                                           "qty":  1,
+                                           "sku":  "MDH1-B03"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Dahi Wada Raita Masala 100g X 10",
+                                           "qty":  1,
+                                           "sku":  "MDH1-D01"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Garam Masala 100g X 10",
+                                           "qty":  2,
+                                           "sku":  "MDH1-G01"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Meat Curry Masala 100g X 10",
+                                           "qty":  2,
+                                           "sku":  "MDH1-M02"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Pani Puri Masala 100g X 10",
+                                           "qty":  2,
+                                           "sku":  "MDH1-P02"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Rajma Masala 100g X 10",
+                                           "qty":  1,
+                                           "sku":  "MDH1-R01"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Sindhi Biryani 100g X 10",
+                                           "qty":  1,
+                                           "sku":  "MDH1-S04"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Tandoori BBQ Masala 100g X 10",
+                                           "qty":  1,
+                                           "sku":  "MDH1-T01"
+                                       },
+                                       {
+                                           "unitCost":  22,
+                                           "name":  "MDH Tava Fry Masala 100g X 10",
+                                           "qty":  2,
+                                           "sku":  "MDH1-T02"
+                                       },
+                                       {
+                                           "unitCost":  18,
+                                           "name":  "MDH Kasuri Methi Leaves 100g X 5",
+                                           "qty":  6,
+                                           "sku":  "MDH1-K2"
+                                       }
+                                   ]
+                     },
+                     {
+                         "invoiceNumber":  "41891",
+                         "date":  "2026-09-10",
+                         "supplier":  "SPG International",
+                         "incomplete":  false,
+                         "lineCount":  4,
+                         "lines":  [
+                                       {
+                                           "name":  "Sharma\u0027s Kitchen Paneer (Small)",
+                                           "note":  "printed qty 20.4 — using 20 packs for history",
+                                           "qty":  20,
+                                           "unitCost":  17.9
+                                       },
+                                       {
+                                           "name":  "Sharma\u0027s Kitchen Yoghurt 5kg",
+                                           "qty":  2,
+                                           "unitCost":  17.95
+                                       },
+                                       {
+                                           "name":  "Sharma\u0027s Kitchen Yoghurt 2kg",
+                                           "qty":  8,
+                                           "unitCost":  8.25
+                                       },
+                                       {
+                                           "name":  "Sharma\u0027s Kitchen Yoghurt 1kg",
+                                           "qty":  8,
+                                           "unitCost":  4.75
+                                       }
+                                   ]
+                     },
+                     {
+                         "invoiceNumber":  "INV-78686",
+                         "date":  "2026-08-30",
+                         "supplier":  "Taj Indian Foods",
+                         "incomplete":  true,
+                         "lineCount":  32,
+                         "lines":  [
+                                       {
+                                           "name":  "Fresh Big Paneer Block 1kg",
+                                           "qty":  2,
+                                           "unitCost":  60
+                                       },
+                                       {
+                                           "name":  "Fresh Small Paneer Block 350g",
+                                           "qty":  2,
+                                           "unitCost":  60
+                                       },
+                                       {
+                                           "name":  "Small Pack Silver Leaves (10 pkt outer)",
+                                           "qty":  10,
+                                           "unitCost":  16.8
+                                       },
+                                       {
+                                           "name":  "NG Bhelpuri 150g",
+                                           "qty":  40,
+                                           "unitCost":  1.51
+                                       },
+                                       {
+                                           "name":  "Besan Laddoo 400g",
+                                           "qty":  40,
+                                           "unitCost":  4.49
+                                       },
+                                       {
+                                           "name":  "NG Bhelpuri 300g",
+                                           "qty":  20,
+                                           "unitCost":  3.02
+                                       },
+                                       {
+                                           "name":  "Dry Petha 400g",
+                                           "qty":  40,
+                                           "unitCost":  4.1
+                                       },
+                                       {
+                                           "name":  "Tin Rasmalai 1kg",
+                                           "qty":  24,
+                                           "unitCost":  4.86
+                                       },
+                                       {
+                                           "name":  "Tin White Rashbari 1kg",
+                                           "qty":  24,
+                                           "unitCost":  4.86
+                                       },
+                                       {
+                                           "name":  "Tin Gulabjamun 1kg",
+                                           "qty":  96,
+                                           "unitCost":  4.86
+                                       },
+                                       {
+                                           "name":  "NG Sabji Pakoda 350g",
+                                           "qty":  20,
+                                           "unitCost":  2.79
+                                       },
+                                       {
+                                           "name":  "NG Mini Bakarwardi 150g",
+                                           "qty":  40,
+                                           "unitCost":  1.34
+                                       },
+                                       {
+                                           "name":  "NG Chekakulu 150g",
+                                           "qty":  40,
+                                           "unitCost":  1.34
+                                       },
+                                       {
+                                           "name":  "NG Kaju Kashmiri 200g",
+                                           "qty":  40,
+                                           "unitCost":  2.43
+                                       },
+                                       {
+                                           "name":  "NG Moorukulu 150g",
+                                           "qty":  40,
+                                           "unitCost":  1.34
+                                       },
+                                       {
+                                           "name":  "NG Roasted Chana 200g",
+                                           "qty":  40,
+                                           "unitCost":  1.68
+                                       },
+                                       {
+                                           "name":  "H Patisa 500g",
+                                           "qty":  40,
+                                           "unitCost":  6.46
+                                       },
+                                       {
+                                           "name":  "NG Falhari Chiwda 200g",
+                                           "qty":  40,
+                                           "unitCost":  1.68
+                                       },
+                                       {
+                                           "name":  "NG Fatafat Bhel 100g",
+                                           "qty":  60,
+                                           "unitCost":  1.26
+                                       },
+                                       {
+                                           "name":  "NG Bikaneri Papad 1kg",
+                                           "qty":  9,
+                                           "unitCost":  7.56
+                                       },
+                                       {
+                                           "name":  "Chargoond 100g",
+                                           "qty":  25,
+                                           "unitCost":  3.15
+                                       },
+                                       {
+                                           "name":  "LK Papdi Chat 1kg",
+                                           "qty":  10,
+                                           "unitCost":  9.45
+                                       },
+                                       {
+                                           "name":  "Nylon Sev 400g",
+                                           "qty":  50,
+                                           "unitCost":  3.44
+                                       },
+                                       {
+                                           "name":  "Dry Amla Whole 100g",
+                                           "qty":  25,
+                                           "unitCost":  2.63
+                                       },
+                                       {
+                                           "name":  "Dalia 1kg",
+                                           "qty":  90,
+                                           "unitCost":  3.88
+                                       },
+                                       {
+                                           "name":  "Fron Royal Mix Cookies 750g",
+                                           "qty":  10,
+                                           "unitCost":  9.66
+                                       },
+                                       {
+                                           "name":  "Fron Assorted Cookies 750g",
+                                           "qty":  10,
+                                           "unitCost":  9.66
+                                       },
+                                       {
+                                           "name":  "Vege Green Chilli 312g",
+                                           "qty":  96,
+                                           "unitCost":  1.33
+                                       },
+                                       {
+                                           "name":  "Small Sambar 283g",
+                                           "qty":  12,
+                                           "unitCost":  4.46
+                                       },
+                                       {
+                                           "name":  "Bhindi Masala Curry 283g",
+                                           "qty":  12,
+                                           "unitCost":  5.25
+                                       },
+                                       {
+                                           "name":  "HF Roti Tandoori 360g",
+                                           "qty":  48,
+                                           "unitCost":  3.15
+                                       },
+                                       {
+                                           "name":  "Small Pack Spring Roll 370g",
+                                           "qty":  12,
+                                           "unitCost":  5.08
+                                       }
+                                   ]
+                     },
+                     {
+                         "invoiceNumber":  "INV-78114",
+                         "note":  "Full 3 pages present; see detailed table in chat",
+                         "date":  "2024-08-02",
+                         "supplier":  "Taj Indian Foods",
+                         "incomplete":  false,
+                         "lineCount":  "~96 paid lines across p1-p3"
+                     }
+                 ],
+    "ownerEmail":  "absupermarket198@gmail.com",
+    "mode":  "history-only",
+    "warnings":  [
+                     "KG SINMEL260385260 is Page 1 of 2 — page 2 not provided (partial invoice)",
+                     "Taj INV-78686 header says Pg 1 of 12 but footer Page 1/1 — may be incomplete",
+                     "Taj INV-78114 Motichoor Ladoo 100% free () will be skipped",
+                     "CHAP30 has handwritten note \u0027-8ct only 1\u0027 — using printed qty 2 unless you correct"
+                 ],
+    "status":  "preview"
+}
