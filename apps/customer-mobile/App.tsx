@@ -21,6 +21,7 @@ import {
   AuthScreen,
   CartScreen,
   CategoriesScreen,
+  CategorySubsScreen,
   DealsScreen,
   EnquiryScreen,
   HomeScreen,
@@ -37,6 +38,7 @@ import {
   type StoreTab,
 } from "./screens";
 import { mergeAllCategories } from "./lib/categoryIcons";
+import { hasSubcategories } from "./lib/categoryTaxonomy";
 import { APP_ONLY_OFFERS_NOTICE } from "./lib/copy";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
@@ -119,6 +121,7 @@ type Screen =
   | "imperfectSale"
   | "search"
   | "categories"
+  | "categorySubs"
   | "product"
   | "shoppingList"
   | "enquiries"
@@ -171,6 +174,8 @@ function screenTitle(screen: Screen): string {
       return "Search";
     case "categories":
       return "Categories";
+    case "categorySubs":
+      return "Category";
     case "shoppingList":
       return "Checkout";
     case "enquiries":
@@ -206,6 +211,8 @@ function screenSubtitle(screen: Screen): string | undefined {
       return "Search by name, category, or barcode";
     case "categories":
       return "Every department in one place";
+    case "categorySubs":
+      return "Pick a subcategory";
     case "shoppingList":
       return "Your cart and checkout";
     case "enquiries":
@@ -381,6 +388,7 @@ function AppRoot() {
   const [search, setSearch] = useState("");
   const [searchMode, setSearchMode] = useState<CatalogSearchMode>("products");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [browsingCategoryParent, setBrowsingCategoryParent] = useState<string | null>(null);
   const [categories, setCategories] = useState<{ name: string; offerCount: number }[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
 
@@ -625,6 +633,7 @@ function AppRoot() {
       setStoreSearch("");
       setSearchSuggestions([]);
       setSelectedCategory(null);
+      setBrowsingCategoryParent(null);
       setSearchItems([]);
       void loadHome(1, false);
       void loadHomeBanners();
@@ -1449,6 +1458,7 @@ function AppRoot() {
     const next = selectedCategory === category ? null : category;
     setSearchMode("products");
     setSelectedCategory(next);
+    setBrowsingCategoryParent(null);
     setScreen("search");
     if (next) {
       setSearch("");
@@ -1457,6 +1467,30 @@ function AppRoot() {
       setSearchItems([]);
       setNotice(null);
     }
+  }
+
+  function openCategory(name: string) {
+    setSearchMode("products");
+    setSearch("");
+    if (hasSubcategories(name)) {
+      setBrowsingCategoryParent(name);
+      setSelectedCategory(null);
+      setScreen("categorySubs");
+      return;
+    }
+    setBrowsingCategoryParent(null);
+    setSelectedCategory(name);
+    setScreen("search");
+    void runSearch(1, false, "", name);
+  }
+
+  function openCategoryPath(categoryPath: string) {
+    setSearchMode("products");
+    setSearch("");
+    setSelectedCategory(categoryPath);
+    setBrowsingCategoryParent(null);
+    setScreen("search");
+    void runSearch(1, false, "", categoryPath);
   }
 
   async function loadNearbyStores() {
@@ -2708,6 +2742,8 @@ function AppRoot() {
           title={
             (screen === "storeCatalog" || screen === "storeDetails") && storeCatalogStoreName
               ? storeCatalogStoreName
+              : screen === "categorySubs" && browsingCategoryParent
+              ? browsingCategoryParent
               : screenTitle(screen)
           }
           subtitle={
@@ -2721,6 +2757,8 @@ function AppRoot() {
                 ? selectedStore?.openStatus
                   ? selectedStore.openStatus
                   : "Store"
+                : screen === "categorySubs"
+                ? "Choose a subcategory"
                 : screenSubtitle(screen)
           }
           onBack={goBack}
@@ -2837,12 +2875,7 @@ function AppRoot() {
                 onBannerPress={onBannerPress}
                 onOpenDeals={() => setScreen("deals")}
                 onOpenImperfect={() => setScreen("imperfectSale")}
-                onOpenCategory={(name) => {
-                  setSearchMode("products");
-                  setSelectedCategory(name);
-                  setScreen("search");
-                  void runSearch(1, false, "", name);
-                }}
+                onOpenCategory={(name) => openCategory(name)}
                 onViewAllCategories={() => {
                   void loadCategories();
                   setScreen("categories");
@@ -2855,12 +2888,19 @@ function AppRoot() {
             {screen === "categories" ? (
               <CategoriesScreen
                 categories={mergeAllCategories(categories)}
-                onOpenCategory={(name) => {
-                  setSearchMode("products");
-                  setSelectedCategory(name);
-                  setScreen("search");
-                  void runSearch(1, false, "", name);
-                }}
+                onOpenCategory={(name) => openCategory(name)}
+              />
+            ) : null}
+
+            {screen === "categorySubs" && browsingCategoryParent ? (
+              <CategorySubsScreen
+                parentName={browsingCategoryParent}
+                parentOfferCount={
+                  categories.find((c) => c.name.toLowerCase() === browsingCategoryParent.toLowerCase())
+                    ?.offerCount ?? 0
+                }
+                onBrowseAll={() => openCategoryPath(browsingCategoryParent)}
+                onOpenSubcategory={(path) => openCategoryPath(path)}
               />
             ) : null}
 
@@ -3149,6 +3189,7 @@ function AppRoot() {
             setStoreSearch("");
             setSearchSuggestions([]);
             setSelectedCategory(null);
+            setBrowsingCategoryParent(null);
             setSearchItems([]);
             setScreen("home");
           }}

@@ -50,8 +50,11 @@ const ALIASES: Record<string, string> = {
 };
 
 function resolveParentKey(parentName: string): string | null {
-  const key = parentName.trim();
-  if (!key) return null;
+  const raw = parentName.trim();
+  if (!raw) return null;
+  // "Beverages / Tea & Coffee" → resolve from parent segment
+  const slash = raw.indexOf(" / ");
+  const key = slash > 0 ? raw.slice(0, slash).trim() : raw;
   if (PARENT_IMAGES[key]) return key;
   const lower = key.toLowerCase();
   if (ALIASES[lower]) return ALIASES[lower];

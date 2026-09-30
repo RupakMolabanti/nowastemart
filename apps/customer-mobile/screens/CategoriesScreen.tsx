@@ -12,7 +12,7 @@ export function CategoriesScreen({ categories, onOpenCategory }: CategoriesScree
   return (
     <View style={styles.root}>
       <Text style={styles.title}>All categories</Text>
-      <Text style={styles.sub}>Browse every department — tap one to shop.</Text>
+      <Text style={styles.sub}>Tap a department — then pick a subcategory when available.</Text>
       <CategoryGrid categories={categories} onOpenCategory={onOpenCategory} showCount />
     </View>
   );

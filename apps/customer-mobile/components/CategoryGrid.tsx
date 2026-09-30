@@ -6,7 +6,7 @@ import { iconForCategory, shortCategoryLabel, toneForCategory } from "../lib/cat
 import { imageForCategory } from "../lib/categoryImages";
 import { colors } from "../theme";
 
-export type CategoryTileItem = { name: string; offerCount: number };
+export type CategoryTileItem = { name: string; offerCount: number; label?: string };
 
 export function CategoryTile({
   category,
@@ -40,7 +40,7 @@ export function CategoryTile({
         </View>
       )}
       <Text style={styles.label} numberOfLines={2}>
-        {shortCategoryLabel(category.name)}
+        {category.label ?? shortCategoryLabel(category.name)}
       </Text>
       {showCount ? (
         <Text style={styles.count} numberOfLines={1}>

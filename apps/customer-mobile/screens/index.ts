@@ -1,6 +1,7 @@
 export { AuthScreen } from "./AuthScreens";
 export { HomeScreen } from "./HomeScreen";
 export { CategoriesScreen } from "./CategoriesScreen";
+export { CategorySubsScreen } from "./CategorySubsScreen";
 export { DealsScreen } from "./DealsScreen";
 export { ImperfectSaleScreen } from "./ImperfectSaleScreen";
 export { SearchScreen } from "./SearchScreen";
