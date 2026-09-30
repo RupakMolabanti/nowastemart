@@ -18,6 +18,8 @@ type SearchScreenProps = {
   loading: boolean;
   page: number;
   hasMore: boolean;
+  /** When set, results are from category browse (not free-text search). */
+  activeCategory?: string | null;
   storeSearchResults: NormalizedStore[];
   nearbyStores: NormalizedStore[];
   suggestions: SearchSuggestion[];
@@ -40,6 +42,7 @@ export function SearchScreen({
   loading,
   page,
   hasMore,
+  activeCategory,
   storeSearchResults,
   nearbyStores,
   suggestions,
@@ -54,6 +57,8 @@ export function SearchScreen({
   offerHandlers,
 }: SearchScreenProps) {
   const stores = storeSearchResults.length > 0 ? storeSearchResults : nearbyStores;
+  const browsingCategory = Boolean(activeCategory && activeCategory.trim());
+  const showProductResults = searchOffers.length > 0 || loading || browsingCategory;
 
   return (
     <>
@@ -69,10 +74,13 @@ export function SearchScreen({
       />
       {searchMode === "products" ? (
         <>
-          {searchOffers.length > 0 || loading ? (
+          {showProductResults ? (
             <>
-              <FeedHeader label="Results" title="Matching products" />
-              <ProductFilters offers={searchOffers}>
+              <FeedHeader
+                label={browsingCategory ? "Category" : "Results"}
+                title={browsingCategory ? activeCategory!.trim() : "Matching products"}
+              />
+              <ProductFilters offers={searchOffers} key={activeCategory ?? "search"}>
                 {(filtered) => (
                   <OfferFeed
                     offers={filtered}
@@ -80,8 +88,14 @@ export function SearchScreen({
                     page={page}
                     hasMore={hasMore}
                     onPageChange={onPageChange}
-                    emptyTitle="No matches"
-                    emptyMessage="No products match these filters."
+                    emptyTitle={loading ? "Loading" : "No products"}
+                    emptyMessage={
+                      loading
+                        ? "Loading products…"
+                        : browsingCategory
+                          ? `No in-stock products in ${activeCategory}.`
+                          : "No products match these filters."
+                    }
                     {...offerHandlers}
                   />
                 )}

@@ -120,19 +120,48 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
         if (browsingCategory)
         {
-            var catLower = categoryFilter.ToLowerInvariant();
+            // Category tiles use NormalizeParent(); search must use the same mapping so
+            // "Rice" finds legacy rows that normalize to Rice, not only exact "Rice".
+            var categoryRows = await products
+                .Where(p => p.Category != "")
+                .Select(p => new { p.Id, p.Category })
+                .ToListAsync(cancellationToken);
+
             var isParent = CatalogCategoryTaxonomy.Groups.Any(g =>
                 string.Equals(g.Name, categoryFilter, StringComparison.OrdinalIgnoreCase));
+
+            List<Guid> matchedIds;
             if (isParent)
             {
-                var prefix = catLower + CatalogCategoryTaxonomy.Separator.ToLowerInvariant();
-                products = products.Where(p =>
-                    p.Category.ToLower() == catLower || p.Category.ToLower().StartsWith(prefix));
+                matchedIds = categoryRows
+                    .Where(r => string.Equals(
+                        CatalogCategoryTaxonomy.NormalizeParent(r.Category),
+                        categoryFilter,
+                        StringComparison.OrdinalIgnoreCase))
+                    .Select(r => r.Id)
+                    .Distinct()
+                    .ToList();
             }
             else
             {
-                products = products.Where(p => p.Category.ToLower() == catLower);
+                matchedIds = categoryRows
+                    .Where(r => string.Equals(r.Category, categoryFilter, StringComparison.OrdinalIgnoreCase))
+                    .Select(r => r.Id)
+                    .Distinct()
+                    .ToList();
             }
+
+            if (matchedIds.Count == 0)
+                return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
+
+            products = products.Where(p => matchedIds.Contains(p.Id));
+        }
+
+        // Category browse should match tile counts: only offer in-stock rows.
+        if (browsingCategory)
+        {
+            products = products.Where(p =>
+                p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity));
         }
 
         if (!string.IsNullOrWhiteSpace(trimmed))

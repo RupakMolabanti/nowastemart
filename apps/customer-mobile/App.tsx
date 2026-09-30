@@ -1472,14 +1472,20 @@ function AppRoot() {
   function openCategory(name: string) {
     setSearchMode("products");
     setSearch("");
+    setSearchSuggestions([]);
+    setNotice(null);
+    setError(null);
     if (hasSubcategories(name)) {
       setBrowsingCategoryParent(name);
       setSelectedCategory(null);
+      setSearchItems([]);
       setScreen("categorySubs");
       return;
     }
     setBrowsingCategoryParent(null);
     setSelectedCategory(name);
+    setSearchItems([]);
+    setLoading(true);
     setScreen("search");
     void runSearch(1, false, "", name);
   }
@@ -1487,8 +1493,13 @@ function AppRoot() {
   function openCategoryPath(categoryPath: string) {
     setSearchMode("products");
     setSearch("");
+    setSearchSuggestions([]);
+    setNotice(null);
+    setError(null);
     setSelectedCategory(categoryPath);
     setBrowsingCategoryParent(null);
+    setSearchItems([]);
+    setLoading(true);
     setScreen("search");
     void runSearch(1, false, "", categoryPath);
   }
@@ -2947,6 +2958,7 @@ function AppRoot() {
                 searchOffers={currentList}
                 loading={loading}
                 hasMore={listHasMore}
+                activeCategory={selectedCategory}
                 storeSearchResults={storeSearchResults}
                 nearbyStores={nearbyStores}
                 suggestions={searchSuggestions}
