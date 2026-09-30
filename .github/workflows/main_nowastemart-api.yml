@@ -41,8 +41,31 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
 
+      - name: Restart App Service before deploy
+        run: |
+          RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
+          echo "Restarting nowastemart-api in $RG"
+          az webapp restart --name nowastemart-api --resource-group "$RG"
+          sleep 20
+
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: nowastemart-api
+          slot-name: Production
+          package: ${{ env.PUBLISH_DIR }}
+        continue-on-error: true
+
+      - name: Retry deploy after cooldown
+        if: steps.deploy-to-webapp.outcome == 'failure'
+        run: |
+          RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
+          az webapp restart --name nowastemart-api --resource-group "$RG"
+          sleep 45
+
+      - name: Deploy to Azure Web App (retry)
+        if: steps.deploy-to-webapp.outcome == 'failure'
         uses: azure/webapps-deploy@v3
         with:
           app-name: nowastemart-api
