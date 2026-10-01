@@ -10,7 +10,8 @@ import {
   SecondaryButton,
   SectionTitle,
 } from "../components/ui";
-import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
+import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
+import { APP_ONLY_OFFERS_NOTICE, PRODUCT_NAME_VARIANCE_NOTICE } from "../lib/copy";
 import { formatAud } from "../lib/currency";
 import { colors, radii, spacing, typography } from "../theme";
 import type { ProductStoreSummary } from "./types";
@@ -72,6 +73,7 @@ export function ProductScreen({
 }: ProductScreenProps) {
   return (
     <>
+      <ScrollingNoticeBanner text={PRODUCT_NAME_VARIANCE_NOTICE} />
       <Card>
         <Text style={typography.label}>Product</Text>
         <View style={{ alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm }}>
