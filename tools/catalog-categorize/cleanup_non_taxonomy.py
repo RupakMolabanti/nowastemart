@@ -1,4 +1,5 @@
-import json, os, re
+"""Keep only parent department names as allowed categories (no Parent / Sub)."""
+import os, re
 import psycopg
 
 cs = os.environ["ConnectionStrings__DefaultConnection"]
@@ -8,34 +9,26 @@ def g(key: str):
     return m.group(1) if m else None
 
 STORE_ID = "8ccbe878-a19b-4959-9a0f-d41c41b7c5be"
-SEP = " / "
-
-GROUPS = {
-    "Rice": [],
-    "Lentils & Pulses": [],
-    "Atta & Flour": [],
-    "Spices & Masala": [],
-    "General": ["Oil & Ghee", "Sugar & Jaggery", "Salt", "Pickles & Chutneys", "Sauces & Condiments", "Baking"],
-    "Dry Fruits & Nuts": [],
-    "Snacks & Namkeen": ["Namkeen", "Chips", "Snacks", "Noodles"],
-    "Biscuits & Cookies": [],
-    "Ready to Eat": [],
-    "Beverages": ["Tea & Coffee", "Juices", "Soft Drinks"],
-    "Dairy & Eggs": ["Dairy", "Eggs"],
-    "Fresh Fruits & Vegetables": ["Fruits", "Vegetables", "Herbs"],
-    "Frozen Foods": [],
-    "Sweets & Bakery": ["Indian Sweets", "Bakery", "Cakes & Desserts"],
-    "Personal Care": ["Hair Care", "Skin Care", "Bath & Body", "Oral Care", "Baby Care"],
-    "Household": ["Cleaning", "Laundry", "Kitchen & Household"],
-    "Pooja Items": [],
-    "Other": [],
+ALLOWED = {
+    "Rice",
+    "Lentils & Pulses",
+    "Atta & Flour",
+    "Spices & Masala",
+    "General",
+    "Dry Fruits & Nuts",
+    "Snacks & Namkeen",
+    "Biscuits & Cookies",
+    "Ready to Eat",
+    "Beverages",
+    "Dairy & Eggs",
+    "Fresh Fruits & Vegetables",
+    "Frozen Foods",
+    "Sweets & Bakery",
+    "Personal Care",
+    "Household",
+    "Pooja Items",
+    "Other",
 }
-
-allowed = set()
-for parent, subs in GROUPS.items():
-    allowed.add(parent)
-    for sub in subs:
-        allowed.add(f"{parent}{SEP}{sub}")
 
 conn = psycopg.connect(
     host=g("Host"),
@@ -57,7 +50,7 @@ with conn:
             (STORE_ID,),
         )
         rows = cur.fetchall()
-        bad_ids = [rid for rid, cat in rows if (cat or "").strip() not in allowed]
+        bad_ids = [rid for rid, cat in rows if (cat or "").strip() not in ALLOWED]
         print(f"ACTIVE={len(rows)} NON_TAXONOMY={len(bad_ids)}")
         if bad_ids:
             cur.execute(

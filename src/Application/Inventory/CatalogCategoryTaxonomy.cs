@@ -1,7 +1,9 @@
 ﻿namespace Supermarket.Application.Inventory;
 
 /// <summary>
-/// Canonical catalog taxonomy. Products store "{Parent}" or "{Parent} / {Subcategory}".
+/// Canonical catalog taxonomy. Products store the parent department name only
+/// (e.g. "Spices &amp; Masala"). Legacy "Parent / Subcategory" values are still
+/// parsed so browse and cleanup can fold them into the parent.
 /// </summary>
 public static class CatalogCategoryTaxonomy
 {
@@ -17,63 +19,18 @@ public static class CatalogCategoryTaxonomy
         new("Lentils & Pulses", []),
         new("Atta & Flour", []),
         new("Spices & Masala", []),
-        new(General,
-        [
-            "Oil & Ghee",
-            "Sugar & Jaggery",
-            "Salt",
-            "Pickles & Chutneys",
-            "Sauces & Condiments",
-            "Baking"
-        ]),
+        new(General, []),
         new("Dry Fruits & Nuts", []),
-        new("Snacks & Namkeen",
-        [
-            "Namkeen",
-            "Chips",
-            "Snacks",
-            "Noodles"
-        ]),
+        new("Snacks & Namkeen", []),
         new("Biscuits & Cookies", []),
         new("Ready to Eat", []),
-        new("Beverages",
-        [
-            "Tea & Coffee",
-            "Juices",
-            "Soft Drinks"
-        ]),
-        new("Dairy & Eggs",
-        [
-            "Dairy",
-            "Eggs"
-        ]),
-        new("Fresh Fruits & Vegetables",
-        [
-            "Fruits",
-            "Vegetables",
-            "Herbs"
-        ]),
+        new("Beverages", []),
+        new("Dairy & Eggs", []),
+        new("Fresh Fruits & Vegetables", []),
         new("Frozen Foods", []),
-        new("Sweets & Bakery",
-        [
-            "Indian Sweets",
-            "Bakery",
-            "Cakes & Desserts"
-        ]),
-        new("Personal Care",
-        [
-            "Hair Care",
-            "Skin Care",
-            "Bath & Body",
-            "Oral Care",
-            "Baby Care"
-        ]),
-        new("Household",
-        [
-            "Cleaning",
-            "Laundry",
-            "Kitchen & Household"
-        ]),
+        new("Sweets & Bakery", []),
+        new("Personal Care", []),
+        new("Household", []),
         new("Pooja Items", []),
         new(Other, []),
     ];
@@ -81,14 +38,10 @@ public static class CatalogCategoryTaxonomy
     public static string Format(string parent, string subcategory)
     {
         var p = parent.Trim();
-        var s = subcategory.Trim();
-        if (string.IsNullOrEmpty(p) && string.IsNullOrEmpty(s))
-            return General;
-        if (string.IsNullOrEmpty(s) || string.Equals(s, p, StringComparison.OrdinalIgnoreCase))
-            return string.IsNullOrEmpty(p) ? General : p;
+        // Subcategories are retired — always persist the parent department only.
         if (string.IsNullOrEmpty(p))
-            return s;
-        return p + Separator + s;
+            return General;
+        return p;
     }
 
     public static bool TryParse(string? raw, out string parent, out string subcategory)
@@ -104,16 +57,6 @@ public static class CatalogCategoryTaxonomy
         {
             foreach (var group in Groups)
             {
-                foreach (var sub in group.Subcategories)
-                {
-                    if (string.Equals(sub, value, StringComparison.OrdinalIgnoreCase))
-                    {
-                        parent = group.Name;
-                        subcategory = sub;
-                        return true;
-                    }
-                }
-
                 if (string.Equals(group.Name, value, StringComparison.OrdinalIgnoreCase))
                 {
                     parent = group.Name;

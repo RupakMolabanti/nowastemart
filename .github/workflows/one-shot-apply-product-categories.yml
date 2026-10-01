@@ -36,4 +36,5 @@ jobs:
         run: |
           pip install "psycopg[binary]==3.2.9"
           python tools/catalog-categorize/apply_categories.py
+          python tools/catalog-categorize/flatten_categories_to_parent.py
           python tools/catalog-categorize/cleanup_non_taxonomy.py

@@ -122,62 +122,10 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
 
-        var raw = await _db.Products.AsNoTracking()
-            .Where(p => p.StoreId == storeId && p.IsActive && p.Category != null && p.Category != "")
-            .Select(p => p.Category!)
-            .ToListAsync(cancellationToken);
-
+        // Parent departments only — subcategory lists are retired.
         var groups = CatalogCategoryTaxonomy.Groups
-            .Select(g => new ProductCategoryGroupDto(g.Name, g.Subcategories))
+            .Select(g => new ProductCategoryGroupDto(g.Name, Array.Empty<string>()))
             .ToList();
-
-        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var g in CatalogCategoryTaxonomy.Groups)
-        {
-            known.Add(g.Name);
-            foreach (var sub in g.Subcategories)
-                known.Add(CatalogCategoryTaxonomy.Format(g.Name, sub));
-            foreach (var sub in g.Subcategories)
-                known.Add(sub);
-        }
-
-        var customSubs = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var c in raw)
-        {
-            var trimmed = c.Trim();
-            if (trimmed.Length == 0 || known.Contains(trimmed))
-                continue;
-
-            if (CatalogCategoryTaxonomy.TryParse(trimmed, out var parent, out var sub)
-                && CatalogCategoryTaxonomy.Groups.Any(g =>
-                    string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase)))
-            {
-                // Custom subcategory under a known parent — fold into that group below.
-                var matchIdx = groups.FindIndex(g =>
-                    string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase));
-                if (matchIdx >= 0)
-                {
-                    var existing = groups[matchIdx].Subcategories.ToList();
-                    if (!existing.Any(s => string.Equals(s, sub, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        existing.Add(sub);
-                        groups[matchIdx] = new ProductCategoryGroupDto(
-                            groups[matchIdx].Name,
-                            existing.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList());
-                    }
-                }
-                continue;
-            }
-
-            customSubs.Add(trimmed);
-        }
-
-        if (customSubs.Count > 0)
-        {
-            groups.Add(new ProductCategoryGroupDto(
-                "Other",
-                customSubs.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList()));
-        }
 
         return new ProductCategoriesResponse(groups);
     }

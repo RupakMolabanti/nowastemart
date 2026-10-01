@@ -26,7 +26,7 @@ export function offerUnitPrice(offer: FilterableOffer) {
   return offer.discountPercent > 0 ? offer.discountedPrice : offer.originalPrice;
 }
 
-/** Product.Category is stored as "Parent / Subcategory". */
+/** Product.Category is stored as the parent department name. */
 export function categoryParent(category: string | undefined | null): string {
   const raw = (category ?? "").trim();
   if (!raw) return "General";

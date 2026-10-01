@@ -68,20 +68,13 @@ function normalizeGroups(raw: CategoryGroup[]): { name: string; subcategories: s
   return raw
     .map((g) => {
       const name = (g.name ?? g.Name ?? "").trim();
-      const subs = (g.subcategories ?? g.Subcategories ?? []).map((s) => s.trim()).filter(Boolean);
-      // Leaf departments (Rice, Pooja Items, …) ship with an empty subcategory list —
-      // keep them and use the department name as the only option.
-      return { name, subcategories: subs.length > 0 ? subs : name ? [name] : [] };
+      return { name, subcategories: [] as string[] };
     })
     .filter((g) => g.name);
 }
 
-function formatCategory(parent: string, sub: string) {
-  const p = parent.trim();
-  const s = sub.trim();
-  if (!p) return "General";
-  if (!s || s.toLowerCase() === p.toLowerCase()) return p;
-  return `${p}${CAT_SEP}${s}`;
+function formatCategory(parent: string, _sub?: string) {
+  return parent.trim() || "General";
 }
 
 function parseCategory(
@@ -90,17 +83,9 @@ function parseCategory(
 ): { parent: string; sub: string } {
   const value = (raw || "").trim() || "General";
   const idx = value.indexOf(CAT_SEP);
-  if (idx > 0) {
-    return { parent: value.slice(0, idx).trim(), sub: value.slice(idx + CAT_SEP.length).trim() || "General" };
-  }
-  for (const g of groups) {
-    const hit = g.subcategories.find((s) => s.toLowerCase() === value.toLowerCase());
-    if (hit) return { parent: g.name, sub: hit };
-    if (g.name.toLowerCase() === value.toLowerCase()) {
-      return { parent: g.name, sub: g.subcategories[0] ?? "General" };
-    }
-  }
-  return { parent: "General", sub: value };
+  const parent = idx > 0 ? value.slice(0, idx).trim() : value;
+  const known = groups.find((g) => g.name.toLowerCase() === parent.toLowerCase());
+  return { parent: known?.name ?? parent, sub: "" };
 }
 
 const PLACEHOLDER =
@@ -135,7 +120,6 @@ export default function ProductsPage() {
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [newParent, setNewParent] = useState("General");
-  const [newSub, setNewSub] = useState("General");
   const [newPrice, setNewPrice] = useState("0");
   const [newBarcode, setNewBarcode] = useState("");
   const [creating, setCreating] = useState(false);
@@ -143,7 +127,7 @@ export default function ProductsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [categoryGroups, setCategoryGroups] = useState<{ name: string; subcategories: string[] }[]>([
-    { name: "General", subcategories: ["General"] },
+    { name: "General", subcategories: [] },
   ]);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -172,32 +156,26 @@ export default function ProductsPage() {
       if (Array.isArray(body)) {
         // Legacy flat list fallback
         if (!cancelled) {
-          setCategoryGroups([{ name: "General", subcategories: ["General", ...body.filter((c) => c !== "General")] }]);
+          setCategoryGroups(
+            body
+              .map((c) => String(c).trim())
+              .filter(Boolean)
+              .map((name) => ({ name, subcategories: [] as string[] }))
+          );
         }
         return;
       }
       const groups = normalizeGroups(body.groups ?? body.Groups ?? []);
       if (!cancelled) {
-        setCategoryGroups(groups.length > 0 ? groups : [{ name: "General", subcategories: ["General"] }]);
+        setCategoryGroups(groups.length > 0 ? groups : [{ name: "General", subcategories: [] }]);
       }
     })().catch(() => {
-      if (!cancelled) setCategoryGroups([{ name: "General", subcategories: ["General"] }]);
+      if (!cancelled) setCategoryGroups([{ name: "General", subcategories: [] }]);
     });
     return () => {
       cancelled = true;
     };
   }, [token, storeId]);
-
-  const newSubOptions = useMemo(() => {
-    const g = categoryGroups.find((x) => x.name === newParent);
-    return g?.subcategories ?? ["General"];
-  }, [categoryGroups, newParent]);
-
-  useEffect(() => {
-    if (!newSubOptions.includes(newSub)) {
-      setNewSub(newSubOptions[0] ?? "General");
-    }
-  }, [newSubOptions, newSub]);
 
   const loadProducts = useCallback(async () => {
     if (!token || !storeId) return;
@@ -390,7 +368,7 @@ export default function ProductsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: newName.trim(),
-          category: formatCategory(newParent, newSub),
+          category: formatCategory(newParent),
           unitPrice: Number(newPrice) || 0,
           barcode: newBarcode.trim() || null,
           isInStock: true,
@@ -405,7 +383,6 @@ export default function ProductsPage() {
       setNewBarcode("");
       setNewPrice("0");
       setNewParent("General");
-      setNewSub("General");
       setStatus("Product added — marked in stock by default.");
       setPage(1);
       await loadProducts();
@@ -573,31 +550,15 @@ export default function ProductsPage() {
               />
             </label>
             <label>
-              Department
+              Category
               <select
                 className="input"
                 value={newParent}
-                onChange={(e) => {
-                  const parent = e.target.value;
-                  setNewParent(parent);
-                  const subs =
-                    categoryGroups.find((g) => g.name === parent)?.subcategories ?? ["General"];
-                  setNewSub(subs[0] ?? "General");
-                }}
+                onChange={(e) => setNewParent(e.target.value)}
               >
                 {categoryGroups.map((g) => (
                   <option key={g.name} value={g.name}>
                     {g.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Category
-              <select className="input" value={newSub} onChange={(e) => setNewSub(e.target.value)}>
-                {(newSubOptions.includes(newSub) ? newSubOptions : [newSub, ...newSubOptions]).map((c) => (
-                  <option key={c} value={c}>
-                    {c}
                   </option>
                 ))}
               </select>
@@ -756,7 +717,7 @@ export default function ProductsPage() {
                 </th>
                 <th>Product</th>
                 <th>EAN / SKU</th>
-                <th>Department / Category</th>
+                <th>Category</th>
                 <th>Qty</th>
                 <th>Price</th>
                 <th>Stock</th>
@@ -780,9 +741,6 @@ export default function ProductsPage() {
                 const checked = selectedIds.includes(id);
                 const categoryValue = categoryDrafts[id] ?? category;
                 const parsedCat = parseCategory(categoryValue, categoryGroups);
-                const rowSubOptions =
-                  categoryGroups.find((g) => g.name === parsedCat.parent)?.subcategories ??
-                  (parsedCat.sub ? [parsedCat.sub] : ["General"]);
                 const qtyValue = qtyDrafts[id] ?? String(stock);
                 const dirty =
                   categoryValue.trim() !== category ||
@@ -824,61 +782,33 @@ export default function ProductsPage() {
                     </td>
                     <td className="muted">{code}</td>
                     <td>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 140 }}>
-                        <select
-                          className="input"
-                          style={{ padding: "6px 8px", fontSize: 12 }}
-                          value={
-                            categoryGroups.some((g) => g.name === parsedCat.parent)
-                              ? parsedCat.parent
-                              : "General"
-                          }
-                          onChange={(e) => {
-                            const parent = e.target.value;
-                            const subs =
-                              categoryGroups.find((g) => g.name === parent)?.subcategories ?? [
-                                "General",
-                              ];
-                            setCategoryDrafts((prev) => ({
-                              ...prev,
-                              [id]: formatCategory(parent, subs[0] ?? "General"),
-                            }));
-                          }}
-                          disabled={savingEdit}
-                          aria-label={`Department for ${name}`}
-                        >
-                          {!categoryGroups.some((g) => g.name === parsedCat.parent) ? (
-                            <option value={parsedCat.parent}>{parsedCat.parent}</option>
-                          ) : null}
-                          {categoryGroups.map((g) => (
-                            <option key={g.name} value={g.name}>
-                              {g.name}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          className="input"
-                          style={{ padding: "6px 8px", fontSize: 12 }}
-                          value={parsedCat.sub}
-                          onChange={(e) =>
-                            setCategoryDrafts((prev) => ({
-                              ...prev,
-                              [id]: formatCategory(parsedCat.parent, e.target.value),
-                            }))
-                          }
-                          disabled={savingEdit}
-                          aria-label={`Category for ${name}`}
-                        >
-                          {(rowSubOptions.includes(parsedCat.sub)
-                            ? rowSubOptions
-                            : [parsedCat.sub, ...rowSubOptions]
-                          ).map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
+                      <select
+                        className="input"
+                        style={{ padding: "6px 8px", fontSize: 12, minWidth: 140 }}
+                        value={
+                          categoryGroups.some((g) => g.name === parsedCat.parent)
+                            ? parsedCat.parent
+                            : "General"
+                        }
+                        onChange={(e) => {
+                          const parent = e.target.value;
+                          setCategoryDrafts((prev) => ({
+                            ...prev,
+                            [id]: formatCategory(parent),
+                          }));
+                        }}
+                        disabled={savingEdit}
+                        aria-label={`Category for ${name}`}
+                      >
+                        {!categoryGroups.some((g) => g.name === parsedCat.parent) ? (
+                          <option value={parsedCat.parent}>{parsedCat.parent}</option>
+                        ) : null}
+                        {categoryGroups.map((g) => (
+                          <option key={g.name} value={g.name}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </select>
                     </td>
                     <td>
                       <input
