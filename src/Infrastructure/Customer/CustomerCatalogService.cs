@@ -120,8 +120,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
         if (browsingCategory)
         {
-            // Category tiles use NormalizeParent(); search must use the same mapping so
-            // "Rice" finds legacy rows that normalize to Rice, not only exact "Rice".
+            // Browse by stored taxonomy path only: exact "Parent / Sub" or parent department
+            // ("Parent" / "Parent / …"). Do not fold legacy free-text via NormalizeParent —
+            // that mixed unmapped POS categories into Excel-mapped departments.
             var categoryRows = await products
                 .Where(p => p.Category != "")
                 .Select(p => new { p.Id, p.Category })
@@ -133,11 +134,11 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             List<Guid> matchedIds;
             if (isParent)
             {
+                var prefix = categoryFilter + CatalogCategoryTaxonomy.Separator;
                 matchedIds = categoryRows
-                    .Where(r => string.Equals(
-                        CatalogCategoryTaxonomy.NormalizeParent(r.Category),
-                        categoryFilter,
-                        StringComparison.OrdinalIgnoreCase))
+                    .Where(r =>
+                        string.Equals(r.Category, categoryFilter, StringComparison.OrdinalIgnoreCase)
+                        || r.Category.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     .Select(r => r.Id)
                     .Distinct()
                     .ToList();
@@ -209,7 +210,14 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .ToListAsync(cancellationToken);
 
         return rows
-            .Select(r => (Parent: CatalogCategoryTaxonomy.NormalizeParent(r.Name), r.Count))
+            .Select(r =>
+            {
+                CatalogCategoryTaxonomy.TryParse(r.Name, out var parent, out _);
+                var known = CatalogCategoryTaxonomy.Groups.Any(g =>
+                    string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase));
+                // Unmapped / legacy free-text stays under Other — not folded into departments.
+                return (Parent: known ? parent : CatalogCategoryTaxonomy.Other, r.Count);
+            })
             .GroupBy(x => x.Parent, StringComparer.OrdinalIgnoreCase)
             .Select(g => new CategoryDto(g.First().Parent, g.Sum(x => x.Count)))
             .OrderByDescending(c => c.OfferCount)
