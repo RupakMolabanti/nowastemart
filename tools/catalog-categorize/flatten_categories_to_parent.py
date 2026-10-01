@@ -1,4 +1,4 @@
-"""Flatten Parent / Subcategory values down to parent-only, then fold unknowns into Other."""
+"""Flatten Parent / Subcategory values down to parent-only using the fixed 22 departments."""
 import os, re
 import psycopg
 
@@ -27,7 +27,19 @@ ALLOWED = {
     "Personal Care",
     "Household",
     "Pooja Items",
-    "Other",
+    "Pickles, Chutneys & Sauces",
+    "Cooking Oils & Ghee",
+    "Noodles, Pasta & Vermicelli",
+    "Papad, Fryums & Pani Puri",
+    "Breakfast & Cereals",
+}
+
+# Legacy path → new parent
+LEGACY_SUB = {
+    "oil & ghee": "Cooking Oils & Ghee",
+    "pickles & chutneys": "Pickles, Chutneys & Sauces",
+    "sauces & condiments": "Pickles, Chutneys & Sauces",
+    "noodles": "Noodles, Pasta & Vermicelli",
 }
 
 conn = psycopg.connect(
@@ -43,7 +55,7 @@ with conn:
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT "Id", "StoreId", "Category"
+            SELECT "Id", "Category"
             FROM "Products"
             WHERE "IsActive" = true AND "Category" IS NOT NULL AND "Category" <> ''
             """
@@ -51,21 +63,26 @@ with conn:
         rows = cur.fetchall()
         flatten_ids = []
         flatten_cats = []
-        other_ids = []
-        for pid, store_id, cat in rows:
+        for pid, cat in rows:
             raw = (cat or "").strip()
             if SEP in raw:
-                parent = raw.split(SEP, 1)[0].strip() or "General"
+                parent, _, sub = raw.partition(SEP)
+                parent = parent.strip()
+                sub = sub.strip()
+                mapped = LEGACY_SUB.get(sub.lower())
+                if mapped:
+                    target = mapped
+                else:
+                    canon = next((a for a in ALLOWED if a.lower() == parent.lower()), None)
+                    target = canon
+                if target and target != raw:
+                    flatten_ids.append(pid)
+                    flatten_cats.append(target)
             else:
-                parent = raw
-            # Canonicalize known parents case-insensitively
-            canon = next((a for a in ALLOWED if a.lower() == parent.lower()), None)
-            if canon is None:
-                other_ids.append(pid)
-                continue
-            if canon != raw:
-                flatten_ids.append(pid)
-                flatten_cats.append(canon)
+                canon = next((a for a in ALLOWED if a.lower() == raw.lower()), None)
+                if canon and canon != raw:
+                    flatten_ids.append(pid)
+                    flatten_cats.append(canon)
 
         flat = 0
         if flatten_ids:
@@ -80,19 +97,7 @@ with conn:
             )
             flat = cur.rowcount
 
-        cleaned = 0
-        if other_ids:
-            cur.execute(
-                """
-                UPDATE "Products"
-                SET "Category" = 'Other', "UpdatedAtUtc" = NOW()
-                WHERE "Id" = ANY(%s::uuid[]) AND "IsActive" = true
-                """,
-                (other_ids,),
-            )
-            cleaned = cur.rowcount
-
-        print(f"SCANNED={len(rows)} FLATTENED={flat} OTHERED={cleaned}")
+        print(f"SCANNED={len(rows)} FLATTENED={flat}")
         cur.execute(
             """
             SELECT "Category", COUNT(*)

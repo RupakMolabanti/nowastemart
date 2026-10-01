@@ -1,4 +1,4 @@
-/** Mirrors CatalogCategoryTaxonomy — parent departments only (no subcategories). */
+/** Canonical parent departments only - must match CatalogCategoryTaxonomy.Groups. */
 const PARENT_CATEGORIES = [
   "Rice",
   "Lentils & Pulses",
@@ -17,7 +17,11 @@ const PARENT_CATEGORIES = [
   "Personal Care",
   "Household",
   "Pooja Items",
-  "Other",
+  "Pickles, Chutneys & Sauces",
+  "Cooking Oils & Ghee",
+  "Noodles, Pasta & Vermicelli",
+  "Papad, Fryums & Pani Puri",
+  "Breakfast & Cereals",
 ] as const;
 
 const CAT_SEP = " / ";

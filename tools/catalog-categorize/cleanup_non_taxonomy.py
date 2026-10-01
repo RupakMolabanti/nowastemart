@@ -1,4 +1,4 @@
-"""Keep only parent department names as allowed categories (no Parent / Sub)."""
+"""Keep only the fixed 22 parent departments as allowed categories."""
 import os, re
 import psycopg
 
@@ -27,7 +27,11 @@ ALLOWED = {
     "Personal Care",
     "Household",
     "Pooja Items",
-    "Other",
+    "Pickles, Chutneys & Sauces",
+    "Cooking Oils & Ghee",
+    "Noodles, Pasta & Vermicelli",
+    "Papad, Fryums & Pani Puri",
+    "Breakfast & Cereals",
 }
 
 conn = psycopg.connect(
@@ -50,31 +54,25 @@ with conn:
             (STORE_ID,),
         )
         rows = cur.fetchall()
-        bad_ids = [rid for rid, cat in rows if (cat or "").strip() not in ALLOWED]
-        print(f"ACTIVE={len(rows)} NON_TAXONOMY={len(bad_ids)}")
-        if bad_ids:
-            cur.execute(
-                """
-                UPDATE "Products"
-                SET "Category" = 'Other', "UpdatedAtUtc" = NOW()
-                WHERE "Id" = ANY(%s::uuid[])
-                  AND "StoreId" = %s::uuid
-                  AND "IsActive" = true
-                """,
-                (bad_ids, STORE_ID),
-            )
-            print(f"CLEANED={cur.rowcount}")
+        # Do not invent mappings — report only. Product remap is a separate guided step.
+        bad = [(rid, cat) for rid, cat in rows if (cat or "").strip() not in ALLOWED]
+        print(f"ACTIVE={len(rows)} ALLOWED_CATS={len(ALLOWED)} NON_TAXONOMY={len(bad)}")
+        from collections import Counter
+        dist = Counter((cat or "").strip() or "(blank)" for _, cat in bad)
+        print("NON_TAXONOMY_TOP")
+        for cat, n in dist.most_common(25):
+            print(f"  {n}\t{cat}")
         cur.execute(
             """
             SELECT "Category", COUNT(*)
             FROM "Products"
             WHERE "StoreId" = %s::uuid AND "IsActive" = true
+              AND "Category" = ANY(%s)
             GROUP BY "Category"
             ORDER BY COUNT(*) DESC
-            LIMIT 35
             """,
-            (STORE_ID,),
+            (STORE_ID, list(ALLOWED)),
         )
-        print("TOP_CATEGORIES")
+        print("TAXONOMY_CATEGORIES")
         for cat, n in cur.fetchall():
             print(f"  {n}\t{cat}")

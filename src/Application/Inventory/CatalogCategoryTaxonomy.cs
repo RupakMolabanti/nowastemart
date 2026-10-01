@@ -1,14 +1,14 @@
 ﻿namespace Supermarket.Application.Inventory;
 
 /// <summary>
-/// Canonical catalog taxonomy. Products store the parent department name only
-/// (e.g. "Spices &amp; Masala"). Legacy "Parent / Subcategory" values are still
-/// parsed so browse and cleanup can fold them into the parent.
+/// Canonical catalog taxonomy. Products store the parent department name only.
 /// </summary>
 public static class CatalogCategoryTaxonomy
 {
     public const string Separator = " / ";
     public const string General = "General";
+
+    /// <summary>Legacy holding label — not part of the live taxonomy.</summary>
     public const string Other = "Other";
 
     public sealed record Group(string Name, IReadOnlyList<string> Subcategories);
@@ -32,13 +32,23 @@ public static class CatalogCategoryTaxonomy
         new("Personal Care", []),
         new("Household", []),
         new("Pooja Items", []),
-        new(Other, []),
+        new("Pickles, Chutneys & Sauces", []),
+        new("Cooking Oils & Ghee", []),
+        new("Noodles, Pasta & Vermicelli", []),
+        new("Papad, Fryums & Pani Puri", []),
+        new("Breakfast & Cereals", []),
     ];
+
+    public static bool IsKnownParent(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return false;
+        return Groups.Any(g => string.Equals(g.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
 
     public static string Format(string parent, string subcategory)
     {
         var p = parent.Trim();
-        // Subcategories are retired — always persist the parent department only.
         if (string.IsNullOrEmpty(p))
             return General;
         return p;
@@ -60,13 +70,11 @@ public static class CatalogCategoryTaxonomy
                 if (string.Equals(group.Name, value, StringComparison.OrdinalIgnoreCase))
                 {
                     parent = group.Name;
-                    subcategory = string.Empty;
                     return true;
                 }
             }
 
             parent = value;
-            subcategory = string.Empty;
             return true;
         }
 
@@ -79,27 +87,37 @@ public static class CatalogCategoryTaxonomy
 
     /// <summary>
     /// Maps any stored Product.Category value onto a canonical parent department.
-    /// Unknown / legacy free-text categories fold into Other so home tiles stay clean.
+    /// Unknown / legacy free-text is left unchanged by callers that check <see cref="IsKnownParent"/>.
     /// </summary>
     public static string NormalizeParent(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
             return General;
 
-        TryParse(raw, out var parent, out _);
+        TryParse(raw, out var parent, out var sub);
 
-        foreach (var group in Groups)
-        {
-            if (string.Equals(group.Name, parent, StringComparison.OrdinalIgnoreCase))
-                return group.Name;
-        }
+        if (IsKnownParent(parent))
+            return Groups.First(g => string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase)).Name;
+
+        // Legacy "General / Oil & Ghee" style paths
+        var subKey = (sub ?? string.Empty).Trim().ToLowerInvariant();
+        if (subKey is "oil & ghee" or "oil and ghee" or "ghee" or "cooking oil")
+            return "Cooking Oils & Ghee";
+        if (subKey is "pickles & chutneys" or "sauces & condiments" or "pickles" or "chutneys" or "sauces")
+            return "Pickles, Chutneys & Sauces";
+        if (subKey is "noodles" or "pasta" or "vermicelli")
+            return "Noodles, Pasta & Vermicelli";
 
         var key = parent.Trim().ToLowerInvariant();
         return key switch
         {
             "other snacks" or "other snack" or "deep snacks" or "indian snacks"
-                or "namkeen" or "chips" or "papad" or "makhana" or "noodles"
+                or "namkeen" or "chips" or "makhana"
                 => "Snacks & Namkeen",
+            "papad" or "fryums" or "pani puri" or "pani-puri" or "golgappa"
+                => "Papad, Fryums & Pani Puri",
+            "noodles" or "pasta" or "vermicelli" or "instant noodles"
+                => "Noodles, Pasta & Vermicelli",
             "other spices" or "other masala" or "other spice" or "shan masala"
                 or "mdh masala" or "everest masalas" or "masala & spices" or "spices"
                 or "pattu spices" or "pattu spice"
@@ -120,13 +138,20 @@ public static class CatalogCategoryTaxonomy
                 => "Beverages",
             "bulk flour" or "deep flour" or "other flours"
                 => "Atta & Flour",
-            "non basmati rice"
+            "non basmati rice" or "basmati rice"
                 => "Rice",
             "cooking oil" or "other oil" or "bulk oil" or "ghee" or "bulk ghee"
-                => General,
+                or "oil & ghee" or "cooking oils & ghee"
+                => "Cooking Oils & Ghee",
+            "pickles" or "chutneys" or "pickles & chutneys" or "sauces & condiments"
+                or "pickles, chutneys & sauces"
+                => "Pickles, Chutneys & Sauces",
+            "cereals" or "breakfast" or "breakfast cereals" or "corn flakes" or "oats"
+                or "breakfast & cereals"
+                => "Breakfast & Cereals",
             "yoghurt" or "yogurt" or "paneer" or "milk" or "butter" or "eggs" or "egg"
                 => "Dairy & Eggs",
-            "other mixes" or "other ready to eats" or "instant noodles" or "ready-to-eat meals"
+            "other mixes" or "other ready to eats" or "ready-to-eat meals"
                 or "instant food & ready to eat"
                 => "Ready to Eat",
             "imported sweets" or "mithai" or "sweets & desserts"
@@ -139,7 +164,7 @@ public static class CatalogCategoryTaxonomy
                 => "Household",
             "baby care"
                 => "Personal Care",
-            _ => Other
+            _ => parent
         };
     }
 }

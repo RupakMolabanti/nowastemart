@@ -213,13 +213,15 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .Select(r =>
             {
                 CatalogCategoryTaxonomy.TryParse(r.Name, out var parent, out _);
-                var known = CatalogCategoryTaxonomy.Groups.Any(g =>
-                    string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase));
-                // Unmapped / legacy free-text stays under Other — not folded into departments.
-                return (Parent: known ? parent : CatalogCategoryTaxonomy.Other, r.Count);
+                var normalized = CatalogCategoryTaxonomy.NormalizeParent(r.Name);
+                var tile = CatalogCategoryTaxonomy.IsKnownParent(normalized)
+                    ? normalized
+                    : (CatalogCategoryTaxonomy.IsKnownParent(parent) ? parent : null);
+                return (Parent: tile, r.Count);
             })
-            .GroupBy(x => x.Parent, StringComparer.OrdinalIgnoreCase)
-            .Select(g => new CategoryDto(g.First().Parent, g.Sum(x => x.Count)))
+            .Where(x => x.Parent is not null)
+            .GroupBy(x => x.Parent!, StringComparer.OrdinalIgnoreCase)
+            .Select(g => new CategoryDto(g.First().Parent!, g.Sum(x => x.Count)))
             .OrderByDescending(c => c.OfferCount)
             .ThenBy(c => c.Name)
             .ToList();

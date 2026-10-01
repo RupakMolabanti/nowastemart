@@ -35,6 +35,6 @@ jobs:
           CATEGORY_UPDATES_PATH: tools/catalog-categorize/category-updates.json
         run: |
           pip install "psycopg[binary]==3.2.9"
-          python tools/catalog-categorize/apply_categories.py
+          # Skip apply of stale Parent/Sub payloads — only flatten known paths + report.
           python tools/catalog-categorize/flatten_categories_to_parent.py
           python tools/catalog-categorize/cleanup_non_taxonomy.py

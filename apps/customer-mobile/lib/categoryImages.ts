@@ -1,8 +1,8 @@
-import type { ImageProps } from "expo-image";
+import type { ImageSource } from "expo-image";
 
-type CategoryImage = NonNullable<ImageProps["source"]>;
+type CategoryImage = NonNullable<ImageSource["source"]>;
 
-/** Photo tiles for taxonomy parents. Other keeps the icon fallback. */
+/** Photo tiles for taxonomy parents. Missing keys keep the icon fallback. */
 const PARENT_IMAGES: Record<string, CategoryImage> = {
   Rice: require("../assets/categories/rice.jpg"),
   "Lentils & Pulses": require("../assets/categories/lentils.jpg"),
@@ -47,6 +47,16 @@ const ALIASES: Record<string, string> = {
   "pooja items": "Pooja Items",
   pooja: "Pooja Items",
   general: "General",
+  pickles: "Pickles, Chutneys & Sauces",
+  "pickles, chutneys & sauces": "Pickles, Chutneys & Sauces",
+  oils: "Cooking Oils & Ghee",
+  "cooking oils & ghee": "Cooking Oils & Ghee",
+  noodles: "Noodles, Pasta & Vermicelli",
+  "noodles, pasta & vermicelli": "Noodles, Pasta & Vermicelli",
+  papad: "Papad, Fryums & Pani Puri",
+  "papad, fryums & pani puri": "Papad, Fryums & Pani Puri",
+  breakfast: "Breakfast & Cereals",
+  "breakfast & cereals": "Breakfast & Cereals",
 };
 
 function resolveParentKey(parentName: string): string | null {

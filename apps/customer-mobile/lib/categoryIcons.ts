@@ -10,9 +10,9 @@ export const CATEGORY_TILE_TONES = [
   "#EEF5FF",
   "#F3F0FF",
   "#FFECEC",
-  "#EEFBF3",
-  "#FFF5F0",
-  "#F0FBFF",
+  "#EFFBF3",
+  "#FFF5E0",
+  "#F0F8FF",
   "#FFF8E7",
   "#F5F0FF",
 ] as const;
@@ -21,22 +21,26 @@ export const CATEGORY_TILE_TONES = [
 const PARENT_TONES: Record<string, string> = {
   Rice: "#FFF4E0",
   "Lentils & Pulses": "#F3E8D8",
-  "Atta & Flour": "#F8EDE0",
+  "Atta & Flour": "#F8EDD0",
   "Spices & Masala": "#FFE8D6",
-  General: "#F1F5F9",
-  "Dry Fruits & Nuts": "#FDEBD0",
+  General: "#EEF5F9",
+  "Dry Fruits & Nuts": "#EDEBD0",
   "Snacks & Namkeen": "#FFF0E0",
   "Biscuits & Cookies": "#F8E8D8",
-  "Ready to Eat": "#FFEFE3",
+  "Ready to Eat": "#FEEFE3",
   Beverages: "#E8F4FF",
   "Dairy & Eggs": "#F3F8FF",
   "Fresh Fruits & Vegetables": "#EAF8E8",
-  "Frozen Foods": "#E8F7FB",
+  "Frozen Foods": "#E8F7FE",
   "Sweets & Bakery": "#FFF0F5",
-  "Personal Care": "#F3EEFF",
+  "Personal Care": "#F3EFF9",
   Household: "#EAF6F0",
   "Pooja Items": "#FFF5E6",
-  Other: "#F1F5F9",
+  "Pickles, Chutneys & Sauces": "#FFF0E8",
+  "Cooking Oils & Ghee": "#FFF8DC",
+  "Noodles, Pasta & Vermicelli": "#F5EDE0",
+  "Papad, Fryums & Pani Puri": "#FFEFD5",
+  "Breakfast & Cereals": "#F0FFF0",
 };
 
 const PARENT_ICONS: Record<string, CategoryIconName> = {
@@ -57,14 +61,37 @@ const PARENT_ICONS: Record<string, CategoryIconName> = {
   "Personal Care": "body-outline",
   Household: "home-outline",
   "Pooja Items": "flame-outline",
-  Other: "ellipse-outline",
+  "Pickles, Chutneys & Sauces": "beaker-outline",
+  "Cooking Oils & Ghee": "water-outline",
+  "Noodles, Pasta & Vermicelli": "restaurant-outline",
+  "Papad, Fryums & Pani Puri": "ellipse-outline",
+  "Breakfast & Cereals": "sunny-outline",
 };
 
-/** Full taxonomy parent list for the View all screen (Other last). */
+/** Full taxonomy parent list for the View all screen (fixed order). */
 export const ALL_CATEGORY_PARENTS: string[] = [
-  ...Object.keys(PARENT_ICONS).filter((n) => n !== "Other" && n !== "General"),
+  "Rice",
+  "Lentils & Pulses",
+  "Atta & Flour",
+  "Spices & Masala",
   "General",
-  "Other",
+  "Dry Fruits & Nuts",
+  "Snacks & Namkeen",
+  "Biscuits & Cookies",
+  "Ready to Eat",
+  "Beverages",
+  "Dairy & Eggs",
+  "Fresh Fruits & Vegetables",
+  "Frozen Foods",
+  "Sweets & Bakery",
+  "Personal Care",
+  "Household",
+  "Pooja Items",
+  "Pickles, Chutneys & Sauces",
+  "Cooking Oils & Ghee",
+  "Noodles, Pasta & Vermicelli",
+  "Papad, Fryums & Pani Puri",
+  "Breakfast & Cereals",
 ];
 
 function lookupKey(parentName: string): string | null {
@@ -94,7 +121,7 @@ export function titleToneForIndex(index: number): string {
 export function shortCategoryLabel(parentName: string): string {
   const name = parentName.trim();
   if (name.length <= 14) return name;
-  const beforeAmp = name.split(" & ")[0]?.trim();
+  const beforeAmp = name.split(" &")[0]?.trim();
   if (beforeAmp && beforeAmp.length >= 4 && beforeAmp.length < name.length) return beforeAmp;
   return name;
 }
