@@ -212,12 +212,14 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         return rows
             .Select(r =>
             {
-                CatalogCategoryTaxonomy.TryParse(r.Name, out var parent, out _);
-                var normalized = CatalogCategoryTaxonomy.NormalizeParent(r.Name);
-                var tile = CatalogCategoryTaxonomy.IsKnownParent(normalized)
-                    ? normalized
-                    : (CatalogCategoryTaxonomy.IsKnownParent(parent) ? parent : null);
-                return (Parent: tile, r.Count);
+                var name = (r.Name ?? string.Empty).Trim();
+                if (!CatalogCategoryTaxonomy.IsKnownParent(name))
+                    return (Parent: (string?)null, r.Count);
+
+                var canon = CatalogCategoryTaxonomy.Groups
+                    .First(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase))
+                    .Name;
+                return (Parent: (string?)canon, r.Count);
             })
             .Where(x => x.Parent is not null)
             .GroupBy(x => x.Parent!, StringComparer.OrdinalIgnoreCase)

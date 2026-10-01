@@ -30,10 +30,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Apply category updates
+      - name: Apply Excel name→category map
         env:
-          CATEGORY_UPDATES_PATH: tools/catalog-categorize/category-updates.json
+          EXCEL_NAME_MAP_PATH: tools/catalog-categorize/out-mapped-xlsx/excel-name-category-map.json
         run: |
           pip install "psycopg[binary]==3.2.9"
-          python tools/catalog-categorize/apply_categories.py
+          python tools/catalog-categorize/apply_excel_name_map.py
           python tools/catalog-categorize/cleanup_non_taxonomy.py
