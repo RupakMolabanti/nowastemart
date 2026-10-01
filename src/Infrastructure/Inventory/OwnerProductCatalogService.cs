@@ -227,7 +227,9 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         if (existing is not null)
             return existing;
 
-        var category = string.IsNullOrWhiteSpace(request.Category) ? "General" : request.Category.Trim();
+        var category = string.IsNullOrWhiteSpace(request.Category)
+            ? CatalogCategoryTaxonomy.General
+            : CatalogCategoryTaxonomy.RequireCanonical(request.Category);
         var sku = string.IsNullOrWhiteSpace(request.Sku) ? null : request.Sku.Trim();
         var quantity = Math.Max(0, request.QuantityToAdd);
         var expiryDate = request.ExpiryDate ?? DateOnly.FromDateTime(DateTime.UtcNow.AddDays(90));
@@ -244,8 +246,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             ProductCodeResolver.EnsureSku(linked, sku);
             ProductCodeResolver.EnsureStockCode(linked, request.StockCode);
             linked.UnitPrice = request.UnitPrice;
-            if (!string.IsNullOrWhiteSpace(category))
-                linked.Category = category;
+            linked.Category = category;
 
             await AddOrIncrementInventoryAsync(
                 linked,
@@ -405,7 +406,9 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         if (name.Length == 0)
             throw new InvalidOperationException("Product name is required.");
 
-        var category = string.IsNullOrWhiteSpace(request.Category) ? "General" : request.Category.Trim();
+        var category = string.IsNullOrWhiteSpace(request.Category)
+            ? CatalogCategoryTaxonomy.General
+            : CatalogCategoryTaxonomy.RequireCanonical(request.Category);
         string? barcode = null;
         if (!string.IsNullOrWhiteSpace(request.Barcode))
         {
@@ -515,7 +518,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             ?? throw new InvalidOperationException("Product not found.");
 
         if (!string.IsNullOrWhiteSpace(category))
-            product.Category = category.Trim();
+            product.Category = CatalogCategoryTaxonomy.RequireCanonical(category);
 
         if (quantity is int targetQty)
         {

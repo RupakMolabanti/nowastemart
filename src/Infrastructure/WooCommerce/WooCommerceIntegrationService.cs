@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Inventory;
 using Supermarket.Application.WooCommerce.Interfaces;
 using Supermarket.Application.WooCommerce.Models;
 using Supermarket.Domain.Entities;
@@ -732,7 +733,8 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
     {
         var displaySku = sku ?? barcodeDigits ?? "unknown";
         var name = string.IsNullOrWhiteSpace(wc.Name) ? displaySku : wc.Name.Trim();
-        var category = wc.Categories?.FirstOrDefault()?.Name?.Trim() ?? "General";
+        var category = CatalogCategoryTaxonomy.TryCanonicalize(wc.Categories?.FirstOrDefault()?.Name)
+            ?? CatalogCategoryTaxonomy.General;
         var unitPrice = ParsePrice(wc.Price);
         var imageUrl = wc.Images?.FirstOrDefault()?.Src;
         var barcode = barcodeDigits ?? BarcodeNormalizer.DigitsOnly(ParseBarcode(wc.MetaData));
@@ -781,7 +783,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         else
         {
             product.Name = name;
-            product.Category = category;
+            // Do not overwrite Category on existing products — owner/Excel taxonomy is source of truth.
             product.UnitPrice = unitPrice;
             if (barcode.Length >= 8)
                 product.Barcode = barcode;

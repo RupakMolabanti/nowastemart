@@ -46,6 +46,37 @@ public static class CatalogCategoryTaxonomy
         return Groups.Any(g => string.Equals(g.Name, name.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>Returns the canonical department name, or null if not in the taxonomy.</summary>
+    public static string? TryCanonicalize(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+        var trimmed = raw.Trim();
+        // Exact parent match
+        foreach (var g in Groups)
+        {
+            if (string.Equals(g.Name, trimmed, StringComparison.OrdinalIgnoreCase))
+                return g.Name;
+        }
+        // Legacy "Parent / Sub" → parent if known
+        TryParse(trimmed, out var parent, out _);
+        foreach (var g in Groups)
+        {
+            if (string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase))
+                return g.Name;
+        }
+        return null;
+    }
+
+    public static string RequireCanonical(string? raw)
+    {
+        var canon = TryCanonicalize(raw);
+        if (canon is null)
+            throw new InvalidOperationException(
+                $"Category must be one of the catalog departments (got '{raw?.Trim()}').");
+        return canon;
+    }
+
     public static string Format(string parent, string subcategory)
     {
         var p = parent.Trim();

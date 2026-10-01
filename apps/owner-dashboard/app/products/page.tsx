@@ -85,7 +85,7 @@ function parseCategory(
   const idx = value.indexOf(CAT_SEP);
   const parent = idx > 0 ? value.slice(0, idx).trim() : value;
   const known = groups.find((g) => g.name.toLowerCase() === parent.toLowerCase());
-  return { parent: known?.name ?? parent, sub: "" };
+  return { parent: known?.name ?? "General", sub: "" };
 }
 
 const PLACEHOLDER =
@@ -785,11 +785,7 @@ export default function ProductsPage() {
                       <select
                         className="input"
                         style={{ padding: "6px 8px", fontSize: 12, minWidth: 140 }}
-                        value={
-                          categoryGroups.some((g) => g.name === parsedCat.parent)
-                            ? parsedCat.parent
-                            : "General"
-                        }
+                        value={parsedCat.parent}
                         onChange={(e) => {
                           const parent = e.target.value;
                           setCategoryDrafts((prev) => ({
@@ -800,9 +796,6 @@ export default function ProductsPage() {
                         disabled={savingEdit}
                         aria-label={`Category for ${name}`}
                       >
-                        {!categoryGroups.some((g) => g.name === parsedCat.parent) ? (
-                          <option value={parsedCat.parent}>{parsedCat.parent}</option>
-                        ) : null}
                         {categoryGroups.map((g) => (
                           <option key={g.name} value={g.name}>
                             {g.name}
