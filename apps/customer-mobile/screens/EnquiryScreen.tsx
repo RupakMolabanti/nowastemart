@@ -82,7 +82,7 @@ export function EnquiryScreen({
         <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim }}>
           <Text style={{ color: colors.text, fontWeight: "700" }}>{enquiryProduct.productName}</Text>
           <Text style={typography.caption}>
-            {[enquiryProduct.storeName, enquiryProduct.category, enquiryProduct.barcode, enquiryProduct.sku]
+            {[enquiryProduct.storeName, enquiryProduct.category]
               .filter(Boolean)
               .join(" · ")}
           </Text>

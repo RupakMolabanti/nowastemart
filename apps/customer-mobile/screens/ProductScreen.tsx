@@ -5,7 +5,6 @@ import {
   Card,
   CartQtyControls,
   PrimaryButton,
-  ProductCodeRow,
   ProductImage,
   SecondaryButton,
   SectionTitle,
@@ -86,7 +85,6 @@ export function ProductScreen({
             At {storeName}
           </Text>
         ) : null}
-        <ProductCodeRow barcode={barcode} sku={sku} />
         {description ? <Text style={typography.body}>{description}</Text> : null}
         {outOfStock ? (
           <View

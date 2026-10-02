@@ -345,15 +345,9 @@ export function ProductImage({ uri, size = 72 }: { uri?: string; size?: number }
   );
 }
 
-export function ProductCodeRow({ barcode, sku }: { barcode?: string; sku?: string }) {
-  const code = displayProductCode(barcode, sku);
-  if (code === "—") return null;
-  return (
-    <Text style={styles.codeRow}>
-      EAN {code}
-      {sku && barcode && sku !== barcode ? ` · SKU ${sku}` : ""}
-    </Text>
-  );
+export function ProductCodeRow({ barcode: _barcode, sku: _sku }: { barcode?: string; sku?: string }) {
+  // EAN / SKU are not shown in the customer app.
+  return null;
 }
 
 export function CartQtyControls({
@@ -545,7 +539,6 @@ export function OfferCard({
             {displayName}
           </Text>
           <Text style={styles.offerStore}>{toShopTitle(storeName)}</Text>
-          <ProductCodeRow barcode={barcode} sku={sku} />
         </View>
       </View>
       <Text style={styles.offerUnified}>
@@ -750,7 +743,6 @@ export function CartItemRow({
         <ProductImage uri={imageUrl} size={56} />
         <View style={{ flex: 1 }}>
           <Text style={styles.lineItemName}>{name}</Text>
-          <ProductCodeRow barcode={barcode} sku={sku} />
           <Text style={styles.lineItemPrice}>
             {formatAud(price)} × {quantity} = {formatAud(price * quantity)}
           </Text>
