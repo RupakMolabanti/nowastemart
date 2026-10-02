@@ -12,6 +12,7 @@ import {
 import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
 import { APP_ONLY_OFFERS_NOTICE, PRODUCT_NAME_VARIANCE_NOTICE } from "../lib/copy";
 import { formatAud } from "../lib/currency";
+import { formatDiscountPercent } from "../lib/format";
 import { colors, radii, spacing, typography } from "../theme";
 import type { ProductStoreSummary } from "./types";
 
@@ -171,7 +172,7 @@ export function ProductScreen({
           <SectionTitle>Available at</SectionTitle>
           {storeSummaries.map((store) => {
             const detail = `${formatAud(store.price)}${
-              store.discountPercent > 0 ? ` · ${store.discountPercent}% off` : ""
+              store.discountPercent > 0 ? ` · ${formatDiscountPercent(store.discountPercent)}% off` : ""
             }${store.quantity > 0 ? ` · ${store.quantity} left` : " · out of stock"}`;
             return (
               <View key={store.storeId} style={{ paddingVertical: 8, gap: 4 }}>

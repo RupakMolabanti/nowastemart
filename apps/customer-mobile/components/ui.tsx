@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { formatAud } from "../lib/currency";
+import {formatAud } from "../lib/currency";
+import { formatDiscountPercent } from "../lib/format";
 import { calculatePlatformFee } from "../lib/platformFee";
 import { displayProductCode } from "../lib/normalize";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK, SUPPORT_EMAIL } from "../lib/brand";
@@ -459,7 +460,7 @@ export function OfferCard({
           )}
           {hasDeal && !outOfStock ? (
             <View style={styles.shopBadge}>
-              <Text style={styles.shopBadgeText}>{discountPercent}% OFF</Text>
+              <Text style={styles.shopBadgeText}>{formatDiscountPercent(discountPercent)}% OFF</Text>
             </View>
           ) : null}
           {isDamaged ? (
@@ -526,7 +527,7 @@ export function OfferCard({
               </View>
             ) : hasDeal ? (
               <View style={styles.discountPill}>
-                <Text style={styles.discountPillText}>{discountPercent}% OFF</Text>
+                <Text style={styles.discountPillText}>{formatDiscountPercent(discountPercent)}% OFF</Text>
               </View>
             ) : null}
             {isDamaged ? (
@@ -874,7 +875,7 @@ export function AiResponseCard({
               <Text style={styles.lineItemName}>{offer.productName}</Text>
               <Text style={typography.caption}>
                 {offer.storeName}
-                {offer.discountPercent > 0 ? ` · ${offer.discountPercent}% off` : ""} · {formatAud(offer.discountedPrice)}
+                {offer.discountPercent > 0 ? ` · ${formatDiscountPercent(offer.discountPercent)}% off` : ""} · {formatAud(offer.discountedPrice)}
               </Text>
             </Pressable>
           ))}
