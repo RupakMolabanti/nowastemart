@@ -67,7 +67,7 @@ import { createOrderCheckout, presentNativePayment, refreshOrder } from "./lib/s
 installGlobalErrorHandlers();
 
 const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com";
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 40;
 const ORDER_POLL_MS = 15000;
 const STRIPE_MERCHANT_ID = "merchant.com.nowastemart.customer";
 
@@ -1255,7 +1255,7 @@ function AppRoot() {
   }
 
   async function loadHome(page = 1, append = false) {
-    setLoading(true);
+    if (!append) setLoading(true);
     setError(null);
     try {
       const res = await authedFetch(`/api/customer/home?page=${page}&pageSize=${PAGE_SIZE}`, { method: "GET" });
@@ -1269,7 +1269,7 @@ function AppRoot() {
       setHomePage(parsed.page || page);
       setHomeHasMore(parsed.hasNext);
     } finally {
-      setLoading(false);
+      if (!append) setLoading(false);
     }
   }
 
@@ -1305,7 +1305,7 @@ function AppRoot() {
     append = false,
     query = storeCatalogQuery
   ) {
-    setLoading(true);
+    if (!append) setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({
@@ -1331,7 +1331,7 @@ function AppRoot() {
       setStoreCatalogPage(parsed.page || page);
       setStoreCatalogHasMore(parsed.hasNext);
     } finally {
-      setLoading(false);
+      if (!append) setLoading(false);
     }
   }
 
@@ -1366,7 +1366,7 @@ function AppRoot() {
   }
 
   async function loadImperfectSale(page = 1, append = false) {
-    setLoading(true);
+    if (!append) setLoading(true);
     setError(null);
     try {
       const res = await authedFetch(`/api/customer/imperfect-sale?page=${page}&pageSize=${PAGE_SIZE}`, { method: "GET" });
@@ -1383,7 +1383,7 @@ function AppRoot() {
         setNotice(`${parsed.total || parsed.items.length} imperfect-sale item${parsed.total === 1 ? "" : "s"}`);
       }
     } finally {
-      setLoading(false);
+      if (!append) setLoading(false);
     }
   }
 
@@ -1406,7 +1406,7 @@ function AppRoot() {
     if (!term.trim() && !category) {
       return;
     }
-    setLoading(true);
+    if (!append) setLoading(true);
     setError(null);
     try {
       const params = new URLSearchParams({
@@ -1441,7 +1441,7 @@ function AppRoot() {
     } catch (err) {
       setError(describeCaughtError(err));
     } finally {
-      setLoading(false);
+      if (!append) setLoading(false);
     }
   }
 
@@ -2667,14 +2667,33 @@ function AppRoot() {
     [cartQtyByProduct, stockWatchProductIds, cart, cartStoreId]
   );
 
-  function goToListPage(page: number) {
-    const next = Math.max(1, page);
-    if (screen === "home") void loadHome(next, false);
-    else if (screen === "deals") void loadDeals(next, false);
-    else if (screen === "imperfectSale") void loadImperfectSale(next, false);
+  function loadMoreList(_page?: number) {
+    if (loading || loadingMoreRef.current || !listHasMore) return;
+    const next = listPage + 1;
+    loadingMoreRef.current = true;
+    const done = () => {
+      loadingMoreRef.current = false;
+    };
+    if (screen === "home") void loadHome(next, true).finally(done);
+    else if (screen === "deals") void loadDeals(next, true).finally(done);
+    else if (screen === "imperfectSale") void loadImperfectSale(next, true).finally(done);
     else if (screen === "storeCatalog" || screen === "storeDetails")
-      void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, false);
-    else void runSearch(next, false);
+      void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, next, true).finally(done);
+    else if (screen === "search") void runSearch(next, true).finally(done);
+    else done();
+  }
+
+  function onFeedScroll(event: {
+    nativeEvent: {
+      layoutMeasurement: { height: number };
+      contentOffset: { y: number };
+      contentSize: { height: number };
+    };
+  }) {
+    const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+    if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 480) {
+      loadMoreList();
+    }
   }
 
   const productInStockOffers = selectedProductStoreId
@@ -2747,7 +2766,11 @@ function AppRoot() {
         />
       ) : null}
 
-      <ScrollView contentContainerStyle={showAuth ? shared.authScroll : shared.feedScroll}>
+      <ScrollView
+        contentContainerStyle={showAuth ? shared.authScroll : shared.feedScroll}
+        onScroll={onFeedScroll}
+        scrollEventThrottle={200}
+      >
         {loading ? <LoadingSpinner /> : null}
 
         {showAuth ? (
@@ -2855,7 +2878,7 @@ function AppRoot() {
                   void loadCategories();
                   setScreen("categories");
                 }}
-                onPageChange={goToListPage}
+                onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2873,7 +2896,7 @@ function AppRoot() {
                 loading={loading}
                 page={listPage}
                 hasMore={listHasMore}
-                onPageChange={goToListPage}
+                onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2886,7 +2909,7 @@ function AppRoot() {
                 loading={loading}
                 page={listPage}
                 hasMore={listHasMore}
-                onPageChange={goToListPage}
+                onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2897,7 +2920,7 @@ function AppRoot() {
                 loading={loading}
                 page={listPage}
                 hasMore={listHasMore}
-                onPageChange={goToListPage}
+                onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2929,7 +2952,7 @@ function AppRoot() {
                 onSelectSuggestion={onSelectSuggestion}
                 onOpenStore={(storeId) => void openStoreDetails(storeId)}
                 page={listPage}
-                onPageChange={goToListPage}
+                onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
               />
             ) : null}
@@ -2948,7 +2971,7 @@ function AppRoot() {
                 loading={loading}
                 page={listPage}
                 hasMore={listHasMore}
-                onPageChange={goToListPage}
+                onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
               />
             ) : null}

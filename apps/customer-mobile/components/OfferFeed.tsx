@@ -1,6 +1,6 @@
 import React from "react";
 import { View, StyleSheet } from "react-native";
-import { EmptyState, OfferCard, PaginationBar } from "./ui";
+import { EmptyState, OfferCard } from "./ui";
 import { spacing } from "../theme";
 
 export type OfferFeedOffer = {
@@ -49,12 +49,12 @@ export function OfferFeed({
   emptyTitle,
   emptyMessage,
   loading,
-  page = 1,
-  hasMore,
-  onPageChange,
+  page: _page = 1,
+  hasMore: _hasMore,
+  onPageChange: _onPageChange,
   grid = true,
   compact = false,
-  showPager = true,
+  showPager: _showPager = false,
   cartQtyForProduct,
   isWatching,
   onDetails,
@@ -95,19 +95,11 @@ export function OfferFeed({
     </View>
   ));
 
-  const showPageControls = showPager && onPageChange && (page > 1 || hasMore);
-
   return (
     <>
       <View style={grid ? styles.grid : styles.rail}>{cards}</View>
-      {showPageControls ? (
-        <PaginationBar
-          page={page}
-          hasMore={Boolean(hasMore)}
-          loading={loading}
-          onPrev={() => onPageChange(Math.max(1, page - 1))}
-          onNext={() => onPageChange(page + 1)}
-        />
+      {loading && offers.length > 0 ? (
+        <EmptyState title="Loading more" hint="Fetching the next products…" />
       ) : null}
     </>
   );
