@@ -499,6 +499,7 @@ function AppRoot() {
   const [editingProfile, setEditingProfile] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const loadingMoreRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   // Success toasts were noisy; keep a no-op so call sites stay simple. Errors still use setError.
   const setNotice = (_message?: string | null) => {};
