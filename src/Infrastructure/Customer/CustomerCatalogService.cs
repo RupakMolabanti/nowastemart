@@ -120,47 +120,14 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
         if (browsingCategory)
         {
-            // Browse by stored taxonomy path only: exact "Parent / Sub" or parent department
-            // ("Parent" / "Parent / …"). Do not fold legacy free-text via NormalizeParent —
-            // that mixed unmapped POS categories into Excel-mapped departments.
-            var categoryRows = await products
-                .Where(p => p.Category != "")
-                .Select(p => new { p.Id, p.Category })
-                .ToListAsync(cancellationToken);
+            // Keep filtering in SQL — loading every product Id/Category into memory was the
+            // main cause of slow category / store product loads.
+            var prefix = categoryFilter + CatalogCategoryTaxonomy.Separator;
+            products = products.Where(p =>
+                p.Category != null
+                && (EF.Functions.ILike(p.Category, categoryFilter)
+                    || EF.Functions.ILike(p.Category, prefix + "%")));
 
-            var isParent = CatalogCategoryTaxonomy.Groups.Any(g =>
-                string.Equals(g.Name, categoryFilter, StringComparison.OrdinalIgnoreCase));
-
-            List<Guid> matchedIds;
-            if (isParent)
-            {
-                var prefix = categoryFilter + CatalogCategoryTaxonomy.Separator;
-                matchedIds = categoryRows
-                    .Where(r =>
-                        string.Equals(r.Category, categoryFilter, StringComparison.OrdinalIgnoreCase)
-                        || r.Category.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    .Select(r => r.Id)
-                    .Distinct()
-                    .ToList();
-            }
-            else
-            {
-                matchedIds = categoryRows
-                    .Where(r => string.Equals(r.Category, categoryFilter, StringComparison.OrdinalIgnoreCase))
-                    .Select(r => r.Id)
-                    .Distinct()
-                    .ToList();
-            }
-
-            if (matchedIds.Count == 0)
-                return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
-
-            products = products.Where(p => matchedIds.Contains(p.Id));
-        }
-
-        // Category browse should match tile counts: only offer in-stock rows.
-        if (browsingCategory)
-        {
             products = products.Where(p =>
                 p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity));
         }
@@ -170,21 +137,13 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             var barcodeDigits = BarcodeNormalizer.DigitsOnly(trimmed);
             if (barcodeDigits.Length >= 8)
             {
-                var keys = BarcodeNormalizer.MatchKeys(trimmed).ToHashSet(StringComparer.Ordinal);
-                var matches = await _db.Products.AsNoTracking()
-                    .Where(p => p.IsActive && p.Barcode != null)
-                    .Select(p => new { p.Id, p.Barcode })
-                    .ToListAsync(cancellationToken);
-
-                var matchedIds = matches
-                    .Where(p => keys.Contains(p.Barcode!.Trim()) || keys.Contains(BarcodeNormalizer.DigitsOnly(p.Barcode)))
-                    .Select(p => p.Id)
-                    .ToList();
-
-                if (matchedIds.Count == 0)
-                    return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
-
-                products = products.Where(p => matchedIds.Contains(p.Id));
+                var keys = BarcodeNormalizer.MatchKeys(trimmed).ToList();
+                products = products.Where(p =>
+                    p.Barcode != null
+                    && (keys.Contains(p.Barcode)
+                        || keys.Contains(p.Barcode.Trim())
+                        || p.Barcode == barcodeDigits
+                        || p.Barcode == trimmed));
             }
             else
             {
@@ -201,12 +160,13 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
     public async Task<IReadOnlyList<CategoryDto>> GetCategoriesAsync(CancellationToken cancellationToken = default)
     {
+        // No Include — GroupBy on Category only; joins for active store/product stay in SQL.
         var rows = await InStockForCustomers(
-                _db.Inventory.AsNoTracking().Include(i => i.Product).ThenInclude(p => p.Store),
+                _db.Inventory.AsNoTracking(),
                 includeDamaged: true)
-            .Where(i => i.Product.Category != "")
+            .Where(i => i.Product.Category != null && i.Product.Category != "")
             .GroupBy(i => i.Product.Category)
-            .Select(g => new { Name = g.Key, Count = g.Count() })
+            .Select(g => new { Name = g.Key!, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
         return rows
@@ -460,8 +420,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         int pageSize,
         CancellationToken cancellationToken)
     {
-        var skip = Math.Max(0, (Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100));
+        var pageNumber = Math.Max(1, page);
         var take = Math.Clamp(pageSize, 1, 100);
+        var skip = Math.Max(0, (pageNumber - 1) * take);
 
         var aggregated = products.Select(p => new
         {
@@ -473,17 +434,21 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             AvailableQuantity = p.InventoryItems.Sum(i => (int?)(i.Quantity - i.ReservedQuantity)) ?? 0,
         });
 
-        var total = await aggregated.CountAsync(cancellationToken);
+        // Fetch take+1 to detect another page without a full COUNT(*) over the catalog.
         var pageRows = await aggregated
             .OrderByDescending(x => x.AvailableQuantity > 0)
             .ThenByDescending(x => x.DiscountPercent)
             .ThenBy(x => x.ExpiryDate ?? DateOnly.MaxValue)
             .Skip(skip)
-            .Take(take)
+            .Take(take + 1)
             .ToListAsync(cancellationToken);
 
+        var hasNext = pageRows.Count > take;
+        if (hasNext)
+            pageRows = pageRows.Take(take).ToList();
+
         if (pageRows.Count == 0)
-            return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, total);
+            return PagedResult<DiscountProductDto>.Create([], pageNumber, take, skip);
 
         var ids = pageRows.Select(x => x.ProductId).ToList();
         var productRows = await _db.Products.AsNoTracking()
@@ -524,7 +489,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 row.LatestExpiryDate));
         }
 
-        return PagedResult<DiscountProductDto>.Create(items, Math.Max(1, page), take, total);
+        // Approximate total is enough for the client (it uses HasNextPage for infinite scroll).
+        var total = skip + items.Count + (hasNext ? 1 : 0);
+        return PagedResult<DiscountProductDto>.Create(items, pageNumber, take, total);
     }
 
     private async Task<PagedResult<DiscountProductDto>> PageGroupedOffersAsync(
