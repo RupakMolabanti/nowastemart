@@ -172,26 +172,26 @@ export function ProductScreen({
           <Text style={typography.label}>Availability</Text>
           <SectionTitle>Available at</SectionTitle>
           {storeSummaries.map((store) => {
-            const line = `${store.storeName}: ${formatAud(store.price)}${
+            const detail = `${formatAud(store.price)}${
               store.discountPercent > 0 ? ` · ${store.discountPercent}% off` : ""
             }${store.quantity > 0 ? ` · ${store.quantity} left` : " · out of stock"}`;
-            if (onOpenStore) {
-              return (
-                <Pressable
-                  key={store.storeId}
-                  onPress={() => onOpenStore(store.storeId)}
-                  style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, paddingVertical: 6 })}
-                >
-                  <Text style={{ ...typography.body, color: colors.primary, textDecorationLine: "underline" }}>
-                    {line}
-                  </Text>
-                </Pressable>
-              );
-            }
             return (
-              <Text key={store.storeId} style={typography.body}>
-                {line}
-              </Text>
+              <View key={store.storeId} style={{ paddingVertical: 8, gap: 4 }}>
+                <Text style={{ ...typography.body, fontWeight: "700" }}>{store.storeName}</Text>
+                <Text style={typography.caption}>{detail}</Text>
+                {onOpenStore ? (
+                  <Pressable
+                    onPress={() => onOpenStore(store.storeId)}
+                    style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, alignSelf: "flex-start" })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View more in ${store.storeName}`}
+                  >
+                    <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600", textDecorationLine: "underline" }}>
+                      {`View more in ${store.storeName}`}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             );
           })}
         </Card>

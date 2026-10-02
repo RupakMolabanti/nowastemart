@@ -10,7 +10,8 @@ import {
 } from "../components/ui";
 import { FeedHeader, type SearchSuggestion } from "../components/layout";
 import type { NormalizedStore } from "../lib/normalize";
-import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
+import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
+import { APP_ONLY_OFFERS_NOTICE, PRODUCT_NAME_VARIANCE_NOTICE } from "../lib/copy";
 import { colors, radii, spacing, typography } from "../theme";
 
 export type StoreTab = "products" | "deals" | "details";
@@ -61,6 +62,7 @@ export function StoreDetailsScreen({
 
   return (
     <View style={styles.root}>
+      <ScrollingNoticeBanner text={PRODUCT_NAME_VARIANCE_NOTICE} />
       <View style={styles.tabRow}>
         {tabs.map((t) => {
           const active = tab === t.key;
@@ -243,6 +245,7 @@ export function StoreCatalogScreen({
 }: StoreCatalogScreenProps) {
   return (
     <>
+      <ScrollingNoticeBanner text={PRODUCT_NAME_VARIANCE_NOTICE} />
       <FeedHeader
         label="Store"
         title={storeName || "Store"}
