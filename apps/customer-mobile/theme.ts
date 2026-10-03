@@ -130,14 +130,17 @@ export const shared = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bgSoft,
     width: "100%",
+    // Phone-width column on desktop — use margin auto, NOT alignSelf:"center"
+    // (alignSelf center collapses height on RN Web and freezes scrolling when body is overflow:hidden).
     ...(Platform.OS === "web"
       ? ({
           maxWidth: 430,
-          alignSelf: "center",
-          // Soft gray frame behind the phone column on wide desktops
+          marginLeft: "auto",
+          marginRight: "auto",
           borderLeftWidth: StyleSheet.hairlineWidth,
           borderRightWidth: StyleSheet.hairlineWidth,
           borderColor: colors.border,
+          overflow: "hidden",
         } as object)
       : {}),
   },
@@ -154,8 +157,6 @@ export const shared = StyleSheet.create({
     paddingVertical: spacing.xl,
     gap: spacing.md,
     width: "100%",
-    maxWidth: 430,
-    alignSelf: "center",
   },
   feedScroll: {
     paddingHorizontal: spacing.md,
@@ -163,6 +164,7 @@ export const shared = StyleSheet.create({
     paddingBottom: 100,
     gap: spacing.md,
     width: "100%",
+    flexGrow: 1,
   },
   center: {
     flex: 1,

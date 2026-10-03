@@ -2796,9 +2796,11 @@ function AppRoot() {
       ) : null}
 
       <ScrollView
+        style={{ flex: 1 }}
         contentContainerStyle={showAuth ? shared.authScroll : shared.feedScroll}
         onScroll={onFeedScroll}
         scrollEventThrottle={200}
+        keyboardShouldPersistTaps="handled"
       >
         {loading ? <LoadingSpinner /> : null}
 
