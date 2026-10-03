@@ -84,6 +84,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 p.StockCode,
                 p.Barcode,
                 p.Name,
+                p.DisplayName,
                 p.Category,
                 p.UnitPrice,
                 p.ImageUrl,
@@ -111,7 +112,8 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             r.MaxDiscountPercent,
             r.NearestExpiry,
             r.NeedsOwnerExpiry,
-            r.StockOnHand > 0)).ToList(), cancellationToken);
+            r.StockOnHand > 0,
+            r.DisplayName)).ToList(), cancellationToken);
 
         return new OwnerProductListResponse(storeId, page, pageSize, totalCount, items);
     }
@@ -146,6 +148,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 p.StockCode,
                 p.Barcode,
                 p.Name,
+                p.DisplayName,
                 p.Category,
                 p.UnitPrice,
                 p.ImageUrl,
@@ -176,7 +179,8 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                     row.MaxDiscountPercent,
                     row.NearestExpiry,
                     row.NeedsOwnerExpiry,
-                    row.StockOnHand > 0)
+                    row.StockOnHand > 0,
+                    row.DisplayName)
             ], cancellationToken)).FirstOrDefault();
     }
 
@@ -351,6 +355,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             Barcode = barcode,
             Sku = sku,
             Name = name,
+            DisplayName = ProductDisplayNameCleaner.Clean(name).DisplayName,
             Category = category,
             UnitPrice = request.UnitPrice,
             IsActive = true
@@ -430,6 +435,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             StoreId = request.StoreId,
             Barcode = barcode,
             Name = name,
+            DisplayName = ProductDisplayNameCleaner.Clean(name).DisplayName,
             Category = category,
             UnitPrice = Math.Max(0, request.UnitPrice),
             IsActive = true
@@ -830,7 +836,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 var changed = false;
                 if (!string.Equals(product.Name, name, StringComparison.Ordinal))
                 {
-                    product.Name = name;
+                    product.Name = name; product.DisplayName = ProductDisplayNameCleaner.Clean(name).DisplayName;
                     changed = true;
                 }
 
@@ -863,7 +869,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 var linked = false;
                 if (!string.Equals(matchedByName.Name, name, StringComparison.Ordinal))
                 {
-                    matchedByName.Name = name;
+                    matchedByName.Name = name; matchedByName.DisplayName = ProductDisplayNameCleaner.Clean(name).DisplayName;
                     linked = true;
                 }
 
@@ -892,6 +898,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 StoreId = storeId,
                 Barcode = barcode,
                 Name = name,
+                DisplayName = ProductDisplayNameCleaner.Clean(name).DisplayName,
                 Category = "General",
                 UnitPrice = row.UnitPrice,
                 IsActive = true
@@ -1003,6 +1010,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 p.StockCode,
                 p.Barcode,
                 p.Name,
+                p.DisplayName,
                 p.Category,
                 p.UnitPrice,
                 p.ImageUrl,
@@ -1031,7 +1039,8 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
                 r.MaxDiscountPercent,
                 r.NearestExpiry,
                 r.NeedsOwnerExpiry,
-                r.StockOnHand > 0))
+                r.StockOnHand > 0,
+                r.DisplayName))
             .ToList();
     }
 

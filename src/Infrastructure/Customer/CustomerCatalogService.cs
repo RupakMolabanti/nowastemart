@@ -3,6 +3,7 @@ using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
 using Supermarket.Application.Customer.Interfaces;
+using Supermarket.Application.Common;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Application.Inventory;
 using Supermarket.Infrastructure.Persistence.FullTextSearch;
@@ -79,7 +80,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             {
                 var like = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
                 linkedProducts = linkedProducts.Where(p =>
-                    EF.Functions.ILike(p.Name, like)
+                    EF.Functions.ILike(p.Name, like) || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, like))
                     || EF.Functions.ILike(p.Category, like)
                     || (p.Barcode != null && EF.Functions.ILike(p.Barcode, like)));
             }
@@ -95,7 +96,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         {
             var like = $"%{searchTerm.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
             inventoryQuery = inventoryQuery.Where(i =>
-                EF.Functions.ILike(i.Product.Name, like)
+                EF.Functions.ILike(i.Product.Name, like) || (i.Product.DisplayName != null && EF.Functions.ILike(i.Product.DisplayName, like))
                 || EF.Functions.ILike(i.Product.Category, like)
                 || (i.Product.Barcode != null && EF.Functions.ILike(i.Product.Barcode, like)));
         }
@@ -243,7 +244,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
         return new ProductDetailsDto(
             product.Id,
-            product.Name,
+            ProductDisplayNameCleaner.ForCustomer(product.DisplayName, product.Name),
             product.Description,
             product.Category,
             product.UnitPrice,
@@ -472,7 +473,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             var quantity = Math.Max(0, row.AvailableQuantity);
             items.Add(new DiscountProductDto(
                 product.Id,
-                product.Name,
+                ProductDisplayNameCleaner.ForCustomer(product.DisplayName, product.Name),
                 product.Category,
                 product.StoreId,
                 product.Store.Name,
@@ -547,7 +548,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
             items.Add(new DiscountProductDto(
                 product.Id,
-                product.Name,
+                ProductDisplayNameCleaner.ForCustomer(product.DisplayName, product.Name),
                 product.Category,
                 product.StoreId,
                 product.Store.Name,
@@ -570,7 +571,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
     private static System.Linq.Expressions.Expression<Func<Domain.Entities.InventoryItem, DiscountProductDto>> MapOffer() =>
         i => new DiscountProductDto(
             i.ProductId,
-            i.Product.Name,
+            i.Product.DisplayName != null && i.Product.DisplayName != "" ? i.Product.DisplayName : i.Product.Name,
             i.Product.Category,
             i.Product.StoreId,
             i.Product.Store.Name,

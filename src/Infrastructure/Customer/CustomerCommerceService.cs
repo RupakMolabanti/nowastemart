@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Supermarket.Application.Common;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Common.Interfaces;
@@ -212,7 +213,7 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
                 discountedByProduct.TryGetValue(i.ProductId, out var discounted);
                 return new CartItemDto(
                     i.ProductId,
-                    product?.Name ?? "Product",
+                    ProductDisplayNameCleaner.ForCustomer(product?.DisplayName, product?.Name) is { Length: > 0 } n ? n : "Product",
                     product?.Barcode,
                     product?.Sku,
                     product?.UnitPrice ?? 0m,

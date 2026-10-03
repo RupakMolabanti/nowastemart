@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
+
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Inventory;
 using Supermarket.Application.WooCommerce.Interfaces;
@@ -762,6 +763,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
                 Sku = sku,
                 Barcode = barcode.Length >= 8 ? barcode : null,
                 Name = name,
+                DisplayName = ProductDisplayNameCleaner.Clean(name).DisplayName,
                 Category = category,
                 UnitPrice = unitPrice,
                 ImageUrl = imageUrl,
@@ -783,6 +785,7 @@ public sealed class WooCommerceIntegrationService : IWooCommerceIntegrationServi
         else
         {
             product.Name = name;
+            product.DisplayName = ProductDisplayNameCleaner.Clean(name).DisplayName;
             // Do not overwrite Category on existing products — owner/Excel taxonomy is source of truth.
             product.UnitPrice = unitPrice;
             if (barcode.Length >= 8)

@@ -13,7 +13,8 @@ public sealed record OwnerProductDto(
     decimal MaxDiscountPercent,
     DateOnly? NearestExpiry,
     bool NeedsOwnerExpiry,
-    bool IsInStock);
+    bool IsInStock,
+    string? DisplayName = null);
 
 public sealed record OwnerProductListResponse(
     Guid StoreId,
@@ -31,4 +32,5 @@ public sealed record CreateSimpleCatalogProductRequest(
     bool IsInStock = true);
 
 public sealed record SetProductAvailabilityRequest(
-    bool IsInStock);
+    bool IsInStock,
+    string? DisplayName = null);
