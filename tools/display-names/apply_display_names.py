@@ -1,5 +1,5 @@
 """Apply DisplayName to all products from Product.Name using deterministic cleaner rules."""
-import os, re
+import os, re, sys
 import psycopg
 
 cs = os.environ["ConnectionStrings__DefaultConnection"]
@@ -93,6 +93,9 @@ def clean(raw: str) -> str:
     display = re.sub(r"\b(\d+(?:\.\d+)?)(kg|g|l|ml)\b", lambda m: m.group(1) + m.group(2).lower(), display, flags=re.I)
     return display[:300]
 
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
 conn = psycopg.connect(
     host=g("Host"),
     port=g("Port") or "5432",
@@ -100,28 +103,45 @@ conn = psycopg.connect(
     user=g("Username") or g("User Id"),
     password=g("Password"),
     sslmode="require",
+    connect_timeout=30,
+    options="-c statement_timeout=120000",
 )
-updated = 0
+conn.autocommit = True
+log("Connected")
+
+with conn.cursor() as cur:
+    log("Ensuring DisplayName column…")
+    cur.execute("""
+        ALTER TABLE "Products"
+        ADD COLUMN IF NOT EXISTS "DisplayName" character varying(300) NULL
+    """)
+    log("Column ready; loading products…")
+    cur.execute('SELECT "Id", "Name", "DisplayName" FROM "Products"')
+    rows = cur.fetchall()
+
+log(f"Loaded {len(rows)} products")
+
+updates = []
 samples = []
-with conn:
-    with conn.cursor() as cur:
-        cur.execute("""
-            ALTER TABLE "Products"
-            ADD COLUMN IF NOT EXISTS "DisplayName" character varying(300) NULL
-        """)
-        cur.execute('SELECT "Id", "Name", "DisplayName" FROM "Products"')
-        rows = cur.fetchall()
-        print(f"Loaded {len(rows)} products")
-        for pid, name, existing in rows:
-            display = clean(name)
-            if not display:
-                continue
-            if existing and str(existing).strip() == display:
-                continue
-            cur.execute('UPDATE "Products" SET "DisplayName"=%s WHERE "Id"=%s', (display, pid))
-            updated += 1
-            if len(samples) < 12:
-                samples.append((name, display))
-print(f"Updated {updated} DisplayName values")
+for pid, name, existing in rows:
+    display = clean(name)
+    if not display:
+        continue
+    if existing and str(existing).strip() == display:
+        continue
+    updates.append((display, pid))
+    if len(samples) < 12:
+        samples.append((name, display))
+
+log(f"Prepared {len(updates)} updates")
+BATCH = 200
+with conn.cursor() as cur:
+    for i in range(0, len(updates), BATCH):
+        chunk = updates[i : i + BATCH]
+        cur.executemany('UPDATE "Products" SET "DisplayName"=%s WHERE "Id"=%s', chunk)
+        log(f"  wrote {min(i + BATCH, len(updates))}/{len(updates)}")
+
+log(f"Updated {len(updates)} DisplayName values")
 for a, b in samples:
-    print(f"  {a!r} -> {b!r}")
+    log(f"  {a!r} -> {b!r}")
+sys.exit(0)
