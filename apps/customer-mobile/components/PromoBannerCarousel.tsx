@@ -26,11 +26,11 @@ export type PromoBannerItem = {
 
 const GAP = 12;
 /**
- * Manager promo posters are generated as portrait 9:16.
- * Match that frame so the full poster (prices/copy) stays visible — never crop with cover+landscape.
+ * Manager promo posters are delivered as portrait 4:5.
+ * Match that frame so the full poster (prices/copy) stays visible.
  */
-const POSTER_ASPECT = 9 / 16; // width / height
-const MAX_POSTER_HEIGHT = 480;
+const POSTER_ASPECT = 4 / 5; // width / height
+const MAX_POSTER_HEIGHT = 440;
 
 export function PromoBannerCarousel({
   banners,

@@ -36,9 +36,10 @@ public static class PosterGenerationPromptBuilder
             : "";
 
         return
-            "Design a complete professional portrait 9:16 supermarket promotion poster. " +
+            "Design a complete professional portrait 4:5 supermarket promotion poster (Instagram portrait ratio). " +
             "You choose the layout, typography, colour palette, lighting, and visual style — make it bold, modern, and retail-ready. " +
             "Do not use a generic template; create an original composition that fits the offer mood. " +
+            "Keep all text, prices, and badges fully inside the 4:5 frame with safe margins. " +
             $"Offer headline exactly: \"{headline}\". " +
             $"Product name exactly: \"{productName}\". " +
             $"{priceBlock} " +

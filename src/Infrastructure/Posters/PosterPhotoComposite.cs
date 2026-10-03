@@ -11,8 +11,26 @@ namespace Supermarket.Infrastructure.Posters;
 /// </summary>
 internal static class PosterPhotoComposite
 {
+    /// <summary>Final poster width. Paired with <see cref="Height"/> for a 4:5 portrait.</summary>
     public const int Width = 1024;
-    public const int Height = 1536;
+    /// <summary>Final poster height (4:5). OpenAI may generate 2:3; we crop/composite to this.</summary>
+    public const int Height = 1280;
+
+    /// <summary>Center-crop any decoded bitmap into the 4:5 poster canvas.</summary>
+    public static byte[] CenterCropToPosterAspect(byte[] pngBytes)
+    {
+        using var source = SKBitmap.Decode(pngBytes)
+            ?? throw new InvalidOperationException("Could not decode poster image.");
+
+        using var surface = SKSurface.Create(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Black);
+        DrawBitmapCover(canvas, source, SKRect.Create(0, 0, Width, Height));
+
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 92);
+        return data.ToArray();
+    }
 
     public static byte[] Compose(byte[]? backgroundPng, byte[] productImageBytes, PosterGenerationRequest request)
     {
@@ -36,28 +54,28 @@ internal static class PosterPhotoComposite
 
         DrawProductCard(canvas, product);
 
-        var textTop = 980f;
+        var textTop = 820f;
         textTop = DrawCenteredText(
             canvas,
             request.ProductName.Trim(),
             textTop,
-            42,
+            40,
             SKColors.White,
             SKFontStyle.Bold,
             maxWidth: Width - 96,
             maxLines: 2);
 
-        textTop += 28;
+        textTop += 24;
         textTop = DrawPrices(canvas, request, offerType, accent, textTop);
 
         if (!string.IsNullOrWhiteSpace(request.IssueDescription))
         {
-            textTop += 18;
+            textTop += 16;
             textTop = DrawCenteredText(
                 canvas,
                 request.IssueDescription.Trim(),
                 textTop,
-                26,
+                24,
                 new SKColor(255, 220, 170),
                 SKFontStyle.Normal,
                 maxWidth: Width - 120,
@@ -78,7 +96,7 @@ internal static class PosterPhotoComposite
             using var bg = SKBitmap.Decode(backgroundPng);
             if (bg is not null)
             {
-                canvas.DrawBitmap(bg, SKRect.Create(0, 0, Width, Height));
+                DrawBitmapCover(canvas, bg, SKRect.Create(0, 0, Width, Height));
                 return;
             }
         }
@@ -93,50 +111,64 @@ internal static class PosterPhotoComposite
         canvas.DrawRect(SKRect.Create(0, 0, Width, Height), paint);
     }
 
+    private static void DrawBitmapCover(SKCanvas canvas, SKBitmap bmp, SKRect dest)
+    {
+        var scale = Math.Max(dest.Width / bmp.Width, dest.Height / bmp.Height);
+        var drawW = bmp.Width * scale;
+        var drawH = bmp.Height * scale;
+        var draw = SKRect.Create(
+            dest.Left + (dest.Width - drawW) / 2f,
+            dest.Top + (dest.Height - drawH) / 2f,
+            drawW,
+            drawH);
+        using var paint = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High };
+        canvas.DrawBitmap(bmp, draw, paint);
+    }
+
     private static void DrawScrims(SKCanvas canvas)
     {
         using var top = new SKPaint
         {
             Shader = SKShader.CreateLinearGradient(
                 new SKPoint(0, 0),
-                new SKPoint(0, 280),
+                new SKPoint(0, 220),
                 [new SKColor(0, 0, 0, 190), new SKColor(0, 0, 0, 0)],
                 null,
                 SKShaderTileMode.Clamp)
         };
-        canvas.DrawRect(SKRect.Create(0, 0, Width, 280), top);
+        canvas.DrawRect(SKRect.Create(0, 0, Width, 220), top);
 
         using var bottom = new SKPaint
         {
             Shader = SKShader.CreateLinearGradient(
-                new SKPoint(0, 900),
+                new SKPoint(0, 700),
                 new SKPoint(0, Height),
                 [new SKColor(0, 0, 0, 0), new SKColor(0, 0, 0, 210)],
                 null,
                 SKShaderTileMode.Clamp)
         };
-        canvas.DrawRect(SKRect.Create(0, 900, Width, Height - 900), bottom);
+        canvas.DrawRect(SKRect.Create(0, 700, Width, Height - 700), bottom);
     }
 
     private static void DrawHeadline(SKCanvas canvas, string headline, SKColor accent)
     {
         using var typeface = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold)
             ?? SKTypeface.Default;
-        using var font = new SKFont(typeface, 72);
+        using var font = new SKFont(typeface, 64);
         using var paint = new SKPaint
         {
             Color = accent,
             IsAntialias = true,
         };
         var width = font.MeasureText(headline);
-        canvas.DrawText(headline, (Width - width) / 2f, 110, SKTextAlign.Left, font, paint);
+        canvas.DrawText(headline, (Width - width) / 2f, 96, SKTextAlign.Left, font, paint);
     }
 
     private static void DrawDiscountBadge(SKCanvas canvas, int percent, SKColor accent)
     {
-        const float r = 58f;
-        var cx = Width - 90f;
-        var cy = 96f;
+        const float r = 52f;
+        var cx = Width - 86f;
+        var cy = 88f;
         using var fill = new SKPaint { Color = accent, IsAntialias = true };
         canvas.DrawCircle(cx, cy, r, fill);
         using var ring = new SKPaint
@@ -149,18 +181,18 @@ internal static class PosterPhotoComposite
         canvas.DrawCircle(cx, cy, r - 3, ring);
 
         using var typeface = SKTypeface.FromFamilyName("Arial", SKFontStyle.Bold) ?? SKTypeface.Default;
-        using var font = new SKFont(typeface, 34);
+        using var font = new SKFont(typeface, 32);
         using var text = new SKPaint { Color = SKColors.White, IsAntialias = true };
         var label = $"-{percent}%";
         var w = font.MeasureText(label);
-        canvas.DrawText(label, cx - w / 2f, cy + 12, SKTextAlign.Left, font, text);
+        canvas.DrawText(label, cx - w / 2f, cy + 11, SKTextAlign.Left, font, text);
     }
 
     private static void DrawProductCard(SKCanvas canvas, SKBitmap product)
     {
         // No frosted card — paste the real photo (studio white knocked out) onto the AI backdrop.
         using var cut = KnockOutStudioBackground(product);
-        var area = SKRect.Create(64, 180, Width - 128, 760);
+        var area = SKRect.Create(64, 150, Width - 128, 620);
         var scale = Math.Min(area.Width / cut.Width, area.Height / cut.Height) * 0.92f;
         var drawW = cut.Width * scale;
         var drawH = cut.Height * scale;
@@ -308,7 +340,7 @@ internal static class PosterPhotoComposite
 
     private static void DrawFooter(SKCanvas canvas, PosterGenerationRequest request)
     {
-        var y = Height - 150f;
+        var y = Height - 130f;
         y = DrawCenteredText(
             canvas,
             request.StoreName.Trim(),

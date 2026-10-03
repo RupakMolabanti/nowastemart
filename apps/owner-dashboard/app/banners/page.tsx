@@ -404,7 +404,7 @@ function BannersPageContent() {
                   maxWidth: 280,
                   marginInline: "auto",
                   borderRadius: 12,
-                  aspectRatio: "9 / 16",
+                  aspectRatio: "4 / 5",
                   objectFit: "contain",
                   background: "#0F172A",
                 }}

@@ -4,7 +4,7 @@ public static class PosterBackgroundPromptBuilder
 {
     private const string SafetySuffix =
         "No text, no letters, no numbers, no logos, no watermarks, no product packaging, no bottles, no tins, no food items. " +
-        "Portrait 9:16 grocery retail poster background only. " +
+        "Portrait 4:5 grocery retail poster background only. " +
         "Keep the centre and lower-middle area relatively clear and uncluttered for a real product photo overlay.";
 
     public static string Build(string offerType, string primaryColor, string secondaryColor, string? storeName)

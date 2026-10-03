@@ -110,6 +110,9 @@ public sealed class PosterGenerationService : IPosterGenerationService
             };
         }
 
+        // OpenAI portrait sizes are 2:3; crop to our 4:5 delivery format.
+        png = PosterPhotoComposite.CenterCropToPosterAspect(png);
+
         return new PosterGenerationResponse
         {
             ImageBase64 = Convert.ToBase64String(png),
