@@ -25,8 +25,12 @@ export type PromoBannerItem = {
 };
 
 const GAP = 12;
-/** Wide hero — fills the card edge-to-edge on phone and desktop web. */
-const HERO_ASPECT = 16 / 9;
+/**
+ * Manager promo posters are generated as portrait 9:16.
+ * Match that frame so the full poster (prices/copy) stays visible — never crop with cover+landscape.
+ */
+const POSTER_ASPECT = 9 / 16; // width / height
+const MAX_POSTER_HEIGHT = 480;
 
 export function PromoBannerCarousel({
   banners,
@@ -44,8 +48,11 @@ export function PromoBannerCarousel({
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
   const [loadedIds, setLoadedIds] = useState<Record<string, boolean>>({});
   const windowWidth = Dimensions.get("window").width;
-  const cardWidth = trackWidth > 0 ? trackWidth : Math.max(260, Math.min(windowWidth, 430) - spacing.md * 4);
-  const cardHeight = Math.round(cardWidth / HERO_ASPECT);
+  const track = trackWidth > 0 ? trackWidth : Math.max(260, Math.min(windowWidth, 430) - spacing.md * 4);
+  // Peek next poster on the right so it reads as a promo reel, not a cropped landscape strip.
+  const cardWidth = Math.round(Math.min(track * 0.78, track - 24));
+  const naturalHeight = Math.round(cardWidth / POSTER_ASPECT);
+  const cardHeight = Math.min(naturalHeight, MAX_POSTER_HEIGHT);
 
   const visible = useMemo(
     () => banners.filter((b) => Boolean(b.imageUrl?.trim()) && !failedIds[b.bannerId]),
@@ -99,7 +106,7 @@ export function PromoBannerCarousel({
         snapToAlignment="start"
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumEnd}
-        contentContainerStyle={{ gap: GAP }}
+        contentContainerStyle={{ gap: GAP, paddingRight: Math.max(0, track - cardWidth) }}
       >
         {visible.map((banner) => {
           const caption = banner.storeName?.trim() || "";
@@ -126,7 +133,7 @@ export function PromoBannerCarousel({
                     <Image
                       source={{ uri: banner.imageUrl }}
                       style={[styles.image, !loaded && styles.imageHidden]}
-                      contentFit="cover"
+                      contentFit="contain"
                       cachePolicy="memory-disk"
                       recyclingKey={banner.imageUrl}
                       transition={0}
@@ -135,21 +142,21 @@ export function PromoBannerCarousel({
                     />
                   </>
                 )}
-                {(caption || banner.title) && !failed && loaded ? (
-                  <View style={styles.overlay}>
-                    {caption ? (
-                      <Text style={styles.overlayTitle} numberOfLines={1}>
-                        {caption}
-                      </Text>
-                    ) : null}
-                    {banner.title && banner.title.trim() !== caption ? (
-                      <Text style={styles.overlaySub} numberOfLines={1}>
-                        {banner.title.trim()}
-                      </Text>
-                    ) : null}
-                  </View>
-                ) : null}
               </View>
+              {(caption || banner.title) && !failed ? (
+                <View style={styles.caption}>
+                  {caption ? (
+                    <Text style={styles.captionTitle} numberOfLines={1}>
+                      {caption}
+                    </Text>
+                  ) : null}
+                  {banner.title && banner.title.trim() !== caption ? (
+                    <Text style={styles.captionSub} numberOfLines={1}>
+                      {banner.title.trim()}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
             </Pressable>
           );
         })}
@@ -180,7 +187,7 @@ const styles = StyleSheet.create({
   },
   imageFrame: {
     width: "100%",
-    backgroundColor: colors.bgMuted,
+    backgroundColor: "#0F172A",
     position: "relative",
   },
   image: {
@@ -203,26 +210,21 @@ const styles = StyleSheet.create({
     height: 64,
     opacity: 0.9,
   },
-  overlay: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
+  caption: {
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    paddingVertical: 8,
     gap: 2,
+    backgroundColor: colors.bgElevated,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
-  overlayTitle: {
-    color: "#FFFFFF",
+  captionTitle: {
+    color: colors.text,
     fontWeight: "700",
     fontSize: 13,
-    textShadowColor: "rgba(0,0,0,0.35)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
   },
-  overlaySub: {
-    color: "rgba(255,255,255,0.88)",
+  captionSub: {
+    color: colors.muted,
     fontWeight: "500",
     fontSize: 12,
   },

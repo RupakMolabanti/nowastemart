@@ -399,7 +399,15 @@ function BannersPageContent() {
               <img
                 src={url}
                 alt={pick<string>(banner as Record<string, unknown>, "title", "Title") ?? "Banner"}
-                style={{ width: "100%", borderRadius: 12, aspectRatio: "16 / 7", objectFit: "cover" }}
+                style={{
+                  width: "100%",
+                  maxWidth: 280,
+                  marginInline: "auto",
+                  borderRadius: 12,
+                  aspectRatio: "9 / 16",
+                  objectFit: "contain",
+                  background: "#0F172A",
+                }}
               />
               <div>
                 <strong>{pick<string>(banner as Record<string, unknown>, "title", "Title") || "Untitled banner"}</strong>
