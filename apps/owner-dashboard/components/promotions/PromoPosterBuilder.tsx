@@ -740,7 +740,7 @@ export function PromoPosterBuilder({
 
         <h3>{isClearance ? "3. Poster style" : "3. Offer type"}</h3>
         <p className="muted" style={{ marginTop: 0 }}>
-          AI uses this to set the headline and mood. Layout, colours, and typography are designed automatically.
+          AI gets the product photo plus name, prices, and offer details — then designs the whole poster. Each regenerate should look different.
         </p>
         {isClearance ? (
           <div className="promo-offer-card selected" style={{ maxWidth: 320 }}>

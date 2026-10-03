@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Supermarket.Application.Posters.Interfaces;
 using Supermarket.Application.Posters.Models;
 using Supermarket.Infrastructure.AI;
@@ -68,56 +67,55 @@ public sealed class PosterGenerationService : IPosterGenerationService
                 productBytes = null;
         }
 
-        // When a real product photo is provided, composite it onto an AI background.
-        // Do not ask the image model to redraw packaging (it invents lookalike products).
+        byte[]? png = null;
+        string? usedPath = null;
+
+        // Prefer full AI design with the product photo — no fixed template / shared background.
         if (productBytes is not null)
         {
-            try
-            {
-                var offerType = PosterGenerationPromptBuilder.NormalizeOfferType(request.OfferType);
-                var bgPrompt = PosterBackgroundPromptBuilder.Build(
-                    offerType,
-                    "#1a2332",
-                    "#c9a962",
-                    request.StoreName);
-                var backgroundPng = await _imageClient.GenerateBackgroundPngAsync(bgPrompt, cancellationToken);
-
-                var composite = PosterPhotoComposite.Compose(backgroundPng, productBytes, request);
-                return new PosterGenerationResponse
-                {
-                    ImageBase64 = Convert.ToBase64String(composite),
-                    AiEnabled = true,
-                    Message = request.Regenerate
-                        ? "New poster with your product photo."
-                        : "Poster ready — your product photo is used as-is."
-                };
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Photo-composite poster failed; falling back to full AI poster.");
-            }
+            var photoPrompt = PosterGenerationPromptBuilder.Build(request, hasProductPhoto: true);
+            png = await _imageClient.GeneratePosterFromProductAsync(
+                productBytes,
+                productImageContentType,
+                photoPrompt,
+                cancellationToken);
+            if (png is { Length: > 0 })
+                usedPath = "photo-edit";
+            else
+                _logger.LogWarning("Full AI poster-with-photo failed; falling back to text-only generation.");
         }
 
-        var prompt = PosterGenerationPromptBuilder.Build(request);
-        var png = await _imageClient.GeneratePosterPngAsync(prompt, cancellationToken);
+        if (png is null || png.Length == 0)
+        {
+            var textPrompt = PosterGenerationPromptBuilder.Build(request, hasProductPhoto: false);
+            png = await _imageClient.GeneratePosterPngAsync(textPrompt, cancellationToken);
+            if (png is { Length: > 0 })
+                usedPath = "text-only";
+        }
 
         if (png is null || png.Length == 0)
         {
             return new PosterGenerationResponse
             {
                 AiEnabled = true,
-                Message = "AI poster generation failed. Try again or upload a product photo."
+                Message = "AI poster generation failed. Try again or upload a clearer product photo."
             };
         }
 
         // OpenAI portrait sizes are 2:3; crop to our 4:5 delivery format.
         png = PosterPhotoComposite.CenterCropToPosterAspect(png);
 
+        var message = request.Regenerate
+            ? "New AI poster design ready."
+            : usedPath == "photo-edit"
+                ? "Poster ready — designed around your product photo."
+                : "Poster ready.";
+
         return new PosterGenerationResponse
         {
             ImageBase64 = Convert.ToBase64String(png),
             AiEnabled = true,
-            Message = request.Regenerate ? "New AI poster design generated." : null
+            Message = message
         };
     }
 }

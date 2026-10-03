@@ -62,7 +62,9 @@ public sealed class PosterGenerationPromptBuilderTests
         Assert.Contains("Ashok Bombay", prompt);
         Assert.Contains("Special Offer", prompt);
         Assert.Contains("-11%", prompt);
-        Assert.Contains("You choose the layout", prompt);
+        Assert.Contains("full creative freedom", prompt);
+        Assert.Contains("$4.50", prompt);
+        Assert.Contains("$3.99", prompt);
     }
 
     [Fact]
@@ -77,7 +79,7 @@ public sealed class PosterGenerationPromptBuilderTests
         });
 
         Assert.Contains("Buy 1 Get 1 Free", prompt);
-        Assert.Contains("second item is free", prompt);
+        Assert.Contains("bogo free", prompt);
     }
 
     [Fact]
@@ -108,6 +110,24 @@ public sealed class PosterGenerationPromptBuilderTests
         });
 
         Assert.Contains("Second loaf 50% off this weekend", prompt);
-        Assert.DoesNotContain("Offer headline exactly: \"Buy 1 Get 1 Half Price\"", prompt);
+        Assert.DoesNotContain("Buy 1 Get 1 Half Price", prompt);
+    }
+
+    [Fact]
+    public void Build_with_product_photo_asks_to_keep_packaging()
+    {
+        var prompt = PosterGenerationPromptBuilder.Build(
+            new Supermarket.Application.Posters.Models.PosterGenerationRequest
+            {
+                ProductName = "Atta 10kg",
+                OriginalPrice = 21.99m,
+                SalePrice = 20.99m,
+                OfferType = "special_offer",
+                StoreName = "Ashok Bombay",
+            },
+            hasProductPhoto: true);
+
+        Assert.Contains("real product photo", prompt);
+        Assert.Contains("faithful", prompt);
     }
 }

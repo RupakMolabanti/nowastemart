@@ -73,8 +73,8 @@ public sealed class OpenAiImageClient
 
         if (OpenAiImageModelHelper.IsGptImageModel(model))
         {
-            var fidelity = quality is "high" or "auto" ? "high" : "low";
-            content.Add(new StringContent(fidelity), "input_fidelity");
+            // Keep real packaging faithful when the product photo is the edit input.
+            content.Add(new StringContent("high"), "input_fidelity");
         }
 
         var imageContent = new ByteArrayContent(imageBytes);

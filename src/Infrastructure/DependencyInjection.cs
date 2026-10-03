@@ -284,7 +284,7 @@ public static class DependencyInjection
             CutoutModel = section["CutoutModel"] ?? "gpt-image-1.5",
             CutoutQuality = section["CutoutQuality"] ?? "medium",
             CacheHours = int.TryParse(section["CacheHours"], out var hours) ? hours : 168,
-            PromptVersion = section["PromptVersion"] ?? "v1"
+            PromptVersion = section["PromptVersion"] ?? "v3-full-ai"
         };
     }
 }
