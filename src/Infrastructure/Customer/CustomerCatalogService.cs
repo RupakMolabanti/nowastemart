@@ -3,7 +3,6 @@ using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
 using Supermarket.Application.Customer.Interfaces;
-using Supermarket.Application.Common;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Application.Inventory;
 using Supermarket.Infrastructure.Persistence.FullTextSearch;

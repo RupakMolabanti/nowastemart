@@ -105,6 +105,10 @@ updated = 0
 samples = []
 with conn:
     with conn.cursor() as cur:
+        cur.execute("""
+            ALTER TABLE "Products"
+            ADD COLUMN IF NOT EXISTS "DisplayName" character varying(300) NULL
+        """)
         cur.execute('SELECT "Id", "Name", "DisplayName" FROM "Products"')
         rows = cur.fetchall()
         print(f"Loaded {len(rows)} products")
