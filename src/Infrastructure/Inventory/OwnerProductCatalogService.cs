@@ -508,12 +508,13 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         Guid productId,
         string? category,
         int? quantity,
+        string? displayName = null,
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
 
-        if (category is null && quantity is null)
-            throw new InvalidOperationException("Provide category and/or quantity to update.");
+        if (category is null && quantity is null && displayName is null)
+            throw new InvalidOperationException("Provide category, quantity, and/or display name to update.");
 
         if (quantity is < 0)
             throw new InvalidOperationException("Quantity cannot be negative.");
@@ -522,6 +523,14 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
             .Include(p => p.InventoryItems)
             .FirstOrDefaultAsync(p => p.Id == productId && p.StoreId == storeId && p.IsActive, cancellationToken)
             ?? throw new InvalidOperationException("Product not found.");
+
+        if (displayName is not null)
+        {
+            var trimmed = displayName.Trim();
+            product.DisplayName = trimmed.Length == 0
+                ? ProductDisplayNameCleaner.Clean(product.Name).DisplayName
+                : trimmed[..Math.Min(trimmed.Length, 300)];
+        }
 
         if (!string.IsNullOrWhiteSpace(category))
             product.Category = CatalogCategoryTaxonomy.RequireCanonical(category);

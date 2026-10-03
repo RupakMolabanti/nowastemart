@@ -61,13 +61,14 @@ public interface IOwnerProductCatalogService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Updates catalog category and/or on-hand quantity for a store product.
+    /// Updates catalog category, on-hand quantity, and/or customer display name for a store product.
     /// </summary>
     Task<OwnerProductDto> UpdateProductAsync(
         Guid storeId,
         Guid productId,
         string? category,
         int? quantity,
+        string? displayName = null,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<OwnerProductDto>> FindSimilarProductsAsync(

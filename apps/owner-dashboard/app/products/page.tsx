@@ -37,6 +37,8 @@ type ProductRow = {
   NeedsOwnerExpiry?: boolean;
   isInStock?: boolean;
   IsInStock?: boolean;
+  displayName?: string | null;
+  DisplayName?: string | null;
 };
 
 type ProductListResponse = {
@@ -98,6 +100,12 @@ function productIdOf(p: ProductRow) {
   return p.productId ?? p.ProductId ?? "";
 }
 
+function productDisplayNameOf(p: ProductRow) {
+  const display = (p.displayName ?? p.DisplayName ?? "").trim();
+  if (display) return display;
+  return (p.name ?? p.Name ?? "").trim();
+}
+
 export default function ProductsPage() {
   const [token, setToken] = useState<string | null>(null);
   const [stores, setStores] = useState<StoreRow[]>([]);
@@ -118,6 +126,7 @@ export default function ProductsPage() {
   const [savingEditId, setSavingEditId] = useState<string | null>(null);
   const [categoryDrafts, setCategoryDrafts] = useState<Record<string, string>>({});
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
+  const [displayNameDrafts, setDisplayNameDrafts] = useState<Record<string, string>>({});
   const [newName, setNewName] = useState("");
   const [newParent, setNewParent] = useState("General");
   const [newPrice, setNewPrice] = useState("0");
@@ -202,6 +211,9 @@ export default function ProductsPage() {
 
       setProducts(body.items ?? body.Items ?? []);
       setTotalCount(body.totalCount ?? body.TotalCount ?? 0);
+      setCategoryDrafts({});
+      setQtyDrafts({});
+      setDisplayNameDrafts({});
     } catch {
       setError("Could not reach API.");
     } finally {
@@ -440,14 +452,17 @@ export default function ProductsPage() {
 
     const currentCategory = product.category ?? product.Category ?? "";
     const currentQty = product.stockOnHand ?? product.StockOnHand ?? 0;
+    const currentDisplayName = productDisplayNameOf(product);
     const nextCategory = (categoryDrafts[productId] ?? currentCategory).trim();
     const qtyRaw = qtyDrafts[productId];
     const nextQty = qtyRaw != null && qtyRaw !== "" ? Number(qtyRaw) : currentQty;
+    const nextDisplayName = (displayNameDrafts[productId] ?? currentDisplayName).trim();
 
     const categoryChanged = nextCategory !== currentCategory;
     const qtyChanged = qtyRaw != null && qtyRaw !== "" && Number.isFinite(nextQty) && nextQty !== currentQty;
+    const displayNameChanged = displayNameDrafts[productId] != null && nextDisplayName !== currentDisplayName;
 
-    if (!categoryChanged && !qtyChanged) {
+    if (!categoryChanged && !qtyChanged && !displayNameChanged) {
       setStatus("No changes to save.");
       return;
     }
@@ -459,9 +474,10 @@ export default function ProductsPage() {
     setSavingEditId(productId);
     setError(null);
     try {
-      const payload: { category?: string; quantity?: number } = {};
+      const payload: { category?: string; quantity?: number; displayName?: string } = {};
       if (categoryChanged) payload.category = nextCategory || "General";
       if (qtyChanged) payload.quantity = nextQty;
+      if (displayNameChanged) payload.displayName = nextDisplayName;
 
       const res = await apiFetch(
         `/api/products/${productId}?storeId=${encodeURIComponent(storeId)}`,
@@ -476,6 +492,8 @@ export default function ProductsPage() {
         setError(formatApiError(body as Record<string, unknown>, `Could not save product (${res.status})`));
         return;
       }
+      const savedDisplay =
+        body.displayName ?? body.DisplayName ?? (displayNameChanged ? nextDisplayName : currentDisplayName);
       setProducts((prev) =>
         prev.map((p) =>
           productIdOf(p) === productId
@@ -488,6 +506,8 @@ export default function ProductsPage() {
                 StockOnHand: body.stockOnHand ?? body.StockOnHand ?? nextQty,
                 isInStock: body.isInStock ?? body.IsInStock ?? (body.stockOnHand ?? body.StockOnHand ?? nextQty) > 0,
                 IsInStock: body.isInStock ?? body.IsInStock ?? (body.stockOnHand ?? body.StockOnHand ?? nextQty) > 0,
+                displayName: savedDisplay,
+                DisplayName: savedDisplay,
               }
             : p
         )
@@ -498,6 +518,11 @@ export default function ProductsPage() {
         return next;
       });
       setQtyDrafts((prev) => {
+        const next = { ...prev };
+        delete next[productId];
+        return next;
+      });
+      setDisplayNameDrafts((prev) => {
         const next = { ...prev };
         delete next[productId];
         return next;
@@ -716,6 +741,7 @@ export default function ProductsPage() {
                   />
                 </th>
                 <th>Product</th>
+                <th>Customer title</th>
                 <th>EAN / SKU</th>
                 <th>Category</th>
                 <th>Qty</th>
@@ -729,6 +755,7 @@ export default function ProductsPage() {
                 const id = productIdOf(p);
                 const code = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "—";
                 const name = p.name ?? p.Name ?? code;
+                const displayName = productDisplayNameOf(p);
                 const category = p.category ?? p.Category ?? "";
                 const price = p.unitPrice ?? p.UnitPrice ?? 0;
                 const stock = p.stockOnHand ?? p.StockOnHand ?? 0;
@@ -742,9 +769,11 @@ export default function ProductsPage() {
                 const categoryValue = categoryDrafts[id] ?? category;
                 const parsedCat = parseCategory(categoryValue, categoryGroups);
                 const qtyValue = qtyDrafts[id] ?? String(stock);
+                const displayNameValue = displayNameDrafts[id] ?? displayName;
                 const dirty =
                   categoryValue.trim() !== category ||
-                  (qtyDrafts[id] != null && qtyDrafts[id] !== String(stock));
+                  (qtyDrafts[id] != null && qtyDrafts[id] !== String(stock)) ||
+                  (displayNameDrafts[id] != null && displayNameValue.trim() !== displayName);
 
                 return (
                   <tr key={id}>
@@ -770,6 +799,9 @@ export default function ProductsPage() {
                         />
                         <div>
                           <strong style={{ fontSize: 13 }}>{name}</strong>
+                          <div className="muted" style={{ fontSize: 11 }}>
+                            POS name
+                          </div>
                           {needsExpiry ? (
                             <div>
                               <Link className="muted" href="/inventory#pending-expiry" style={{ fontSize: 12 }}>
@@ -779,6 +811,17 @@ export default function ProductsPage() {
                           ) : null}
                         </div>
                       </div>
+                    </td>
+                    <td>
+                      <input
+                        className="input"
+                        style={{ padding: "6px 8px", fontSize: 12, minWidth: 180 }}
+                        value={displayNameValue}
+                        onChange={(e) => setDisplayNameDrafts((prev) => ({ ...prev, [id]: e.target.value }))}
+                        disabled={savingEdit}
+                        aria-label={`Customer title for ${name}`}
+                        placeholder="Shown in customer app"
+                      />
                     </td>
                     <td className="muted">{code}</td>
                     <td>

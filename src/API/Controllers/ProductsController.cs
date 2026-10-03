@@ -34,7 +34,8 @@ public sealed record SetProductAvailabilityBody(
 
 public sealed record UpdateProductBody(
     string? Category = null,
-    int? Quantity = null);
+    int? Quantity = null,
+    string? DisplayName = null);
 
 [ApiController]
 [Route("api/[controller]")]
@@ -244,6 +245,7 @@ public sealed class ProductsController : ControllerBase
                 productId,
                 body.Category,
                 body.Quantity,
+                body.DisplayName,
                 cancellationToken));
         }
         catch (InvalidOperationException ex)
