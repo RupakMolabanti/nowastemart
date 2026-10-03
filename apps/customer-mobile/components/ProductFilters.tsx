@@ -25,6 +25,7 @@ type ProductFiltersProps<T extends FilterableOffer> = {
   categories?: string[];
   value?: ProductFilterState;
   onChange?: (next: ProductFilterState) => void;
+  loading?: boolean;
   children: (filtered: T[]) => React.ReactNode;
 };
 
@@ -33,6 +34,7 @@ export function ProductFilters<T extends FilterableOffer>({
   categories: categoriesProp,
   value,
   onChange,
+  loading,
   children,
 }: ProductFiltersProps<T>) {
   const [open, setOpen] = useState(false);
@@ -70,8 +72,12 @@ export function ProductFilters<T extends FilterableOffer>({
             <Text style={styles.clearText}>Clear</Text>
           </Pressable>
         ) : null}
-        <Text style={styles.count}>
-          {filtered.length} item{filtered.length === 1 ? "" : "s"}
+        <Text style={[styles.count, active && styles.countActive]}>
+          {loading && offers.length === 0
+            ? "Loading…"
+            : active && filtered.length !== offers.length
+              ? `Showing ${filtered.length} of ${offers.length}`
+              : `${filtered.length} item${filtered.length === 1 ? "" : "s"}`}
         </Text>
       </View>
 
@@ -173,6 +179,7 @@ const styles = StyleSheet.create({
   clearBtn: { paddingVertical: 6, paddingHorizontal: 4 },
   clearText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
   count: { marginLeft: "auto", color: colors.muted, fontSize: 12, fontWeight: "600" },
+  countActive: { color: colors.clearance, fontWeight: "700" },
   panel: {
     gap: 8,
     padding: 12,

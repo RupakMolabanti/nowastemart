@@ -1,7 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Dimensions,
-  Image,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -11,6 +10,8 @@ import {
   Text,
   View,
 } from "react-native";
+import { Image } from "expo-image";
+import { CUSTOMER_BRAND_LOGO } from "../lib/brand";
 import { colors, radii, spacing } from "../theme";
 
 export type PromoBannerItem = {
@@ -23,8 +24,8 @@ export type PromoBannerItem = {
 };
 
 const GAP = 12;
-/** Portrait flyer frame (width:height). AI posters are tall; landscape banners letterbox top/bottom. */
-const POSTER_ASPECT = 3 / 4;
+/** Wide hero — fills the card edge-to-edge on phone and desktop web. */
+const HERO_ASPECT = 16 / 9;
 
 export function PromoBannerCarousel({
   banners,
@@ -36,26 +37,29 @@ export function PromoBannerCarousel({
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
   const [trackWidth, setTrackWidth] = useState(0);
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
   const windowWidth = Dimensions.get("window").width;
-  const windowHeight = Dimensions.get("window").height;
   const cardWidth = trackWidth > 0 ? trackWidth : Math.max(260, windowWidth - spacing.md * 4);
-  // Fill width with a tall flyer frame; cap so home is not all poster on short phones.
-  const naturalHeight = Math.round(cardWidth / POSTER_ASPECT);
-  const cardHeight = Math.min(naturalHeight, Math.round(windowHeight * 0.52), 420);
+  const cardHeight = Math.round(cardWidth / HERO_ASPECT);
+
+  const visible = useMemo(
+    () => banners.filter((b) => Boolean(b.imageUrl?.trim()) && !failedIds[b.bannerId]),
+    [banners, failedIds]
+  );
 
   useEffect(() => {
-    if (banners.length <= 1) return;
+    if (visible.length <= 1) return;
     const timer = setInterval(() => {
       setIndex((prev) => {
-        const next = (prev + 1) % banners.length;
+        const next = (prev + 1) % visible.length;
         scrollRef.current?.scrollTo({ x: next * (cardWidth + GAP), animated: true });
         return next;
       });
     }, 4200);
     return () => clearInterval(timer);
-  }, [banners.length, cardWidth]);
+  }, [visible.length, cardWidth]);
 
-  if (!banners.length) return null;
+  if (!visible.length) return null;
 
   function onTrackLayout(e: LayoutChangeEvent) {
     const w = Math.round(e.nativeEvent.layout.width);
@@ -65,7 +69,7 @@ export function PromoBannerCarousel({
   function onMomentumEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const x = e.nativeEvent.contentOffset.x;
     const next = Math.round(x / (cardWidth + GAP));
-    setIndex(Math.max(0, Math.min(banners.length - 1, next)));
+    setIndex(Math.max(0, Math.min(visible.length - 1, next)));
   }
 
   return (
@@ -81,8 +85,9 @@ export function PromoBannerCarousel({
         onMomentumScrollEnd={onMomentumEnd}
         contentContainerStyle={{ gap: GAP }}
       >
-        {banners.map((banner) => {
+        {visible.map((banner) => {
           const caption = banner.storeName?.trim() || "";
+          const failed = failedIds[banner.bannerId];
           return (
             <Pressable
               key={banner.bannerId}
@@ -92,32 +97,43 @@ export function PromoBannerCarousel({
               accessibilityLabel={banner.title || banner.storeName || "Promo banner"}
             >
               <View style={[styles.imageFrame, { height: cardHeight }]}>
-                <Image
-                  source={{ uri: banner.imageUrl }}
-                  style={styles.image}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
+                {failed ? (
+                  <View style={styles.fallback}>
+                    <Image source={CUSTOMER_BRAND_LOGO} style={styles.fallbackLogo} contentFit="contain" />
+                  </View>
+                ) : (
+                  <Image
+                    source={{ uri: banner.imageUrl }}
+                    style={styles.image}
+                    contentFit="cover"
+                    cachePolicy="memory-disk"
+                    recyclingKey={banner.imageUrl}
+                    transition={150}
+                    onError={() => setFailedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
+                  />
+                )}
+                {(caption || banner.title) && !failed ? (
+                  <View style={styles.overlay}>
+                    {caption ? (
+                      <Text style={styles.overlayTitle} numberOfLines={1}>
+                        {caption}
+                      </Text>
+                    ) : null}
+                    {banner.title && banner.title.trim() !== caption ? (
+                      <Text style={styles.overlaySub} numberOfLines={1}>
+                        {banner.title.trim()}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
-              {caption ? (
-                <View style={styles.caption}>
-                  <Text style={styles.captionText} numberOfLines={1}>
-                    {caption}
-                  </Text>
-                  {banner.title && banner.title.trim() !== caption ? (
-                    <Text style={styles.captionSub} numberOfLines={1}>
-                      {banner.title.trim()}
-                    </Text>
-                  ) : null}
-                </View>
-              ) : null}
             </Pressable>
           );
         })}
       </ScrollView>
-      {banners.length > 1 ? (
+      {visible.length > 1 ? (
         <View style={styles.dots}>
-          {banners.map((b, i) => (
+          {visible.map((b, i) => (
             <View key={b.bannerId} style={[styles.dot, i === index && styles.dotActive]} />
           ))}
         </View>
@@ -135,33 +151,52 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radii.lg,
     overflow: "hidden",
-    backgroundColor: "#0B1220",
+    backgroundColor: colors.bgMuted,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
   imageFrame: {
     width: "100%",
-    backgroundColor: "#0B1220",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: colors.bgMuted,
+    position: "relative",
   },
   image: {
     width: "100%",
     height: "100%",
   },
-  caption: {
+  fallback: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.chrome,
+  },
+  fallbackLogo: {
+    width: 64,
+    height: 64,
+    opacity: 0.9,
+  },
+  overlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    backgroundColor: colors.chrome,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
     gap: 2,
   },
-  captionText: {
-    color: colors.onChrome,
+  overlayTitle: {
+    color: "#FFFFFF",
     fontWeight: "700",
     fontSize: 13,
+    textShadowColor: "rgba(0,0,0,0.35)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
-  captionSub: {
-    color: "rgba(255,255,255,0.72)",
+  overlaySub: {
+    color: "rgba(255,255,255,0.88)",
     fontWeight: "500",
     fontSize: 12,
   },

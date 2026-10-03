@@ -192,7 +192,7 @@ export function CartScreen({
               {fulfillmentOptions.map((option) => (
                 <SecondaryButton
                   key={option.type}
-                  label={`${FULFILLMENT_LABELS[option.type] ?? "Option"}${option.deliveryFee ? ` · ${formatAud(option.deliveryFee)} fee` : option.deliveryFee === 0 && option.type !== 0 ? " · Free delivery" : ""}${option.available ? "" : " (unavailable)"}`}
+                  label={`${FULFILLMENT_LABELS[option.type] ?? "Option"}${option.deliveryFee != null && option.type !== 0 ? (option.deliveryFee > 0 ? ` · ${formatAud(option.deliveryFee)} fee` : " · Free delivery") : ""}${option.etaHours ? ` · ~${option.etaHours}h` : ""}${option.available ? "" : " (unavailable)"}`}
                   onPress={() => {
                     if (!option.available) return;
                     onFulfillmentChange(option.type, option.allowedPaymentMethods[0] ?? 0);
@@ -200,6 +200,40 @@ export function CartScreen({
                   active={fulfillmentType === option.type}
                 />
               ))}
+              {(() => {
+                const selected = fulfillmentOptions.find((o) => o.type === fulfillmentType);
+                if (!selected || fulfillmentType === 0) return null;
+                const fee =
+                  selected.deliveryFee != null
+                    ? selected.deliveryFee > 0
+                      ? formatAud(selected.deliveryFee)
+                      : "Free"
+                    : null;
+                const eta = selected.etaHours ? `~${selected.etaHours} hour${selected.etaHours === 1 ? "" : "s"}` : null;
+                return (
+                  <View
+                    style={{
+                      marginTop: 8,
+                      padding: 10,
+                      borderRadius: 10,
+                      backgroundColor: colors.bgMuted,
+                      gap: 4,
+                    }}
+                  >
+                    <Text style={{ ...typography.body, fontWeight: "700" }}>Delivery summary</Text>
+                    {fee ? (
+                      <Text style={typography.body}>
+                        Delivery fee: {fee}
+                        {eta ? ` · ETA ${eta}` : ""}
+                      </Text>
+                    ) : eta ? (
+                      <Text style={typography.body}>ETA {eta}</Text>
+                    ) : (
+                      <Text style={typography.body}>Fee appears in the order summary below before you place the order.</Text>
+                    )}
+                  </View>
+                );
+              })()}
               {(() => {
                 const reason =
                   fulfillmentOptions.find((o) => o.type === fulfillmentType && !o.available)?.blockReason ??
@@ -363,18 +397,23 @@ export function CartScreen({
           <PremiumInput value={pickupNotes} onChangeText={onPickupNotesChange} placeholder="Optional note for the store" multiline />
           <Text style={typography.label}>If an item is unavailable</Text>
           <SecondaryButton
-            label={
-              allowBrandSubstitution
-                ? "✓ OK to receive another brand"
-                : "OK to receive another brand if mine isn't available"
-            }
-            onPress={onToggleBrandSubstitution}
+            label="Substitute with similar item"
+            onPress={() => {
+              if (!allowBrandSubstitution) onToggleBrandSubstitution();
+            }}
             active={allowBrandSubstitution}
+          />
+          <SecondaryButton
+            label="No substitutes"
+            onPress={() => {
+              if (allowBrandSubstitution) onToggleBrandSubstitution();
+            }}
+            active={!allowBrandSubstitution}
           />
           <Text style={{ ...typography.body, color: colors.muted, fontSize: 13 }}>
             {allowBrandSubstitution
-              ? "The store may swap in a similar product from another brand if yours is out of stock."
-              : "We’ll stick to the brand you chose. If it’s unavailable, the store will contact you or skip that item."}
+              ? "If your brand is unavailable, store may replace with a similar product and confirm with you if price differs."
+              : "If unavailable, skip that item and contact you."}
           </Text>
         </Card>
       ) : null}

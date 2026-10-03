@@ -20,7 +20,7 @@ export function DealsScreen({ offers, loading, page, hasMore, onPageChange, offe
       <Text style={styles.title}>Deals near you</Text>
       <Text style={styles.sub}>Specials selling now at nearby stores.</Text>
       <Text style={styles.note}>{APP_ONLY_OFFERS_NOTICE}</Text>
-      <ProductFilters offers={offers}>
+      <ProductFilters offers={offers} loading={loading}>
         {(filtered) => (
           <OfferFeed
             offers={filtered}
@@ -30,7 +30,7 @@ export function DealsScreen({ offers, loading, page, hasMore, onPageChange, offe
             hasMore={hasMore}
             onPageChange={onPageChange}
             emptyTitle="No deals right now"
-            emptyMessage={loading ? "Loading deals..." : "No deals match these filters."}
+            emptyMessage="No deals match these filters."
             {...offerHandlers}
           />
         )}
@@ -43,5 +43,5 @@ const styles = StyleSheet.create({
   wrap: { gap: 10 },
   title: { fontSize: 20, fontWeight: "800", color: colors.text },
   sub: { fontSize: 13, color: colors.muted, marginBottom: 4 },
-  note: { fontSize: 12, color: colors.muted, lineHeight: 17, marginBottom: 4 },
+  note: { fontSize: 12, color: "#475569", lineHeight: 17, marginBottom: 4, fontWeight: "500" },
 });

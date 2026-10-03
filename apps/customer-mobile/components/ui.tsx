@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Animated,
   Easing,
@@ -14,9 +14,9 @@ import {
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import {formatAud } from "../lib/currency";
+import { toCustomerProductName } from "../lib/displayName";
 import { formatDiscountPercent } from "../lib/format";
 import { calculatePlatformFee } from "../lib/platformFee";
-import { displayProductCode } from "../lib/normalize";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK, SUPPORT_EMAIL } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
@@ -102,6 +102,8 @@ export function PrimaryButton({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.btnPrimary,
         pressed && styles.btnPressed,
@@ -319,8 +321,20 @@ export function PaginationBar({
   );
 }
 
-export function ProductImage({ uri, size = 72 }: { uri?: string; size?: number }) {
-  if (!uri) {
+export function ProductImage({
+  uri,
+  size = 72,
+  category,
+  label,
+}: {
+  uri?: string;
+  size?: number;
+  category?: string;
+  label?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const showPlaceholder = !uri || failed;
+  if (showPlaceholder) {
     return (
       <View
         style={{
@@ -330,8 +344,32 @@ export function ProductImage({ uri, size = 72 }: { uri?: string; size?: number }
           backgroundColor: colors.bgMuted,
           borderWidth: 1,
           borderColor: colors.border,
+          alignItems: "center",
+          justifyContent: "center",
+          padding: 8,
+          gap: 4,
         }}
-      />
+        accessibilityLabel={label || category || "Product image placeholder"}
+      >
+        <Image
+          source={CUSTOMER_BRAND_LOGO}
+          style={{ width: Math.min(48, size * 0.45), height: Math.min(48, size * 0.45), opacity: 0.85 }}
+          contentFit="contain"
+        />
+        {category ? (
+          <Text
+            numberOfLines={2}
+            style={{
+              fontSize: Math.max(10, Math.round(size * 0.08)),
+              fontWeight: "600",
+              color: colors.muted,
+              textAlign: "center",
+            }}
+          >
+            {category}
+          </Text>
+        ) : null}
+      </View>
     );
   }
   return (
@@ -342,6 +380,7 @@ export function ProductImage({ uri, size = 72 }: { uri?: string; size?: number }
       cachePolicy="memory-disk"
       recyclingKey={uri}
       transition={120}
+      onError={() => setFailed(true)}
     />
   );
 }
@@ -375,18 +414,9 @@ export function CartQtyControls({
   );
 }
 
-/** Soften ALL-CAPS catalog names for shop cards. */
+/** Soften ALL-CAPS / POS abbreviations for shop cards. */
 function toShopTitle(name: string) {
-  const raw = name.trim();
-  if (!raw) return raw;
-  const letters = raw.replace(/[^A-Za-z]/g, "");
-  const upperRatio = letters.length ? raw.replace(/[^A-Z]/g, "").length / letters.length : 0;
-  if (upperRatio < 0.6) return raw;
-  return raw
-    .toLowerCase()
-    .split(/\s+/)
-    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
-    .join(" ");
+  return toCustomerProductName(name);
 }
 
 export function OfferCard({
@@ -434,7 +464,8 @@ export function OfferCard({
   onNotifyMe?: () => void;
 }) {
   const outOfStock = quantity <= 0;
-  const hasDeal = discountPercent > 0;
+  const roundedOff = formatDiscountPercent(discountPercent);
+  const hasDeal = roundedOff >= 1;
   const inCart = cartQty > 0;
   const price = hasDeal ? discountedPrice : originalPrice;
   const displayName = toShopTitle(name);
@@ -456,11 +487,17 @@ export function OfferCard({
               transition={100}
             />
           ) : (
-            <View style={[styles.shopImage, styles.shopImagePlaceholder]} />
+            <View style={[styles.shopImage, styles.shopImagePlaceholder]}>
+              <Image
+                source={CUSTOMER_BRAND_LOGO}
+                style={{ width: 40, height: 40, opacity: 0.75 }}
+                contentFit="contain"
+              />
+            </View>
           )}
           {hasDeal && !outOfStock ? (
             <View style={styles.shopBadge}>
-              <Text style={styles.shopBadgeText}>{formatDiscountPercent(discountPercent)}% OFF</Text>
+              <Text style={styles.shopBadgeText}>{roundedOff}% OFF</Text>
             </View>
           ) : null}
           {isDamaged ? (
@@ -527,7 +564,7 @@ export function OfferCard({
               </View>
             ) : hasDeal ? (
               <View style={styles.discountPill}>
-                <Text style={styles.discountPillText}>{formatDiscountPercent(discountPercent)}% OFF</Text>
+                <Text style={styles.discountPillText}>{roundedOff}% OFF</Text>
               </View>
             ) : null}
             {isDamaged ? (
@@ -596,39 +633,55 @@ export function CategoryChip({
 
 export function BottomNav({
   active,
+  cartCount = 0,
   onHome,
   onDeals,
-  onQuery,
   onList,
   onOrders,
+  onAccount,
 }: {
-  active: "home" | "deals" | "query" | "list" | "orders";
+  active: "home" | "deals" | "list" | "orders" | "account";
+  cartCount?: number;
   onHome: () => void;
   onDeals: () => void;
-  onQuery: () => void;
   onList: () => void;
   onOrders: () => void;
+  onAccount: () => void;
 }) {
   const items = [
     { key: "home" as const, label: "Home", icon: "home-outline" as const, iconActive: "home" as const, onPress: onHome },
     { key: "deals" as const, label: "Deals", icon: "pricetag-outline" as const, iconActive: "pricetag" as const, onPress: onDeals },
-    { key: "query" as const, label: "Inquiry", icon: "chatbubble-ellipses-outline" as const, iconActive: "chatbubble-ellipses" as const, onPress: onQuery },
     { key: "list" as const, label: "Cart", icon: "cart-outline" as const, iconActive: "cart" as const, onPress: onList },
     { key: "orders" as const, label: "Orders", icon: "receipt-outline" as const, iconActive: "receipt" as const, onPress: onOrders },
+    { key: "account" as const, label: "Account", icon: "person-outline" as const, iconActive: "person" as const, onPress: onAccount },
   ];
 
   return (
     <View style={styles.bottomNav}>
       {items.map((item) => {
         const isActive = active === item.key;
+        const showBadge = item.key === "list" && cartCount > 0;
         return (
-          <Pressable key={item.key} onPress={item.onPress} style={styles.navItem}>
+          <Pressable
+            key={item.key}
+            onPress={item.onPress}
+            style={styles.navItem}
+            accessibilityRole="button"
+            accessibilityLabel={showBadge ? `${item.label}, ${cartCount} items` : item.label}
+          >
             <View style={[styles.navPill, isActive && styles.navPillActive]}>
-              <Ionicons
-                name={isActive ? item.iconActive : item.icon}
-                size={20}
-                color={isActive ? colors.primary : colors.muted}
-              />
+              <View>
+                <Ionicons
+                  name={isActive ? item.iconActive : item.icon}
+                  size={20}
+                  color={isActive ? colors.primary : colors.muted}
+                />
+                {showBadge ? (
+                  <View style={styles.navBadge}>
+                    <Text style={styles.navBadgeText}>{cartCount > 99 ? "99+" : String(cartCount)}</Text>
+                  </View>
+                ) : null}
+              </View>
               <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>{item.label}</Text>
             </View>
           </Pressable>
@@ -716,8 +769,8 @@ export function CartSummary({
 
 export function CartItemRow({
   name,
-  barcode,
-  sku,
+  barcode: _barcode,
+  sku: _sku,
   unitPrice,
   discountedUnitPrice,
   quantity,
@@ -743,7 +796,7 @@ export function CartItemRow({
       <View style={styles.lineItemTop}>
         <ProductImage uri={imageUrl} size={56} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.lineItemName}>{name}</Text>
+          <Text style={styles.lineItemName}>{toCustomerProductName(name)}</Text>
           <Text style={styles.lineItemPrice}>
             {formatAud(price)} × {quantity} = {formatAud(price * quantity)}
           </Text>
@@ -779,7 +832,7 @@ export function VisitCard({
       <Text style={styles.statusPill}>{status}</Text>
       {items.map((item, i) => (
         <Text key={`${item.productName}-${i}`} style={typography.body}>
-          • {item.productName} × {item.quantity}
+          • {toCustomerProductName(item.productName)} × {item.quantity}
         </Text>
       ))}
     </>
@@ -991,7 +1044,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     minWidth: 88,
+    flexGrow: 1,
     alignItems: "center",
+    alignSelf: "stretch",
   },
   btnPrimaryText: {
     color: colors.onPrimary,
@@ -1310,6 +1365,8 @@ const styles = StyleSheet.create({
   },
   shopImagePlaceholder: {
     backgroundColor: colors.bgMuted,
+    alignItems: "center",
+    justifyContent: "center",
   },
   shopBody: {
     paddingHorizontal: 10,
@@ -1452,6 +1509,23 @@ const styles = StyleSheet.create({
   },
   navPillActive: {
     backgroundColor: "transparent",
+  },
+  navBadge: {
+    position: "absolute",
+    top: -4,
+    right: -10,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    backgroundColor: colors.deal,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  navBadgeText: {
+    color: "#fff",
+    fontSize: 9,
+    fontWeight: "800",
   },
   navLabel: {
     fontSize: 9,

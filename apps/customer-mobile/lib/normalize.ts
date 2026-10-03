@@ -222,7 +222,14 @@ export function normalizePickupVisit(raw: unknown): NormalizedPickupVisit {
 export function formatVisitWhen(iso: string) {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString();
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 export type FulfillmentOption = {

@@ -12,6 +12,7 @@ import {
 import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
 import { APP_ONLY_OFFERS_NOTICE, PRODUCT_NAME_VARIANCE_NOTICE } from "../lib/copy";
 import { formatAud } from "../lib/currency";
+import { toCustomerProductName } from "../lib/displayName";
 import { formatDiscountPercent } from "../lib/format";
 import { colors, radii, spacing, typography } from "../theme";
 import type { ProductStoreSummary } from "./types";
@@ -49,8 +50,6 @@ export function ProductScreen({
   category,
   description,
   imageUrl,
-  barcode,
-  sku,
   unitPrice,
   nutritionSummary,
   storeName,
@@ -71,15 +70,17 @@ export function ProductScreen({
   onEnquire,
   onOpenStore,
 }: ProductScreenProps) {
+  const displayName = toCustomerProductName(productName);
+  const roundedOff = formatDiscountPercent(bestDiscountPercent);
+
   return (
     <>
       <ScrollingNoticeBanner text={PRODUCT_NAME_VARIANCE_NOTICE} />
       <Card>
-        <Text style={typography.label}>Product</Text>
         <View style={{ alignItems: "center", gap: spacing.sm, marginBottom: spacing.sm }}>
-          <ProductImage uri={imageUrl} size={160} />
+          <ProductImage uri={imageUrl} size={220} category={category} label={displayName} />
         </View>
-        <SectionTitle>{productName}</SectionTitle>
+        <SectionTitle>{displayName}</SectionTitle>
         <Text style={typography.caption}>{category}</Text>
         {storeName ? (
           <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600", marginTop: 4 }}>
@@ -105,18 +106,21 @@ export function ProductScreen({
         ) : bestPrice != null ? (
           <Text
             style={{
-              color: bestDiscountPercent > 0 ? colors.deal : colors.primary,
+              color: roundedOff > 0 ? colors.deal : colors.primary,
               fontSize: 28,
               fontWeight: "700",
               marginTop: spacing.sm,
             }}
           >
             {formatAud(bestPrice)}
-            {showStrikethrough ? (
+            {showStrikethrough && roundedOff > 0 ? (
               <Text style={{ fontSize: 14, color: colors.muted, textDecorationLine: "line-through" }}>
                 {" "}
                 {formatAud(unitPrice)}
               </Text>
+            ) : null}
+            {roundedOff > 0 ? (
+              <Text style={{ fontSize: 14, color: colors.deal, fontWeight: "700" }}> · {roundedOff}% OFF</Text>
             ) : null}
           </Text>
         ) : (
@@ -158,8 +162,8 @@ export function ProductScreen({
             onRemove={onRemove}
           />
         ) : null}
-        <SecondaryButton label="Inquire about this product" onPress={onEnquire} disabled={loading} />
-        {(bestDiscountPercent > 0 || showStrikethrough) ? (
+        <SecondaryButton label="Ask the store about this product" onPress={onEnquire} disabled={loading} />
+        {roundedOff > 0 || showStrikethrough ? (
           <Text style={{ ...typography.caption, color: colors.muted, marginTop: spacing.sm }}>
             {APP_ONLY_OFFERS_NOTICE}
           </Text>
@@ -171,8 +175,9 @@ export function ProductScreen({
           <Text style={typography.label}>Availability</Text>
           <SectionTitle>Available at</SectionTitle>
           {storeSummaries.map((store) => {
+            const off = formatDiscountPercent(store.discountPercent);
             const detail = `${formatAud(store.price)}${
-              store.discountPercent > 0 ? ` · ${formatDiscountPercent(store.discountPercent)}% off` : ""
+              off > 0 ? ` · ${off}% off` : ""
             }${store.quantity > 0 ? ` · ${store.quantity} left` : " · out of stock"}`;
             return (
               <View key={store.storeId} style={{ paddingVertical: 8, gap: 4 }}>

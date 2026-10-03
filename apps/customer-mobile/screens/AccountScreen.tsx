@@ -52,6 +52,7 @@ type AccountScreenProps = {
   onToggleSaveAsDefault: () => void;
   onSaveAddress: () => void;
   onEnableNotifications: () => void;
+  onOpenInquiries: () => void;
   onLogout: () => void;
   onDeleteAccount: () => void;
 };
@@ -95,6 +96,7 @@ export function AccountScreen({
   onToggleSaveAsDefault,
   onSaveAddress,
   onEnableNotifications,
+  onOpenInquiries,
   onLogout,
   onDeleteAccount,
 }: AccountScreenProps) {
@@ -232,6 +234,9 @@ export function AccountScreen({
             Credit from returns or cancelled orders is kept per store and only applies on your next order from that same shop.
           </Text>
         </View>
+        <ButtonRow>
+          <SecondaryButton label="Store inquiries" onPress={onOpenInquiries} />
+        </ButtonRow>
         <ButtonRow>
           <PrimaryButton label="Enable order notifications" onPress={onEnableNotifications} disabled={loading} />
         </ButtonRow>

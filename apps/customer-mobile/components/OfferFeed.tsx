@@ -1,7 +1,7 @@
 import React from "react";
 import { View, StyleSheet } from "react-native";
 import { EmptyState, OfferCard } from "./ui";
-import { spacing } from "../theme";
+import { colors, radii, spacing } from "../theme";
 
 export type OfferFeedOffer = {
   productId: string;
@@ -44,6 +44,22 @@ type OfferFeedProps = {
   showPager?: boolean;
 } & OfferFeedHandlers;
 
+function ProductSkeletonGrid({ count = 4 }: { count?: number }) {
+  return (
+    <View style={styles.grid}>
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={`sk-${i}`} style={styles.gridItem}>
+          <View style={styles.skeletonCard}>
+            <View style={styles.skeletonImage} />
+            <View style={styles.skeletonLine} />
+            <View style={[styles.skeletonLine, styles.skeletonLineShort]} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 export function OfferFeed({
   offers,
   emptyTitle,
@@ -64,8 +80,12 @@ export function OfferFeed({
   onRemove,
   onToggleWatch,
 }: OfferFeedProps) {
+  if (offers.length === 0 && loading) {
+    return grid ? <ProductSkeletonGrid /> : <ProductSkeletonGrid count={2} />;
+  }
+
   if (offers.length === 0) {
-    return <EmptyState title={emptyTitle} hint={emptyMessage ?? (loading ? "Loading..." : undefined)} />;
+    return <EmptyState title={emptyTitle} hint={emptyMessage ?? "No products yet."} />;
   }
 
   const cards = offers.map((offer) => (
@@ -119,4 +139,28 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   railItem: { width: 148 },
+  skeletonCard: {
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+    backgroundColor: colors.bgElevated,
+  },
+  skeletonImage: {
+    width: "100%",
+    aspectRatio: 1,
+    backgroundColor: colors.bgMuted,
+  },
+  skeletonLine: {
+    height: 12,
+    marginHorizontal: 10,
+    marginTop: 10,
+    borderRadius: 6,
+    backgroundColor: colors.bgMuted,
+  },
+  skeletonLineShort: {
+    width: "55%",
+    marginBottom: 14,
+    marginTop: 8,
+  },
 });

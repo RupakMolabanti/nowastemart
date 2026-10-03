@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import { AuthHero } from "../components/layout";
@@ -120,16 +120,36 @@ export function AuthScreen({
             onPress={screen === "login" ? onLogin : screen === "register" ? onRegister : onForgotPassword}
             disabled={loading}
           />
-          {screen !== "forgot" ? (
-            <SecondaryButton
-              label={screen === "login" ? "Register" : "Sign in"}
-              onPress={() => onSwitchScreen(screen === "login" ? "register" : "login")}
-            />
-          ) : (
-            <SecondaryButton label="Back to sign in" onPress={() => onSwitchScreen("login")} />
-          )}
-          {screen === "login" ? <SecondaryButton label="Forgot?" onPress={() => onSwitchScreen("forgot")} /> : null}
         </ButtonRow>
+        {screen === "login" ? (
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: 16, marginTop: 4 }}>
+            <Pressable onPress={() => onSwitchScreen("register")} accessibilityRole="link" accessibilityLabel="Create account">
+              <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Create account</Text>
+            </Pressable>
+            <Text style={{ ...typography.body, color: colors.muted }}>·</Text>
+            <Pressable onPress={() => onSwitchScreen("forgot")} accessibilityRole="link" accessibilityLabel="Forgot password">
+              <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Forgot password?</Text>
+            </Pressable>
+          </View>
+        ) : screen === "register" ? (
+          <Pressable
+            onPress={() => onSwitchScreen("login")}
+            accessibilityRole="link"
+            accessibilityLabel="Sign in"
+            style={{ alignSelf: "center", marginTop: 4 }}
+          >
+            <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Already have an account? Sign in</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => onSwitchScreen("login")}
+            accessibilityRole="link"
+            accessibilityLabel="Back to sign in"
+            style={{ alignSelf: "center", marginTop: 4 }}
+          >
+            <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Back to sign in</Text>
+          </Pressable>
+        )}
         {googleEnabled && screen !== "forgot" ? (
           <SecondaryButton
             label="Continue with Google"

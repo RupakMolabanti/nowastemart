@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, Platform } from "react-native";
 
 /** Consumer app — B: slate + amber on white canvas. */
 export const colors = {
@@ -129,6 +129,17 @@ export const shared = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.bgSoft,
+    width: "100%",
+    ...(Platform.OS === "web"
+      ? ({
+          maxWidth: 430,
+          alignSelf: "center",
+          // Soft gray frame behind the phone column on wide desktops
+          borderLeftWidth: StyleSheet.hairlineWidth,
+          borderRightWidth: StyleSheet.hairlineWidth,
+          borderColor: colors.border,
+        } as object)
+      : {}),
   },
   scroll: {
     paddingHorizontal: spacing.md,
@@ -142,12 +153,16 @@ export const shared = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xl,
     gap: spacing.md,
+    width: "100%",
+    maxWidth: 430,
+    alignSelf: "center",
   },
   feedScroll: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     paddingBottom: 100,
     gap: spacing.md,
+    width: "100%",
   },
   center: {
     flex: 1,

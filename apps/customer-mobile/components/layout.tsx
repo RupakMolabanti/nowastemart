@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import { CUSTOMER_APP_NAME, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
+import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
 export function AppTopBar({
@@ -78,7 +78,7 @@ export function AuthHero() {
         contentFit="contain"
         accessibilityLabel={CUSTOMER_APP_NAME}
       />
-      <Text style={styles.authTagline}>Fresh deals on near-expiry groceries near you</Text>
+      <Text style={styles.authTagline}>{CUSTOMER_APP_TAGLINE}</Text>
     </View>
   );
 }

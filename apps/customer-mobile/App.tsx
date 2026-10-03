@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
+import { Image as ExpoImage } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, BackHandler, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
@@ -41,6 +42,11 @@ import { APP_ONLY_OFFERS_NOTICE } from "./lib/copy";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
 import { getLocationFix, geocodeDeliveryAddress, reverseGeocodeCoords, openAppSettings } from "./lib/location";
+import {
+  clearRecentSearches,
+  loadRecentSearches,
+  pushRecentSearch,
+} from "./lib/recentSearches";
 import {
   normalizeAccountProfile,
   normalizeAddress,
@@ -223,10 +229,10 @@ function screenSubtitle(screen: Screen): string | undefined {
   }
 }
 
-function bottomNavTab(screen: Screen): "home" | "deals" | "query" | "list" | "orders" {
+function bottomNavTab(screen: Screen): "home" | "deals" | "list" | "orders" | "account" {
   if (screen === "shoppingList") return "list";
   if (screen === "pickupVisits") return "orders";
-  if (screen === "enquiries") return "query";
+  if (screen === "account" || screen === "enquiries") return "account";
   if (screen === "deals") return "deals";
   return "home";
 }
@@ -415,6 +421,7 @@ function AppRoot() {
   const [selectedStore, setSelectedStore] = useState<NormalizedStore | null>(null);
   const [storeTab, setStoreTab] = useState<StoreTab>("products");
   const [searchSuggestions, setSearchSuggestions] = useState<SearchSuggestion[]>([]);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const suggestSeq = useRef(0);
 
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
@@ -516,6 +523,7 @@ function AppRoot() {
       if (savedStoreId) setCartStoreId(savedStoreId);
       setScreen(token ? "home" : "login");
       setBooting(false);
+      void loadRecentSearches().then(setRecentSearches);
     }
     void init();
   }, []);
@@ -1269,6 +1277,15 @@ function AppRoot() {
       setHomeItems(parsed.items);
       setHomePage(parsed.page || page);
       setHomeHasMore(parsed.hasNext);
+      if (!append) {
+        const urls = parsed.items
+          .map((o) => o.imageUrl)
+          .filter((u): u is string => Boolean(u))
+          .slice(0, 12);
+        for (const url of urls) {
+          void ExpoImage.prefetch(url).catch(() => undefined);
+        }
+      }
     } finally {
       if (!append) setLoading(false);
     }
@@ -1427,6 +1444,16 @@ function AppRoot() {
       setSearchPage(parsed.page || page);
       setSearchHasMore(parsed.hasNext);
       if (!append) {
+        if (term.trim() && !category) {
+          void pushRecentSearch(term.trim()).then(setRecentSearches);
+        }
+        const urls = parsed.items
+          .map((o) => o.imageUrl)
+          .filter((u): u is string => Boolean(u))
+          .slice(0, 8);
+        for (const url of urls) {
+          void ExpoImage.prefetch(url).catch(() => undefined);
+        }
         if (parsed.items.length === 0) {
           const looksLikeBarcode = /^\d{8,14}$/.test(term.trim());
           setNotice(
@@ -2637,7 +2664,8 @@ function AppRoot() {
     (NAV_SCREENS.includes(screen) ||
       screen === "storeDetails" ||
       screen === "storeCatalog" ||
-      screen === "product");
+      screen === "product" ||
+      screen === "account");
 
   const bestOffer =
     (selectedProductStoreId
@@ -2849,6 +2877,7 @@ function AppRoot() {
                 onToggleSaveAsDefault={() => setSaveAddressAsDefault((v) => !v)}
                 onSaveAddress={() => void saveCurrentAddress()}
                 onEnableNotifications={() => void enableNotifications()}
+                onOpenInquiries={() => void loadEnquiriesScreen()}
                 onLogout={() => void logout()}
                 onDeleteAccount={confirmDeleteAccount}
               />
@@ -2938,6 +2967,7 @@ function AppRoot() {
                 storeSearchResults={storeSearchResults}
                 nearbyStores={nearbyStores}
                 suggestions={searchSuggestions}
+                recentSearches={recentSearches}
                 onModeChange={(mode) => {
                   setSearchMode(mode);
                   setSearchSuggestions([]);
@@ -2951,6 +2981,16 @@ function AppRoot() {
                   setScannerOpen(true);
                 }}
                 onSelectSuggestion={onSelectSuggestion}
+                onRecentSearchPress={(term) => {
+                  setSearchMode("products");
+                  setSelectedCategory(null);
+                  setSearch(term);
+                  setScreen("search");
+                  void runSearch(1, false, term, null);
+                }}
+                onClearRecentSearches={() => {
+                  void clearRecentSearches().then(() => setRecentSearches([]));
+                }}
                 onOpenStore={(storeId) => void openStoreDetails(storeId)}
                 page={listPage}
                 onPageChange={loadMoreList}
@@ -2982,7 +3022,7 @@ function AppRoot() {
                 productName={productDetails.productName}
                 category={productDetails.category}
                 description={productDetails.description}
-                imageUrl={productDetails.imageUrl}
+                imageUrl={productDetails.imageUrl || bestOffer?.imageUrl}
                 barcode={productDetails.barcode}
                 sku={productDetails.sku}
                 unitPrice={productDetails.unitPrice}
@@ -3170,6 +3210,7 @@ function AppRoot() {
       {showBottomNav ? (
         <BottomNav
           active={bottomNavTab(screen)}
+          cartCount={cartItemCount}
           onHome={() => {
             setStoreCatalogStoreId("");
             setStoreCatalogProductIds([]);
@@ -3181,9 +3222,9 @@ function AppRoot() {
             setScreen("home");
           }}
           onDeals={() => setScreen("deals")}
-          onQuery={() => void loadEnquiriesScreen()}
           onList={() => void openCart()}
           onOrders={() => void loadMyOrders()}
+          onAccount={() => setScreen("account")}
         />
       ) : null}
     </SafeAreaView>

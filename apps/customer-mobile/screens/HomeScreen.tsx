@@ -2,10 +2,10 @@ import React, { useMemo } from "react";
 import { Pressable, ScrollView, Text, View, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { CategoryGrid, type CategoryTileItem } from "../components/CategoryGrid";
+import { DismissibleNotice } from "../components/DismissibleNotice";
 import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBannerCarousel";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
 import { ProductFilters } from "../components/ProductFilters";
-import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { mergeAllCategories } from "../lib/categoryIcons";
 import { colors, radii, spacing } from "../theme";
@@ -82,7 +82,7 @@ export function HomeScreen({
         </Pressable>
       </View>
 
-      <ScrollingNoticeBanner text={APP_ONLY_OFFERS_NOTICE} />
+      <DismissibleNotice text={APP_ONLY_OFFERS_NOTICE} storageKey="home-app-only" />
 
       <PromoBannerCarousel banners={banners} onPressBanner={onBannerPress} />
 
@@ -144,7 +144,6 @@ export function HomeScreen({
               <Text style={styles.seeAll}>see all</Text>
             </Pressable>
           </View>
-          <Text style={styles.offerNote}>{APP_ONLY_OFFERS_NOTICE}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}>
             <OfferFeed offers={dealTeasers} grid={false} compact loading={false} showPager={false} {...offerHandlers} />
           </ScrollView>
@@ -153,7 +152,7 @@ export function HomeScreen({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>All products</Text>
-        <ProductFilters offers={offers}>
+        <ProductFilters offers={offers} loading={loading}>
           {(filtered) => (
             <OfferFeed
               offers={filtered}
@@ -163,7 +162,7 @@ export function HomeScreen({
               hasMore={hasMore}
               onPageChange={onPageChange}
               emptyTitle="No products yet"
-              emptyMessage={loading ? "Loading products..." : "No products match these filters."}
+              emptyMessage="No products match these filters."
               {...offerHandlers}
             />
           )}
@@ -235,7 +234,6 @@ const styles = StyleSheet.create({
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
   seeAll: { color: colors.clearance, fontWeight: "600", fontSize: 13 },
-  offerNote: { fontSize: 12, color: colors.muted, lineHeight: 16, marginBottom: 6 },
   viewAllBtn: {
     flexDirection: "row",
     alignItems: "center",

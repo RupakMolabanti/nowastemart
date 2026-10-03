@@ -27,7 +27,7 @@ export function ImperfectSaleScreen({
       <Text style={styles.title}>Imperfect sale</Text>
       <Text style={styles.sub}>Clearance and short-dated — same quality, lower price.</Text>
       <Text style={styles.note}>{APP_ONLY_OFFERS_NOTICE}</Text>
-      <ProductFilters offers={offers}>
+      <ProductFilters offers={offers} loading={loading}>
         {(filtered) => (
           <OfferFeed
             offers={filtered}
@@ -37,7 +37,7 @@ export function ImperfectSaleScreen({
             hasMore={hasMore}
             onPageChange={onPageChange}
             emptyTitle="Nothing on clearance"
-            emptyMessage={loading ? "Loading…" : "No imperfect-sale items match these filters."}
+            emptyMessage="No imperfect-sale items match these filters."
             {...offerHandlers}
           />
         )}
@@ -50,5 +50,5 @@ const styles = StyleSheet.create({
   wrap: { gap: 10 },
   title: { fontSize: 20, fontWeight: "800", color: colors.text },
   sub: { fontSize: 13, color: colors.muted, marginBottom: 4 },
-  note: { fontSize: 12, color: colors.muted, lineHeight: 17, marginBottom: 4 },
+  note: { fontSize: 12, color: "#475569", lineHeight: 17, marginBottom: 4, fontWeight: "500" },
 });

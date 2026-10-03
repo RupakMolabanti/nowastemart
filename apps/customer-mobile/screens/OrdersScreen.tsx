@@ -14,6 +14,7 @@ import {
 import { formatAud } from "../lib/currency";
 import { confirmAction } from "../lib/confirm";
 import { formatDeliveryPreference } from "../lib/deliveryPrefs";
+import { toCustomerProductName } from "../lib/displayName";
 import {
   formatVisitWhen,
   FULFILLMENT_LABELS,
@@ -47,7 +48,7 @@ export function PickupVisitsScreen({
         <EmptyState title="No orders yet" hint="Your pickup and delivery orders will appear here." />
       ) : (
         orders.map((order) => (
-          <View key={order.orderId} style={{ gap: 10, marginBottom: 12 }}>
+          <View key={order.orderId} style={{ gap: 6, marginBottom: 10 }}>
             <VisitCard
               storeName={`${order.storeName} · ${FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"}`}
               when={formatVisitWhen(order.plannedPickupAtUtc ?? order.deliveryEtaUtc ?? order.placedAtUtc)}
@@ -290,7 +291,7 @@ export function OrderDetailsScreen({
       <Text style={typography.label}>Items</Text>
       {order.items.map((item) => (
         <Text key={`${item.productId}-${item.productName}`} style={typography.body}>
-          · {item.productName} x {item.quantity}
+          · {toCustomerProductName(item.productName)} x {item.quantity}
           {item.discountedUnitPrice > 0 || item.unitPrice > 0
             ? ` · ${formatAud((item.discountedUnitPrice || item.unitPrice) * item.quantity)}`
             : ""}

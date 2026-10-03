@@ -1,6 +1,6 @@
 import type { ImageSource } from "expo-image";
 
-type CategoryImage = NonNullable<ImageSource["source"]>;
+type CategoryImage = ImageSource;
 
 /** Photo tiles for taxonomy parents. Missing keys keep the icon fallback. */
 const PARENT_IMAGES: Record<string, CategoryImage> = {
