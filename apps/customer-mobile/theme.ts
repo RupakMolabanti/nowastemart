@@ -126,12 +126,22 @@ export const typography = {
 };
 
 export const shared = StyleSheet.create({
-  safe: {
+  /** Full-bleed wash behind the phone column on desktop web. */
+  phoneShellOuter: {
     flex: 1,
-    backgroundColor: colors.bgSoft,
     width: "100%",
-    // Phone-width column on desktop — use margin auto, NOT alignSelf:"center"
-    // (alignSelf center collapses height on RN Web and freezes scrolling when body is overflow:hidden).
+    ...(Platform.OS === "web"
+      ? ({
+          backgroundColor: colors.bgMuted,
+          minHeight: "100vh",
+        } as object)
+      : {}),
+  },
+  /** Centered ~430px phone frame on desktop; full width on native. */
+  phoneShellInner: {
+    flex: 1,
+    width: "100%",
+    backgroundColor: colors.bgSoft,
     ...(Platform.OS === "web"
       ? ({
           maxWidth: 430,
@@ -141,8 +151,14 @@ export const shared = StyleSheet.create({
           borderRightWidth: StyleSheet.hairlineWidth,
           borderColor: colors.border,
           overflow: "hidden",
+          boxShadow: "0 0 0 1px rgba(15,23,42,0.04), 0 18px 48px rgba(15,23,42,0.08)",
         } as object)
       : {}),
+  },
+  safe: {
+    flex: 1,
+    backgroundColor: colors.bgSoft,
+    width: "100%",
   },
   scroll: {
     paddingHorizontal: spacing.md,

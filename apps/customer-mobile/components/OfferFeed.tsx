@@ -35,6 +35,8 @@ type OfferFeedProps = {
   offers: OfferFeedOffer[];
   emptyTitle?: string;
   emptyMessage?: string;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
   loading?: boolean;
   page?: number;
   hasMore?: boolean;
@@ -64,6 +66,8 @@ export function OfferFeed({
   offers,
   emptyTitle,
   emptyMessage,
+  emptyActionLabel,
+  onEmptyAction,
   loading,
   page: _page = 1,
   hasMore: _hasMore,
@@ -85,7 +89,14 @@ export function OfferFeed({
   }
 
   if (offers.length === 0) {
-    return <EmptyState title={emptyTitle} hint={emptyMessage ?? "No products yet."} />;
+    return (
+      <EmptyState
+        title={emptyTitle}
+        hint={emptyMessage ?? "No products yet."}
+        actionLabel={emptyActionLabel}
+        onAction={onEmptyAction}
+      />
+    );
   }
 
   const cards = offers.map((offer) => (

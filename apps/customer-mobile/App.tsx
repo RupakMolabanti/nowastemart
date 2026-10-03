@@ -99,9 +99,13 @@ export default function App() {
 
   if (publishableKey === null) {
     return (
-      <SafeAreaView style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.bg }}>
-        <BrandLoading />
-      </SafeAreaView>
+      <View style={shared.phoneShellOuter}>
+        <View style={shared.phoneShellInner}>
+          <SafeAreaView style={[shared.safe, shared.center]}>
+            <BrandLoading />
+          </SafeAreaView>
+        </View>
+      </View>
     );
   }
 
@@ -392,11 +396,13 @@ function AppRoot() {
 
   const [homeItems, setHomeItems] = useState<NormalizedOffer[]>([]);
   const [homeBanners, setHomeBanners] = useState<PromoBannerItem[]>([]);
+  const [bannersLoading, setBannersLoading] = useState(false);
   const [homePage, setHomePage] = useState(1);
   const [homeHasMore, setHomeHasMore] = useState(false);
   const [dealItems, setDealItems] = useState<NormalizedOffer[]>([]);
   const [dealPage, setDealPage] = useState(1);
   const [dealHasMore, setDealHasMore] = useState(false);
+  const [dealsLoading, setDealsLoading] = useState(false);
 
   const [imperfectSaleItems, setImperfectSaleItems] = useState<NormalizedOffer[]>([]);
   const [imperfectPage, setImperfectPage] = useState(1);
@@ -1223,6 +1229,7 @@ function AppRoot() {
   }
 
   async function loadHomeBanners() {
+    setBannersLoading(true);
     try {
       const res = await authedFetch(`/api/customer/banners`, { method: "GET" });
       if (!res.ok) return;
@@ -1260,6 +1267,8 @@ function AppRoot() {
       );
     } catch {
       /* non-blocking */
+    } finally {
+      setBannersLoading(false);
     }
   }
 
@@ -1292,6 +1301,7 @@ function AppRoot() {
   }
 
   async function loadDeals(page = 1, append = false) {
+    if (!append) setDealsLoading(true);
     try {
       const res = await authedFetch(`/api/customer/deals?page=${page}&pageSize=${PAGE_SIZE}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
@@ -1302,6 +1312,8 @@ function AppRoot() {
       setDealHasMore(parsed.hasNext);
     } catch {
       /* non-blocking */
+    } finally {
+      if (!append) setDealsLoading(false);
     }
   }
 
@@ -2749,16 +2761,22 @@ function AppRoot() {
 
   if (booting) {
     return (
-      <SafeAreaView style={shared.safe}>
-        <AmbientBackground />
-        <View style={shared.center}>
-          <BrandLoading message="Starting Inficart…" />
+      <View style={shared.phoneShellOuter}>
+        <View style={shared.phoneShellInner}>
+          <SafeAreaView style={shared.safe}>
+            <AmbientBackground />
+            <View style={shared.center}>
+              <BrandLoading message="Starting Inficart…" />
+            </View>
+          </SafeAreaView>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
+    <View style={shared.phoneShellOuter}>
+      <View style={shared.phoneShellInner}>
     <SafeAreaView style={shared.safe}>
       <AmbientBackground subtle={!showAuth} />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
@@ -2889,6 +2907,7 @@ function AppRoot() {
               <HomeScreen
                 search={search}
                 banners={homeBanners}
+                bannersLoading={bannersLoading}
                 offers={currentList}
                 dealTeasers={groupCatalogOffers(dealItems).slice(0, 10)}
                 categories={categories}
@@ -2925,11 +2944,13 @@ function AppRoot() {
             {screen === "deals" ? (
               <DealsScreen
                 offers={currentList}
-                loading={loading}
+                loading={dealsLoading}
                 page={listPage}
                 hasMore={listHasMore}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
+                onBrowseHome={() => setScreen("home")}
+                onBrowseImperfect={() => setScreen("imperfectSale")}
               />
             ) : null}
 
@@ -3230,5 +3251,7 @@ function AppRoot() {
         />
       ) : null}
     </SafeAreaView>
+      </View>
+    </View>
   );
 }

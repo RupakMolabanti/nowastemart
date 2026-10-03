@@ -17,6 +17,7 @@ const HOME_CATEGORY_PREVIEW = 8;
 type HomeScreenProps = {
   search: string;
   banners: PromoBannerItem[];
+  bannersLoading?: boolean;
   offers: OfferFeedOffer[];
   dealTeasers: OfferFeedOffer[];
   categories: HomeCategory[];
@@ -39,6 +40,7 @@ type HomeScreenProps = {
 export function HomeScreen({
   search,
   banners,
+  bannersLoading,
   offers,
   dealTeasers,
   categories,
@@ -84,7 +86,7 @@ export function HomeScreen({
 
       <DismissibleNotice text={APP_ONLY_OFFERS_NOTICE} storageKey="home-app-only" />
 
-      <PromoBannerCarousel banners={banners} onPressBanner={onBannerPress} />
+      <PromoBannerCarousel banners={banners} onPressBanner={onBannerPress} loading={bannersLoading} />
 
       {preview.length > 0 ? (
         <View style={styles.section}>

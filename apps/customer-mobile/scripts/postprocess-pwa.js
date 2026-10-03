@@ -61,6 +61,8 @@ if (!html.includes('id="inficart-boot"')) {
     '#inficart-boot img.word{width:168px;height:auto;object-fit:contain;',
     'animation:inficart-pulse 1.7s ease-in-out infinite;}',
     '@keyframes inficart-pulse{0%,100%{opacity:.62;transform:scale(.94)}50%{opacity:1;transform:scale(1)}}',
+    'html,body{margin:0;background:#F1F5F9;min-height:100%;}',
+    '#root,#main{min-height:100%;}',
     '</style>',
   ].join('');
 

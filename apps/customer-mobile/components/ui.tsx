@@ -19,6 +19,7 @@ import { formatDiscountPercent } from "../lib/format";
 import { calculatePlatformFee } from "../lib/platformFee";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK, SUPPORT_EMAIL } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
+import { SkeletonBlock } from "./Skeleton";
 
 /** Tinted page wash; auth adds soft amber orbs on top. */
 export function AmbientBackground({ subtle }: { subtle?: boolean } = {}) {
@@ -333,6 +334,7 @@ export function ProductImage({
   label?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const showPlaceholder = !uri || failed;
   if (showPlaceholder) {
     return (
@@ -373,15 +375,25 @@ export function ProductImage({
     );
   }
   return (
-    <Image
-      source={{ uri }}
-      style={{ width: size, height: size, borderRadius: radii.sm }}
-      contentFit="cover"
-      cachePolicy="memory-disk"
-      recyclingKey={uri}
-      transition={120}
-      onError={() => setFailed(true)}
-    />
+    <View style={{ width: size, height: size, borderRadius: radii.sm, overflow: "hidden", backgroundColor: colors.bgMuted }}>
+      {!loaded ? <SkeletonBlock style={{ width: size, height: size }} radius={radii.sm} /> : null}
+      <Image
+        source={{ uri }}
+        style={{
+          position: "absolute",
+          width: size,
+          height: size,
+          borderRadius: radii.sm,
+          opacity: loaded ? 1 : 0,
+        }}
+        contentFit="cover"
+        cachePolicy="memory-disk"
+        recyclingKey={uri}
+        transition={0}
+        onLoad={() => setLoaded(true)}
+        onError={() => setFailed(true)}
+      />
+    </View>
   );
 }
 

@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { CUSTOMER_BRAND_LOGO } from "../lib/brand";
+import { SkeletonBlock } from "./Skeleton";
 import { colors, radii, spacing } from "../theme";
 
 export type PromoBannerItem = {
@@ -30,16 +31,20 @@ const HERO_ASPECT = 16 / 9;
 export function PromoBannerCarousel({
   banners,
   onPressBanner,
+  loading,
 }: {
   banners: PromoBannerItem[];
   onPressBanner?: (banner: PromoBannerItem) => void;
+  /** Show a hero skeleton while banners are still fetching. */
+  loading?: boolean;
 }) {
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
   const [trackWidth, setTrackWidth] = useState(0);
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
+  const [loadedIds, setLoadedIds] = useState<Record<string, boolean>>({});
   const windowWidth = Dimensions.get("window").width;
-  const cardWidth = trackWidth > 0 ? trackWidth : Math.max(260, windowWidth - spacing.md * 4);
+  const cardWidth = trackWidth > 0 ? trackWidth : Math.max(260, Math.min(windowWidth, 430) - spacing.md * 4);
   const cardHeight = Math.round(cardWidth / HERO_ASPECT);
 
   const visible = useMemo(
@@ -59,8 +64,6 @@ export function PromoBannerCarousel({
     return () => clearInterval(timer);
   }, [visible.length, cardWidth]);
 
-  if (!visible.length) return null;
-
   function onTrackLayout(e: LayoutChangeEvent) {
     const w = Math.round(e.nativeEvent.layout.width);
     if (w > 0 && w !== trackWidth) setTrackWidth(w);
@@ -70,6 +73,19 @@ export function PromoBannerCarousel({
     const x = e.nativeEvent.contentOffset.x;
     const next = Math.round(x / (cardWidth + GAP));
     setIndex(Math.max(0, Math.min(visible.length - 1, next)));
+  }
+
+  if (!visible.length) {
+    if (loading) {
+      return (
+        <View style={styles.wrap} onLayout={onTrackLayout}>
+          <View style={[styles.card, { width: cardWidth }]}>
+            <SkeletonBlock style={{ width: "100%", height: cardHeight }} radius={radii.lg} />
+          </View>
+        </View>
+      );
+    }
+    return null;
   }
 
   return (
@@ -88,6 +104,7 @@ export function PromoBannerCarousel({
         {visible.map((banner) => {
           const caption = banner.storeName?.trim() || "";
           const failed = failedIds[banner.bannerId];
+          const loaded = loadedIds[banner.bannerId];
           return (
             <Pressable
               key={banner.bannerId}
@@ -102,17 +119,23 @@ export function PromoBannerCarousel({
                     <Image source={CUSTOMER_BRAND_LOGO} style={styles.fallbackLogo} contentFit="contain" />
                   </View>
                 ) : (
-                  <Image
-                    source={{ uri: banner.imageUrl }}
-                    style={styles.image}
-                    contentFit="cover"
-                    cachePolicy="memory-disk"
-                    recyclingKey={banner.imageUrl}
-                    transition={150}
-                    onError={() => setFailedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
-                  />
+                  <>
+                    {!loaded ? (
+                      <SkeletonBlock style={StyleSheet.absoluteFillObject} radius={0} />
+                    ) : null}
+                    <Image
+                      source={{ uri: banner.imageUrl }}
+                      style={[styles.image, !loaded && styles.imageHidden]}
+                      contentFit="cover"
+                      cachePolicy="memory-disk"
+                      recyclingKey={banner.imageUrl}
+                      transition={0}
+                      onLoad={() => setLoadedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
+                      onError={() => setFailedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
+                    />
+                  </>
                 )}
-                {(caption || banner.title) && !failed ? (
+                {(caption || banner.title) && !failed && loaded ? (
                   <View style={styles.overlay}>
                     {caption ? (
                       <Text style={styles.overlayTitle} numberOfLines={1}>
@@ -163,6 +186,9 @@ const styles = StyleSheet.create({
   image: {
     width: "100%",
     height: "100%",
+  },
+  imageHidden: {
+    opacity: 0,
   },
   fallback: {
     flex: 1,

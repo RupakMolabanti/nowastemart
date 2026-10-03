@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { iconForCategory, shortCategoryLabel, toneForCategory } from "../lib/categoryIcons";
 import { imageForCategory } from "../lib/categoryImages";
+import { SkeletonBlock } from "./Skeleton";
 import { colors } from "../theme";
 
 export type CategoryTileItem = { name: string; offerCount: number; label?: string };
@@ -20,6 +21,7 @@ export function CategoryTile({
   showCount?: boolean;
 }) {
   const photo = imageForCategory(category.name);
+  const [loaded, setLoaded] = useState(false);
 
   return (
     <Pressable
@@ -30,7 +32,14 @@ export function CategoryTile({
     >
       {photo ? (
         <View style={styles.photoCard}>
-          <Image source={photo} style={styles.photo} contentFit="cover" transition={150} />
+          {!loaded ? <SkeletonBlock style={StyleSheet.absoluteFillObject} radius={999} /> : null}
+          <Image
+            source={photo}
+            style={[styles.photo, !loaded && styles.photoHidden]}
+            contentFit="cover"
+            transition={0}
+            onLoad={() => setLoaded(true)}
+          />
         </View>
       ) : (
         <View style={[styles.card, { backgroundColor: toneForCategory(category.name, index) }]}>
@@ -102,10 +111,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     overflow: "hidden",
     backgroundColor: colors.bgMuted,
+    position: "relative",
   },
   photo: {
     width: "100%",
     height: "100%",
+  },
+  photoHidden: {
+    opacity: 0,
   },
   iconHalo: {
     width: 52,

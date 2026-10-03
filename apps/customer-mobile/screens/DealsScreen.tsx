@@ -1,5 +1,5 @@
 import React from "react";
-import { Text, View, StyleSheet } from "react-native";
+import { Pressable, Text, View, StyleSheet } from "react-native";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
 import { ProductFilters } from "../components/ProductFilters";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
@@ -12,29 +12,54 @@ type DealsScreenProps = {
   hasMore: boolean;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
+  onBrowseHome?: () => void;
+  onBrowseImperfect?: () => void;
 };
 
-export function DealsScreen({ offers, loading, page, hasMore, onPageChange, offerHandlers }: DealsScreenProps) {
+export function DealsScreen({
+  offers,
+  loading,
+  page,
+  hasMore,
+  onPageChange,
+  offerHandlers,
+  onBrowseHome,
+  onBrowseImperfect,
+}: DealsScreenProps) {
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>Deals near you</Text>
-      <Text style={styles.sub}>Specials selling now at nearby stores.</Text>
+      <Text style={styles.sub}>Items stores have marked on discount right now.</Text>
       <Text style={styles.note}>{APP_ONLY_OFFERS_NOTICE}</Text>
       <ProductFilters offers={offers} loading={loading}>
-        {(filtered) => (
-          <OfferFeed
-            offers={filtered}
-            grid
-            loading={loading}
-            page={page}
-            hasMore={hasMore}
-            onPageChange={onPageChange}
-            emptyTitle="No deals right now"
-            emptyMessage="No deals match these filters."
-            {...offerHandlers}
-          />
-        )}
+        {(filtered) => {
+          const filtersShrunk = offers.length > 0 && filtered.length === 0;
+          return (
+            <OfferFeed
+              offers={filtered}
+              grid
+              loading={loading}
+              page={page}
+              hasMore={hasMore}
+              onPageChange={onPageChange}
+              emptyTitle={filtersShrunk ? "No deals match these filters" : "No deals nearby right now"}
+              emptyMessage={
+                filtersShrunk
+                  ? "Try clearing filters to see every discounted item."
+                  : "Stores haven't marked any discounted items yet. Browse Home or Imperfect Sale meanwhile."
+              }
+              emptyActionLabel={filtersShrunk ? undefined : onBrowseImperfect ? "Browse Imperfect Sale" : onBrowseHome ? "Back to Home" : undefined}
+              onEmptyAction={filtersShrunk ? undefined : onBrowseImperfect ?? onBrowseHome}
+              {...offerHandlers}
+            />
+          );
+        }}
       </ProductFilters>
+      {!loading && offers.length === 0 && onBrowseHome ? (
+        <Pressable onPress={onBrowseHome} style={styles.secondaryLink} hitSlop={8}>
+          <Text style={styles.secondaryLinkText}>Back to Home</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -44,4 +69,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: "800", color: colors.text },
   sub: { fontSize: 13, color: colors.muted, marginBottom: 4 },
   note: { fontSize: 12, color: "#475569", lineHeight: 17, marginBottom: 4, fontWeight: "500" },
+  secondaryLink: { alignSelf: "center", paddingVertical: 8 },
+  secondaryLinkText: { fontSize: 13, fontWeight: "600", color: colors.clearance },
 });
