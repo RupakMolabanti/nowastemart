@@ -26,6 +26,8 @@ type ProductFiltersProps<T extends FilterableOffer> = {
   value?: ProductFilterState;
   onChange?: (next: ProductFilterState) => void;
   loading?: boolean;
+  /** When already inside a category browse, hide the redundant category chips. */
+  hideCategoryFilter?: boolean;
   children: (filtered: T[]) => React.ReactNode;
 };
 
@@ -35,6 +37,7 @@ export function ProductFilters<T extends FilterableOffer>({
   value,
   onChange,
   loading,
+  hideCategoryFilter,
   children,
 }: ProductFiltersProps<T>) {
   const [open, setOpen] = useState(false);
@@ -49,8 +52,16 @@ export function ProductFilters<T extends FilterableOffer>({
   // Always use the same parent departments as Shop by category (not random leaf names from the page).
   const categories = categoriesProp?.length ? categoriesProp : ALL_CATEGORY_PARENTS;
 
-  const filtered = useMemo(() => applyProductFilters(offers, filters), [offers, filters]);
-  const active = filtersAreActive(filters);
+  const effectiveFilters = useMemo(
+    () => (hideCategoryFilter ? { ...filters, category: null } : filters),
+    [filters, hideCategoryFilter]
+  );
+
+  const filtered = useMemo(
+    () => applyProductFilters(offers, effectiveFilters),
+    [offers, effectiveFilters]
+  );
+  const active = filtersAreActive(effectiveFilters);
 
   return (
     <View style={styles.wrap}>
@@ -99,27 +110,31 @@ export function ProductFilters<T extends FilterableOffer>({
             })}
           </ScrollView>
 
-          <Text style={styles.sectionLabel}>Category</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            <Pressable
-              onPress={() => setFilters({ ...filters, category: null })}
-              style={[styles.chip, !filters.category && styles.chipActive]}
-            >
-              <Text style={[styles.chipText, !filters.category && styles.chipTextActive]}>All</Text>
-            </Pressable>
-            {categories.map((cat) => {
-              const on = filters.category === cat;
-              return (
+          {!hideCategoryFilter ? (
+            <>
+              <Text style={styles.sectionLabel}>Category</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
                 <Pressable
-                  key={cat}
-                  onPress={() => setFilters({ ...filters, category: on ? null : cat })}
-                  style={[styles.chip, on && styles.chipActive]}
+                  onPress={() => setFilters({ ...filters, category: null })}
+                  style={[styles.chip, !filters.category && styles.chipActive]}
                 >
-                  <Text style={[styles.chipText, on && styles.chipTextActive]}>{cat}</Text>
+                  <Text style={[styles.chipText, !filters.category && styles.chipTextActive]}>All</Text>
                 </Pressable>
-              );
-            })}
-          </ScrollView>
+                {categories.map((cat) => {
+                  const on = filters.category === cat;
+                  return (
+                    <Pressable
+                      key={cat}
+                      onPress={() => setFilters({ ...filters, category: on ? null : cat })}
+                      style={[styles.chip, on && styles.chipActive]}
+                    >
+                      <Text style={[styles.chipText, on && styles.chipTextActive]}>{cat}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </>
+          ) : null}
 
           <Text style={styles.sectionLabel}>Price range (A$)</Text>
           <View style={styles.priceRow}>

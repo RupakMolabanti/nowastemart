@@ -89,7 +89,12 @@ export function SearchScreen({
                 label={browsingCategory ? "Category" : "Results"}
                 title={browsingCategory ? activeCategory!.trim() : hasQuery ? `Results for "${search.trim()}"` : "Matching products"}
               />
-              <ProductFilters offers={searchOffers} loading={loading} key={activeCategory ?? "search"}>
+              <ProductFilters
+                offers={searchOffers}
+                loading={loading}
+                hideCategoryFilter={browsingCategory}
+                key={activeCategory ?? "search"}
+              >
                 {(filtered) => (
                   <OfferFeed
                     offers={filtered}
