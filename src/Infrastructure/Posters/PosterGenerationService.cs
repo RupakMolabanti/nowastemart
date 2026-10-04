@@ -70,19 +70,47 @@ public sealed class PosterGenerationService : IPosterGenerationService
         byte[]? png = null;
         string? usedPath = null;
 
-        // Prefer full AI design with the product photo — no fixed template / shared background.
+        // Photo path: AI-enhance the pack (same product, cleaner shot) + fresh AI backdrop + drawn offer text.
+        // Avoids inventing a different lookalike pack, and avoids pasting a blurry catalog photo as-is.
         if (productBytes is not null)
         {
-            var photoPrompt = PosterGenerationPromptBuilder.Build(request, hasProductPhoto: true);
-            png = await _imageClient.GeneratePosterFromProductAsync(
-                productBytes,
-                productImageContentType,
-                photoPrompt,
-                cancellationToken);
-            if (png is { Length: > 0 })
-                usedPath = "photo-edit";
-            else
-                _logger.LogWarning("Full AI poster-with-photo failed; falling back to text-only generation.");
+            try
+            {
+                var offerType = PosterGenerationPromptBuilder.NormalizeOfferType(request.OfferType);
+                var bgPrompt = PosterBackgroundPromptBuilder.Build(
+                    offerType,
+                    "#1a2332",
+                    "#e8a317",
+                    request.StoreName);
+                if (request.Regenerate)
+                {
+                    bgPrompt +=
+                        " This is a regenerate — invent a clearly different backdrop (new lighting, colour mood, and composition).";
+                }
+
+                var enhanceTask = _imageClient.EnhanceProductPhotoAsync(
+                    productBytes,
+                    productImageContentType,
+                    request.ProductName,
+                    cancellationToken);
+                var backgroundTask = _imageClient.GenerateBackgroundPngAsync(bgPrompt, cancellationToken);
+                await Task.WhenAll(enhanceTask, backgroundTask);
+
+                var enhancedProduct = await enhanceTask;
+                var backgroundPng = await backgroundTask;
+                var heroBytes = enhancedProduct is { Length: > 0 } ? enhancedProduct : productBytes;
+                if (enhancedProduct is null || enhancedProduct.Length == 0)
+                    _logger.LogWarning("Product enhance failed; compositing the original catalog photo.");
+
+                png = PosterPhotoComposite.Compose(backgroundPng, heroBytes, request);
+                if (png is { Length: > 0 })
+                    usedPath = enhancedProduct is { Length: > 0 } ? "enhanced-composite" : "photo-composite";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Enhanced photo-composite poster failed; falling back to text-only generation.");
+                png = null;
+            }
         }
 
         if (png is null || png.Length == 0)
@@ -102,14 +130,14 @@ public sealed class PosterGenerationService : IPosterGenerationService
             };
         }
 
-        // Keep the full OpenAI canvas (portrait 2:3). Do not center-crop to 4:5 —
-        // that chops headlines, badges, and footers the model places near the edges.
-
         var message = request.Regenerate
-            ? "New AI poster design ready."
-            : usedPath == "photo-edit"
-                ? "Poster ready — designed around your product photo."
-                : "Poster ready.";
+            ? "New poster design ready — enhanced product on a fresh background."
+            : usedPath switch
+            {
+                "enhanced-composite" => "Poster ready — AI-enhanced product on a new background.",
+                "photo-composite" => "Poster ready — your product photo on a new AI background.",
+                _ => "Poster ready."
+            };
 
         return new PosterGenerationResponse
         {

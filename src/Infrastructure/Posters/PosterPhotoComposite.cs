@@ -11,12 +11,12 @@ namespace Supermarket.Infrastructure.Posters;
 /// </summary>
 internal static class PosterPhotoComposite
 {
-    /// <summary>Final poster width. Paired with <see cref="Height"/> for a 4:5 portrait.</summary>
+    /// <summary>Final poster width. Paired with <see cref="Height"/> for a 2:3 portrait.</summary>
     public const int Width = 1024;
-    /// <summary>Final poster height (4:5). OpenAI may generate 2:3; we crop/composite to this.</summary>
-    public const int Height = 1280;
+    /// <summary>Final poster height (2:3 / 1024×1536).</summary>
+    public const int Height = 1536;
 
-    /// <summary>Center-crop any decoded bitmap into the 4:5 poster canvas.</summary>
+    /// <summary>Center-crop any decoded bitmap into the 2:3 poster canvas.</summary>
     public static byte[] CenterCropToPosterAspect(byte[] pngBytes)
     {
         using var source = SKBitmap.Decode(pngBytes)
@@ -47,6 +47,7 @@ internal static class PosterPhotoComposite
         var offerType = PosterGenerationPromptBuilder.NormalizeOfferType(request.OfferType);
         var headline = PosterGenerationPromptBuilder.ResolveHeadline(offerType, request.CustomMessage);
         var accent = AccentFor(offerType);
+        var productName = PosterGenerationPromptBuilder.NormalizePosterProductName(request.ProductName);
 
         DrawHeadline(canvas, headline, accent);
         if (request.ShowDiscountPercent && request.DiscountPercent is > 0 and var pct)
@@ -54,10 +55,10 @@ internal static class PosterPhotoComposite
 
         DrawProductCard(canvas, product);
 
-        var textTop = 820f;
+        var textTop = 1020f;
         textTop = DrawCenteredText(
             canvas,
-            request.ProductName.Trim(),
+            productName,
             textTop,
             40,
             SKColors.White,
@@ -141,13 +142,13 @@ internal static class PosterPhotoComposite
         using var bottom = new SKPaint
         {
             Shader = SKShader.CreateLinearGradient(
-                new SKPoint(0, 700),
+                new SKPoint(0, 900),
                 new SKPoint(0, Height),
                 [new SKColor(0, 0, 0, 0), new SKColor(0, 0, 0, 210)],
                 null,
                 SKShaderTileMode.Clamp)
         };
-        canvas.DrawRect(SKRect.Create(0, 700, Width, Height - 700), bottom);
+        canvas.DrawRect(SKRect.Create(0, 900, Width, Height - 900), bottom);
     }
 
     private static void DrawHeadline(SKCanvas canvas, string headline, SKColor accent)
@@ -192,7 +193,7 @@ internal static class PosterPhotoComposite
     {
         // No frosted card — paste the real photo (studio white knocked out) onto the AI backdrop.
         using var cut = KnockOutStudioBackground(product);
-        var area = SKRect.Create(64, 150, Width - 128, 620);
+        var area = SKRect.Create(64, 180, Width - 128, 780);
         var scale = Math.Min(area.Width / cut.Width, area.Height / cut.Height) * 0.92f;
         var drawW = cut.Width * scale;
         var drawH = cut.Height * scale;

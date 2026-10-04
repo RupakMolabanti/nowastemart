@@ -12,5 +12,5 @@ public sealed class PosterAiOptions
     public string CutoutModel { get; set; } = "gpt-image-1.5";
     public string CutoutQuality { get; set; } = "medium";
     public int CacheHours { get; set; } = 168;
-    public string PromptVersion { get; set; } = "v3-full-ai";
+    public string PromptVersion { get; set; } = "v5-enhance-composite";
 }

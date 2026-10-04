@@ -38,7 +38,7 @@ public sealed class PosterPhotoCompositeTests
         Assert.Equal(PosterPhotoComposite.Height, poster.Height);
 
         // Sample near the centre of the product card (approx. canvas mid of card area).
-        var sample = poster.GetPixel(PosterPhotoComposite.Width / 2, 520);
+        var sample = poster.GetPixel(PosterPhotoComposite.Width / 2, 560);
         Assert.True(
             sample.Red > 200 && sample.Green > 150 && sample.Blue < 80,
             $"Expected yellow product pixels in poster card, got {sample}");
