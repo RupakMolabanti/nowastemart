@@ -26,6 +26,8 @@ type SearchScreenProps = {
   nearbyStores: NormalizedStore[];
   suggestions: SearchSuggestion[];
   recentSearches?: string[];
+  /** Focus the search field when opening Search (e.g. from Home). */
+  autoFocusSearch?: boolean;
   onModeChange: (mode: CatalogSearchMode) => void;
   onSearchChange: (text: string) => void;
   onStoreSearchChange: (text: string) => void;
@@ -45,13 +47,13 @@ export function SearchScreen({
   storeSearch,
   searchOffers,
   loading,
-  page,
   hasMore,
   activeCategory,
   storeSearchResults,
   nearbyStores,
   suggestions,
   recentSearches = [],
+  autoFocusSearch = false,
   onModeChange,
   onSearchChange,
   onStoreSearchChange,
@@ -80,6 +82,7 @@ export function SearchScreen({
         onScan={onScan}
         suggestions={suggestions}
         onSelectSuggestion={onSelectSuggestion}
+        autoFocus={autoFocusSearch}
       />
       {searchMode === "products" ? (
         <>

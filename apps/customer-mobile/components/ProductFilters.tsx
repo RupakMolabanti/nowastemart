@@ -165,7 +165,7 @@ export function ProductFilters<T extends FilterableOffer>({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.sm },
+  wrap: { gap: spacing.sm, zIndex: 2 },
   toolbar: {
     flexDirection: "row",
     alignItems: "center",
@@ -199,9 +199,10 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 12,
     borderRadius: radii.md,
-    backgroundColor: colors.bgMuted,
+    backgroundColor: colors.bgElevated,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderAccent,
+    zIndex: 3,
   },
   sectionLabel: {
     color: colors.text,

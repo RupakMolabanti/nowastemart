@@ -141,16 +141,18 @@ export const shared = StyleSheet.create({
   phoneShellInner: {
     flex: 1,
     width: "100%",
+    maxWidth: Platform.OS === "web" ? 430 : undefined,
+    alignSelf: "center",
     backgroundColor: colors.bgSoft,
     ...(Platform.OS === "web"
       ? ({
-          maxWidth: 430,
           marginLeft: "auto",
           marginRight: "auto",
           borderLeftWidth: StyleSheet.hairlineWidth,
           borderRightWidth: StyleSheet.hairlineWidth,
           borderColor: colors.border,
           overflow: "hidden",
+          minHeight: "100vh",
           boxShadow: "0 0 0 1px rgba(15,23,42,0.04), 0 18px 48px rgba(15,23,42,0.08)",
         } as object)
       : {}),

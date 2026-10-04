@@ -43,6 +43,8 @@ const ABBREVIATIONS: Record<string, string> = {
   atta: "Atta",
   dal: "Dal",
   toor: "Toor",
+  /** Idealpos often shortens Onion to a lone O (e.g. "Paneer O Paratha"). */
+  o: "Onion",
 };
 
 /** Matches 200g, 1kg, 1.5L, 500ML, 2 pack, etc. including glued tokens like 200G. */
@@ -70,8 +72,10 @@ export function extractPackSize(name: string): string | null {
 }
 
 function expandToken(token: string): string {
-  // Expand glued size-like tokens: leave 200g alone
-  if (/^\d+(?:[.,]\d+)?(kg|g|ml|l|ltr|oz|pk)$/i.test(token)) return token;
+  // Normalize glued pack sizes: 10KG → 10kg, 1L → 1L, 400G → 400g
+  if (/^\d+(?:[.,]\d+)?(kg|g|ml|l|ltr|oz|pk)$/i.test(token)) {
+    return normalizePack(token);
+  }
   const bare = token.replace(/[^A-Za-z']/g, "");
   if (!bare) return token;
   const mapped = ABBREVIATIONS[bare.toLowerCase()];

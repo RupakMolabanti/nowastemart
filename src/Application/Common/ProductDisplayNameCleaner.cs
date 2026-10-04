@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Supermarket.Application.Common;
@@ -44,7 +45,7 @@ public static class ProductDisplayNameCleaner
         ["PWD"] = "Powder", ["PWDR"] = "Powder", ["ATTG"] = "Atta",
         ["RAJMA"] = "Rajma", ["RAJMAH"] = "Rajma", ["RASEELA"] = "Raseela",
         ["AUST"] = "Australian", ["DK"] = "Dark", ["GOBI"] = "Gobi",
-        ["KULCHA"] = "Kulcha", ["PARATHA"] = "Paratha", ["CORIANDER"] = "Coriander",
+        ["KULCHA"] = "Kulcha", ["PARATHA"] = "Paratha", ["O"] = "Onion", ["CORIANDER"] = "Coriander",
     };
 
     private static readonly Regex[] PhrasePatterns =
@@ -79,7 +80,19 @@ public static class ProductDisplayNameCleaner
     public static string ForCustomer(string? displayName, string? rawName)
     {
         if (!string.IsNullOrWhiteSpace(displayName))
-            return displayName.Trim();
+        {
+            var trimmed = displayName.Trim();
+            // Manager-set titles can still be shouty POS strings — re-clean those.
+            var letters = trimmed.Where(char.IsLetter).ToArray();
+            if (letters.Length > 0)
+            {
+                var upperRatio = letters.Count(char.IsUpper) / (double)letters.Length;
+                if (upperRatio >= 0.55)
+                    return Clean(trimmed).DisplayName;
+            }
+            return trimmed;
+        }
+
         return Clean(rawName).DisplayName;
     }
 

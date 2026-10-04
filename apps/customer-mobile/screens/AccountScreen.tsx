@@ -15,6 +15,7 @@ import { colors, typography } from "../theme";
 
 type AccountScreenProps = {
   accountProfile: NormalizedAccountProfile | null;
+  profileStatus?: "idle" | "loading" | "ready" | "error";
   editingProfile: boolean;
   profileFullName: string;
   profilePhone: string;
@@ -33,6 +34,7 @@ type AccountScreenProps = {
   walletBalance: number;
   storeWalletBalances: { storeId: string; storeName: string; balance: number }[];
   loading: boolean;
+  onRetryProfile?: () => void;
   onProfileFullNameChange: (value: string) => void;
   onProfilePhoneChange: (value: string) => void;
   onStartEditProfile: () => void;
@@ -59,6 +61,7 @@ type AccountScreenProps = {
 
 export function AccountScreen({
   accountProfile,
+  profileStatus = "idle",
   editingProfile,
   profileFullName,
   profilePhone,
@@ -77,6 +80,7 @@ export function AccountScreen({
   walletBalance,
   storeWalletBalances,
   loading,
+  onRetryProfile,
   onProfileFullNameChange,
   onProfilePhoneChange,
   onStartEditProfile,
@@ -138,6 +142,13 @@ export function AccountScreen({
               </ButtonRow>
             </>
           )
+        ) : profileStatus === "error" ? (
+          <EmptyState
+            title="Couldn't load profile"
+            hint="Check your connection and try again."
+            actionLabel="Retry"
+            onAction={onRetryProfile}
+          />
         ) : (
           <EmptyState title="Loading profile" hint="Fetching your account details…" />
         )}

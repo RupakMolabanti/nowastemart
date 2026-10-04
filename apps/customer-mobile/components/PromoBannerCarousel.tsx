@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { CUSTOMER_BRAND_LOGO } from "../lib/brand";
+import { toCustomerProductName } from "../lib/displayName";
 import { SkeletonBlock } from "./Skeleton";
 import { colors, radii, spacing } from "../theme";
 
@@ -30,6 +31,8 @@ const GAP = 12;
  */
 const POSTER_ASPECT = 2 / 3; // width / height
 const MAX_POSTER_HEIGHT = 520;
+/** If the CDN never fires onLoad/onError, stop showing a blank gray block. */
+const IMAGE_LOAD_TIMEOUT_MS = 10000;
 
 export function PromoBannerCarousel({
   banners,
@@ -48,15 +51,17 @@ export function PromoBannerCarousel({
   const [loadedIds, setLoadedIds] = useState<Record<string, boolean>>({});
   const windowWidth = Dimensions.get("window").width;
   const track = trackWidth > 0 ? trackWidth : Math.max(260, Math.min(windowWidth, 430) - spacing.md * 4);
-  // Peek next poster on the right so it reads as a promo reel, not a cropped landscape strip.
-  const cardWidth = Math.round(Math.min(track * 0.78, track - 24));
+  const visible = useMemo(
+    () => banners.filter((b) => Boolean(b.imageUrl?.trim())),
+    [banners]
+  );
+  const multi = visible.length > 1;
+  // Single poster fills the row; multi peeks the next card like a promo reel.
+  const cardWidth = multi
+    ? Math.round(Math.min(track * 0.78, track - 24))
+    : Math.round(track);
   const naturalHeight = Math.round(cardWidth / POSTER_ASPECT);
   const cardHeight = Math.min(naturalHeight, MAX_POSTER_HEIGHT);
-
-  const visible = useMemo(
-    () => banners.filter((b) => Boolean(b.imageUrl?.trim()) && !failedIds[b.bannerId]),
-    [banners, failedIds]
-  );
 
   useEffect(() => {
     if (visible.length <= 1) return;
@@ -69,6 +74,21 @@ export function PromoBannerCarousel({
     }, 4200);
     return () => clearInterval(timer);
   }, [visible.length, cardWidth]);
+
+  // Time out stuck image loads so the hero never stays blank gray forever.
+  useEffect(() => {
+    if (!visible.length) return;
+    const timers = visible.map((banner) =>
+      setTimeout(() => {
+        setLoadedIds((prev) => {
+          if (prev[banner.bannerId]) return prev;
+          setFailedIds((f) => (f[banner.bannerId] ? f : { ...f, [banner.bannerId]: true }));
+          return prev;
+        });
+      }, IMAGE_LOAD_TIMEOUT_MS)
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [visible.map((b) => b.bannerId).join("|")]);
 
   function onTrackLayout(e: LayoutChangeEvent) {
     const w = Math.round(e.nativeEvent.layout.width);
@@ -109,6 +129,7 @@ export function PromoBannerCarousel({
       >
         {visible.map((banner) => {
           const caption = banner.storeName?.trim() || "";
+          const title = banner.title?.trim() ? toCustomerProductName(banner.title.trim()) : "";
           const failed = failedIds[banner.bannerId];
           const loaded = loadedIds[banner.bannerId];
           return (
@@ -135,23 +156,23 @@ export function PromoBannerCarousel({
                       contentFit="contain"
                       cachePolicy="memory-disk"
                       recyclingKey={banner.imageUrl}
-                      transition={0}
+                      transition={180}
                       onLoad={() => setLoadedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
                       onError={() => setFailedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
                     />
                   </>
                 )}
               </View>
-              {(caption || banner.title) && !failed ? (
+              {(caption || title) && !failed ? (
                 <View style={styles.caption}>
                   {caption ? (
                     <Text style={styles.captionTitle} numberOfLines={1}>
                       {caption}
                     </Text>
                   ) : null}
-                  {banner.title && banner.title.trim() !== caption ? (
+                  {title && title !== caption ? (
                     <Text style={styles.captionSub} numberOfLines={1}>
-                      {banner.title.trim()}
+                      {title}
                     </Text>
                   ) : null}
                 </View>
@@ -186,7 +207,7 @@ const styles = StyleSheet.create({
   },
   imageFrame: {
     width: "100%",
-    backgroundColor: "#0F172A",
+    backgroundColor: colors.bgMuted,
     position: "relative",
   },
   image: {

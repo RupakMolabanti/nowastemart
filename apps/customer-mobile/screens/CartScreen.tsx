@@ -80,6 +80,7 @@ type CartScreenProps = {
   onUpdateQuantity: (productId: string, quantity: number) => void;
   onRemoveFromCart: (productId: string) => void;
   onPlaceOrder: () => void;
+  onBrowseDeals?: () => void;
   checkoutError?: string | null;
 };
 
@@ -144,6 +145,7 @@ export function CartScreen({
   onUpdateQuantity,
   onRemoveFromCart,
   onPlaceOrder,
+  onBrowseDeals,
   checkoutError = null,
 }: CartScreenProps) {
   const activeFulfillment = fulfillmentOptions.find((o) => o.type === fulfillmentType);
@@ -163,7 +165,12 @@ export function CartScreen({
         <Text style={typography.body}>One store per cart — pickup or delivery from that store only.</Text>
         <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>{APP_ONLY_OFFERS_NOTICE}</Text>
         {!hasItems ? (
-          <EmptyState title="Your list is empty" hint="Add deals from Home, Deals, or Search." />
+          <View style={{ gap: 12 }}>
+            <EmptyState title="Your list is empty" hint="Add deals from Home, Deals, or Search." />
+            {onBrowseDeals ? (
+              <PrimaryButton label="Browse deals" onPress={onBrowseDeals} />
+            ) : null}
+          </View>
         ) : (
           cart!.items.map((item) => (
             <CartItemRow

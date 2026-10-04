@@ -37,6 +37,12 @@ import {
   type CatalogCardOffer,
   type StoreTab,
 } from "./screens";
+import {
+  clearCartCache,
+  loadCachedCart,
+  loadCachedCartStoreId,
+  persistCartSnapshot,
+} from "./lib/cartCache";
 import { mergeAllCategories } from "./lib/categoryIcons";
 import { APP_ONLY_OFFERS_NOTICE } from "./lib/copy";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
@@ -507,6 +513,7 @@ function AppRoot() {
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [accountShowAddressForm, setAccountShowAddressForm] = useState(false);
   const [accountProfile, setAccountProfile] = useState<NormalizedAccountProfile | null>(null);
+  const [profileStatus, setProfileStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [profileFullName, setProfileFullName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [editingProfile, setEditingProfile] = useState(false);
@@ -523,10 +530,15 @@ function AppRoot() {
     async function init() {
       const token = await AsyncStorage.getItem("accessToken");
       const refresh = await AsyncStorage.getItem("refreshToken");
-      const savedStoreId = await AsyncStorage.getItem("cartStoreId");
+      const [savedStoreId, cachedCart] = await Promise.all([loadCachedCartStoreId(), loadCachedCart()]);
       setAccessToken(token);
       setRefreshToken(refresh);
       if (savedStoreId) setCartStoreId(savedStoreId);
+      // Restore last known cart immediately so List isn't empty while the API refresh runs.
+      if (cachedCart && cachedCart.items.length > 0) {
+        setCart(cachedCart);
+        if (cachedCart.storeId) setCartStoreId(cachedCart.storeId);
+      }
       setScreen(token ? "home" : "login");
       setBooting(false);
       void loadRecentSearches().then(setRecentSearches);
@@ -696,9 +708,11 @@ function AppRoot() {
     setRefreshToken(null);
     await AsyncStorage.removeItem("accessToken");
     await AsyncStorage.removeItem("refreshToken");
-    await AsyncStorage.removeItem("cartStoreId");
+    await clearCartCache();
     setCart(null);
     setCartStoreId("");
+    setAccountProfile(null);
+    setProfileStatus("idle");
   }
 
   async function tryRefreshSession(currentRefresh: string): Promise<boolean> {
@@ -765,7 +779,7 @@ function AppRoot() {
     return authedFetch(path, init, false, timeoutMs);
   }
 
-  function applyCartBody(body: unknown) {
+  function applyCartBody(body: unknown, fallbackStoreId?: string, fallbackStoreName?: string) {
     const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
     const items = itemsRaw.map(normalizeCartItem);
     const apiSubtotal = num(body, "subtotal", "Subtotal");
@@ -775,15 +789,18 @@ function AppRoot() {
     }, 0);
     const next: CartState = {
       cartId: str(body, "cartId", "CartId"),
-      storeId: str(body, "storeId", "StoreId"),
-      storeName: str(body, "storeName", "StoreName"),
+      storeId: str(body, "storeId", "StoreId") || fallbackStoreId || cartStoreId || "",
+      storeName: str(body, "storeName", "StoreName") || fallbackStoreName || cart?.storeName || "",
       items,
       subtotal: apiSubtotal > 0 ? apiSubtotal : computedSubtotal,
     };
     setCart(next);
     if (next.storeId) {
       setCartStoreId(next.storeId);
-      void AsyncStorage.setItem("cartStoreId", next.storeId);
+      void persistCartSnapshot(next);
+    } else if (next.items.length === 0) {
+      void clearCartCache();
+      setCartStoreId("");
     }
     return next;
   }
@@ -1816,7 +1833,7 @@ function AppRoot() {
         setError(message || `Add to cart failed (${res.status})`);
         return;
       }
-      applyCartBody(body);
+      applyCartBody(body, storeId, storeName);
       setNotice(switchingStore ? `Switched cart to ${storeName || "new store"}` : "Added to your list");
     } finally {
       setLoading(false);
@@ -1863,44 +1880,58 @@ function AppRoot() {
   async function openCart() {
     const fromStoreBrowse =
       screen === "storeDetails" || screen === "storeCatalog" || screen === "product";
-    if (!cartStoreId) {
-      setScreen("shoppingList", fromStoreBrowse ? { forcePush: true } : undefined);
-      setError("Add a product first to start your list.");
+    setScreen("shoppingList", fromStoreBrowse ? { forcePush: true } : undefined);
+    setError(null);
+
+    const storeId = cartStoreId || cart?.storeId || (await loadCachedCartStoreId());
+    // Empty list is a normal state — show Cart with Browse CTA, don't flash an error banner.
+    if (!storeId) {
+      if (!cart) setCart(null);
       return;
     }
-    setScreen("shoppingList", fromStoreBrowse ? { forcePush: true } : undefined);
+    if (storeId !== cartStoreId) setCartStoreId(storeId);
+
     setLoading(true);
-    setError(null);
     try {
-      const res = await authedFetch(`/api/customer/cart?storeId=${cartStoreId}`, { method: "GET" });
+      const res = await authedFetch(`/api/customer/cart?storeId=${storeId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(`Shopping list load failed (${res.status})`);
+        // Keep the in-memory / cached cart visible if the refresh fails.
+        if (!(cart && cart.items.length > 0)) {
+          setError(res.status === 404 ? null : `Shopping list load failed (${res.status})`);
+        }
         return;
       }
-      applyCartBody(body);
-      await loadFulfillmentOptions(cartStoreId);
+      applyCartBody(body, storeId);
+      await loadFulfillmentOptions(storeId);
       await loadAddresses();
-      await loadWallet(cartStoreId);
+      await loadWallet(storeId);
     } catch (err) {
-      setError(describeCaughtError(err));
+      if (!(cart && cart.items.length > 0)) setError(describeCaughtError(err));
     } finally {
       setLoading(false);
     }
   }
 
   async function loadProfile() {
+    setProfileStatus((prev) => (prev === "ready" && accountProfile ? "ready" : "loading"));
     try {
       const res = await authedFetch(`/api/auth/me`, { method: "GET" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setProfileStatus("error");
+        if (!accountProfile) setError(`Could not load profile (${res.status}).`);
+        return;
+      }
       const body = await res.json().catch(() => ({}));
       const profile = normalizeAccountProfile(body);
       setAccountProfile(profile);
       setProfileFullName(profile.fullName);
       setProfilePhone(profile.phoneNumber ?? "");
       setEmail(profile.email);
-    } catch {
-      /* non-blocking */
+      setProfileStatus("ready");
+    } catch (err) {
+      setProfileStatus("error");
+      if (!accountProfile) setError(describeCaughtError(err));
     }
   }
 
@@ -2299,7 +2330,7 @@ function AppRoot() {
       setCart(null);
       setCartStoreId("");
       setAllowBrandSubstitution(false);
-      void AsyncStorage.removeItem("cartStoreId");
+      void clearCartCache();
       void loadWallet();
       if (order.paymentRequired) {
         setNotice("Order placed — pay online now to confirm your delivery.");
@@ -2847,6 +2878,7 @@ function AppRoot() {
             {screen === "account" ? (
               <AccountScreen
                 accountProfile={accountProfile}
+                profileStatus={profileStatus}
                 editingProfile={editingProfile}
                 profileFullName={profileFullName}
                 profilePhone={profilePhone}
@@ -2865,6 +2897,7 @@ function AppRoot() {
                 walletBalance={walletBalance}
                 storeWalletBalances={storeWalletBalances}
                 loading={loading}
+                onRetryProfile={() => void loadProfile()}
                 onProfileFullNameChange={setProfileFullName}
                 onProfilePhoneChange={setProfilePhone}
                 onStartEditProfile={() => setEditingProfile(true)}
@@ -2991,6 +3024,7 @@ function AppRoot() {
                 nearbyStores={nearbyStores}
                 suggestions={searchSuggestions}
                 recentSearches={recentSearches}
+                autoFocusSearch
                 onModeChange={(mode) => {
                   setSearchMode(mode);
                   setSearchSuggestions([]);
@@ -3169,6 +3203,7 @@ function AppRoot() {
                 onUpdateQuantity={(productId, quantity) => void updateCartQuantity(productId, quantity)}
                 onRemoveFromCart={(productId) => void removeFromCart(productId)}
                 onPlaceOrder={() => void placeOrder()}
+                onBrowseDeals={() => setScreen("deals")}
                 checkoutError={error}
               />
             ) : null}

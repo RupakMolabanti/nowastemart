@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
@@ -102,6 +102,7 @@ export function CatalogSearchBar({
   onScan,
   suggestions,
   onSelectSuggestion,
+  autoFocus = false,
 }: {
   mode: CatalogSearchMode;
   onModeChange: (mode: CatalogSearchMode) => void;
@@ -111,6 +112,7 @@ export function CatalogSearchBar({
   onScan: () => void;
   suggestions?: SearchSuggestion[];
   onSelectSuggestion?: (item: SearchSuggestion) => void;
+  autoFocus?: boolean;
 }) {
   return (
     <View style={styles.searchWrap}>
@@ -137,6 +139,9 @@ export function CatalogSearchBar({
           returnKeyType="search"
           onSubmitEditing={() => onSubmit()}
           style={styles.searchInput}
+          autoFocus={autoFocus}
+          // Keep the field focusable on web / PWA after navigation from Home.
+          {...(Platform.OS === "web" ? ({ autoFocus } as object) : {})}
         />
         <Pressable
           onPress={onScan}
