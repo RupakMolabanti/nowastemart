@@ -4,6 +4,13 @@ export function productId(p: ProductRow) {
   return p.productId ?? p.ProductId ?? "";
 }
 
+/** Prefer cleaned customer title for posters; fall back to POS name. */
+export function productPosterName(p: ProductRow) {
+  const display = (p.displayName ?? p.DisplayName ?? "").trim();
+  if (display) return display;
+  return (p.name ?? p.Name ?? "").trim();
+}
+
 export function storeId(s: StoreRow) {
   return s.storeId ?? s.StoreId ?? "";
 }

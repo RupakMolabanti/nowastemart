@@ -16,6 +16,8 @@ export type ProductRow = {
   Barcode?: string;
   name?: string;
   Name?: string;
+  displayName?: string | null;
+  DisplayName?: string | null;
   unitPrice?: number;
   UnitPrice?: number;
   imageUrl?: string;

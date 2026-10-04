@@ -62,9 +62,25 @@ public sealed class PosterGenerationPromptBuilderTests
         Assert.Contains("Ashok Bombay", prompt);
         Assert.Contains("Special Offer", prompt);
         Assert.Contains("-11%", prompt);
-        Assert.Contains("full creative freedom", prompt);
+        Assert.Contains("Creative freedom applies to layout", prompt);
         Assert.Contains("$4.50", prompt);
         Assert.Contains("$3.99", prompt);
+    }
+
+    [Fact]
+    public void Build_normalizes_mixed_case_product_name()
+    {
+        var prompt = PosterGenerationPromptBuilder.Build(new Supermarket.Application.Posters.Models.PosterGenerationRequest
+        {
+            ProductName = "HALDIRAM'S PANEER Onion PARATHA",
+            OriginalPrice = 8.99m,
+            OfferType = "weekly_offer",
+            StoreName = "Ashok Bombay",
+        });
+
+        Assert.Contains("Haldiram's Paneer Onion Paratha", prompt);
+        Assert.Contains("exact casing", prompt);
+        Assert.DoesNotContain("use this exact casing): HALDIRAM'S PANEER Onion PARATHA", prompt);
     }
 
     [Fact]
@@ -127,7 +143,9 @@ public sealed class PosterGenerationPromptBuilderTests
             },
             hasProductPhoto: true);
 
-        Assert.Contains("real product photo", prompt);
-        Assert.Contains("faithful", prompt);
+        Assert.Contains("product reference", prompt);
+        Assert.Contains("same brand, pack style", prompt);
+        Assert.Contains("lookalike", prompt);
+        Assert.DoesNotContain("pixel-faithful", prompt);
     }
 }

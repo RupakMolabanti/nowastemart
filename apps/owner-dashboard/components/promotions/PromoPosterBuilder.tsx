@@ -13,6 +13,7 @@ import {
   formatValidUntilDisplay,
   parseOptionalPrice,
   productId,
+  productPosterName,
   storeId,
   suggestedSalePrice,
 } from "../../lib/promotions/productHelpers";
@@ -152,7 +153,7 @@ export function PromoPosterBuilder({
   function applyProduct(p: ProductRow) {
     const id = productId(p);
     setSelectedProductId(id);
-    setProductName(p.name ?? p.Name ?? "");
+    setProductName(productPosterName(p));
     setImageUrl(p.imageUrl ?? p.ImageUrl ?? "");
     const unit = p.unitPrice ?? p.UnitPrice ?? 0;
     setOriginalPrice(unit > 0 ? String(unit) : "");

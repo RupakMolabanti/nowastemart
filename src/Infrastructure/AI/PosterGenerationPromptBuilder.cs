@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Supermarket.Application.Common;
 using Supermarket.Application.Posters.Models;
 
 namespace Supermarket.Infrastructure.AI;
@@ -10,7 +11,9 @@ public static class PosterGenerationPromptBuilder
     {
         var offerType = NormalizeOfferType(request.OfferType);
         var headline = ResolveHeadline(offerType, request.CustomMessage);
-        var productName = request.ProductName.Trim();
+        // Prefer Title Case for shouty POS names; leave already-readable titles alone
+        // (so brands like "Parle-G" are not forced to "Parle-g").
+        var productName = NormalizePosterProductName(request.ProductName);
         var storeName = request.StoreName.Trim();
         var storeAddress = string.IsNullOrWhiteSpace(request.StoreAddress) ? null : request.StoreAddress.Trim();
         var validUntil = string.IsNullOrWhiteSpace(request.ValidUntil) ? null : request.ValidUntil.Trim();
@@ -21,7 +24,7 @@ public static class PosterGenerationPromptBuilder
 
         var facts = new StringBuilder();
         facts.AppendLine($"- Offer headline: {headline}");
-        facts.AppendLine($"- Product name: {productName}");
+        facts.AppendLine($"- Product name (use this exact casing): {productName}");
         facts.AppendLine($"- Original / was price: {original}");
         if (sale is not null)
             facts.AppendLine($"- Sale / now price: {sale}");
@@ -37,22 +40,57 @@ public static class PosterGenerationPromptBuilder
         facts.AppendLine($"- Offer type: {offerType.Replace('_', ' ')}");
 
         var variety = request.Regenerate
-            ? "This is a regenerate — invent a clearly different design from a typical previous version (new layout, palette, and composition)."
-            : "Make this design original — avoid repeating a generic dark-aisle template.";
+            ? "This is a regenerate — invent a clearly different scene/layout from a typical previous version (new background, badge placement, and composition), but keep the product packaging recognisably the same."
+            : "Make the scene original — avoid a generic dark-aisle template.";
 
-        var photoLine = hasProductPhoto
-            ? "The attached image is the real product photo. Keep packaging, colours, and label text faithful — do not replace it with a lookalike. Place it as the hero of the poster."
-            : "No product photo is attached — illustrate the named product realistically from the product name alone.";
+        string photoBlock;
+        if (hasProductPhoto)
+        {
+            photoBlock =
+                "The attached image is the product reference. Recreate that same product so a shopper would recognise it — same brand, pack style, colours, and overall look. " +
+                "You may clean it up, improve lighting, or use a high-quality web-style product shot of the same SKU, but do NOT invent a different package, swap brands, or change the pack design into a lookalike. " +
+                "Place that recognisable product as the hero of the poster.";
+        }
+        else
+        {
+            photoBlock =
+                "No product photo is attached — illustrate the named product realistically from the product name alone.";
+        }
+
+        var typography =
+            "Typography: spell every fact exactly as listed. " +
+            $"Product name overlay must use this exact casing: \"{productName}\" — Title Case words, never shout random words in ALL CAPS mid-name. " +
+            "Pick one consistent label style for Was/Now and Valid until (either Title Case or ALL CAPS) and use it everywhere.";
 
         return
             "Create one professional supermarket promotion poster in portrait 2:3 (1024×1536). " +
-            "You have full creative freedom: choose any layout, typography, colour palette, lighting, props, and background that fit a bold modern grocery promo. " +
-            $"{photoLine} " +
+            "Creative freedom applies to layout, background, lighting, promo badges, and typography around the product. " +
+            $"{photoBlock} " +
             $"{variety} " +
+            $"{typography} " +
             "Keep a safe margin: leave roughly 8% padding from every edge so headlines, discount badges, prices, and the footer are fully inside the frame — nothing cut off. " +
-            "Include the following facts as clear, readable on-poster text (spell prices, names, and dates exactly):\n" +
+            "Include the following facts as clear, readable on-poster text:\n" +
             facts +
             "No watermarks, no placeholder lorem text, no extra unrelated products or fictional brands.";
+    }
+
+    /// <summary>Title-case shouty POS names; leave already-readable titles unchanged.</summary>
+    internal static string NormalizePosterProductName(string? raw)
+    {
+        var trimmed = (raw ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+            return trimmed;
+
+        var letters = trimmed.Where(char.IsLetter).ToArray();
+        if (letters.Length == 0)
+            return trimmed;
+
+        var upperRatio = letters.Count(char.IsUpper) / (double)letters.Length;
+        if (upperRatio < 0.55)
+            return trimmed;
+
+        var cleaned = ProductDisplayNameCleaner.ForCustomer(null, trimmed).Trim();
+        return string.IsNullOrWhiteSpace(cleaned) ? trimmed : cleaned;
     }
 
     /// <summary>Back-compat alias used by older call sites.</summary>
