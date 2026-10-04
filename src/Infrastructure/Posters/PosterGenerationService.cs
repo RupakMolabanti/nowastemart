@@ -102,8 +102,8 @@ public sealed class PosterGenerationService : IPosterGenerationService
             };
         }
 
-        // OpenAI portrait sizes are 2:3; crop to our 4:5 delivery format.
-        png = PosterPhotoComposite.CenterCropToPosterAspect(png);
+        // Keep the full OpenAI canvas (portrait 2:3). Do not center-crop to 4:5 —
+        // that chops headlines, badges, and footers the model places near the edges.
 
         var message = request.Regenerate
             ? "New AI poster design ready."

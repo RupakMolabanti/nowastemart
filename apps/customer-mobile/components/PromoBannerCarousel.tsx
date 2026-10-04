@@ -26,11 +26,10 @@ export type PromoBannerItem = {
 
 const GAP = 12;
 /**
- * Manager promo posters are delivered as portrait 4:5.
- * Match that frame so the full poster (prices/copy) stays visible.
+ * OpenAI portrait posters are 2:3 (1024×1536). Match that so we never crop the design.
  */
-const POSTER_ASPECT = 4 / 5; // width / height
-const MAX_POSTER_HEIGHT = 440;
+const POSTER_ASPECT = 2 / 3; // width / height
+const MAX_POSTER_HEIGHT = 520;
 
 export function PromoBannerCarousel({
   banners,

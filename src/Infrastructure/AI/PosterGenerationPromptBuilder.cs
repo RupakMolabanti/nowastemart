@@ -45,10 +45,11 @@ public static class PosterGenerationPromptBuilder
             : "No product photo is attached — illustrate the named product realistically from the product name alone.";
 
         return
-            "Create one professional supermarket promotion poster in portrait 4:5 (Instagram portrait). " +
+            "Create one professional supermarket promotion poster in portrait 2:3 (1024×1536). " +
             "You have full creative freedom: choose any layout, typography, colour palette, lighting, props, and background that fit a bold modern grocery promo. " +
             $"{photoLine} " +
             $"{variety} " +
+            "Keep a safe margin: leave roughly 8% padding from every edge so headlines, discount badges, prices, and the footer are fully inside the frame — nothing cut off. " +
             "Include the following facts as clear, readable on-poster text (spell prices, names, and dates exactly):\n" +
             facts +
             "No watermarks, no placeholder lorem text, no extra unrelated products or fictional brands.";
