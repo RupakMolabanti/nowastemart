@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { Pressable, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Linking, Pressable, Text, View } from "react-native";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import { AuthHero } from "../components/layout";
@@ -11,7 +11,8 @@ import {
   SecondaryButton,
   SectionTitle,
 } from "../components/ui";
-import { colors, typography } from "../theme";
+import { LEGAL_PRIVACY_URL, LEGAL_TERMS_URL } from "../lib/brand";
+import { colors, radii, typography } from "../theme";
 import type { AuthScreenName } from "./types";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -63,6 +64,8 @@ export function AuthScreen({
   onSwitchScreen,
   onGoogleIdToken,
 }: AuthScreenProps) {
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
+  const [legalHint, setLegalHint] = useState<string | null>(null);
   const googleEnabled = Boolean(GOOGLE_WEB_CLIENT_ID || GOOGLE_IOS_CLIENT_ID || GOOGLE_ANDROID_CLIENT_ID);
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
     // Hook requires a client id shape even when Google is not configured yet.
@@ -72,12 +75,28 @@ export function AuthScreen({
   });
 
   useEffect(() => {
+    if (screen !== "register") {
+      setAcceptedLegal(false);
+      setLegalHint(null);
+    }
+  }, [screen]);
+
+  useEffect(() => {
     if (response?.type !== "success") return;
     const idToken =
       (response.params as { id_token?: string })?.id_token ??
       (response.authentication as { idToken?: string } | null)?.idToken;
     if (idToken) onGoogleIdToken(idToken);
   }, [response, onGoogleIdToken]);
+
+  function requireLegalAcceptance(action: () => void) {
+    if (screen === "register" && !acceptedLegal) {
+      setLegalHint("Please accept the Privacy Policy and Terms of Use to continue.");
+      return;
+    }
+    setLegalHint(null);
+    action();
+  }
 
   return (
     <>
@@ -114,10 +133,68 @@ export function AuthScreen({
         {screen !== "forgot" ? (
           <PremiumInput value={password} onChangeText={onPasswordChange} placeholder="Password" secureTextEntry />
         ) : null}
+        {screen === "register" ? (
+          <View style={{ gap: 8, marginTop: 4 }}>
+            <Pressable
+              onPress={() => {
+                setAcceptedLegal((v) => !v);
+                setLegalHint(null);
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: acceptedLegal }}
+              accessibilityLabel="Agree to Privacy Policy and Terms of Use"
+              style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}
+            >
+              <View
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: radii.sm,
+                  borderWidth: 1.5,
+                  borderColor: acceptedLegal ? colors.primary : colors.border,
+                  backgroundColor: acceptedLegal ? colors.primary : colors.bgSurface,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginTop: 2,
+                }}
+              >
+                {acceptedLegal ? (
+                  <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800", lineHeight: 16 }}>✓</Text>
+                ) : null}
+              </View>
+              <Text style={{ ...typography.body, flex: 1 }}>
+                I agree to the{" "}
+                <Text
+                  style={{ color: colors.primary, fontWeight: "700" }}
+                  onPress={() => void Linking.openURL(LEGAL_PRIVACY_URL)}
+                >
+                  Privacy Policy
+                </Text>{" "}
+                and{" "}
+                <Text
+                  style={{ color: colors.primary, fontWeight: "700" }}
+                  onPress={() => void Linking.openURL(LEGAL_TERMS_URL)}
+                >
+                  Terms of Use
+                </Text>
+                .
+              </Text>
+            </Pressable>
+            {legalHint ? (
+              <Text style={{ ...typography.caption, color: colors.error }}>{legalHint}</Text>
+            ) : null}
+          </View>
+        ) : null}
         <ButtonRow>
           <PrimaryButton
             label={screen === "login" ? "Sign in" : screen === "register" ? "Create account" : "Send reset link"}
-            onPress={screen === "login" ? onLogin : screen === "register" ? onRegister : onForgotPassword}
+            onPress={() =>
+              requireLegalAcceptance(() => {
+                if (screen === "login") onLogin();
+                else if (screen === "register") onRegister();
+                else onForgotPassword();
+              })
+            }
             disabled={loading}
           />
         </ButtonRow>
@@ -155,9 +232,21 @@ export function AuthScreen({
             label="Continue with Google"
             disabled={loading || !request}
             onPress={() => {
-              void promptAsync();
+              requireLegalAcceptance(() => {
+                void promptAsync();
+              });
             }}
           />
+        ) : null}
+        {screen === "login" ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16, marginTop: 12, justifyContent: "center" }}>
+            <Pressable onPress={() => void Linking.openURL(LEGAL_PRIVACY_URL)} accessibilityRole="link">
+              <Text style={{ ...typography.caption, color: colors.primary, fontWeight: "600" }}>Privacy</Text>
+            </Pressable>
+            <Pressable onPress={() => void Linking.openURL(LEGAL_TERMS_URL)} accessibilityRole="link">
+              <Text style={{ ...typography.caption, color: colors.primary, fontWeight: "600" }}>Terms</Text>
+            </Pressable>
+          </View>
         ) : null}
       </Card>
     </>

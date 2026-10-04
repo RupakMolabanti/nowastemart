@@ -17,7 +17,15 @@ import {formatAud } from "../lib/currency";
 import { toCustomerProductName } from "../lib/displayName";
 import { formatDiscountPercent } from "../lib/format";
 import { calculatePlatformFee } from "../lib/platformFee";
-import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK, SUPPORT_EMAIL } from "../lib/brand";
+import {
+  CUSTOMER_APP_NAME,
+  CUSTOMER_APP_TAGLINE,
+  CUSTOMER_BRAND_LOGO,
+  CUSTOMER_BRAND_WORDMARK,
+  LEGAL_PRIVACY_URL,
+  LEGAL_TERMS_URL,
+  SUPPORT_EMAIL,
+} from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 import { SkeletonBlock } from "./Skeleton";
 
@@ -68,6 +76,22 @@ export function HelpSupport() {
         Questions about deals, your account, or pickup visits? Contact our support team.
       </Text>
       <PrimaryButton label={`Email ${SUPPORT_EMAIL}`} onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16, marginTop: 12, justifyContent: "center" }}>
+        <Pressable
+          onPress={() => void Linking.openURL(LEGAL_PRIVACY_URL)}
+          accessibilityRole="link"
+          accessibilityLabel="Privacy Policy"
+        >
+          <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Privacy Policy</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => void Linking.openURL(LEGAL_TERMS_URL)}
+          accessibilityRole="link"
+          accessibilityLabel="Terms of Use"
+        >
+          <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Terms of Use</Text>
+        </Pressable>
+      </View>
     </Card>
   );
 }

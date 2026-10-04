@@ -47,6 +47,7 @@ export function SearchScreen({
   storeSearch,
   searchOffers,
   loading,
+  page,
   hasMore,
   activeCategory,
   storeSearchResults,

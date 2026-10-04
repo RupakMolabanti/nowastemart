@@ -8,10 +8,41 @@
       "/*.js",
       "/*.png",
       "/*.ico",
-      "/assets/*"
+      "/*.html",
+      "/assets/*",
+      "/privacy.html",
+      "/terms.html",
+      "/delete-account.html"
     ]
   },
   "routes": [
+    {
+      "route": "/privacy.html",
+      "rewrite": "/privacy.html"
+    },
+    {
+      "route": "/terms.html",
+      "rewrite": "/terms.html"
+    },
+    {
+      "route": "/delete-account.html",
+      "rewrite": "/delete-account.html"
+    },
+    {
+      "route": "/privacy",
+      "redirect": "/privacy.html",
+      "statusCode": 301
+    },
+    {
+      "route": "/terms",
+      "redirect": "/terms.html",
+      "statusCode": 301
+    },
+    {
+      "route": "/delete-account",
+      "redirect": "/delete-account.html",
+      "statusCode": 301
+    },
     {
       "route": "/app/sw.js",
       "headers": {

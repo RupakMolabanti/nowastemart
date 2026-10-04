@@ -1,5 +1,5 @@
 ﻿import React from "react";
-import { Alert, Text, View } from "react-native";
+import { Alert, Linking, Text, View } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -9,6 +9,12 @@ import {
   SecondaryButton,
   SectionTitle,
 } from "../components/ui";
+import {
+  LEGAL_DELETE_ACCOUNT_URL,
+  LEGAL_PRIVACY_URL,
+  LEGAL_TERMS_URL,
+  SUPPORT_EMAIL,
+} from "../lib/brand";
 import { formatAud } from "../lib/currency";
 import type { NormalizedAccountProfile, NormalizedAddress } from "../lib/normalize";
 import { colors, typography } from "../theme";
@@ -256,7 +262,29 @@ export function AccountScreen({
           <SecondaryButton label="Delete account" onPress={onDeleteAccount} disabled={loading} />
         </ButtonRow>
         <Text style={{ ...typography.caption, marginTop: 8 }}>
-          Permanently deleting your account is required for App Store compliance.
+          Permanently deleting your account removes your profile data. You can also request deletion at{" "}
+          {LEGAL_DELETE_ACCOUNT_URL.replace("https://", "")}.
+        </Text>
+      </Card>
+
+      <Card>
+        <Text style={typography.label}>Legal</Text>
+        <SectionTitle>Privacy & terms</SectionTitle>
+        <Text style={typography.body}>
+          Review how we handle your data and the rules for using InfiCart.
+        </Text>
+        <ButtonRow>
+          <SecondaryButton label="Privacy Policy" onPress={() => void Linking.openURL(LEGAL_PRIVACY_URL)} />
+          <SecondaryButton label="Terms of Use" onPress={() => void Linking.openURL(LEGAL_TERMS_URL)} />
+        </ButtonRow>
+        <ButtonRow>
+          <SecondaryButton
+            label="Request account deletion (web)"
+            onPress={() => void Linking.openURL(LEGAL_DELETE_ACCOUNT_URL)}
+          />
+        </ButtonRow>
+        <Text style={{ ...typography.caption, marginTop: 4 }}>
+          Support: {SUPPORT_EMAIL}
         </Text>
       </Card>
     </>

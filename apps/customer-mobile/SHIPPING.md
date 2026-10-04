@@ -40,8 +40,11 @@ Prep for **TestFlight** (iOS) and **Play Internal testing** (Android) via Expo E
 
 Legal URLs (after www deploys):
 
-- Privacy: https://nowastemart.com/privacy.html
-- Terms: https://nowastemart.com/terms.html
+- Privacy: https://www.nowastemart.com/privacy.html
+- Terms: https://www.nowastemart.com/terms.html
+- Account deletion (web): https://www.nowastemart.com/delete-account.html
+
+Use the `www.` host in Play Console / App Store Connect. Short paths `/privacy`, `/terms`, and `/delete-account` redirect to the `.html` pages.
 
 App IDs (already set in `app.config.js`):
 
@@ -89,20 +92,21 @@ Profiles:
 ## iOS to TestFlight
 
 1. In App Store Connect (https://appstoreconnect.apple.com), create app **Inficart** with bundle ID `com.nowastemart.customer`.
-2. Set Privacy Policy URL: `https://nowastemart.com/privacy.html`.
-3. Submit the EAS iOS build:
+2. Set Privacy Policy URL: `https://www.nowastemart.com/privacy.html`.
+3. For Play Data Safety, set account deletion URL: `https://www.nowastemart.com/delete-account.html`.
+4. Submit the EAS iOS build:
 
 ```bash
 npx eas-cli submit --profile preview --platform ios
 ```
 
-4. In TestFlight, add internal testers (App Store Connect users) and share the invite.
-5. First submit may need export compliance answers (usually no encryption beyond HTTPS).
+5. In TestFlight, add internal testers (App Store Connect users) and share the invite.
+6. First submit may need export compliance answers (usually no encryption beyond HTTPS).
 
 ## Android to Play Internal testing
 
 1. In Play Console (https://play.google.com/console), create app **Inficart** with package `com.nowastemart.customer`.
-2. Complete required store listing basics (short description, icon, privacy policy URL).
+2. Complete required store listing basics (short description, icon, privacy policy URL `https://www.nowastemart.com/privacy.html`, and Data Safety account-deletion URL `https://www.nowastemart.com/delete-account.html`).
 3. Open **Testing → Internal testing**, create a release, upload the AAB from EAS (or):
 
 ```bash
@@ -116,7 +120,9 @@ npx eas-cli submit --profile preview --platform android
 - [ ] `https://api.nowastemart.com` is healthy
 - [ ] Stripe `SecretKey` + `WebhookSecret` set in Azure
 - [ ] Stripe webhook receives events; mobile return scheme is `nowastemart`
-- [ ] Privacy + Terms pages load on nowastemart.com
+- [ ] Privacy + Terms + Delete-account pages load on www.nowastemart.com
+- [ ] In-app Account / Help show Privacy and Terms links
+- [ ] Register requires Privacy + Terms acceptance
 
 ## Version bumps
 
