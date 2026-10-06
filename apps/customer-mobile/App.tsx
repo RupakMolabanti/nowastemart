@@ -3024,7 +3024,7 @@ function AppRoot() {
                 nearbyStores={nearbyStores}
                 suggestions={searchSuggestions}
                 recentSearches={recentSearches}
-                autoFocusSearch
+                autoFocusSearch={!selectedCategory}
                 onModeChange={(mode) => {
                   setSearchMode(mode);
                   setSearchSuggestions([]);
