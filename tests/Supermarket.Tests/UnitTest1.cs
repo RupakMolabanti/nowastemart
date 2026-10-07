@@ -190,7 +190,7 @@ public sealed class OwnerProductCatalogTests
 public sealed class CustomerCommerceServiceTests
 {
     [Fact]
-    public async Task SchedulePickup_Notifies_Owner_And_Clears_Cart()
+    public async Task SchedulePickup_Clears_Cart_And_Defers_Owner_Until_Paid()
     {
         await using var db = TestDbFactory.Create();
 
@@ -255,6 +255,22 @@ public sealed class CustomerCommerceServiceTests
 
         var clearedCart = await commerce.GetActiveCartAsync(store.Id);
         Assert.Null(clearedCart);
+
+        // Click & collect requires online payment — store is not notified until paid.
+        var ownerNotificationBeforePay = await db.Notifications.AsNoTracking()
+            .FirstOrDefaultAsync(n => n.UserId == owner.Id && n.Type == NotificationType.OrderUpdate);
+        Assert.Null(ownerNotificationBeforePay);
+
+        var placed = await db.Orders.AsNoTracking().FirstAsync(o => o.StoreId == store.Id);
+        Assert.Equal(PaymentMethod.OnlineCard, placed.PaymentMethod);
+        Assert.Equal(PaymentStatus.Pending, placed.PaymentStatus);
+
+        var orders = CustomerCommerceTestFactory.CreateOrderService(db, customer);
+        // Simulate Stripe marking the order paid, then store notify.
+        var tracked = await db.Orders.FirstAsync(o => o.Id == placed.Id);
+        tracked.PaymentStatus = PaymentStatus.Paid;
+        await db.SaveChangesAsync();
+        await orders.NotifyStoreOfPaidOrderAsync(placed.Id);
 
         var ownerNotification = await db.Notifications.AsNoTracking()
             .FirstOrDefaultAsync(n => n.UserId == owner.Id && n.Type == NotificationType.OrderUpdate);
@@ -373,18 +389,23 @@ internal sealed class FakeCustomerWalletService : Supermarket.Application.Wallet
 
 internal static class CustomerCommerceTestFactory
 {
+    public static OrderService CreateOrderService(TestApplicationDbContext db, User customer)
+    {
+        return new OrderService(
+            db,
+            new FakeCurrentUser(customer.Id, UserRole.Customer),
+            new FakeStoreScopeService(),
+            new FakeEmailSender(),
+            new FakeCustomerPushService(),
+            new FakeCustomerWalletService(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<OrderService>.Instance);
+    }
+
     public static CustomerCommerceService CreateCustomerCommerce(TestApplicationDbContext db, User customer)
     {
         var currentUser = new FakeCurrentUser(customer.Id, UserRole.Customer);
         var email = new FakeEmailSender();
-        var orderService = new OrderService(
-            db,
-            currentUser,
-            new FakeStoreScopeService(),
-            email,
-            new FakeCustomerPushService(),
-            new FakeCustomerWalletService(),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<OrderService>.Instance);
+        var orderService = CreateOrderService(db, customer);
 
         return new CustomerCommerceService(
             db,

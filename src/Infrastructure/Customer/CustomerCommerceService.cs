@@ -316,7 +316,7 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             new PlaceOrderRequest(
                 storeId,
                 FulfillmentType.StorePickup,
-                PaymentMethod.PayInStore,
+                PaymentMethod.OnlineCard,
                 plannedPickupAtUtc,
                 null,
                 notes),

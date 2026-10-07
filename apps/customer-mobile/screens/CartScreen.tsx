@@ -272,7 +272,9 @@ export function CartScreen({
                   <StatusBanner type="error" message={pickupPastMessage} />
                 </View>
               ) : null}
-              <Text style={typography.body}>Pay in store when you collect — no online payment for pickup.</Text>
+              <Text style={typography.body}>
+                Pay online to confirm — the store only receives your click & collect list after payment succeeds.
+              </Text>
               <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>
                 Show this Inficart order at the counter so your app price is applied. Walk-in shelf prices may differ.
               </Text>
@@ -429,33 +431,32 @@ export function CartScreen({
         <Card>
           <Text style={typography.label}>Pay</Text>
           <SectionTitle>Review & place order</SectionTitle>
-          {fulfillmentType !== 0 ? (
+          <Text style={typography.label}>Payment</Text>
+          {(activeFulfillment?.allowedPaymentMethods ?? [2]).map((pm) => (
+            <SecondaryButton
+              key={pm}
+              label={PAYMENT_LABELS[pm] ?? "Payment"}
+              onPress={() => onPaymentMethodChange(pm)}
+              active={paymentMethod === pm}
+            />
+          ))}
+          {fulfillmentType === 0 ? (
+            <Text style={typography.body}>Click & collect — online payment only. Store is notified after you pay.</Text>
+          ) : null}
+          {fulfillmentType === 1 ? (
+            <Text style={typography.body}>Store delivery — the supermarket delivers to your address.</Text>
+          ) : null}
+          {walletBalance > 0 ? (
             <>
-              <Text style={typography.label}>Payment</Text>
-              {(activeFulfillment?.allowedPaymentMethods ?? []).map((pm) => (
-                <SecondaryButton
-                  key={pm}
-                  label={PAYMENT_LABELS[pm] ?? "Payment"}
-                  onPress={() => onPaymentMethodChange(pm)}
-                  active={paymentMethod === pm}
-                />
-              ))}
-              {fulfillmentType === 1 ? (
-                <Text style={typography.body}>Store delivery — the supermarket delivers to your address.</Text>
-              ) : null}
-              {walletBalance > 0 ? (
-                <>
-                  <Text style={typography.label}>Wallet</Text>
-                  <Text style={typography.body}>
-                    Store credit for this shop: {formatAud(walletBalance)}. Applies only at this store.
-                  </Text>
-                  <SecondaryButton
-                    label={useWalletCredit ? `Using wallet (${formatAud(walletBalance)})` : "Don't use wallet"}
-                    onPress={onToggleWalletCredit}
-                    active={useWalletCredit}
-                  />
-                </>
-              ) : null}
+              <Text style={typography.label}>Wallet</Text>
+              <Text style={typography.body}>
+                Store credit for this shop: {formatAud(walletBalance)}. Applies only at this store.
+              </Text>
+              <SecondaryButton
+                label={useWalletCredit ? `Using wallet (${formatAud(walletBalance)})` : "Don't use wallet"}
+                onPress={onToggleWalletCredit}
+                active={useWalletCredit}
+              />
             </>
           ) : null}
           <CartSummary

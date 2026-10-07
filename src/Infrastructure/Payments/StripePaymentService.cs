@@ -7,6 +7,7 @@ using Supermarket.Application.Billing.Interfaces;
 using Supermarket.Application.Billing.Models;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Notifications.Interfaces;
+using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Payments.Interfaces;
 using Supermarket.Application.Payments.Models;
 using Supermarket.Domain.Enums;
@@ -21,6 +22,7 @@ public sealed class StripePaymentService : IPaymentService
     private readonly ICustomerPushService _customerPush;
     private readonly IOwnerBillingService _billing;
     private readonly IStripeConnectService _connect;
+    private readonly IOrderService _orders;
     private readonly ILogger<StripePaymentService> _logger;
 
     public StripePaymentService(
@@ -29,6 +31,7 @@ public sealed class StripePaymentService : IPaymentService
         ICustomerPushService customerPush,
         IOwnerBillingService billing,
         IStripeConnectService connect,
+        IOrderService orders,
         ILogger<StripePaymentService> logger)
     {
         _db = db;
@@ -36,6 +39,7 @@ public sealed class StripePaymentService : IPaymentService
         _customerPush = customerPush;
         _billing = billing;
         _connect = connect;
+        _orders = orders;
         _logger = logger;
     }
 
@@ -401,20 +405,7 @@ public sealed class StripePaymentService : IPaymentService
         });
 
         await _db.SaveChangesAsync(cancellationToken);
-
-        try
-        {
-            var storeName = await _db.Stores.AsNoTracking()
-                .Where(s => s.Id == order.StoreId)
-                .Select(s => s.Name)
-                .FirstOrDefaultAsync(cancellationToken) ?? "the store";
-            var (title, message) = CustomerOrderNotificationCopy.ForPayment(order, storeName);
-            await _customerPush.NotifyCustomerAsync(order.CustomerId, title, message, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Payment success notification failed for order {OrderId}", order.Id);
-        }
+        await NotifyCustomerAndStoreAfterPaymentAsync(order, cancellationToken);
     }
 
     private async Task MarkOrderPaidFromPaymentIntentAsync(PaymentIntent intent, CancellationToken cancellationToken)
@@ -438,6 +429,21 @@ public sealed class StripePaymentService : IPaymentService
         });
 
         await _db.SaveChangesAsync(cancellationToken);
+        await NotifyCustomerAndStoreAfterPaymentAsync(order, cancellationToken);
+    }
+
+    private async Task NotifyCustomerAndStoreAfterPaymentAsync(
+        Domain.Entities.Order order,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _orders.NotifyStoreOfPaidOrderAsync(order.Id, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Store notify after payment failed for order {OrderId}", order.Id);
+        }
 
         try
         {

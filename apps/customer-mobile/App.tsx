@@ -487,7 +487,7 @@ function AppRoot() {
   const [allowBrandSubstitution, setAllowBrandSubstitution] = useState(false);
 
   const [fulfillmentType, setFulfillmentType] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState(0);
+  const [paymentMethod, setPaymentMethod] = useState(2); // OnlineCard — required for click & collect
   const [useWalletCredit, setUseWalletCredit] = useState(true);
   const [walletBalance, setWalletBalance] = useState(0);
   const [storeWalletBalances, setStoreWalletBalances] = useState<
@@ -2292,7 +2292,8 @@ function AppRoot() {
         body: JSON.stringify({
           storeId: cartStoreId,
           fulfillmentType,
-          paymentMethod,
+          // Click & collect is online payment only.
+          paymentMethod: fulfillmentType === 0 ? 2 : paymentMethod,
           plannedPickupAtUtc,
           deliveryAddress:
             fulfillmentType === 0
@@ -2333,9 +2334,13 @@ function AppRoot() {
       void clearCartCache();
       void loadWallet();
       if (order.paymentRequired) {
-        setNotice("Order placed — pay online now to confirm your delivery.");
+        setNotice(
+          fulfillmentType === 0
+            ? "Order placed — pay online now to confirm click & collect. The store is notified after payment."
+            : "Order placed — pay online now to confirm your delivery. The store is notified after payment."
+        );
       } else if (fulfillmentType === 0) {
-        setNotice("Store notified — pay when you collect.");
+        setNotice("Payment received — the store has your click & collect list.");
       } else {
         setNotice("Order placed — the store will prepare your delivery.");
       }

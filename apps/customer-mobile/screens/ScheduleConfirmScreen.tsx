@@ -40,15 +40,23 @@ export function ScheduleConfirmScreen({
   return (
     <Card>
       <Text style={typography.label}>Confirmed</Text>
-      <SectionTitle>{order.fulfillmentType !== 0 ? "Order placed" : "Visit confirmed"}</SectionTitle>
+      <SectionTitle>
+        {order.paymentRequired && order.paymentStatus !== 2
+          ? "Pay to confirm"
+          : order.fulfillmentType !== 0
+            ? "Order placed"
+            : "Visit confirmed"}
+      </SectionTitle>
       <Text style={typography.body}>
         {order.paymentRequired
           ? order.paymentStatus === 2
-            ? "Payment received. The store will prepare your order."
-            : "Pay online now to confirm your order."
+            ? "Payment received. The store has your order and will prepare it."
+            : order.fulfillmentType === 0
+              ? "Pay online now to confirm click & collect. Your list is sent to the supermarket only after payment succeeds."
+              : "Pay online now to confirm your order. The store is notified after payment succeeds."
           : order.fulfillmentType !== 0
             ? "The store has been notified and will prepare your delivery."
-            : "The store has been notified. Pay and collect your items when you arrive. Show this Inficart order so your app price is applied."}
+            : "Payment received. The store has your click & collect list — show this Inficart order at the counter so your app price is applied."}
       </Text>
       <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>{APP_ONLY_OFFERS_NOTICE}</Text>
       <Text style={typography.body}>
@@ -84,7 +92,9 @@ export function ScheduleConfirmScreen({
             onPress={() => {
               void confirmAction(
                 "Cancel order?",
-                "The store will be notified.",
+                order.paymentRequired && order.paymentStatus !== 2
+                  ? "This unpaid order will be cancelled. The store was not notified yet."
+                  : "The store will be notified.",
                 "Cancel order",
                 "Keep order"
               ).then((ok) => {

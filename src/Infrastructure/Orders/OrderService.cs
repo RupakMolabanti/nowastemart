@@ -77,7 +77,7 @@ public sealed class OrderService : IOrderService
                 cart.Items.Count == 0 ? "Add products to your list first." : null,
                 null,
                 null,
-                [PaymentMethod.PayInStore]));
+                [PaymentMethod.OnlineCard]));
         }
 
         if (store.StoreDeliveryEnabled)
@@ -310,11 +310,48 @@ public sealed class OrderService : IOrderService
         cart.IsActive = false;
         _db.CartItems.RemoveRange(cart.Items);
 
-        await NotifyOwnerAsync(order, store, customer, lineItems, cancellationToken);
+        // Online card orders stay with the customer until paid — store is notified only after payment.
+        if (order.PaymentStatus != PaymentStatus.Pending)
+            await NotifyOwnerAsync(order, store, customer, lineItems, cancellationToken);
+
         await _db.SaveChangesAsync(cancellationToken);
 
         order.Store = store;
         return ToCustomerDto(order, store.Name);
+    }
+
+    public async Task NotifyStoreOfPaidOrderAsync(
+        Guid orderId,
+        CancellationToken cancellationToken = default)
+    {
+        var order = await _db.Orders
+            .Include(o => o.Items).ThenInclude(i => i.Product)
+            .Include(o => o.Customer)
+            .Include(o => o.Store)
+            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
+
+        if (order is null || order.Store is null || order.Customer is null)
+            return;
+
+        if (order.PaymentStatus != PaymentStatus.Paid)
+            return;
+
+        var lines = order.Items
+            .Select(i => new OrderLineBuild(
+                i.ProductId,
+                i.InventoryItemId,
+                i.Quantity,
+                i.UnitPrice,
+                i.DiscountPercent,
+                i.DiscountedUnitPrice,
+                i.IsDamaged,
+                i.ExpiryDate,
+                i.DamageNotes,
+                i.Product?.Name ?? "Product"))
+            .ToList();
+
+        await NotifyOwnerAsync(order, order.Store, order.Customer, lines, cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<CustomerOrderDto>> GetMyOrdersAsync(
@@ -378,7 +415,11 @@ public sealed class OrderService : IOrderService
             .Include(o => o.Items).ThenInclude(i => i.Product)
             .Include(o => o.Customer)
             .Include(o => o.Store)
-            .Where(o => o.StoreId == storeId);
+            .Where(o => o.StoreId == storeId)
+            // Unpaid online orders stay with the customer until Stripe confirms payment.
+            .Where(o => o.PaymentMethod != PaymentMethod.OnlineCard
+                || o.PaymentStatus == PaymentStatus.Paid
+                || o.PaymentStatus == PaymentStatus.Refunded);
 
         if (fulfillmentType.HasValue)
             query = query.Where(o => o.FulfillmentType == fulfillmentType.Value);
@@ -781,6 +822,15 @@ public sealed class OrderService : IOrderService
         {
             try
             {
+                await NotifyStoreOfPaidOrderAsync(order.Id, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Store notify after manual payment mark failed for order {OrderId}", order.Id);
+            }
+
+            try
+            {
                 var (title, message) = CustomerOrderNotificationCopy.ForPayment(order, order.Store.Name);
                 await _customerPush.NotifyCustomerAsync(order.CustomerId, title, message, cancellationToken);
             }
@@ -834,8 +884,8 @@ public sealed class OrderService : IOrderService
         switch (fulfillment)
         {
             case FulfillmentType.StorePickup:
-                if (payment != PaymentMethod.PayInStore)
-                    throw new InvalidOperationException("Pickup orders are pay in store only.");
+                if (payment != PaymentMethod.OnlineCard)
+                    throw new InvalidOperationException("Click and collect orders require online payment.");
                 break;
             case FulfillmentType.ThirdPartyDelivery:
                 if (payment == PaymentMethod.PayInStore)

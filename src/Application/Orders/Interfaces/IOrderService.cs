@@ -65,4 +65,11 @@ public interface IOrderService
         Guid orderId,
         MarkOrderUnavailableRequest request,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Emails / notifies the store owner after online payment succeeds (click &amp; collect and delivery).
+    /// </summary>
+    Task NotifyStoreOfPaidOrderAsync(
+        Guid orderId,
+        CancellationToken cancellationToken = default);
 }
