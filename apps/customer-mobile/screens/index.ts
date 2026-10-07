@@ -12,4 +12,5 @@ export { StoreDetailsScreen, StoreCatalogScreen } from "./StoreScreens";
 export type { StoreTab } from "./StoreScreens";
 export { EnquiryScreen } from "./EnquiryScreen";
 export { ScheduleConfirmScreen } from "./ScheduleConfirmScreen";
+export { PayOrderScreen } from "./PayOrderScreen";
 export type { AuthScreenName, CatalogCardOffer, CustomerEnquiry, EnquiryProductContext, ProductStoreSummary } from "./types";

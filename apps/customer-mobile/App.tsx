@@ -1,7 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
 import * as Linking from "expo-linking";
-import * as WebBrowser from "expo-web-browser";
 import { Image as ExpoImage } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, BackHandler, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
@@ -27,6 +26,7 @@ import {
   HomeScreen,
   ImperfectSaleScreen,
   OrderDetailsScreen,
+  PayOrderScreen,
   PickupVisitsScreen,
   ProductScreen,
   ScheduleConfirmScreen,
@@ -74,7 +74,7 @@ import {
 import { phoneValidationMessage } from "./lib/phone";
 import { ensureNotificationPermission, registerForPushNotifications } from "./lib/push";
 import { colors, shared } from "./theme";
-import { createOrderCheckout, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
+import { presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
 
 installGlobalErrorHandlers();
 
@@ -141,6 +141,7 @@ type Screen =
   | "pickupVisits"
   | "orderDetails"
   | "scheduleConfirm"
+  | "payOrder"
   | "account"
   | "storeDetails"
   | "storeCatalog";
@@ -199,6 +200,8 @@ function screenTitle(screen: Screen): string {
       return "Order details";
     case "scheduleConfirm":
       return "Visit scheduled";
+    case "payOrder":
+      return "Pay";
     case "account":
       return "Account";
     case "storeDetails":
@@ -228,6 +231,8 @@ function screenSubtitle(screen: Screen): string | undefined {
       return "Ask a store — they reply here";
     case "pickupVisits":
       return "Track pickup and delivery orders";
+    case "payOrder":
+      return "Pay securely in the app — no Stripe popup";
     case "account":
       return "Your profile, addresses, and wallet";
     case "storeDetails":
@@ -249,6 +254,7 @@ function bottomNavTab(screen: Screen): "home" | "deals" | "list" | "orders" | "a
 
 function canGoBack(screen: Screen): boolean {
   return screen === "product" || screen === "orderDetails" || screen === "scheduleConfirm"
+    || screen === "payOrder"
     || screen === "imperfectSale" || screen === "account" || screen === "storeDetails"
     || screen === "storeCatalog" || screen === "categories";
 }
@@ -2371,37 +2377,31 @@ function AppRoot() {
     setLoading(true);
     setError(null);
     try {
-      if (Platform.OS !== "web") {
-        const outcome = await presentNativePayment(authedFetch, orderId, {
-          customerEmail: email.trim() || undefined,
-        });
-        if (outcome === "cancelled") {
-          setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
-          setError(null);
-          await syncOrderPaymentStatus(orderId, { cancelled: true });
+      if (Platform.OS === "web") {
+        // In-app Stripe Payment Element (no popup / hosted Checkout window).
+        const order =
+          lastOrder?.orderId === orderId
+            ? lastOrder
+            : myOrders.find((o) => o.orderId === orderId) ?? null;
+        if (order) {
+          setLastOrder(order);
         } else {
-          await syncOrderPaymentStatus(orderId);
+          const refreshed = await refreshOrder(authedFetch, orderId);
+          setLastOrder(normalizeOrder(refreshed));
         }
+        setScreen("payOrder");
         return;
       }
 
-      // Web fallback: hosted Stripe Checkout
-      const redirectUrl = Linking.createURL("payment");
-      const successUrl = Linking.createURL("payment/success", { queryParams: { orderId } });
-      const cancelUrl = Linking.createURL("payment/cancel", { queryParams: { orderId } });
-      const checkout = await createOrderCheckout(authedFetch, orderId, successUrl, cancelUrl);
-      const result = await WebBrowser.openAuthSessionAsync(checkout.checkoutUrl, redirectUrl);
-      if (result.type === "success") {
-        const cancelled = (result.url ?? "").includes("payment/cancel");
-        if (cancelled) {
-          setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
-          setError(null);
-        }
-        await syncOrderPaymentStatus(orderId, { cancelled });
-      } else if (result.type === "cancel" || result.type === "dismiss") {
+      const outcome = await presentNativePayment(authedFetch, orderId, {
+        customerEmail: email.trim() || undefined,
+      });
+      if (outcome === "cancelled") {
         setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
         setError(null);
         await syncOrderPaymentStatus(orderId, { cancelled: true });
+      } else {
+        await syncOrderPaymentStatus(orderId);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start payment.");
@@ -3238,6 +3238,26 @@ function AppRoot() {
                 onCancelOrder={(orderId) => void cancelOrder(orderId)}
                 onOpenOrderDetails={(orderId) => void openOrderDetails(orderId)}
                 onBrowseDeals={() => setScreen("deals")}
+              />
+            ) : null}
+
+            {screen === "payOrder" && lastOrder ? (
+              <PayOrderScreen
+                order={lastOrder}
+                customerEmail={email.trim() || undefined}
+                authedFetch={authedFetch}
+                onPaid={() => {
+                  void (async () => {
+                    await syncOrderPaymentStatus(lastOrder.orderId);
+                    setScreen("scheduleConfirm");
+                  })();
+                }}
+                onCancel={() => {
+                  setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
+                  setError(null);
+                  void syncOrderPaymentStatus(lastOrder.orderId, { cancelled: true });
+                  goBack();
+                }}
               />
             ) : null}
 

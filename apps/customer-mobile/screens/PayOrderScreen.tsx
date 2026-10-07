@@ -1,0 +1,101 @@
+import React, { useEffect, useState } from "react";
+import { Platform, Text, View } from "react-native";
+import { WebStripePayment } from "../components/WebStripePayment";
+import { Card, PrimaryButton, SecondaryButton, SectionTitle, StatusBanner } from "../components/ui";
+import { formatAud } from "../lib/currency";
+import { createOrderPaymentSheet } from "../lib/stripeCheckout";
+import type { NormalizedOrder } from "../lib/normalize";
+import { FULFILLMENT_LABELS } from "../lib/normalize";
+import { colors, typography } from "../theme";
+
+type PayOrderScreenProps = {
+  order: NormalizedOrder;
+  customerEmail?: string;
+  authedFetch: (path: string, init?: RequestInit) => Promise<Response>;
+  onPaid: () => void;
+  onCancel: () => void;
+};
+
+export function PayOrderScreen({
+  order,
+  customerEmail,
+  authedFetch,
+  onPaid,
+  onCancel,
+}: PayOrderScreenProps) {
+  const [clientSecret, setClientSecret] = useState("");
+  const [publishableKey, setPublishableKey] = useState("");
+  const [amountDue, setAmountDue] = useState(order.amountDue > 0 ? order.amountDue : order.totalAmount);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const sheet = await createOrderPaymentSheet(authedFetch, order.orderId);
+        if (cancelled) return;
+        setClientSecret(sheet.paymentIntentClientSecret);
+        setPublishableKey(sheet.publishableKey);
+        if (sheet.amountDue > 0) setAmountDue(sheet.amountDue);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not start payment.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authedFetch, order.orderId]);
+
+  const amountLabel = formatAud(amountDue);
+
+  return (
+    <Card>
+      <Text style={typography.label}>Pay online</Text>
+      <SectionTitle>Complete payment</SectionTitle>
+      <Text style={typography.body}>
+        {order.storeName} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} · {amountLabel}
+      </Text>
+      <Text style={{ ...typography.caption, color: colors.muted, marginTop: 4 }}>
+        Enter your card details below. The supermarket is notified only after payment succeeds.
+      </Text>
+
+      {error ? (
+        <View style={{ marginTop: 12 }}>
+          <StatusBanner type="error" message={error} />
+        </View>
+      ) : null}
+
+      {loading ? (
+        <Text style={{ ...typography.body, color: colors.muted, marginTop: 16 }}>Preparing secure payment…</Text>
+      ) : null}
+
+      {!loading && clientSecret && publishableKey && Platform.OS === "web" ? (
+        <View style={{ marginTop: 16 }}>
+          <WebStripePayment
+            publishableKey={publishableKey}
+            clientSecret={clientSecret}
+            customerEmail={customerEmail}
+            amountLabel={amountLabel}
+            onPaid={onPaid}
+            onError={(message) => setError(message || null)}
+          />
+        </View>
+      ) : null}
+
+      {!loading && !clientSecret ? (
+        <PrimaryButton label="Try again" onPress={() => setError("Reload and tap Pay again from your order.")} />
+      ) : null}
+
+      <View style={{ marginTop: 12 }}>
+        <SecondaryButton label="Cancel" onPress={onCancel} />
+      </View>
+    </Card>
+  );
+}
