@@ -1,6 +1,12 @@
-import React, { createElement, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View, StyleSheet } from "react-native";
-import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
+import {
+  Elements,
+  ExpressCheckoutElement,
+  PaymentElement,
+  useElements,
+  useStripe,
+} from "@stripe/react-stripe-js";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { colors, radii, spacing, typography } from "../theme";
 
@@ -9,17 +15,25 @@ type WebStripePaymentProps = {
   clientSecret: string;
   customerEmail?: string;
   amountLabel: string;
+  amountCents: number;
   onPaid: () => void;
   onError: (message: string) => void;
 };
 
+function paymentReturnUrl(): string {
+  if (typeof window === "undefined") return "https://www.nowastemart.com/app/";
+  return `${window.location.origin}${window.location.pathname}${window.location.search}`;
+}
+
 function PayForm({
   amountLabel,
+  amountCents,
   customerEmail,
   onPaid,
   onError,
 }: {
   amountLabel: string;
+  amountCents: number;
   customerEmail?: string;
   onPaid: () => void;
   onError: (message: string) => void;
@@ -28,40 +42,93 @@ function PayForm({
   const elements = useElements();
   const [submitting, setSubmitting] = useState(false);
   const [ready, setReady] = useState(false);
+  const [expressVisible, setExpressVisible] = useState(false);
+  const [applePayHint, setApplePayHint] = useState<string | null>(null);
 
-  async function submit() {
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!stripe || amountCents < 50) return;
+      try {
+        const pr = stripe.paymentRequest({
+          country: "AU",
+          currency: "aud",
+          total: { label: "Inficart", amount: amountCents },
+          requestPayerEmail: true,
+        });
+        const result = await pr.canMakePayment();
+        if (cancelled) return;
+        if (result?.applePay) {
+          setApplePayHint(null);
+        } else {
+          const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+          const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|Android/i.test(ua);
+          const isApple = /iPhone|iPad|Macintosh/i.test(ua);
+          if (!isApple || !isSafari) {
+            setApplePayHint(
+              "Apple Pay only appears in Safari on iPhone/iPad/Mac with a card in Wallet. Chrome/Windows will not show it."
+            );
+          } else {
+            setApplePayHint(
+              "Safari does not offer Apple Pay here yet. In Stripe Dashboard, confirm Payment method domains shows www.nowastemart.com with Apple Pay = active in the same mode (Test/Live) as this site, and that Wallet has a card."
+            );
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setApplePayHint("Could not check Apple Pay availability on this device.");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [stripe, amountCents]);
+
+  async function finishPayment() {
+    if (!stripe || !elements) return false;
+    const { error, paymentIntent } = await stripe.confirmPayment({
+      elements,
+      confirmParams: {
+        return_url: paymentReturnUrl(),
+        receipt_email: customerEmail || undefined,
+      },
+      redirect: "if_required",
+    });
+
+    if (error) {
+      onError(error.message || "Payment failed.");
+      return false;
+    }
+
+    if (paymentIntent?.status === "succeeded" || paymentIntent?.status === "processing") {
+      onPaid();
+      return true;
+    }
+
+    onError("Payment was not completed. Please try again.");
+    return false;
+  }
+
+  async function submitCard() {
     if (!stripe || !elements || submitting) return;
     setSubmitting(true);
     onError("");
     try {
-      const returnUrl =
-        typeof window !== "undefined"
-          ? `${window.location.origin}${window.location.pathname}${window.location.search}`
-          : "https://www.nowastemart.com/app/";
-      const { error, paymentIntent } = await stripe.confirmPayment({
-        elements,
-        confirmParams: {
-          return_url: returnUrl,
-          receipt_email: customerEmail || undefined,
-        },
-        redirect: "if_required",
-      });
+      await finishPayment();
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Payment failed.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
-      if (error) {
-        if (error.type === "validation_error") {
-          onError(error.message || "Check your card details.");
-        } else {
-          onError(error.message || "Payment failed.");
-        }
-        return;
-      }
-
-      if (paymentIntent?.status === "succeeded" || paymentIntent?.status === "processing") {
-        onPaid();
-        return;
-      }
-
-      onError("Payment was not completed. Please try again.");
+  async function onExpressConfirm() {
+    if (!stripe || !elements || submitting) return;
+    setSubmitting(true);
+    onError("");
+    try {
+      await finishPayment();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Payment failed.");
     } finally {
@@ -71,27 +138,66 @@ function PayForm({
 
   return (
     <View style={styles.form}>
-      {createElement(
-        "div",
-        { style: { marginBottom: 12 } },
+      <View style={styles.expressHost}>
+        <ExpressCheckoutElement
+          options={{
+            paymentMethods: {
+              applePay: "always",
+              googlePay: "auto",
+              link: "auto",
+            },
+            buttonHeight: 48,
+          }}
+          onReady={(event) => {
+            const methods = event?.availablePaymentMethods as
+              | { applePay?: boolean; googlePay?: boolean; link?: boolean }
+              | undefined;
+            const hasAny = Boolean(
+              methods && (methods.applePay || methods.googlePay || methods.link)
+            );
+            setExpressVisible(hasAny);
+          }}
+          onConfirm={() => {
+            void onExpressConfirm();
+          }}
+        />
+      </View>
+
+      {expressVisible ? (
+        <Text style={styles.orLine}>Or pay with card</Text>
+      ) : null}
+
+      {applePayHint && !expressVisible ? (
+        <Text style={styles.hint}>{applePayHint}</Text>
+      ) : null}
+
+      <View style={styles.elementHost}>
         <PaymentElement
           onReady={() => setReady(true)}
           options={{
             layout: "tabs",
-            defaultValues: customerEmail ? { billingDetails: { email: customerEmail } } : undefined,
+            wallets: {
+              applePay: "auto",
+              googlePay: "auto",
+            },
+            defaultValues: customerEmail
+              ? { billingDetails: { email: customerEmail } }
+              : undefined,
           }}
         />
-      )}
+      </View>
+
       {!ready ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator color={colors.primary} />
           <Text style={{ ...typography.body, color: colors.muted }}>Loading secure card form…</Text>
         </View>
       ) : null}
+
       <Pressable
         style={[styles.payBtn, (!stripe || !elements || submitting || !ready) && styles.payBtnDisabled]}
         disabled={!stripe || !elements || submitting || !ready}
-        onPress={() => void submit()}
+        onPress={() => void submitCard()}
       >
         <Text style={styles.payBtnText}>{submitting ? "Processing…" : `Pay ${amountLabel}`}</Text>
       </Pressable>
@@ -105,6 +211,7 @@ export function WebStripePayment({
   clientSecret,
   customerEmail,
   amountLabel,
+  amountCents,
   onPaid,
   onError,
 }: WebStripePaymentProps) {
@@ -138,6 +245,7 @@ export function WebStripePayment({
     >
       <PayForm
         amountLabel={amountLabel}
+        amountCents={amountCents}
         customerEmail={customerEmail}
         onPaid={onPaid}
         onError={onError}
@@ -149,6 +257,22 @@ export function WebStripePayment({
 const styles = StyleSheet.create({
   form: {
     gap: spacing.sm,
+  },
+  expressHost: {
+    minHeight: 12,
+    marginBottom: 4,
+  },
+  orLine: {
+    ...typography.caption,
+    color: colors.muted,
+    textAlign: "center",
+    marginVertical: 8,
+  },
+  hint: {
+    ...typography.caption,
+    color: colors.muted,
+    marginBottom: 8,
+    lineHeight: 18,
   },
   elementHost: {
     marginBottom: 12,

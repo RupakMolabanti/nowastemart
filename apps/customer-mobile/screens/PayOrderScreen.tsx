@@ -54,6 +54,7 @@ export function PayOrderScreen({
   }, [authedFetch, order.orderId]);
 
   const amountLabel = formatAud(amountDue);
+  const amountCents = Math.max(0, Math.round(amountDue * 100));
 
   return (
     <Card>
@@ -83,6 +84,7 @@ export function PayOrderScreen({
             clientSecret={clientSecret}
             customerEmail={customerEmail}
             amountLabel={amountLabel}
+            amountCents={amountCents}
             onPaid={onPaid}
             onError={(message) => setError(message || null)}
           />

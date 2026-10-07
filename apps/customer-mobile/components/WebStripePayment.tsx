@@ -8,6 +8,7 @@ export function WebStripePayment(_props: {
   clientSecret: string;
   customerEmail?: string;
   amountLabel: string;
+  amountCents: number;
   onPaid: () => void;
   onError: (message: string) => void;
 }) {
