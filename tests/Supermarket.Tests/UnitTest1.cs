@@ -271,11 +271,15 @@ public sealed class CustomerCommerceServiceTests
         tracked.PaymentStatus = PaymentStatus.Paid;
         await db.SaveChangesAsync();
         await orders.NotifyStoreOfPaidOrderAsync(placed.Id);
+        await orders.NotifyStoreOfPaidOrderAsync(placed.Id);
 
-        var ownerNotification = await db.Notifications.AsNoTracking()
-            .FirstOrDefaultAsync(n => n.UserId == owner.Id && n.Type == NotificationType.OrderUpdate);
-        Assert.NotNull(ownerNotification);
-        Assert.Contains("Yogurt", ownerNotification!.Message);
+        var ownerNotifications = await db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == owner.Id && n.Type == NotificationType.OrderUpdate)
+            .ToListAsync();
+        Assert.Single(ownerNotifications);
+
+        var ownerNotification = ownerNotifications[0];
+        Assert.Contains("Yogurt", ownerNotification.Message);
         Assert.Contains("Customer", ownerNotification.Message);
 
         var updatedInventory = await db.Inventory.AsNoTracking().FirstAsync(i => i.Id == inventory.Id);

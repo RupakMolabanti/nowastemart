@@ -17,6 +17,8 @@ namespace Supermarket.Infrastructure.Orders;
 
 public sealed class OrderService : IOrderService
 {
+    private const string StoreNotifiedAfterPaymentNote = "Store notified after online payment";
+
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IStoreScopeService _storeScope;
@@ -336,6 +338,13 @@ public sealed class OrderService : IOrderService
         if (order.PaymentStatus != PaymentStatus.Paid)
             return;
 
+        var alreadyNotified = await _db.OrderStatusHistories.AsNoTracking()
+            .AnyAsync(
+                h => h.OrderId == order.Id && h.Notes == StoreNotifiedAfterPaymentNote,
+                cancellationToken);
+        if (alreadyNotified)
+            return;
+
         var lines = order.Items
             .Select(i => new OrderLineBuild(
                 i.ProductId,
@@ -351,6 +360,7 @@ public sealed class OrderService : IOrderService
             .ToList();
 
         await NotifyOwnerAsync(order, order.Store, order.Customer, lines, cancellationToken);
+        AppendStatusHistory(order, order.Status, StoreNotifiedAfterPaymentNote);
         await _db.SaveChangesAsync(cancellationToken);
     }
 

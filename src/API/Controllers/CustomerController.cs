@@ -403,4 +403,22 @@ public sealed class CustomerController : ControllerBase
 
         return Ok(sheet);
     }
+
+    /// <summary>Records a successful in-app Stripe payment and notifies the store.</summary>
+    [Authorize(Roles = "Customer")]
+    [HttpPost("orders/{orderId:guid}/confirm-payment")]
+    public async Task<ActionResult<CustomerOrderDto>> ConfirmOrderPayment(
+        Guid orderId,
+        CancellationToken cancellationToken)
+    {
+        if (_currentUser.Role != UserRole.Customer)
+            return Forbid();
+
+        var order = await _payments.ConfirmOrderPaymentAsync(
+            orderId,
+            _currentUser.UserId,
+            cancellationToken);
+
+        return Ok(order);
+    }
 }

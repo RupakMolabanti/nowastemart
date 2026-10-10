@@ -16,25 +16,30 @@ type WebStripePaymentProps = {
   customerEmail?: string;
   amountLabel: string;
   amountCents: number;
+  orderId?: string;
   onPaid: () => void;
   onError: (message: string) => void;
 };
 
-function paymentReturnUrl(): string {
+function paymentReturnUrl(orderId?: string): string {
   if (typeof window === "undefined") return "https://www.nowastemart.com/app/";
-  return `${window.location.origin}${window.location.pathname}${window.location.search}`;
+  const url = new URL(`${window.location.origin}${window.location.pathname}${window.location.search}`);
+  if (orderId) url.searchParams.set("paidOrderId", orderId);
+  return url.toString();
 }
 
 function PayForm({
   amountLabel,
   amountCents,
   customerEmail,
+  orderId,
   onPaid,
   onError,
 }: {
   amountLabel: string;
   amountCents: number;
   customerEmail?: string;
+  orderId?: string;
   onPaid: () => void;
   onError: (message: string) => void;
 }) {
@@ -90,7 +95,7 @@ function PayForm({
     const { error, paymentIntent } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: paymentReturnUrl(),
+        return_url: paymentReturnUrl(orderId),
         receipt_email: customerEmail || undefined,
       },
       redirect: "if_required",
@@ -101,9 +106,14 @@ function PayForm({
       return false;
     }
 
-    if (paymentIntent?.status === "succeeded" || paymentIntent?.status === "processing") {
+    if (paymentIntent?.status === "succeeded") {
       onPaid();
       return true;
+    }
+
+    if (paymentIntent?.status === "processing") {
+      onError("Payment is still processing. This screen will update once Stripe confirms it.");
+      return false;
     }
 
     onError("Payment was not completed. Please try again.");
@@ -212,6 +222,7 @@ export function WebStripePayment({
   customerEmail,
   amountLabel,
   amountCents,
+  orderId,
   onPaid,
   onError,
 }: WebStripePaymentProps) {
@@ -247,6 +258,7 @@ export function WebStripePayment({
         amountLabel={amountLabel}
         amountCents={amountCents}
         customerEmail={customerEmail}
+        orderId={orderId}
         onPaid={onPaid}
         onError={onError}
       />

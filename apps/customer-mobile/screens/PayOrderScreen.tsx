@@ -3,8 +3,8 @@ import { Platform, Text, View } from "react-native";
 import { WebStripePayment } from "../components/WebStripePayment";
 import { Card, PrimaryButton, SecondaryButton, SectionTitle, StatusBanner } from "../components/ui";
 import { formatAud } from "../lib/currency";
-import { createOrderPaymentSheet } from "../lib/stripeCheckout";
-import type { NormalizedOrder } from "../lib/normalize";
+import { confirmOrderPayment, createOrderPaymentSheet } from "../lib/stripeCheckout";
+import { normalizeOrder, type NormalizedOrder } from "../lib/normalize";
 import { FULFILLMENT_LABELS } from "../lib/normalize";
 import { colors, typography } from "../theme";
 
@@ -35,6 +35,15 @@ export function PayOrderScreen({
       setLoading(true);
       setError(null);
       try {
+        try {
+          const confirmed = normalizeOrder(await confirmOrderPayment(authedFetch, order.orderId));
+          if (!cancelled && confirmed.paymentStatus === 2) {
+            onPaid();
+            return;
+          }
+        } catch {
+          // Stripe has not confirmed yet — open the card form.
+        }
         const sheet = await createOrderPaymentSheet(authedFetch, order.orderId);
         if (cancelled) return;
         setClientSecret(sheet.paymentIntentClientSecret);
@@ -42,7 +51,12 @@ export function PayOrderScreen({
         if (sheet.amountDue > 0) setAmountDue(sheet.amountDue);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not start payment.");
+          const message = err instanceof Error ? err.message : "Could not start payment.";
+          if (/already paid/i.test(message)) {
+            onPaid();
+            return;
+          }
+          setError(message);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -85,6 +99,7 @@ export function PayOrderScreen({
             customerEmail={customerEmail}
             amountLabel={amountLabel}
             amountCents={amountCents}
+            orderId={order.orderId}
             onPaid={onPaid}
             onError={(message) => setError(message || null)}
           />

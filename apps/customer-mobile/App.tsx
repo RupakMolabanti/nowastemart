@@ -74,7 +74,7 @@ import {
 import { phoneValidationMessage } from "./lib/phone";
 import { ensureNotificationPermission, registerForPushNotifications } from "./lib/push";
 import { colors, shared } from "./theme";
-import { presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
+import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
 
 installGlobalErrorHandlers();
 
@@ -582,20 +582,33 @@ function AppRoot() {
           return;
         }
         if (screen === "orderDetails" && lastOrder?.orderId) {
-          const refreshed = await refreshOrder(authedFetch, lastOrder.orderId);
+          const refreshed = await loadOrderAfterPayment(lastOrder);
           if (cancelled) return;
           const normalized = normalizeOrder(refreshed);
           setLastOrder(normalized);
           setMyOrders((prev) => prev.map((o) => (o.orderId === normalized.orderId ? normalized : o)));
         } else if (screen === "scheduleConfirm" && lastOrder?.orderId) {
-          const refreshed = await refreshOrder(authedFetch, lastOrder.orderId);
+          const refreshed = await loadOrderAfterPayment(lastOrder);
           if (cancelled) return;
           setLastOrder(normalizeOrder(refreshed));
         } else if (screen === "pickupVisits") {
           const res = await authedFetch(`/api/customer/orders`, { method: "GET" });
           if (!res.ok || cancelled) return;
           const body = await res.json().catch(() => []);
-          setMyOrders((Array.isArray(body) ? body : []).map(normalizeOrder));
+          let orders = (Array.isArray(body) ? body : []).map(normalizeOrder);
+          const pendingOnline = orders.filter(
+            (order) => order.paymentMethod === 2 && order.paymentStatus === 1 && order.statusLabel !== "Cancelled"
+          );
+          for (const order of pendingOnline) {
+            try {
+              const confirmed = normalizeOrder(await confirmOrderPayment(authedFetch, order.orderId));
+              orders = orders.map((row) => (row.orderId === confirmed.orderId ? confirmed : row));
+            } catch {
+              // Leave the row until the next refresh.
+            }
+          }
+          if (cancelled) return;
+          setMyOrders(orders);
         }
       } catch {
         // Polling is best-effort.
@@ -618,6 +631,25 @@ function AppRoot() {
     if (!accessToken) return;
 
     async function handlePaymentReturn(url: string) {
+      if (Platform.OS === "web" && typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const paidOrderId = params.get("paidOrderId");
+        if (paidOrderId && params.get("redirect_status") === "succeeded") {
+          await syncOrderPaymentStatus(paidOrderId);
+          setScreen("scheduleConfirm");
+          params.delete("paidOrderId");
+          params.delete("payment_intent");
+          params.delete("payment_intent_client_secret");
+          params.delete("redirect_status");
+          const qs = params.toString();
+          window.history.replaceState(
+            {},
+            "",
+            `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`
+          );
+          return;
+        }
+      }
       try {
         const stripeHandled = await handleURLCallback(url);
         if (stripeHandled) return;
@@ -2356,10 +2388,22 @@ function AppRoot() {
     }
   }
 
+  async function loadOrderAfterPayment(order: { orderId: string; paymentMethod: number; paymentStatus: number }) {
+    const pendingOnline = order.paymentMethod === 2 && order.paymentStatus === 1;
+    if (!pendingOnline) return refreshOrder(authedFetch, order.orderId);
+    try {
+      return await confirmOrderPayment(authedFetch, order.orderId);
+    } catch {
+      return refreshOrder(authedFetch, order.orderId);
+    }
+  }
+
   async function syncOrderPaymentStatus(orderId: string, opts?: { cancelled?: boolean }) {
-    const refreshed = await refreshOrder(authedFetch, orderId);
+    const refreshed = opts?.cancelled
+      ? await refreshOrder(authedFetch, orderId)
+      : await confirmOrderPayment(authedFetch, orderId).catch(() => refreshOrder(authedFetch, orderId));
     const normalized = normalizeOrder(refreshed);
-    setLastOrder((current) => (current?.orderId === orderId ? normalized : current));
+    setLastOrder((current) => (!current || current.orderId === orderId ? normalized : current));
     setMyOrders((prev) => prev.map((order) => (order.orderId === orderId ? normalized : order)));
     if (normalized.paymentStatus === 2) {
       setNotice("Payment received. The store will prepare your order.");

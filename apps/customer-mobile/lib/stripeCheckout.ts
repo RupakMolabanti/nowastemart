@@ -121,6 +121,22 @@ export async function presentNativePayment(
   return "paid";
 }
 
+/** Ask the API to read the Stripe PaymentIntent and mark the order paid when it succeeded. */
+export async function confirmOrderPayment(
+  authedFetch: (path: string, init?: RequestInit) => Promise<Response>,
+  orderId: string
+) {
+  const res = await authedFetch(`/api/customer/orders/${orderId}/confirm-payment`, {
+    method: "POST",
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const record = body as Record<string, unknown>;
+    throw new Error(String(record.message ?? record.title ?? `Could not confirm payment (${res.status})`));
+  }
+  return body;
+}
+
 export async function refreshOrder(
   authedFetch: (path: string, init?: RequestInit) => Promise<Response>,
   orderId: string

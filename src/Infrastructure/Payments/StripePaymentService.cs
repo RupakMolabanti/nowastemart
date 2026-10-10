@@ -8,6 +8,7 @@ using Supermarket.Application.Billing.Models;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Orders.Interfaces;
+using Supermarket.Application.Orders.Models;
 using Supermarket.Application.Payments.Interfaces;
 using Supermarket.Application.Payments.Models;
 using Supermarket.Domain.Enums;
@@ -194,6 +195,12 @@ public sealed class StripePaymentService : IPaymentService
                     order.StripePaymentIntentId,
                     cancellationToken: cancellationToken);
 
+                if (existing.Status == "succeeded")
+                {
+                    await MarkOrderPaidFromPaymentIntentAsync(existing, cancellationToken);
+                    throw new InvalidOperationException("This order is already paid.");
+                }
+
                 var reusable = existing.Status is "requires_payment_method"
                     or "requires_confirmation"
                     or "requires_action";
@@ -253,6 +260,37 @@ public sealed class StripePaymentService : IPaymentService
             intent.Id,
             _options.PublishableKey,
             chargeAmount);
+    }
+
+    public async Task<CustomerOrderDto> ConfirmOrderPaymentAsync(
+        Guid orderId,
+        Guid customerId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+
+        var order = await _db.Orders
+            .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == customerId, cancellationToken)
+            ?? throw new InvalidOperationException("Order not found.");
+
+        if (order.PaymentMethod == Domain.Enums.PaymentMethod.OnlineCard
+            && order.PaymentStatus != PaymentStatus.Paid
+            && order.PaymentStatus != PaymentStatus.Refunded
+            && !string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+        {
+            StripeConfiguration.ApiKey = _options.SecretKey;
+            var intent = await new PaymentIntentService().GetAsync(
+                order.StripePaymentIntentId,
+                cancellationToken: cancellationToken);
+
+            if (intent.Status == "succeeded")
+                await MarkOrderPaidFromPaymentIntentAsync(intent, cancellationToken);
+        }
+
+        if (order.PaymentStatus == PaymentStatus.Paid)
+            await _orders.NotifyStoreOfPaidOrderAsync(order.Id, cancellationToken);
+
+        return await _orders.GetMyOrderAsync(orderId, cancellationToken);
     }
 
     public async Task HandleWebhookAsync(
