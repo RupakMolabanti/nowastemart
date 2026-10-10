@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { WebStripePayment } from "../components/WebStripePayment";
-import { Card, PrimaryButton, SecondaryButton, SectionTitle, StatusBanner } from "../components/ui";
+import { Card, PrimaryButton, StatusBanner } from "../components/ui";
 import { formatAud } from "../lib/currency";
 import { confirmOrderPayment, createOrderPaymentSheet } from "../lib/stripeCheckout";
 import { normalizeOrder, type NormalizedOrder } from "../lib/normalize";
 import { FULFILLMENT_LABELS } from "../lib/normalize";
-import { colors, typography } from "../theme";
+import { colors, spacing, typography } from "../theme";
 
 type PayOrderScreenProps = {
   order: NormalizedOrder;
@@ -70,15 +70,15 @@ export function PayOrderScreen({
   const amountLabel = formatAud(amountDue);
   const amountCents = Math.max(0, Math.round(amountDue * 100));
 
+  const fulfillment = FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order";
+
   return (
     <Card>
-      <Text style={typography.label}>Pay online</Text>
-      <SectionTitle>Complete payment</SectionTitle>
-      <Text style={typography.body}>
-        {order.storeName} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} · {amountLabel}
-      </Text>
-      <Text style={{ ...typography.caption, color: colors.muted, marginTop: 4 }}>
-        Enter your card details below. The supermarket is notified only after payment succeeds.
+      <Text style={{ ...typography.caption, color: colors.textSoft }}>{order.storeName}</Text>
+      <Text style={{ ...typography.caption, color: colors.muted, marginTop: 2 }}>{fulfillment}</Text>
+      <Text style={{ ...typography.display, marginTop: spacing.sm }}>{amountLabel}</Text>
+      <Text style={{ ...typography.caption, color: colors.muted, marginTop: spacing.xs }}>
+        The store gets this order after payment.
       </Text>
 
       {error ? (
@@ -110,9 +110,14 @@ export function PayOrderScreen({
         <PrimaryButton label="Try again" onPress={() => setError("Reload and tap Pay again from your order.")} />
       ) : null}
 
-      <View style={{ marginTop: 12 }}>
-        <SecondaryButton label="Cancel" onPress={onCancel} />
-      </View>
+      <Pressable
+        onPress={onCancel}
+        accessibilityRole="button"
+        accessibilityLabel="Cancel"
+        style={{ marginTop: spacing.md, alignItems: "center", paddingVertical: 8 }}
+      >
+        <Text style={{ ...typography.body, color: colors.muted }}>Cancel</Text>
+      </Pressable>
     </Card>
   );
 }

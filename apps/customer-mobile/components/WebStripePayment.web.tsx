@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View, StyleSheet } from "react-native";
 import {
   Elements,
@@ -30,14 +30,12 @@ function paymentReturnUrl(orderId?: string): string {
 
 function PayForm({
   amountLabel,
-  amountCents,
   customerEmail,
   orderId,
   onPaid,
   onError,
 }: {
   amountLabel: string;
-  amountCents: number;
   customerEmail?: string;
   orderId?: string;
   onPaid: () => void;
@@ -47,48 +45,7 @@ function PayForm({
   const elements = useElements();
   const [submitting, setSubmitting] = useState(false);
   const [ready, setReady] = useState(false);
-  const [expressVisible, setExpressVisible] = useState(false);
-  const [applePayHint, setApplePayHint] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      if (!stripe || amountCents < 50) return;
-      try {
-        const pr = stripe.paymentRequest({
-          country: "AU",
-          currency: "aud",
-          total: { label: "Inficart", amount: amountCents },
-          requestPayerEmail: true,
-        });
-        const result = await pr.canMakePayment();
-        if (cancelled) return;
-        if (result?.applePay) {
-          setApplePayHint(null);
-        } else {
-          const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
-          const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|Android/i.test(ua);
-          const isApple = /iPhone|iPad|Macintosh/i.test(ua);
-          if (!isApple || !isSafari) {
-            setApplePayHint(
-              "Apple Pay only appears in Safari on iPhone/iPad/Mac with a card in Wallet. Chrome/Windows will not show it."
-            );
-          } else {
-            setApplePayHint(
-              "Safari does not offer Apple Pay here yet. In Stripe Dashboard, confirm Payment method domains shows www.nowastemart.com with Apple Pay = active in the same mode (Test/Live) as this site, and that Wallet has a card."
-            );
-          }
-        }
-      } catch {
-        if (!cancelled) {
-          setApplePayHint("Could not check Apple Pay availability on this device.");
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [stripe, amountCents]);
+  const [walletVisible, setWalletVisible] = useState(false);
 
   async function finishPayment() {
     if (!stripe || !elements) return false;
@@ -148,24 +105,24 @@ function PayForm({
 
   return (
     <View style={styles.form}>
-      <View style={styles.expressHost}>
+      <View style={walletVisible ? styles.expressHost : styles.expressHidden}>
         <ExpressCheckoutElement
           options={{
             paymentMethods: {
-              applePay: "always",
+              applePay: "auto",
               googlePay: "auto",
-              link: "auto",
+              link: "never",
             },
             buttonHeight: 48,
+            buttonTheme: {
+              applePay: "black",
+              googlePay: "black",
+            },
+            layout: { maxColumns: 1, maxRows: 1 },
           }}
           onReady={(event) => {
-            const methods = event?.availablePaymentMethods as
-              | { applePay?: boolean; googlePay?: boolean; link?: boolean }
-              | undefined;
-            const hasAny = Boolean(
-              methods && (methods.applePay || methods.googlePay || methods.link)
-            );
-            setExpressVisible(hasAny);
+            const methods = event?.availablePaymentMethods;
+            setWalletVisible(Boolean(methods?.applePay || methods?.googlePay));
           }}
           onConfirm={() => {
             void onExpressConfirm();
@@ -173,23 +130,22 @@ function PayForm({
         />
       </View>
 
-      {expressVisible ? (
-        <Text style={styles.orLine}>Or pay with card</Text>
-      ) : null}
-
-      {applePayHint && !expressVisible ? (
-        <Text style={styles.hint}>{applePayHint}</Text>
-      ) : null}
-
       <View style={styles.elementHost}>
         <PaymentElement
           onReady={() => setReady(true)}
           options={{
-            layout: "tabs",
-            wallets: {
-              applePay: "auto",
-              googlePay: "auto",
+            layout: {
+              type: "accordion",
+              defaultCollapsed: false,
+              radios: false,
+              spacedAccordionItems: false,
             },
+            paymentMethodOrder: ["card"],
+            wallets: {
+              applePay: "never",
+              googlePay: "never",
+              link: "never",
+            } as { applePay: "never"; googlePay: "never" },
             defaultValues: customerEmail
               ? { billingDetails: { email: customerEmail } }
               : undefined,
@@ -211,7 +167,7 @@ function PayForm({
       >
         <Text style={styles.payBtnText}>{submitting ? "Processing…" : `Pay ${amountLabel}`}</Text>
       </Pressable>
-      <Text style={styles.secureHint}>Secured by Stripe — card details stay in this screen.</Text>
+      <Text style={styles.secureHint}>Card details stay with Stripe.</Text>
     </View>
   );
 }
@@ -221,7 +177,6 @@ export function WebStripePayment({
   clientSecret,
   customerEmail,
   amountLabel,
-  amountCents,
   orderId,
   onPaid,
   onError,
@@ -246,17 +201,35 @@ export function WebStripePayment({
           theme: "stripe",
           variables: {
             colorPrimary: colors.primary,
+            colorBackground: colors.bgInput,
             colorText: colors.text,
+            colorTextSecondary: colors.muted,
+            colorTextPlaceholder: colors.muted,
             colorDanger: colors.deal,
             borderRadius: `${radii.md}px`,
             fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
+            spacingUnit: "4px",
+          },
+          rules: {
+            ".Input": {
+              backgroundColor: colors.bgInput,
+              border: `1px solid ${colors.border}`,
+              boxShadow: "none",
+            },
+            ".Input:focus": {
+              border: `1px solid ${colors.primary}`,
+              boxShadow: `0 0 0 1px ${colors.primary}`,
+            },
+            ".Label": {
+              color: colors.muted,
+              fontWeight: "600",
+            },
           },
         },
       }}
     >
       <PayForm
         amountLabel={amountLabel}
-        amountCents={amountCents}
         customerEmail={customerEmail}
         orderId={orderId}
         onPaid={onPaid}
@@ -271,20 +244,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   expressHost: {
-    minHeight: 12,
-    marginBottom: 4,
+    marginBottom: spacing.sm,
   },
-  orLine: {
-    ...typography.caption,
-    color: colors.muted,
-    textAlign: "center",
-    marginVertical: 8,
-  },
-  hint: {
-    ...typography.caption,
-    color: colors.muted,
-    marginBottom: 8,
-    lineHeight: 18,
+  expressHidden: {
+    height: 0,
+    overflow: "hidden",
   },
   elementHost: {
     marginBottom: 12,
@@ -297,7 +261,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   payBtn: {
-    backgroundColor: colors.chrome,
+    backgroundColor: colors.primary,
     borderRadius: radii.md,
     paddingVertical: 14,
     paddingHorizontal: 16,
@@ -308,7 +272,7 @@ const styles = StyleSheet.create({
   },
   payBtnText: {
     ...typography.body,
-    color: colors.onChrome,
+    color: colors.onPrimary,
     fontWeight: "700",
   },
   secureHint: {
