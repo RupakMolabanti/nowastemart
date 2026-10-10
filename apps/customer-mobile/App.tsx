@@ -597,7 +597,10 @@ function AppRoot() {
           const body = await res.json().catch(() => []);
           let orders = (Array.isArray(body) ? body : []).map(normalizeOrder);
           const pendingOnline = orders.filter(
-            (order) => order.paymentMethod === 2 && order.paymentStatus === 1 && order.statusLabel !== "Cancelled"
+            (order) =>
+              order.paymentMethod === 2 &&
+              order.paymentRequired &&
+              order.statusLabel !== "Cancelled"
           );
           for (const order of pendingOnline) {
             try {
@@ -2388,8 +2391,13 @@ function AppRoot() {
     }
   }
 
-  async function loadOrderAfterPayment(order: { orderId: string; paymentMethod: number; paymentStatus: number }) {
-    const pendingOnline = order.paymentMethod === 2 && order.paymentStatus === 1;
+  async function loadOrderAfterPayment(order: {
+    orderId: string;
+    paymentMethod: number;
+    paymentStatus: number;
+    paymentRequired?: boolean;
+  }) {
+    const pendingOnline = order.paymentMethod === 2 && (order.paymentStatus === 1 || order.paymentRequired === true);
     if (!pendingOnline) return refreshOrder(authedFetch, order.orderId);
     try {
       return await confirmOrderPayment(authedFetch, order.orderId);

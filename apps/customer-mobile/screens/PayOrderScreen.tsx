@@ -37,7 +37,7 @@ export function PayOrderScreen({
       try {
         try {
           const confirmed = normalizeOrder(await confirmOrderPayment(authedFetch, order.orderId));
-          if (!cancelled && confirmed.paymentStatus === 2) {
+          if (!cancelled && (confirmed.paymentStatus === 2 || confirmed.paymentRequired === false)) {
             onPaid();
             return;
           }

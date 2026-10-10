@@ -436,8 +436,9 @@ public sealed class StripePaymentService : IPaymentService
         order.PaymentStatus = PaymentStatus.Paid;
         order.StripeCheckoutSessionId = session.Id;
         order.StripePaymentIntentId = session.PaymentIntentId;
-        order.StatusHistory.Add(new Domain.Entities.OrderStatusHistory
+        _db.OrderStatusHistories.Add(new Domain.Entities.OrderStatusHistory
         {
+            OrderId = order.Id,
             Status = order.Status,
             Notes = "Online payment received via Stripe",
         });
@@ -460,8 +461,9 @@ public sealed class StripePaymentService : IPaymentService
 
         order.PaymentStatus = PaymentStatus.Paid;
         order.StripePaymentIntentId = intent.Id;
-        order.StatusHistory.Add(new Domain.Entities.OrderStatusHistory
+        _db.OrderStatusHistories.Add(new Domain.Entities.OrderStatusHistory
         {
+            OrderId = order.Id,
             Status = order.Status,
             Notes = "Online payment received via Stripe Payment Sheet",
         });

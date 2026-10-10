@@ -52,6 +52,19 @@ const PAYMENT_METHOD_NAMES: Record<string, number> = {
   onlineCard: 2,
 };
 
+const PAYMENT_STATUS_NAMES: Record<string, number> = {
+  NotRequired: 0,
+  notRequired: 0,
+  Pending: 1,
+  pending: 1,
+  Paid: 2,
+  paid: 2,
+  Failed: 3,
+  failed: 3,
+  Refunded: 4,
+  refunded: 4,
+};
+
 const DELIVERY_PREFERENCE_NAMES: Record<string, number> = {
   HandToMe: 0,
   handToMe: 0,
@@ -368,7 +381,7 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     storeName: str(raw, "storeName", "StoreName"),
     fulfillmentType: enumNum(raw, ["fulfillmentType", "FulfillmentType"], FULFILLMENT_TYPE_NAMES),
     paymentMethod: enumNum(raw, ["paymentMethod", "PaymentMethod"], PAYMENT_METHOD_NAMES),
-    paymentStatus: num(raw, "paymentStatus", "PaymentStatus"),
+    paymentStatus: enumNum(raw, ["paymentStatus", "PaymentStatus"], PAYMENT_STATUS_NAMES),
     status,
     statusLabel: orderStatusLabel(status),
     subtotalAmount: num(raw, "subtotalAmount", "SubtotalAmount"),
