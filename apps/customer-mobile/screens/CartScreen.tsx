@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -432,14 +432,25 @@ export function CartScreen({
           <Text style={typography.label}>Pay</Text>
           <SectionTitle>Review & place order</SectionTitle>
           <Text style={typography.label}>Payment</Text>
-          {(activeFulfillment?.allowedPaymentMethods ?? [2]).map((pm) => (
-            <SecondaryButton
-              key={pm}
-              label={PAYMENT_LABELS[pm] ?? "Payment"}
-              onPress={() => onPaymentMethodChange(pm)}
-              active={paymentMethod === pm}
-            />
-          ))}
+          {(activeFulfillment?.allowedPaymentMethods ?? [2]).map((pm) => {
+            const selected = paymentMethod === pm;
+            const label = PAYMENT_LABELS[pm] ?? "Payment";
+            return (
+              <Pressable
+                key={pm}
+                onPress={() => onPaymentMethodChange(pm)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={label}
+                style={[payStyles.option, selected && payStyles.optionSelected]}
+              >
+                <View style={[payStyles.radio, selected && payStyles.radioSelected]}>
+                  {selected ? <View style={payStyles.dot} /> : null}
+                </View>
+                <Text style={[payStyles.optionLabel, selected && payStyles.optionLabelSelected]}>{label}</Text>
+              </Pressable>
+            );
+          })}
           {fulfillmentType === 0 ? (
             <Text style={typography.body}>Click & collect — online payment only. Store is notified after you pay.</Text>
           ) : null}
@@ -496,5 +507,49 @@ export function CartScreen({
     </>
   );
 }
+
+const payStyles = StyleSheet.create({
+  option: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    backgroundColor: colors.bg,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  optionSelected: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryDim,
+  },
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioSelected: {
+    borderColor: colors.primaryMuted,
+  },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.primary,
+  },
+  optionLabel: {
+    ...typography.body,
+    color: colors.text,
+    fontWeight: "600",
+  },
+  optionLabelSelected: {
+    color: colors.text,
+  },
+});
 
 
