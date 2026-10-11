@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Image, Linking, Platform, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { OrderTracker } from "../components/OrderTracker";
 import {
   ButtonRow,
   Card,
@@ -249,6 +250,9 @@ export function OrderDetailsScreen({
       <Text style={typography.label}>Live status</Text>
       <SectionTitle>{order.storeName}</SectionTitle>
       <Text style={{ ...typography.label, fontSize: 18, marginVertical: 6 }}>{order.statusLabel}</Text>
+      {!order.paymentRequired || order.paymentStatus === 2 ? (
+        <OrderTracker status={order.status} fulfillmentType={order.fulfillmentType} />
+      ) : null}
       <Text style={typography.body}>
         {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} · {PAYMENT_LABELS[order.paymentMethod] ?? "Payment"}
       </Text>

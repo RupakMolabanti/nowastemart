@@ -178,6 +178,21 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
 
         var customerId = _currentUser.UserId;
 
+        await _orders.ReturnUnpaidOnlineOrdersToCartAsync(
+            storeId == Guid.Empty ? null : storeId,
+            cancellationToken);
+
+        if (storeId == Guid.Empty)
+        {
+            storeId = await _db.Carts.AsNoTracking()
+                .Where(c => c.CustomerId == customerId && c.IsActive && c.Items.Any())
+                .OrderByDescending(c => c.CreatedAtUtc)
+                .Select(c => c.StoreId)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (storeId == Guid.Empty)
+                return null;
+        }
+
         var cart = await _db.Carts
             .AsNoTracking()
             .Include(c => c.Items)

@@ -309,12 +309,16 @@ public sealed class OrderService : IOrderService
 
         _db.Orders.Add(order);
 
-        cart.IsActive = false;
-        _db.CartItems.RemoveRange(cart.Items);
+        if (order.PaymentStatus == PaymentStatus.Pending)
+            await CancelOtherUnpaidOnlineOrdersAsync(customerId, store.Id, order.Id, cancellationToken);
 
-        // Online card orders stay with the customer until paid — store is notified only after payment.
+        // Keep the cart until online payment succeeds. Cancelling payment leaves the items here.
         if (order.PaymentStatus != PaymentStatus.Pending)
+        {
+            cart.IsActive = false;
+            _db.CartItems.RemoveRange(cart.Items);
             await NotifyOwnerAsync(order, store, customer, lineItems, cancellationToken);
+        }
 
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -361,7 +365,110 @@ public sealed class OrderService : IOrderService
 
         await NotifyOwnerAsync(order, order.Store, order.Customer, lines, cancellationToken);
         AppendStatusHistory(order, order.Status, StoreNotifiedAfterPaymentNote);
+        await CloseActiveCartAsync(order.CustomerId, order.StoreId, cancellationToken);
+        await CancelOtherUnpaidOnlineOrdersAsync(order.CustomerId, order.StoreId, order.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ReturnUnpaidOnlineOrdersToCartAsync(
+        Guid? storeId,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var query = _db.Orders
+            .Include(o => o.Items)
+            .Where(o => o.CustomerId == _currentUser.UserId
+                && o.PaymentMethod == PaymentMethod.OnlineCard
+                && (o.PaymentStatus == PaymentStatus.Pending || o.PaymentStatus == PaymentStatus.Failed)
+                && o.Status != OrderStatus.Cancelled
+                && o.Status != OrderStatus.Delivered);
+
+        if (storeId is { } sid && sid != Guid.Empty)
+            query = query.Where(o => o.StoreId == sid);
+
+        var unpaid = await query
+            .OrderByDescending(o => o.PlacedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        foreach (var group in unpaid.GroupBy(o => o.StoreId))
+        {
+            var cart = await _db.Carts
+                .Include(c => c.Items)
+                .FirstOrDefaultAsync(
+                    c => c.CustomerId == _currentUser.UserId && c.StoreId == group.Key && c.IsActive,
+                    cancellationToken);
+
+            if (cart is not null && cart.Items.Count > 0)
+                continue;
+
+            var createdCart = cart is null;
+            cart ??= new Cart
+            {
+                CustomerId = _currentUser.UserId,
+                StoreId = group.Key,
+                IsActive = true,
+            };
+            if (createdCart)
+                _db.Carts.Add(cart);
+
+            foreach (var line in group.First().Items.GroupBy(i => i.ProductId))
+            {
+                cart.Items.Add(new CartItem
+                {
+                    ProductId = line.Key,
+                    Quantity = line.Sum(x => x.Quantity),
+                });
+            }
+
+            foreach (var order in group)
+            {
+                order.Status = OrderStatus.Cancelled;
+                AppendStatusHistory(order, OrderStatus.Cancelled, "Returned to cart — payment was not completed");
+            }
+        }
+
+        if (unpaid.Count > 0)
+            await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task CancelOtherUnpaidOnlineOrdersAsync(
+        Guid customerId,
+        Guid storeId,
+        Guid keepOrderId,
+        CancellationToken cancellationToken)
+    {
+        var others = await _db.Orders
+            .Where(o => o.CustomerId == customerId
+                && o.StoreId == storeId
+                && o.Id != keepOrderId
+                && o.PaymentMethod == PaymentMethod.OnlineCard
+                && (o.PaymentStatus == PaymentStatus.Pending || o.PaymentStatus == PaymentStatus.Failed)
+                && o.Status != OrderStatus.Cancelled)
+            .ToListAsync(cancellationToken);
+
+        foreach (var other in others)
+        {
+            other.Status = OrderStatus.Cancelled;
+            AppendStatusHistory(other, OrderStatus.Cancelled, "Replaced after a newer payment attempt");
+        }
+    }
+
+    private async Task CloseActiveCartAsync(
+        Guid customerId,
+        Guid storeId,
+        CancellationToken cancellationToken)
+    {
+        var carts = await _db.Carts
+            .Include(c => c.Items)
+            .Where(c => c.CustomerId == customerId && c.StoreId == storeId && c.IsActive)
+            .ToListAsync(cancellationToken);
+
+        foreach (var cart in carts)
+        {
+            cart.IsActive = false;
+            _db.CartItems.RemoveRange(cart.Items);
+        }
     }
 
     public async Task<IReadOnlyList<CustomerOrderDto>> GetMyOrdersAsync(
@@ -369,10 +476,15 @@ public sealed class OrderService : IOrderService
     {
         EnsureCustomer();
 
+        await ReturnUnpaidOnlineOrdersToCartAsync(null, cancellationToken);
+
         var orders = await _db.Orders.AsNoTracking()
             .Include(o => o.Items).ThenInclude(i => i.Product)
             .Include(o => o.Store)
             .Where(o => o.CustomerId == _currentUser.UserId)
+            .Where(o => o.PaymentMethod != PaymentMethod.OnlineCard
+                || o.PaymentStatus == PaymentStatus.Paid
+                || o.PaymentStatus == PaymentStatus.Refunded)
             .OrderByDescending(o => o.PlacedAtUtc)
             .Take(50)
             .ToListAsync(cancellationToken);

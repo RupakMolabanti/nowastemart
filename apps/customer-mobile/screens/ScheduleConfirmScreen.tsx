@@ -1,5 +1,6 @@
 import React from "react";
 import { Text } from "react-native";
+import { OrderTracker } from "../components/OrderTracker";
 import {
   ButtonRow,
   Card,
@@ -59,6 +60,9 @@ export function ScheduleConfirmScreen({
             : "Payment received. The store has your click & collect list — show this Inficart order at the counter so your app price is applied."}
       </Text>
       <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>{APP_ONLY_OFFERS_NOTICE}</Text>
+      {!order.paymentRequired || order.paymentStatus === 2 ? (
+        <OrderTracker status={order.status} fulfillmentType={order.fulfillmentType} />
+      ) : null}
       <Text style={typography.body}>
         Status: {order.statusLabel} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} ·{" "}
         {PAYMENT_LABELS[order.paymentMethod] ?? "Payment"} · {formatAud(order.totalAmount)}

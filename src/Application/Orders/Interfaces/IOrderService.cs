@@ -18,6 +18,13 @@ public interface IOrderService
     Task<IReadOnlyList<CustomerOrderDto>> GetMyOrdersAsync(
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Puts unpaid online orders back in the cart when the cart is empty, so a cancelled payment does not become an order.
+    /// </summary>
+    Task ReturnUnpaidOnlineOrdersToCartAsync(
+        Guid? storeId,
+        CancellationToken cancellationToken = default);
+
     Task<CustomerOrderDto> GetMyOrderAsync(
         Guid orderId,
         CancellationToken cancellationToken = default);

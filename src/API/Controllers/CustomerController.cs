@@ -168,9 +168,9 @@ public sealed class CustomerController : ControllerBase
 
     [Authorize(Roles = "Customer")]
     [HttpGet("cart")]
-    public async Task<ActionResult<CartDto>> GetCart([FromQuery] Guid storeId, CancellationToken cancellationToken)
+    public async Task<ActionResult<CartDto>> GetCart([FromQuery] Guid? storeId, CancellationToken cancellationToken)
     {
-        var cart = await _commerce.GetActiveCartAsync(storeId, cancellationToken);
+        var cart = await _commerce.GetActiveCartAsync(storeId ?? Guid.Empty, cancellationToken);
         return cart is null ? NotFound() : Ok(cart);
     }
 

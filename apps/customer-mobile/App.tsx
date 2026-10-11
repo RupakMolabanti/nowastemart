@@ -851,11 +851,12 @@ function AppRoot() {
       await loadStockWatches();
 
       const storeId = (await AsyncStorage.getItem("cartStoreId")) ?? cartStoreId;
-      if (storeId) {
-        const cartRes = await authedFetch(`/api/customer/cart?storeId=${storeId}`, { method: "GET" });
-        if (cartRes.ok) {
-          applyCartBody(await cartRes.json().catch(() => ({})));
-        }
+      const cartPath = storeId
+        ? `/api/customer/cart?storeId=${storeId}`
+        : `/api/customer/cart`;
+      const cartRes = await authedFetch(cartPath, { method: "GET" });
+      if (cartRes.ok) {
+        applyCartBody(await cartRes.json().catch(() => ({})));
       }
     } catch {
       // Non-blocking — offer cards still update after each add action.
@@ -2369,23 +2370,22 @@ function AppRoot() {
       }
       const order = normalizeOrder(body);
       setLastOrder(order);
-      setCart(null);
-      setCartStoreId("");
-      setAllowBrandSubstitution(false);
-      void clearCartCache();
       void loadWallet();
       if (order.paymentRequired) {
+        setNotice("Pay now to confirm. If you cancel, the items stay in your cart.");
+        setScreen("payOrder");
+      } else {
+        setCart(null);
+        setCartStoreId("");
+        setAllowBrandSubstitution(false);
+        void clearCartCache();
         setNotice(
           fulfillmentType === 0
-            ? "Order placed — pay online now to confirm click & collect. The store is notified after payment."
-            : "Order placed — pay online now to confirm your delivery. The store is notified after payment."
+            ? "Payment received — the store has your click & collect list."
+            : "Order placed — the store will prepare your delivery."
         );
-      } else if (fulfillmentType === 0) {
-        setNotice("Payment received — the store has your click & collect list.");
-      } else {
-        setNotice("Order placed — the store will prepare your delivery.");
+        setScreen("scheduleConfirm");
       }
-      setScreen("scheduleConfirm");
     } finally {
       setLoading(false);
     }
@@ -3300,15 +3300,32 @@ function AppRoot() {
                 authedFetch={authedFetch}
                 onPaid={() => {
                   void (async () => {
-                    await syncOrderPaymentStatus(lastOrder.orderId);
-                    setScreen("scheduleConfirm");
+                    const paid = await syncOrderPaymentStatus(lastOrder.orderId);
+                    if (paid.paymentStatus === 2 || paid.paymentRequired === false) {
+                      setCart(null);
+                      setCartStoreId("");
+                      setAllowBrandSubstitution(false);
+                      void clearCartCache();
+                      setScreen("scheduleConfirm");
+                    }
                   })();
                 }}
                 onCancel={() => {
-                  setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
-                  setError(null);
-                  void syncOrderPaymentStatus(lastOrder.orderId, { cancelled: true });
-                  goBack();
+                  void (async () => {
+                    setError(null);
+                    if (lastOrder.paymentRequired && lastOrder.paymentStatus !== 2) {
+                      await authedFetch(`/api/customer/orders/${lastOrder.orderId}/cancel`, { method: "POST" }).catch(
+                        () => undefined
+                      );
+                    }
+                    const storeId = cartStoreId || cart?.storeId || lastOrder.storeId;
+                    if (storeId) {
+                      const cartRes = await authedFetch(`/api/customer/cart?storeId=${storeId}`, { method: "GET" });
+                      if (cartRes.ok) applyCartBody(await cartRes.json().catch(() => ({})));
+                    }
+                    setNotice("Payment cancelled. Your items are still in the cart.");
+                    setScreen("shoppingList");
+                  })();
                 }}
               />
             ) : null}

@@ -253,8 +253,9 @@ public sealed class CustomerCommerceServiceTests
         Assert.Equal("Yogurt", visit.Items[0].ProductName);
         Assert.Equal(2, visit.Items[0].Quantity);
 
-        var clearedCart = await commerce.GetActiveCartAsync(store.Id);
-        Assert.Null(clearedCart);
+        var cartUntilPaid = await commerce.GetActiveCartAsync(store.Id);
+        Assert.NotNull(cartUntilPaid);
+        Assert.Single(cartUntilPaid!.Items);
 
         // Click & collect requires online payment — store is not notified until paid.
         var ownerNotificationBeforePay = await db.Notifications.AsNoTracking()
@@ -272,6 +273,9 @@ public sealed class CustomerCommerceServiceTests
         await db.SaveChangesAsync();
         await orders.NotifyStoreOfPaidOrderAsync(placed.Id);
         await orders.NotifyStoreOfPaidOrderAsync(placed.Id);
+
+        var clearedCart = await commerce.GetActiveCartAsync(store.Id);
+        Assert.Null(clearedCart);
 
         var ownerNotifications = await db.Notifications.AsNoTracking()
             .Where(n => n.UserId == owner.Id && n.Type == NotificationType.OrderUpdate)
