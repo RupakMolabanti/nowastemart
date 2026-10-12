@@ -528,6 +528,72 @@ a {
   color: var(--text);
 }
 
+body.legal {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+body.legal .legal-top {
+  padding: 1rem clamp(1.25rem, 5vw, 4rem);
+  border-bottom: 3px solid #f59e0b;
+  background: #ffffff;
+}
+
+body.legal .legal-top .brand-link {
+  margin: 0;
+  gap: 0.7rem;
+}
+
+body.legal .legal-mark {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+
+body.legal .legal-wordmark {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+
+body.legal .legal-page h1,
+body.legal .legal-page h2 {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+
+body.legal .legal-page h2 {
+  font-size: 1.15rem;
+}
+
+body.legal .legal-meta,
+body.legal .legal-page p,
+body.legal .legal-page li {
+  color: #334155;
+}
+
+body.legal .legal-page strong {
+  color: #0f172a;
+}
+
+body.legal .legal-page a,
+body.legal .site-footer a {
+  color: #d97706;
+}
+
+body.legal .legal-page a:hover,
+body.legal .site-footer a:hover {
+  color: #b45309;
+}
+
+body.legal .site-footer {
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+}
+
 @media (max-width: 520px) {
   .cta-row {
     flex-direction: column;
