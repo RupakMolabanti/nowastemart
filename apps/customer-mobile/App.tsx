@@ -12,9 +12,9 @@ import {
   AmbientBackground,
   BottomNav,
   BrandLoading,
+  ErrorDialog,
   HelpSupport,
   LoadingSpinner,
-  StatusBanner,
 } from "./components/ui";
 import {
   AccountScreen,
@@ -1610,12 +1610,16 @@ function AppRoot() {
     try {
       const fix = await getLocationFix({ highAccuracy: false, maxAccuracyMeters: 250 });
       if (!fix.ok) {
-        setError(fix.message);
         if (fix.reason === "permission_denied" || fix.reason === "services_disabled") {
-          Alert.alert("Location needed", fix.message, [
-            { text: "Not now", style: "cancel" },
-            { text: "Open Settings", onPress: () => void openAppSettings() },
-          ]);
+          if (Platform.OS === "web") setError(fix.message);
+          else {
+            Alert.alert("Location needed", fix.message, [
+              { text: "Not now", style: "cancel" },
+              { text: "Open Settings", onPress: () => void openAppSettings() },
+            ]);
+          }
+        } else {
+          setError(fix.message);
         }
         setNotice("You can still search stores by name or suburb.");
         return;
@@ -2293,12 +2297,16 @@ function AppRoot() {
             setError(fix.message);
           }
         } else {
-          setError(fix.message);
           if (fix.reason === "permission_denied" || fix.reason === "services_disabled") {
-            Alert.alert("Location needed", fix.message, [
-              { text: "Not now", style: "cancel" },
-              { text: "Open Settings", onPress: () => void openAppSettings() },
-            ]);
+            if (Platform.OS === "web") setError(fix.message);
+            else {
+              Alert.alert("Location needed", fix.message, [
+                { text: "Not now", style: "cancel" },
+                { text: "Open Settings", onPress: () => void openAppSettings() },
+              ]);
+            }
+          } else {
+            setError(fix.message);
           }
         }
         return;
@@ -2339,16 +2347,11 @@ function AppRoot() {
       if (fulfillmentType === 0) {
         const planned = new Date(`${pickupDate}T${pickupTime}:00`);
         if (Number.isNaN(planned.getTime())) {
-          const msg = "Enter a valid pickup date and time.";
-          setError(msg);
-          Alert.alert("Can't place order", msg);
+          setError("Enter a valid pickup date and time.");
           return;
         }
         if (planned.getTime() <= Date.now() - 5 * 60 * 1000) {
-          const msg =
-            "That pickup time has already passed. Choose a later date or time when you will collect.";
-          setError(msg);
-          Alert.alert("Can't place order", msg);
+          setError("That pickup time has already passed. Choose a later date or time when you will collect.");
           return;
         }
         plannedPickupAtUtc = planned.toISOString();
@@ -2414,8 +2417,7 @@ function AppRoot() {
           body?.detail ??
           body?.title ??
           `Checkout failed (${res.status})`;
-        setError(msg);
-        Alert.alert("Can't place order", String(msg));
+        setError(String(msg));
         return;
       }
       const order = normalizeOrder(body);
@@ -2651,8 +2653,7 @@ function AppRoot() {
           body?.detail ??
           body?.title ??
           describeHttpError(res.status, `Return failed (${res.status})`);
-        setError(msg);
-        Alert.alert("Return failed", String(msg));
+        setError(String(msg));
         return;
       }
       const order = normalizeOrder(body);
@@ -2665,7 +2666,6 @@ function AppRoot() {
     } catch (err) {
       const msg = describeCaughtError(err);
       setError(msg);
-      Alert.alert("Return failed", msg);
     } finally {
       setLoading(false);
     }
@@ -2950,6 +2950,7 @@ function AppRoot() {
     <SafeAreaView style={shared.safe}>
       <AmbientBackground subtle={!showAuth} />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
+      <ErrorDialog message={error} onClose={() => setError(null)} />
 
       {!showAuth &&
       (navStack.length > 1 || (screen === "enquiries" && Boolean(enquiryProduct))) ? (
@@ -3017,7 +3018,6 @@ function AppRoot() {
             {navStack.length <= 1 && !(screen === "enquiries" && enquiryProduct) ? (
               <HomeLogoLink onPress={openHome} />
             ) : null}
-            {error ? <StatusBanner type="error" message={error} /> : null}
             {screen === "account" ? (
               <AccountScreen
                 accountProfile={accountProfile}

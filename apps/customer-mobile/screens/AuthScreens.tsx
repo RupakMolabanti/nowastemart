@@ -92,7 +92,6 @@ export function AuthScreen({
   fullName,
   phoneNumber,
   loading,
-  error,
   onEmailChange,
   onPasswordChange,
   onFullNameChange,
@@ -128,9 +127,6 @@ export function AuthScreen({
       <Card>
         <Text style={typography.label}>Account</Text>
         <SectionTitle>{authTitle(screen)}</SectionTitle>
-        {error ? (
-          <Text style={{ ...typography.caption, color: colors.error, marginBottom: 8 }}>{error}</Text>
-        ) : null}
         {screen === "register" ? (
           <Text style={typography.body}>
             Create your customer account. Password needs 8+ characters with upper, lower, and a number.

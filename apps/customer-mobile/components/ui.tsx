@@ -3,6 +3,7 @@ import {
   Animated,
   Easing,
   Linking,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -175,6 +176,22 @@ export function ButtonRow({ children }: { children: React.ReactNode }) {
 }
 
 export type StatusTone = "notice" | "success" | "warning" | "error" | "info";
+
+export function ErrorDialog({ message, onClose }: { message: string | null; onClose: () => void }) {
+  return (
+    <Modal visible={Boolean(message)} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.errorBackdrop} onPress={onClose}>
+        <Pressable style={styles.errorCard} onPress={() => undefined}>
+          <Text style={styles.errorTitle}>Please check this</Text>
+          <Text style={styles.errorBody}>{message}</Text>
+          <Pressable onPress={onClose} style={styles.errorOk} accessibilityRole="button">
+            <Text style={styles.errorOkText}>OK</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
 
 export function StatusBanner({ type, message }: { type: StatusTone; message: string }) {
   const tone = type === "notice" ? "success" : type;
@@ -1164,6 +1181,41 @@ const styles = StyleSheet.create({
     fontSize: 14,
     minWidth: 72,
     textAlign: "center",
+  },
+  errorBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  errorCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 16,
+    padding: 20,
+    gap: 12,
+  },
+  errorTitle: {
+    ...typography.section,
+    color: colors.text,
+  },
+  errorBody: {
+    ...typography.body,
+    color: colors.text,
+  },
+  errorOk: {
+    alignSelf: "flex-end",
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    paddingVertical: 10,
+    paddingHorizontal: 22,
+  },
+  errorOkText: {
+    color: colors.onPrimary,
+    fontWeight: "700",
+    fontSize: 15,
   },
   banner: {
     borderRadius: radii.sm,

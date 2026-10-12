@@ -147,16 +147,12 @@ export function CartScreen({
   onRemoveFromCart,
   onPlaceOrder,
   onBrowseDeals,
-  checkoutError = null,
 }: CartScreenProps) {
   const activeFulfillment = fulfillmentOptions.find((o) => o.type === fulfillmentType);
   const hasItems = Boolean(cart && cart.items.length > 0);
   const pickupPassed = fulfillmentType === 0 && pickupTimeAlreadyPassed(pickupDate, pickupTime);
   const pickupPastMessage =
     "That pickup time has already passed. Choose a later date or time when you will collect.";
-  const placeBlockReason = pickupPassed
-    ? pickupPastMessage
-    : checkoutError;
 
   return (
     <>
@@ -497,9 +493,9 @@ export function CartScreen({
               }
             />
           </ButtonRow>
-          {placeBlockReason ? (
+          {pickupPassed ? (
             <View style={{ marginTop: 10 }}>
-              <StatusBanner type="error" message={placeBlockReason} />
+              <StatusBanner type="error" message={pickupPastMessage} />
             </View>
           ) : null}
         </Card>
