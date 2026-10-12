@@ -29,6 +29,8 @@ function currentStep(status: string, fulfillmentType: number): number {
         "1": 2,
         OutForDelivery: 3,
         "3": 3,
+        Arrived: 4,
+        "10": 4,
         Delivered: 5,
         "4": 5,
       };

@@ -164,7 +164,46 @@ function deliveryPrefOf(order: OrderRow): number | undefined {
 }
 
 const FULFILLMENT = ["Pickup", "Store delivery", "Courier"];
+
+const PICKUP_STEPS: [string, string][] = [
+  ["Confirmed", "Store accepted"],
+  ["Processing", "Packing"],
+  ["ReadyForPickup", "Ready to collect"],
+  ["Delivered", "Collected"],
+];
+
+const DELIVERY_STEPS: [string, string][] = [
+  ["Confirmed", "Store accepted"],
+  ["Processing", "Packing"],
+  ["OutForDelivery", "On the way"],
+  ["Arrived", "Arrived"],
+  ["Delivered", "Delivered"],
+];
+
+const STATUS_LABELS: Record<string, string> = {
+  Placed: "Order placed",
+  "0": "Order placed",
+  Confirmed: "Store accepted",
+  "6": "Store accepted",
+  Processing: "Packing",
+  "1": "Packing",
+  ReadyForPickup: "Ready to collect",
+  "2": "Ready to collect",
+  OutForDelivery: "On the way",
+  "3": "On the way",
+  Arrived: "Arrived",
+  "10": "Arrived",
+  Delivered: "Delivered",
+  "4": "Delivered",
+  Cancelled: "Cancelled",
+  "5": "Cancelled",
+};
 const PAYMENT = ["Pay in store", "COD", "Online"];
+
+function statusLabel(st: string, fulfillment: number): string {
+  if (fulfillment === 0 && (st === "Delivered" || st === "4")) return "Collected";
+  return STATUS_LABELS[st] ?? st;
+}
 
 const DELIVERY_PREF = ["Hand to me", "Leave at door", "Ring doorbell", "Call on arrival", "Custom"];
 
@@ -298,7 +337,7 @@ export default function OrdersPage() {
                 report(body?.message ?? body?.title ?? body?.detail ?? `Update failed (${res.status})`, "error");
         return;
       }
-      report(`Status → ${nextStatus}`, "success");
+      report(`Status → ${STATUS_LABELS[nextStatus] ?? nextStatus}`, "success");
       await loadOrders();
     } finally {
       setBusyOrderId(null);
@@ -536,44 +575,32 @@ export default function OrdersPage() {
           {selectedIds.length > 0 ? (
             <div className="bulk-bar">
               <span className="bulk-bar-count">{selectedIds.length} selected</span>
-              {pickupSelected.length > 0 ? (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={bulkBusy}
-                  onClick={() => void bulkUpdateStatus("Delivered", pickupSelected)}
-                >
-                  Picked up ({pickupSelected.length})
-                </button>
-              ) : null}
-              {deliverySelected.length > 0 ? (
-                <>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={bulkBusy}
-                    onClick={() => void bulkUpdateStatus("Confirmed", deliverySelected)}
-                  >
-                    Confirm ({deliverySelected.length})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={bulkBusy}
-                    onClick={() => void bulkUpdateStatus("OutForDelivery", deliverySelected)}
-                  >
-                    Out for delivery ({deliverySelected.length})
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={bulkBusy}
-                    onClick={() => void bulkUpdateStatus("Delivered", deliverySelected)}
-                  >
-                    Delivered ({deliverySelected.length})
-                  </button>
-                </>
-              ) : null}
+              {pickupSelected.length > 0
+                ? PICKUP_STEPS.map(([status, label]) => (
+                    <button
+                      key={`pickup-${status}`}
+                      type="button"
+                      className="btn-secondary"
+                      disabled={bulkBusy}
+                      onClick={() => void bulkUpdateStatus(status, pickupSelected)}
+                    >
+                      {label} ({pickupSelected.length})
+                    </button>
+                  ))
+                : null}
+              {deliverySelected.length > 0
+                ? DELIVERY_STEPS.map(([status, label]) => (
+                    <button
+                      key={`delivery-${status}`}
+                      type="button"
+                      className="btn-secondary"
+                      disabled={bulkBusy}
+                      onClick={() => void bulkUpdateStatus(status, deliverySelected)}
+                    >
+                      {label} ({deliverySelected.length})
+                    </button>
+                  ))
+                : null}
               <button
                 type="button"
                 className="btn-secondary"
@@ -737,7 +764,7 @@ export default function OrdersPage() {
                       />
                       <div>
                       <strong>
-                        {FULFILLMENT[ft] ?? "Order"} · {st}
+                        {FULFILLMENT[ft] ?? "Order"} · {statusLabel(st, ft)}
                       </strong>
                       <span className="muted"> · {PAYMENT[pm] ?? "Payment"}</span>
                       <div className="muted" style={{ fontSize: 13 }}>
@@ -796,31 +823,22 @@ export default function OrdersPage() {
                       </div>
                     </div>
                     <div className="ops-row-actions">
-                      {ft === 0 ? (
-                        <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Delivered")}>
-                          Picked up
+                      {(ft === 0 ? PICKUP_STEPS : DELIVERY_STEPS).map(([status, label]) => (
+                        <button
+                          key={status}
+                          type="button"
+                          className="btn-secondary"
+                          disabled={rowBusy || st === status}
+                          onClick={() => void updateStatus(orderId, status)}
+                        >
+                          {label}
                         </button>
-                      ) : (
-                        <>
-                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Confirmed")}>
-                            Confirm
-                          </button>
-                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Processing")}>
-                            Preparing
-                          </button>
-                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "OutForDelivery")}>
-                            Out for delivery
-                          </button>
-                          <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void updateStatus(orderId, "Delivered")}>
-                            Delivered
-                          </button>
-                          {ps === 1 || showCodMarkPaid ? (
-                            <button type="button" className="btn" disabled={rowBusy} onClick={() => void markPaid(orderId)}>
-                              Mark paid
-                            </button>
-                          ) : null}
-                        </>
-                      )}
+                      ))}
+                      {ft !== 0 && (ps === 1 || showCodMarkPaid) ? (
+                        <button type="button" className="btn" disabled={rowBusy} onClick={() => void markPaid(orderId)}>
+                          Mark paid
+                        </button>
+                      ) : null}
                       {!isCod && ft !== 0 ? (
                         <button type="button" className="btn-secondary" disabled={rowBusy} onClick={() => void markUnavailable(orderId)}>
                           Cancel / NA (store credit)

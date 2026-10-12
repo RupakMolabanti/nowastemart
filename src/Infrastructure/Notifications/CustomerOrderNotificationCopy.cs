@@ -23,14 +23,17 @@ public static class CustomerOrderNotificationCopy
                 "Order rejected",
                 $"{storeName} could not fulfil your order."),
             OrderStatus.Processing => (
-                "Preparing",
-                $"{storeName} is preparing your order."),
+                "Packing",
+                $"{storeName} is packing your order."),
             OrderStatus.ReadyForPickup => (
-                "Ready for pickup",
+                "Ready to collect",
                 $"Your order from {storeName} is ready to collect."),
             OrderStatus.OutForDelivery => (
-                "Out for delivery",
+                "On the way",
                 $"Your order from {storeName} is on the way."),
+            OrderStatus.Arrived => (
+                "Arrived",
+                $"Your order from {storeName} has arrived."),
             OrderStatus.Delivered => (
                 "Delivered",
                 $"Your order from {storeName} has been delivered."),

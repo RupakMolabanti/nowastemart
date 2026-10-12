@@ -1065,9 +1065,9 @@ public sealed class OrderService : IOrderService
             FulfillmentType.StorePickup => next is OrderStatus.Confirmed or OrderStatus.ReadyForPickup
                 or OrderStatus.Delivered or OrderStatus.Processing,
             FulfillmentType.StoreDelivery => next is OrderStatus.Confirmed or OrderStatus.Processing
-                or OrderStatus.OutForDelivery or OrderStatus.Delivered,
+                or OrderStatus.OutForDelivery or OrderStatus.Arrived or OrderStatus.Delivered,
             FulfillmentType.ThirdPartyDelivery => next is OrderStatus.Confirmed or OrderStatus.Processing
-                or OrderStatus.OutForDelivery or OrderStatus.Delivered,
+                or OrderStatus.OutForDelivery or OrderStatus.Arrived or OrderStatus.Delivered,
             _ => false
         };
 

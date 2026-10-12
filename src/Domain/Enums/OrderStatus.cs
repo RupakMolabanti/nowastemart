@@ -14,4 +14,6 @@ public enum OrderStatus
     Unavailable = 8,
     /// <summary>Customer submitted a photo return request awaiting manager review.</summary>
     ReturnRequested = 9,
+    /// <summary>Delivery has reached the customer and is waiting to be handed over.</summary>
+    Arrived = 10,
 }
