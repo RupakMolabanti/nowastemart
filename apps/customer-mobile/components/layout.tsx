@@ -5,10 +5,25 @@ import { Ionicons } from "@expo/vector-icons";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
 import { colors, radii, shadows, spacing, typography } from "../theme";
 
+export function HomeLogoLink({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="InfiCart home"
+      hitSlop={8}
+      style={styles.homeLogoLink}
+    >
+      <Image source={CUSTOMER_BRAND_LOGO} style={styles.topBarMarkImage} contentFit="contain" />
+    </Pressable>
+  );
+}
+
 export function AppTopBar({
   title,
   subtitle,
   onBack,
+  onHome,
   onAccount,
   onCart,
   cartCount = 0,
@@ -16,6 +31,7 @@ export function AppTopBar({
   title: string;
   subtitle?: string;
   onBack?: () => void;
+  onHome?: () => void;
   onAccount?: () => void;
   onCart?: () => void;
   cartCount?: number;
@@ -27,11 +43,17 @@ export function AppTopBar({
           <Pressable onPress={onBack} style={styles.topBarBack} hitSlop={8}>
             <Text style={styles.topBarBackText}>←</Text>
           </Pressable>
-        ) : (
-          <View style={styles.topBarMark}>
-            <Image source={CUSTOMER_BRAND_LOGO} style={styles.topBarMarkImage} contentFit="contain" />
-          </View>
-        )}
+        ) : null}
+        <Pressable
+          onPress={onHome}
+          disabled={!onHome}
+          accessibilityRole="button"
+          accessibilityLabel="InfiCart home"
+          hitSlop={8}
+          style={styles.topBarMark}
+        >
+          <Image source={CUSTOMER_BRAND_LOGO} style={styles.topBarMarkImage} contentFit="contain" />
+        </Pressable>
         <View style={styles.topBarTitles}>
           <Text style={styles.topBarTitle} numberOfLines={1}>
             {title}
@@ -234,6 +256,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
+  },
+  homeLogoLink: {
+    alignSelf: "flex-start",
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   topBarMarkImage: {
     width: 36,

@@ -7,7 +7,7 @@ import { Alert, AppState, BackHandler, Platform, SafeAreaView, ScrollView, Text,
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
 import type { OfferFeedHandlers } from "./components/OfferFeed";
-import { AppTopBar, ScreenBody, type CatalogSearchMode, type SearchSuggestion } from "./components/layout";
+import { AppTopBar, HomeLogoLink, ScreenBody, type CatalogSearchMode, type SearchSuggestion } from "./components/layout";
 import {
   AmbientBackground,
   BottomNav,
@@ -2829,6 +2829,17 @@ function AppRoot() {
     return () => sub.remove();
   }, [applyStack]);
 
+  function openHome() {
+    setStoreCatalogStoreId("");
+    setStoreCatalogProductIds([]);
+    setSearch("");
+    setStoreSearch("");
+    setSearchSuggestions([]);
+    setSelectedCategory(null);
+    setSearchItems([]);
+    setScreen("home");
+  }
+
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
   const showBottomNav =
     !showAuth &&
@@ -2962,6 +2973,7 @@ function AppRoot() {
                 : screenSubtitle(screen)
           }
           onBack={goBack}
+          onHome={openHome}
           onCart={showStoreCartShortcut ? () => void openCart() : undefined}
           cartCount={showStoreCartShortcut ? cartItemCount : 0}
           onAccount={
@@ -3002,6 +3014,9 @@ function AppRoot() {
           />
         ) : (
           <ScreenBody>
+            {navStack.length <= 1 && !(screen === "enquiries" && enquiryProduct) ? (
+              <HomeLogoLink onPress={openHome} />
+            ) : null}
             {error ? <StatusBanner type="error" message={error} /> : null}
             {screen === "account" ? (
               <AccountScreen
@@ -3425,16 +3440,7 @@ function AppRoot() {
         <BottomNav
           active={bottomNavTab(screen)}
           cartCount={cartItemCount}
-          onHome={() => {
-            setStoreCatalogStoreId("");
-            setStoreCatalogProductIds([]);
-            setSearch("");
-            setStoreSearch("");
-            setSearchSuggestions([]);
-            setSelectedCategory(null);
-            setSearchItems([]);
-            setScreen("home");
-          }}
+          onHome={openHome}
           onDeals={() => setScreen("deals")}
           onList={() => void openCart()}
           onOrders={() => void loadMyOrders()}
