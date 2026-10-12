@@ -382,9 +382,10 @@ function AppRoot() {
     skipPopstate.current = true;
     const hash = `#/${nextScreen}`;
     const url = `${window.location.pathname}${window.location.search}${hash}`;
+    const state = { screen: nextScreen, depth: navStackRef.current.length };
     try {
-      if (mode === "replace") window.history.replaceState({ screen: nextScreen }, "", url);
-      else window.history.pushState({ screen: nextScreen }, "", url);
+      if (mode === "replace") window.history.replaceState(state, "", url);
+      else window.history.pushState(state, "", url);
     } catch {
       // ignore
     }
@@ -393,23 +394,32 @@ function AppRoot() {
     });
   }, []);
 
+  const applyStack = useCallback((nextStack: Screen[]) => {
+    const leaving = navStackRef.current[navStackRef.current.length - 1];
+    const entering = nextStack[nextStack.length - 1];
+    if (leaving === "storeCatalog" && entering !== "storeCatalog") {
+      setStoreCatalogStoreId("");
+      setStoreCatalogProductIds([]);
+    }
+    navStackRef.current = nextStack.length ? nextStack : ["home"];
+    setNavStack(navStackRef.current);
+  }, []);
+
   const setScreen = useCallback(
-    (next: Screen, opts?: { forcePush?: boolean }) => {
+    (next: Screen, _opts?: { forcePush?: boolean }) => {
+      const prev = navStackRef.current;
       const isAuth = next === "login" || next === "register" || next === "forgot";
-      const isTab = NAV_SCREENS.includes(next);
-      const forcePush = Boolean(opts?.forcePush);
-      const replaceRoot = isAuth || ((isTab || next === "home") && !forcePush);
-      setNavStack((prev) => {
-        if (isAuth) return [next];
-        if ((isTab || next === "home") && !forcePush) return [next];
-        const top = prev[prev.length - 1];
-        if (top === next) return prev;
-        if (prev.length === 1 && (prev[0] === "login" || prev[0] === "register" || prev[0] === "forgot")) {
-          return [next];
-        }
-        return [...prev, next];
-      });
-      syncWebHistory(next, replaceRoot ? "replace" : "push");
+      const fromAuth =
+        prev.length === 1 && (prev[0] === "login" || prev[0] === "register" || prev[0] === "forgot");
+      const top = prev[prev.length - 1];
+      let nextStack: Screen[];
+      if (isAuth || fromAuth) nextStack = [next];
+      else if (top === next) nextStack = prev;
+      else nextStack = [...prev, next];
+      const replaceHistory = nextStack === prev || isAuth || fromAuth;
+      navStackRef.current = nextStack;
+      setNavStack(nextStack);
+      syncWebHistory(next, replaceHistory ? "replace" : "push");
     },
     [syncWebHistory]
   );
@@ -426,6 +436,8 @@ function AppRoot() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [categories, setCategories] = useState<{ name: string; offerCount: number }[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
+  const scannerOpenRef = useRef(false);
+  scannerOpenRef.current = scannerOpen;
 
   const [homeItems, setHomeItems] = useState<NormalizedOffer[]>([]);
   const [homeBanners, setHomeBanners] = useState<PromoBannerItem[]>([]);
@@ -2732,6 +2744,10 @@ function AppRoot() {
               : 1;
 
   function goBack() {
+    if (scannerOpenRef.current) {
+      setScannerOpen(false);
+      return;
+    }
     const prev = navStackRef.current;
     if (prev.length <= 1) {
       if (
@@ -2741,62 +2757,60 @@ function AppRoot() {
         prev[0] !== "register" &&
         prev[0] !== "forgot"
       ) {
-        setNavStack(["home"]);
+        applyStack(["home"]);
         syncWebHistory("home", "replace");
       }
       return;
     }
 
     if (Platform.OS === "web" && typeof window !== "undefined") {
-      const state = window.history.state as { screen?: string } | null;
-      if (state?.screen) {
-        window.history.back();
-        return;
-      }
+      window.history.back();
+      return;
     }
 
-    const leaving = prev[prev.length - 1];
-    if (leaving === "storeCatalog") {
-      setStoreCatalogStoreId("");
-      setStoreCatalogProductIds([]);
-    }
-    const nextStack = prev.slice(0, -1);
-    setNavStack(nextStack.length ? nextStack : ["home"]);
-    syncWebHistory(nextStack[nextStack.length - 1] ?? "home", "replace");
+    applyStack(prev.slice(0, -1));
   }
 
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
-    const onPopState = () => {
+    const onPopState = (event: PopStateEvent) => {
       if (skipPopstate.current) return;
+      const state = event.state as { screen?: Screen; depth?: number } | null;
+      const depth = state?.depth;
       const prev = navStackRef.current;
-      if (prev.length <= 1) return;
-      const leaving = prev[prev.length - 1];
-      if (leaving === "storeCatalog") {
-        setStoreCatalogStoreId("");
-        setStoreCatalogProductIds([]);
+      if (typeof depth === "number" && depth >= 1 && depth < prev.length) {
+        applyStack(prev.slice(0, depth));
+        return;
       }
-      setNavStack(prev.slice(0, -1));
+      if (state?.screen && prev[prev.length - 1] !== state.screen) {
+        applyStack(depth && depth > prev.length ? [...prev, state.screen] : [state.screen]);
+      }
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, []);
+  }, [applyStack]);
 
   useEffect(() => {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      const prev = navStackRef.current;
-      if (prev.length <= 1) return false;
-      const leaving = prev[prev.length - 1];
-      if (leaving === "storeCatalog") {
-        setStoreCatalogStoreId("");
-        setStoreCatalogProductIds([]);
+      if (scannerOpenRef.current) {
+        setScannerOpen(false);
+        return true;
       }
-      setNavStack(prev.slice(0, -1));
-      return true;
+      const prev = navStackRef.current;
+      if (prev.length > 1) {
+        applyStack(prev.slice(0, -1));
+        return true;
+      }
+      const only = prev[0];
+      if (only && only !== "home" && only !== "login" && only !== "register" && only !== "forgot") {
+        applyStack(["home"]);
+        return true;
+      }
+      return false;
     });
     return () => sub.remove();
-  }, []);
+  }, [applyStack]);
 
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
   const showBottomNav =

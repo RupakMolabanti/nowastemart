@@ -2,11 +2,13 @@
  * Expo config for Inficart customer app.
  * After `eas init`, set extra.eas.projectId (or let EAS write it).
  */
+const { withAndroidManifest } = require("@expo/config-plugins");
+
 const IS_EAS_BUILD = process.env.EAS_BUILD === "true";
 /** Hosted under https://nowastemart.com/app/ */
 const WEB_BASE = process.env.EXPO_WEB_BASE_URL || "/app";
 
-module.exports = {
+const config = {
   expo: {
     name: "Inficart",
     slug: "inficart",
@@ -23,7 +25,7 @@ module.exports = {
     },
     android: {
       package: "com.nowastemart.customer",
-      versionCode: 7,
+      versionCode: 8,
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: "#FFFFFF",
@@ -108,3 +110,12 @@ module.exports = {
     },
   },
 };
+
+/** Android 13+ predictive back closes the activity before JS can handle the gesture. */
+module.exports = withAndroidManifest(config, (config) => {
+  const application = config.modResults.manifest.application?.[0];
+  if (application?.$) {
+    application.$["android:enableOnBackInvokedCallback"] = "false";
+  }
+  return config;
+});
