@@ -23,7 +23,7 @@ module.exports = {
     },
     android: {
       package: "com.nowastemart.customer",
-      versionCode: 6,
+      versionCode: 7,
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: "#FFFFFF",
