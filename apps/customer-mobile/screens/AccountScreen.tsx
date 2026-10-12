@@ -1,5 +1,5 @@
 ﻿import React from "react";
-import { Alert, Linking, Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -15,6 +15,7 @@ import {
   LEGAL_TERMS_URL,
   SUPPORT_EMAIL,
 } from "../lib/brand";
+import { confirmAction } from "../lib/confirm";
 import { formatAud } from "../lib/currency";
 import type { NormalizedAccountProfile, NormalizedAddress } from "../lib/normalize";
 import { colors, typography } from "../theme";
@@ -182,12 +183,11 @@ export function AccountScreen({
                 <SecondaryButton label="Edit" onPress={() => onStartEditAddress(address)} compact />
                 <SecondaryButton
                   label="Delete"
-                  onPress={() =>
-                    Alert.alert("Delete address?", "This cannot be undone.", [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Delete", style: "destructive", onPress: () => onDeleteAddress(address.addressId) },
-                    ])
-                  }
+                  onPress={() => {
+                    void confirmAction("Delete address?", "This cannot be undone.", "Delete", "Cancel").then((ok) => {
+                      if (ok) onDeleteAddress(address.addressId);
+                    });
+                  }}
                   compact
                 />
               </ButtonRow>

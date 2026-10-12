@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -13,6 +13,7 @@ import {
   StatusBanner,
 } from "../components/ui";
 import { DateField, TimeField } from "../components/DateTimeFields";
+import { confirmAction } from "../lib/confirm";
 import { formatAud } from "../lib/currency";
 import {
   FULFILLMENT_LABELS,
@@ -316,12 +317,11 @@ export function CartScreen({
                         <SecondaryButton label="Edit" onPress={() => onStartEditAddress(address)} compact />
                         <SecondaryButton
                           label="Delete"
-                          onPress={() =>
-                            Alert.alert("Delete address?", "This cannot be undone.", [
-                              { text: "Cancel", style: "cancel" },
-                              { text: "Delete", style: "destructive", onPress: () => onDeleteAddress(address.addressId) },
-                            ])
-                          }
+                          onPress={() => {
+                            void confirmAction("Delete address?", "This cannot be undone.", "Delete", "Cancel").then((ok) => {
+                              if (ok) onDeleteAddress(address.addressId);
+                            });
+                          }}
                           compact
                         />
                       </ButtonRow>

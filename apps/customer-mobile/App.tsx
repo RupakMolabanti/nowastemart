@@ -2213,6 +2213,10 @@ function AppRoot() {
   }
 
   async function deleteAddress(addressId: string) {
+    if (!addressId) {
+      setError("Could not delete address.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -2222,11 +2226,24 @@ function AppRoot() {
         setError(body?.message ?? `Could not delete address (${res.status})`);
         return;
       }
-      if (selectedAddressId === addressId) {
+      setSavedAddresses((prev) => prev.filter((a) => a.addressId !== addressId));
+      if (selectedAddressId === addressId || editingAddressId === addressId) {
         setSelectedAddressId(null);
+        setEditingAddressId(null);
+        setAddressLabel("Home");
+        setDeliveryLine1("");
+        setDeliveryLine2("");
+        setDeliveryCity("");
+        setDeliveryPostal("");
+        setDeliveryPhone("");
+        setDeliveryLat(null);
+        setDeliveryLng(null);
+        setShowAddressForm(false);
+        setAccountShowAddressForm(false);
       }
-      setNotice("Address deleted.");
-      await loadAddresses();
+      await loadAddresses({ autoSelectForCheckout: false });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete address.");
     } finally {
       setLoading(false);
     }
