@@ -3,7 +3,7 @@ import { Platform, Pressable, Text, View } from "react-native";
 import { WebStripePayment } from "../components/WebStripePayment";
 import { Card, PrimaryButton, StatusBanner } from "../components/ui";
 import { formatAud } from "../lib/currency";
-import { confirmOrderPayment, createOrderPaymentSheet } from "../lib/stripeCheckout";
+import { confirmOrderPayment, createOrderPaymentSheet, presentNativePayment } from "../lib/stripeCheckout";
 import { normalizeOrder, type NormalizedOrder } from "../lib/normalize";
 import { FULFILLMENT_LABELS } from "../lib/normalize";
 import { colors, spacing, typography } from "../theme";
@@ -43,6 +43,15 @@ export function PayOrderScreen({
           }
         } catch {
           // Stripe has not confirmed yet — open the card form.
+        }
+        if (Platform.OS !== "web") {
+          const outcome = await presentNativePayment(authedFetch, order.orderId, {
+            customerEmail,
+          });
+          if (cancelled) return;
+          if (outcome === "paid") onPaid();
+          else onCancel();
+          return;
         }
         const sheet = await createOrderPaymentSheet(authedFetch, order.orderId);
         if (cancelled) return;

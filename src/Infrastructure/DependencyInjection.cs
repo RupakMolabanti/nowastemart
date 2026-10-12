@@ -124,6 +124,7 @@ public static class DependencyInjection
             o.BillingExemptEmails = s["BillingExemptEmails"] ?? o.BillingExemptEmails;
         });
         services.AddScoped<IPaymentService, StripePaymentService>();
+        services.AddScoped<Supermarket.Application.Payments.Interfaces.IStripePaymentLookup, StripePaymentLookup>();
         services.AddScoped<IStripeConnectService, StripeConnectService>();
         services.AddScoped<IOwnerBillingService, OwnerBillingService>();
         services.AddScoped<LocalPosInboxReader>();

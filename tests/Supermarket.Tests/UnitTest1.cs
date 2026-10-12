@@ -395,6 +395,12 @@ internal sealed class FakeCustomerWalletService : Supermarket.Application.Wallet
         => Task.FromResult<IReadOnlyList<Supermarket.Application.Wallet.Models.StoreCustomerCreditDto>>([]);
 }
 
+internal sealed class FakeStripePaymentLookup : Supermarket.Application.Payments.Interfaces.IStripePaymentLookup
+{
+    public Task<string?> GetPaymentIntentStatusAsync(string paymentIntentId, CancellationToken cancellationToken = default)
+        => Task.FromResult<string?>(null);
+}
+
 internal static class CustomerCommerceTestFactory
 {
     public static OrderService CreateOrderService(TestApplicationDbContext db, User customer)
@@ -406,6 +412,7 @@ internal static class CustomerCommerceTestFactory
             new FakeEmailSender(),
             new FakeCustomerPushService(),
             new FakeCustomerWalletService(),
+            new FakeStripePaymentLookup(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OrderService>.Instance);
     }
 

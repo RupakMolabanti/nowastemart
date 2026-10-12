@@ -7,6 +7,7 @@ using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Orders;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
+using Supermarket.Application.Payments.Interfaces;
 using Supermarket.Application.Wallet.Interfaces;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
@@ -25,6 +26,7 @@ public sealed class OrderService : IOrderService
     private readonly IEmailSender _emailSender;
     private readonly ICustomerPushService _customerPush;
     private readonly ICustomerWalletService _wallet;
+    private readonly IStripePaymentLookup _stripePayments;
     private readonly ILogger<OrderService> _logger;
 
     public OrderService(
@@ -34,6 +36,7 @@ public sealed class OrderService : IOrderService
         IEmailSender emailSender,
         ICustomerPushService customerPush,
         ICustomerWalletService wallet,
+        IStripePaymentLookup stripePayments,
         ILogger<OrderService> logger)
     {
         _db = db;
@@ -42,6 +45,7 @@ public sealed class OrderService : IOrderService
         _emailSender = emailSender;
         _customerPush = customerPush;
         _wallet = wallet;
+        _stripePayments = stripePayments;
         _logger = logger;
     }
 
@@ -391,7 +395,28 @@ public sealed class OrderService : IOrderService
             .OrderByDescending(o => o.PlacedAtUtc)
             .ToListAsync(cancellationToken);
 
-        foreach (var group in unpaid.GroupBy(o => o.StoreId))
+        var settled = new List<Order>();
+        var stillUnpaid = new List<Order>();
+        foreach (var order in unpaid)
+        {
+            if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
+            {
+                var stripeStatus = await _stripePayments.GetPaymentIntentStatusAsync(
+                    order.StripePaymentIntentId,
+                    cancellationToken);
+                if (stripeStatus == "succeeded")
+                {
+                    order.PaymentStatus = PaymentStatus.Paid;
+                    AppendStatusHistory(order, order.Status, "Online payment received via Stripe Payment Sheet");
+                    settled.Add(order);
+                    continue;
+                }
+            }
+
+            stillUnpaid.Add(order);
+        }
+
+        foreach (var group in stillUnpaid.GroupBy(o => o.StoreId))
         {
             var cart = await _db.Carts
                 .Include(c => c.Items)
@@ -430,6 +455,9 @@ public sealed class OrderService : IOrderService
 
         if (unpaid.Count > 0)
             await _db.SaveChangesAsync(cancellationToken);
+
+        foreach (var order in settled)
+            await NotifyStoreOfPaidOrderAsync(order.Id, cancellationToken);
     }
 
     private async Task CancelOtherUnpaidOnlineOrdersAsync(

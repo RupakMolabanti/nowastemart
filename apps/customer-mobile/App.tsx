@@ -78,6 +78,25 @@ import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/s
 
 installGlobalErrorHandlers();
 
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { message: string | null }> {
+  state = { message: null as string | null };
+
+  static getDerivedStateFromError(error: unknown) {
+    const message = error instanceof Error ? error.message : "Something went wrong while opening InfiCart.";
+    return { message };
+  }
+
+  render() {
+    if (!this.state.message) return this.props.children;
+    return (
+      <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#FFFFFF" }}>
+        <Text style={{ fontSize: 18, fontWeight: "700", color: "#0F172A" }}>InfiCart couldn't open</Text>
+        <Text style={{ marginTop: 8, fontSize: 14, lineHeight: 21, color: "#334155" }}>{this.state.message}</Text>
+      </View>
+    );
+  }
+}
+
 const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com";
 const PAGE_SIZE = 40;
 const ORDER_POLL_MS = 15000;
@@ -116,13 +135,15 @@ export default function App() {
   }
 
   return (
-    <StripeProvider
-      publishableKey={publishableKey || "pk_placeholder"}
-      merchantIdentifier={STRIPE_MERCHANT_ID}
-      urlScheme="nowastemart"
-    >
-      <AppRoot />
-    </StripeProvider>
+    <AppErrorBoundary>
+      <StripeProvider
+        publishableKey={publishableKey || "pk_placeholder"}
+        merchantIdentifier={STRIPE_MERCHANT_ID}
+        urlScheme="nowastemart"
+      >
+        <AppRoot />
+      </StripeProvider>
+    </AppErrorBoundary>
   );
 }
 
@@ -2406,21 +2427,40 @@ function AppRoot() {
     }
   }
 
+  function rememberPaidOrder(order: NormalizedOrder) {
+    if (order.paymentStatus !== 2 && order.paymentRequired) return;
+    setCart(null);
+    setCartStoreId("");
+    setAllowBrandSubstitution(false);
+    void clearCartCache();
+    setScreen("scheduleConfirm");
+  }
+
   async function syncOrderPaymentStatus(orderId: string, opts?: { cancelled?: boolean }) {
-    const refreshed = opts?.cancelled
+    let refreshed = opts?.cancelled
       ? await refreshOrder(authedFetch, orderId)
       : await confirmOrderPayment(authedFetch, orderId).catch(() => refreshOrder(authedFetch, orderId));
-    const normalized = normalizeOrder(refreshed);
+    let normalized = normalizeOrder(refreshed);
+    if (!opts?.cancelled) {
+      for (let attempt = 0; attempt < 4 && normalized.paymentMethod === 2 && normalized.paymentStatus === 1; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        refreshed = await confirmOrderPayment(authedFetch, orderId).catch(() => refreshOrder(authedFetch, orderId));
+        normalized = normalizeOrder(refreshed);
+      }
+    }
     setLastOrder((current) => (!current || current.orderId === orderId ? normalized : current));
     setMyOrders((prev) => prev.map((order) => (order.orderId === orderId ? normalized : order)));
-    if (normalized.paymentStatus === 2) {
+    if (normalized.paymentStatus === 2 || normalized.paymentRequired === false) {
       setNotice("Payment received. The store will prepare your order.");
       setError(null);
+      rememberPaidOrder(normalized);
     } else if (normalized.paymentStatus === 3) {
       setError("Payment failed. You can try again.");
     } else if (opts?.cancelled) {
       setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
       setError(null);
+    } else if (normalized.paymentMethod === 2 && normalized.paymentStatus === 1) {
+      setError("Payment is still confirming. Open My orders in a moment.");
     }
     return normalized;
   }
@@ -3299,16 +3339,7 @@ function AppRoot() {
                 customerEmail={email.trim() || undefined}
                 authedFetch={authedFetch}
                 onPaid={() => {
-                  void (async () => {
-                    const paid = await syncOrderPaymentStatus(lastOrder.orderId);
-                    if (paid.paymentStatus === 2 || paid.paymentRequired === false) {
-                      setCart(null);
-                      setCartStoreId("");
-                      setAllowBrandSubstitution(false);
-                      void clearCartCache();
-                      setScreen("scheduleConfirm");
-                    }
-                  })();
+                  void syncOrderPaymentStatus(lastOrder.orderId);
                 }}
                 onCancel={() => {
                   void (async () => {

@@ -283,8 +283,19 @@ public sealed class StripePaymentService : IPaymentService
                 order.StripePaymentIntentId,
                 cancellationToken: cancellationToken);
 
-            if (intent.Status == "succeeded")
-                await MarkOrderPaidFromPaymentIntentAsync(intent, cancellationToken);
+            intent = await WaitForTerminalPaymentAsync(intent, cancellationToken);
+            if (intent.Status is "succeeded" or "requires_capture")
+            {
+                if (intent.Status == "requires_capture")
+                {
+                    intent = await new PaymentIntentService().CaptureAsync(
+                        intent.Id,
+                        cancellationToken: cancellationToken);
+                }
+
+                if (intent.Status == "succeeded")
+                    await MarkOrderPaidFromPaymentIntentAsync(intent, cancellationToken);
+            }
         }
 
         if (order.PaymentStatus == PaymentStatus.Paid)
@@ -445,6 +456,20 @@ public sealed class StripePaymentService : IPaymentService
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerAndStoreAfterPaymentAsync(order, cancellationToken);
+    }
+
+    private static async Task<PaymentIntent> WaitForTerminalPaymentAsync(
+        PaymentIntent intent,
+        CancellationToken cancellationToken)
+    {
+        var service = new PaymentIntentService();
+        for (var attempt = 0; attempt < 4 && intent.Status == "processing"; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
+            intent = await service.GetAsync(intent.Id, cancellationToken: cancellationToken);
+        }
+
+        return intent;
     }
 
     private async Task MarkOrderPaidFromPaymentIntentAsync(PaymentIntent intent, CancellationToken cancellationToken)
