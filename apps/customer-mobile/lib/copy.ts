@@ -1,6 +1,6 @@
 /** Shown wherever customers see or use app deals. */
 export const APP_ONLY_OFFERS_NOTICE =
-  "App prices & offers apply only to InfiCart orders — not walk-in orders.";
+  "App prices & offers apply only to InfiCart orders, not walk-in orders.";
 
 /** Shown on product detail — supermarket source names may differ on shelf labels. */
 export const PRODUCT_NAME_VARIANCE_NOTICE =
