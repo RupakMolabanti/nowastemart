@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { Linking, Platform, Pressable, Text, View } from "react-native";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
 import { AuthHero } from "../components/layout";
@@ -21,6 +21,12 @@ const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? "";
 const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ?? "";
 
+function platformGoogleClientId(): string {
+  if (Platform.OS === "android") return GOOGLE_ANDROID_CLIENT_ID;
+  if (Platform.OS === "ios") return GOOGLE_IOS_CLIENT_ID;
+  return GOOGLE_WEB_CLIENT_ID;
+}
+
 type AuthScreenProps = {
   screen: AuthScreenName;
   email: string;
@@ -39,6 +45,39 @@ type AuthScreenProps = {
   onSwitchScreen: (screen: AuthScreenName) => void;
   onGoogleIdToken: (idToken: string) => void;
 };
+
+function GoogleContinueButton({
+  disabled,
+  onIdToken,
+  onPress,
+}: {
+  disabled: boolean;
+  onIdToken: (idToken: string) => void;
+  onPress: (prompt: () => void) => void;
+}) {
+  const platformId = platformGoogleClientId();
+  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
+    webClientId: Platform.OS === "web" ? platformId : GOOGLE_WEB_CLIENT_ID || undefined,
+    iosClientId: Platform.OS === "ios" ? platformId : GOOGLE_IOS_CLIENT_ID || undefined,
+    androidClientId: Platform.OS === "android" ? platformId : GOOGLE_ANDROID_CLIENT_ID || undefined,
+  });
+
+  useEffect(() => {
+    if (response?.type !== "success") return;
+    const idToken =
+      (response.params as { id_token?: string })?.id_token ??
+      (response.authentication as { idToken?: string } | null)?.idToken;
+    if (idToken) onIdToken(idToken);
+  }, [response, onIdToken]);
+
+  return (
+    <SecondaryButton
+      label="Continue with Google"
+      disabled={disabled || !request}
+      onPress={() => onPress(() => void promptAsync())}
+    />
+  );
+}
 
 function authTitle(screen: AuthScreenName): string {
   if (screen === "login") return "Sign in";
@@ -66,13 +105,6 @@ export function AuthScreen({
 }: AuthScreenProps) {
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [legalHint, setLegalHint] = useState<string | null>(null);
-  const googleEnabled = Boolean(GOOGLE_WEB_CLIENT_ID || GOOGLE_IOS_CLIENT_ID || GOOGLE_ANDROID_CLIENT_ID);
-  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
-    // Hook requires a client id shape even when Google is not configured yet.
-    webClientId: GOOGLE_WEB_CLIENT_ID || "000000000000-unconfigured.apps.googleusercontent.com",
-    iosClientId: GOOGLE_IOS_CLIENT_ID || undefined,
-    androidClientId: GOOGLE_ANDROID_CLIENT_ID || undefined,
-  });
 
   useEffect(() => {
     if (screen !== "register") {
@@ -80,14 +112,6 @@ export function AuthScreen({
       setLegalHint(null);
     }
   }, [screen]);
-
-  useEffect(() => {
-    if (response?.type !== "success") return;
-    const idToken =
-      (response.params as { id_token?: string })?.id_token ??
-      (response.authentication as { idToken?: string } | null)?.idToken;
-    if (idToken) onGoogleIdToken(idToken);
-  }, [response, onGoogleIdToken]);
 
   function requireLegalAcceptance(action: () => void) {
     if (screen === "register" && !acceptedLegal) {
@@ -227,15 +251,11 @@ export function AuthScreen({
             <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Back to sign in</Text>
           </Pressable>
         )}
-        {googleEnabled && screen !== "forgot" ? (
-          <SecondaryButton
-            label="Continue with Google"
-            disabled={loading || !request}
-            onPress={() => {
-              requireLegalAcceptance(() => {
-                void promptAsync();
-              });
-            }}
+        {screen !== "forgot" && platformGoogleClientId() ? (
+          <GoogleContinueButton
+            disabled={loading}
+            onIdToken={onGoogleIdToken}
+            onPress={(prompt) => requireLegalAcceptance(prompt)}
           />
         ) : null}
         {screen === "login" ? (
