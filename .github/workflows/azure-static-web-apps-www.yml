@@ -39,6 +39,7 @@ jobs:
         working-directory: apps/customer-mobile
         env:
           EXPO_PUBLIC_API_BASE_URL: https://api.nowastemart.com
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 538149771992-ikv8vebd930t1q095nalsqpok1cmsthg.apps.googleusercontent.com
           EXPO_WEB_BASE_URL: /app
         run: |
           npm ci
