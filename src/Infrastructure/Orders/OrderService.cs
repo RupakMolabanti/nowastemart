@@ -535,6 +535,7 @@ public sealed class OrderService : IOrderService
 
     public async Task<CustomerSpendingDto> GetMySpendingAsync(
         DateTime? placedFromUtc,
+        DateTime? placedToUtcExclusive,
         CancellationToken cancellationToken = default)
     {
         EnsureCustomer();
@@ -552,6 +553,8 @@ public sealed class OrderService : IOrderService
 
         if (placedFromUtc is not null)
             query = query.Where(o => o.PlacedAtUtc != null && o.PlacedAtUtc >= placedFromUtc);
+        if (placedToUtcExclusive is not null)
+            query = query.Where(o => o.PlacedAtUtc != null && o.PlacedAtUtc < placedToUtcExclusive);
 
         var total = await query.SumAsync(o => (decimal?)o.TotalAmount, cancellationToken) ?? 0m;
         var count = await query.CountAsync(cancellationToken);

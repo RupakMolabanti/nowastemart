@@ -2534,9 +2534,16 @@ function AppRoot() {
     }
   }
 
-  async function loadSpending(period: "7d" | "30d" | "month" | "year" | "all") {
+  async function loadSpending(query: { period: string; from?: string; to?: string }) {
+    if (query.period === "custom" && (!query.from || !query.to)) {
+      setSpentSummary(null);
+      return;
+    }
+    const params = new URLSearchParams({ period: query.period });
+    if (query.from) params.set("from", query.from);
+    if (query.to) params.set("to", query.to);
     try {
-      const res = await authedFetch(`/api/customer/orders/spent?period=${period}`, { method: "GET" });
+      const res = await authedFetch(`/api/customer/orders/spent?${params.toString()}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) return;
       setSpentSummary({

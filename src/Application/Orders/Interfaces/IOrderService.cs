@@ -20,6 +20,7 @@ public interface IOrderService
 
     Task<CustomerSpendingDto> GetMySpendingAsync(
         DateTime? placedFromUtc,
+        DateTime? placedToUtcExclusive,
         CancellationToken cancellationToken = default);
 
     /// <summary>

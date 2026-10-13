@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Globalization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Customer.Interfaces;
@@ -303,8 +304,14 @@ public sealed class CustomerController : ControllerBase
     [HttpGet("orders/spent")]
     public async Task<ActionResult<CustomerSpendingDto>> MySpending(
         [FromQuery] string? period,
+        [FromQuery] string? from,
+        [FromQuery] string? to,
         CancellationToken cancellationToken)
-        => Ok(await _orders.GetMySpendingAsync(SpendingPeriodStartUtc(period), cancellationToken));
+    {
+        if (!TryResolveSpendingWindow(period, from, to, out var start, out var end, out var error))
+            return BadRequest(new { message = error });
+        return Ok(await _orders.GetMySpendingAsync(start, end, cancellationToken));
+    }
 
     [Authorize(Roles = "Customer")]
     [HttpGet("orders/{orderId:guid}")]
@@ -430,10 +437,35 @@ public sealed class CustomerController : ControllerBase
         return Ok(order);
     }
 
-    private static DateTime? SpendingPeriodStartUtc(string? period)
+    private static bool TryResolveSpendingWindow(
+        string? period,
+        string? from,
+        string? to,
+        out DateTime? startUtc,
+        out DateTime? endUtcExclusive,
+        out string? error)
     {
+        startUtc = null;
+        endUtcExclusive = null;
+        error = null;
         var key = (period ?? "30d").Trim().ToLowerInvariant();
-        if (key is "all") return null;
+        if (key is "custom")
+        {
+            if (!TryParseLocalDate(from, out var fromDate) || !TryParseLocalDate(to, out var toDate))
+            {
+                error = "Choose a start date and an end date.";
+                return false;
+            }
+
+            if (fromDate > toDate)
+                (fromDate, toDate) = (toDate, fromDate);
+
+            startUtc = LocalDateStartUtc(fromDate);
+            endUtcExclusive = LocalDateStartUtc(toDate.AddDays(1));
+            return true;
+        }
+
+        if (key is "all") return true;
 
         var zone = AustraliaEasternTime.Zone;
         var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
@@ -444,6 +476,20 @@ public sealed class CustomerController : ControllerBase
             "year" => new DateTime(local.Year, 1, 1),
             _ => local.AddDays(-30)
         };
-        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localStart, DateTimeKind.Unspecified), zone);
+        startUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localStart, DateTimeKind.Unspecified), zone);
+        return true;
     }
+
+    private static bool TryParseLocalDate(string? value, out DateTime localDate)
+        => DateTime.TryParseExact(
+            (value ?? "").Trim(),
+            "yyyy-MM-dd",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out localDate);
+
+    private static DateTime LocalDateStartUtc(DateTime localDate)
+        => TimeZoneInfo.ConvertTimeToUtc(
+            DateTime.SpecifyKind(localDate.Date, DateTimeKind.Unspecified),
+            AustraliaEasternTime.Zone);
 }

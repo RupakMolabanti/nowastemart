@@ -12,6 +12,7 @@ import {
   SectionTitle,
   VisitCard,
 } from "../components/ui";
+import { DateField } from "../components/DateTimeFields";
 import { formatAud } from "../lib/currency";
 import { confirmAction } from "../lib/confirm";
 import { formatDeliveryPreference } from "../lib/deliveryPrefs";
@@ -25,7 +26,13 @@ import {
 } from "../lib/normalize";
 import { colors, typography } from "../theme";
 
-type SpendPeriod = "7d" | "30d" | "month" | "year" | "all";
+export type SpendPeriod = "7d" | "30d" | "month" | "year" | "all" | "custom";
+
+export type SpendQuery = {
+  period: SpendPeriod;
+  from?: string;
+  to?: string;
+};
 
 const SPEND_PERIODS: { key: SpendPeriod; label: string }[] = [
   { key: "7d", label: "7 days" },
@@ -33,21 +40,54 @@ const SPEND_PERIODS: { key: SpendPeriod; label: string }[] = [
   { key: "month", label: "This month" },
   { key: "year", label: "This year" },
   { key: "all", label: "All" },
+  { key: "custom", label: "Custom" },
 ];
 
-function periodStart(period: SpendPeriod): Date | null {
-  const now = new Date();
-  if (period === "7d") return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  if (period === "30d") return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  if (period === "month") return new Date(now.getFullYear(), now.getMonth(), 1);
-  if (period === "year") return new Date(now.getFullYear(), 0, 1);
-  return null;
+function toDateValue(d: Date): string {
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${day}`;
 }
 
-function orderInPeriod(order: NormalizedOrder, start: Date | null): boolean {
-  if (!start) return true;
+function defaultCustomRange(): { from: string; to: string } {
+  const to = new Date();
+  const from = new Date();
+  from.setDate(from.getDate() - 30);
+  return { from: toDateValue(from), to: toDateValue(to) };
+}
+
+function parseDay(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function periodBounds(period: SpendPeriod, from: string, to: string): { start: Date | null; end: Date | null } {
+  const now = new Date();
+  if (period === "7d") return { start: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), end: null };
+  if (period === "30d") return { start: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000), end: null };
+  if (period === "month") return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: null };
+  if (period === "year") return { start: new Date(now.getFullYear(), 0, 1), end: null };
+  if (period === "custom") {
+    const start = parseDay(from);
+    const endDay = parseDay(to);
+    if (!start || !endDay) return { start: null, end: null };
+    const first = start <= endDay ? start : endDay;
+    const last = start <= endDay ? endDay : start;
+    const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+    return { start: first, end };
+  }
+  return { start: null, end: null };
+}
+
+function orderInPeriod(order: NormalizedOrder, start: Date | null, end: Date | null): boolean {
+  if (!start && !end) return true;
   const placed = new Date(order.placedAtUtc);
-  return !Number.isNaN(placed.getTime()) && placed >= start;
+  if (Number.isNaN(placed.getTime())) return false;
+  if (start && placed < start) return false;
+  if (end && placed >= end) return false;
+  return true;
 }
 
 function countsAsSpent(order: NormalizedOrder): boolean {
@@ -72,7 +112,7 @@ type PickupVisitsScreenProps = {
   loading: boolean;
   spentTotal?: number | null;
   spentOrderCount?: number | null;
-  onPeriodChange?: (period: SpendPeriod) => void;
+  onPeriodChange?: (query: SpendQuery) => void;
   onOpenOrderDetails: (orderId: string, opts?: { openReturn?: boolean }) => void;
   onPayOrder: (orderId: string) => void;
   onCancelOrder: (orderId: string) => void;
@@ -89,16 +129,20 @@ export function PickupVisitsScreen({
   onCancelOrder,
 }: PickupVisitsScreenProps) {
   const [period, setPeriod] = useState<SpendPeriod>("30d");
+  const initialRange = useRef(defaultCustomRange());
+  const [customFrom, setCustomFrom] = useState(initialRange.current.from);
+  const [customTo, setCustomTo] = useState(initialRange.current.to);
   const reportedPeriod = useRef(false);
   useEffect(() => {
     if (reportedPeriod.current) return;
     reportedPeriod.current = true;
-    onPeriodChange?.("30d");
+    onPeriodChange?.({ period: "30d" });
   }, [onPeriodChange]);
   const visibleOrders = useMemo(() => {
-    const start = periodStart(period);
-    return orders.filter((order) => orderInPeriod(order, start));
-  }, [orders, period]);
+    const bounds = periodBounds(period, customFrom, customTo);
+    if (period === "custom" && (!bounds.start || !bounds.end)) return [];
+    return orders.filter((order) => orderInPeriod(order, bounds.start, bounds.end));
+  }, [orders, period, customFrom, customTo]);
   const spent = useMemo(
     () => visibleOrders.reduce((sum, order) => (countsAsSpent(order) ? sum + order.totalAmount : sum), 0),
     [visibleOrders]
@@ -121,11 +165,33 @@ export function PickupVisitsScreen({
             active={period === item.key}
             onPress={() => {
               setPeriod(item.key);
-              onPeriodChange?.(item.key);
+              onPeriodChange?.(
+                item.key === "custom" ? { period: item.key, from: customFrom, to: customTo } : { period: item.key }
+              );
             }}
           />
         ))}
       </ButtonRow>
+      {period === "custom" ? (
+        <View style={{ gap: 10 }}>
+          <DateField
+            label="From"
+            value={customFrom}
+            onChange={(value) => {
+              setCustomFrom(value);
+              if (value && customTo) onPeriodChange?.({ period: "custom", from: value, to: customTo });
+            }}
+          />
+          <DateField
+            label="To"
+            value={customTo}
+            onChange={(value) => {
+              setCustomTo(value);
+              if (customFrom && value) onPeriodChange?.({ period: "custom", from: customFrom, to: value });
+            }}
+          />
+        </View>
+      ) : null}
       <Text style={{ ...typography.caption, marginTop: 4 }}>Total spent</Text>
       <Text style={{ ...typography.title, color: colors.text }}>{formatAud(shownSpent)}</Text>
       <Text style={typography.caption}>
