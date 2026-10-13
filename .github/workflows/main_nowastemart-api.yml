@@ -71,3 +71,17 @@ jobs:
           app-name: nowastemart-api
           slot-name: Production
           package: ${{ env.PUBLISH_DIR }}
+
+      - name: Download App Service logs
+        if: always()
+        run: |
+          RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
+          az webapp log download --name nowastemart-api --resource-group "$RG" --log-file applogs.zip || true
+
+      - name: Upload App Service logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-logs
+          path: applogs.zip
+          if-no-files-found: warn
