@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Image, Linking, Platform, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { OrderTracker } from "../components/OrderTracker";
@@ -23,11 +23,56 @@ import {
   PAYMENT_STATUS_LABELS,
   type NormalizedOrder,
 } from "../lib/normalize";
-import { typography } from "../theme";
+import { colors, typography } from "../theme";
+
+type SpendPeriod = "7d" | "30d" | "month" | "year" | "all";
+
+const SPEND_PERIODS: { key: SpendPeriod; label: string }[] = [
+  { key: "7d", label: "7 days" },
+  { key: "30d", label: "30 days" },
+  { key: "month", label: "This month" },
+  { key: "year", label: "This year" },
+  { key: "all", label: "All" },
+];
+
+function periodStart(period: SpendPeriod): Date | null {
+  const now = new Date();
+  if (period === "7d") return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  if (period === "30d") return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  if (period === "month") return new Date(now.getFullYear(), now.getMonth(), 1);
+  if (period === "year") return new Date(now.getFullYear(), 0, 1);
+  return null;
+}
+
+function orderInPeriod(order: NormalizedOrder, start: Date | null): boolean {
+  if (!start) return true;
+  const placed = new Date(order.placedAtUtc);
+  return !Number.isNaN(placed.getTime()) && placed >= start;
+}
+
+function countsAsSpent(order: NormalizedOrder): boolean {
+  const status = order.status;
+  if (
+    status === "Cancelled" ||
+    status === "5" ||
+    status === "Unavailable" ||
+    status === "8" ||
+    status === "Returned" ||
+    status === "7"
+  ) {
+    return false;
+  }
+  if (order.refundedToWallet || order.paymentStatus === 4 || order.paymentStatus === 3) return false;
+  if (order.paymentStatus === 2) return true;
+  return order.paymentStatus === 0 && (status === "Delivered" || status === "4");
+}
 
 type PickupVisitsScreenProps = {
   orders: NormalizedOrder[];
   loading: boolean;
+  spentTotal?: number | null;
+  spentOrderCount?: number | null;
+  onPeriodChange?: (period: SpendPeriod) => void;
   onOpenOrderDetails: (orderId: string, opts?: { openReturn?: boolean }) => void;
   onPayOrder: (orderId: string) => void;
   onCancelOrder: (orderId: string) => void;
@@ -36,19 +81,62 @@ type PickupVisitsScreenProps = {
 export function PickupVisitsScreen({
   orders,
   loading,
+  spentTotal = null,
+  spentOrderCount = null,
+  onPeriodChange,
   onOpenOrderDetails,
   onPayOrder,
   onCancelOrder,
 }: PickupVisitsScreenProps) {
+  const [period, setPeriod] = useState<SpendPeriod>("30d");
+  const reportedPeriod = useRef(false);
+  useEffect(() => {
+    if (reportedPeriod.current) return;
+    reportedPeriod.current = true;
+    onPeriodChange?.("30d");
+  }, [onPeriodChange]);
+  const visibleOrders = useMemo(() => {
+    const start = periodStart(period);
+    return orders.filter((order) => orderInPeriod(order, start));
+  }, [orders, period]);
+  const spent = useMemo(
+    () => visibleOrders.reduce((sum, order) => (countsAsSpent(order) ? sum + order.totalAmount : sum), 0),
+    [visibleOrders]
+  );
+  const localSpentCount = visibleOrders.filter(countsAsSpent).length;
+  const shownSpent = spentTotal ?? spent;
+  const shownCount = spentOrderCount ?? localSpentCount;
+
   return (
     <Card>
       <Text style={typography.label}>History</Text>
       <SectionTitle>My orders</SectionTitle>
       <Text style={typography.body}>Tap an order for live details. Status refreshes every few seconds.</Text>
+      <ButtonRow>
+        {SPEND_PERIODS.map((item) => (
+          <SecondaryButton
+            key={item.key}
+            label={item.label}
+            compact
+            active={period === item.key}
+            onPress={() => {
+              setPeriod(item.key);
+              onPeriodChange?.(item.key);
+            }}
+          />
+        ))}
+      </ButtonRow>
+      <Text style={{ ...typography.caption, marginTop: 4 }}>Total spent</Text>
+      <Text style={{ ...typography.title, color: colors.text }}>{formatAud(shownSpent)}</Text>
+      <Text style={typography.caption}>
+        {shownCount} paid order{shownCount === 1 ? "" : "s"} in this period
+      </Text>
       {orders.length === 0 ? (
         <EmptyState title="No orders yet" hint="Your pickup and delivery orders will appear here." />
+      ) : visibleOrders.length === 0 ? (
+        <EmptyState title="No orders in this period" hint="Try a longer time range." />
       ) : (
-        orders.map((order) => (
+        visibleOrders.map((order) => (
           <View key={order.orderId} style={{ gap: 6, marginBottom: 10 }}>
             <VisitCard
               storeName={`${order.storeName} · ${FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"}`}

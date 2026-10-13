@@ -2,6 +2,8 @@ using Supermarket.Domain.Enums;
 
 namespace Supermarket.Application.Orders.Models;
 
+public sealed record CustomerSpendingDto(decimal TotalAmount, int OrderCount);
+
 public sealed record DeliveryAddressDto(
     string Line1,
     string? Line2,

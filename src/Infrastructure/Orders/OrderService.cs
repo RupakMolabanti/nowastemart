@@ -533,6 +533,31 @@ public sealed class OrderService : IOrderService
         }).ToList();
     }
 
+    public async Task<CustomerSpendingDto> GetMySpendingAsync(
+        DateTime? placedFromUtc,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureCustomer();
+
+        var query = _db.Orders.AsNoTracking()
+            .Where(o => o.CustomerId == _currentUser.UserId)
+            .Where(o => o.Status != OrderStatus.Cancelled
+                && o.Status != OrderStatus.Unavailable
+                && o.Status != OrderStatus.Returned)
+            .Where(o => !o.RefundedToWallet
+                && o.PaymentStatus != PaymentStatus.Refunded
+                && o.PaymentStatus != PaymentStatus.Failed)
+            .Where(o => o.PaymentStatus == PaymentStatus.Paid
+                || (o.PaymentStatus == PaymentStatus.NotRequired && o.Status == OrderStatus.Delivered));
+
+        if (placedFromUtc is not null)
+            query = query.Where(o => o.PlacedAtUtc != null && o.PlacedAtUtc >= placedFromUtc);
+
+        var total = await query.SumAsync(o => (decimal?)o.TotalAmount, cancellationToken) ?? 0m;
+        var count = await query.CountAsync(cancellationToken);
+        return new CustomerSpendingDto(total, count);
+    }
+
     public async Task<CustomerOrderDto> GetMyOrderAsync(
         Guid orderId,
         CancellationToken cancellationToken = default)

@@ -512,6 +512,7 @@ function AppRoot() {
   const [lastOrder, setLastOrder] = useState<NormalizedOrder | null>(null);
   const [openReturnOnDetails, setOpenReturnOnDetails] = useState(false);
   const [myOrders, setMyOrders] = useState<NormalizedOrder[]>([]);
+  const [spentSummary, setSpentSummary] = useState<{ total: number; count: number } | null>(null);
 
   const [pickupDate, setPickupDate] = useState(() => {
     const d = new Date();
@@ -2533,6 +2534,20 @@ function AppRoot() {
     }
   }
 
+  async function loadSpending(period: "7d" | "30d" | "month" | "year" | "all") {
+    try {
+      const res = await authedFetch(`/api/customer/orders/spent?period=${period}`, { method: "GET" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return;
+      setSpentSummary({
+        total: num(body, "totalAmount", "TotalAmount"),
+        count: num(body, "orderCount", "OrderCount"),
+      });
+    } catch {
+      // The orders already on screen still show a total.
+    }
+  }
+
   async function loadMyOrders() {
     setLoading(true);
     setError(null);
@@ -3426,6 +3441,9 @@ function AppRoot() {
               <PickupVisitsScreen
                 orders={myOrders}
                 loading={loading}
+                spentTotal={spentSummary?.total ?? null}
+                spentOrderCount={spentSummary?.count ?? null}
+                onPeriodChange={(period) => void loadSpending(period)}
                 onOpenOrderDetails={(orderId, opts) => void openOrderDetails(orderId, opts)}
                 onPayOrder={(orderId) => void payForOrder(orderId)}
                 onCancelOrder={(orderId) => void cancelOrder(orderId)}

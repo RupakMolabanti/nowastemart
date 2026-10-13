@@ -15,6 +15,7 @@ using Supermarket.Application.Wallet.Models;
 using Supermarket.Application.Banners.Interfaces;
 using Supermarket.Application.Banners.Models;
 using Supermarket.Domain.Enums;
+using Supermarket.Infrastructure.Inventory;
 
 namespace Supermarket.Api.Controllers;
 
@@ -299,6 +300,13 @@ public sealed class CustomerController : ControllerBase
         => Ok(await _orders.GetMyOrdersAsync(cancellationToken));
 
     [Authorize(Roles = "Customer")]
+    [HttpGet("orders/spent")]
+    public async Task<ActionResult<CustomerSpendingDto>> MySpending(
+        [FromQuery] string? period,
+        CancellationToken cancellationToken)
+        => Ok(await _orders.GetMySpendingAsync(SpendingPeriodStartUtc(period), cancellationToken));
+
+    [Authorize(Roles = "Customer")]
     [HttpGet("orders/{orderId:guid}")]
     public async Task<ActionResult<CustomerOrderDto>> GetOrder(Guid orderId, CancellationToken cancellationToken)
         => Ok(await _orders.GetMyOrderAsync(orderId, cancellationToken));
@@ -420,5 +428,22 @@ public sealed class CustomerController : ControllerBase
             cancellationToken);
 
         return Ok(order);
+    }
+
+    private static DateTime? SpendingPeriodStartUtc(string? period)
+    {
+        var key = (period ?? "30d").Trim().ToLowerInvariant();
+        if (key is "all") return null;
+
+        var zone = AustraliaEasternTime.Zone;
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
+        var localStart = key switch
+        {
+            "7d" => local.AddDays(-7),
+            "month" => new DateTime(local.Year, local.Month, 1),
+            "year" => new DateTime(local.Year, 1, 1),
+            _ => local.AddDays(-30)
+        };
+        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localStart, DateTimeKind.Unspecified), zone);
     }
 }
