@@ -3,7 +3,7 @@ import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
 import * as Linking from "expo-linking";
 import { Image as ExpoImage } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, Keyboard, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
 import type { OfferFeedHandlers } from "./components/OfferFeed";
@@ -357,6 +357,16 @@ function AppRoot() {
   const screen = navStack[navStack.length - 1] ?? "login";
   const skipPopstate = useRef(false);
   const navStackRef = useRef(navStack);
+  const goBackRef = useRef<() => void>(() => {});
+  const edgeSwipe = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        gesture.dx > 14 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2,
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dx > 56) goBackRef.current();
+      },
+    })
+  ).current;
   navStackRef.current = navStack;
 
   const syncWebHistory = useCallback((nextScreen: Screen, mode: "push" | "replace") => {
@@ -2797,6 +2807,7 @@ function AppRoot() {
 
     applyStack(prev.slice(0, -1));
   }
+  goBackRef.current = goBack;
 
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
@@ -2820,21 +2831,15 @@ function AppRoot() {
   useEffect(() => {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (scannerOpenRef.current) {
-        setScannerOpen(false);
-        return true;
-      }
       const prev = navStackRef.current;
-      if (prev.length > 1) {
-        applyStack(prev.slice(0, -1));
-        return true;
-      }
       const only = prev[0];
-      if (only && only !== "home" && only !== "login" && only !== "register" && only !== "forgot") {
-        applyStack(["home"]);
-        return true;
-      }
-      return false;
+      const canLeave =
+        scannerOpenRef.current ||
+        prev.length > 1 ||
+        (only && only !== "home" && only !== "login" && only !== "register" && only !== "forgot");
+      if (!canLeave) return false;
+      goBackRef.current();
+      return true;
     });
     return () => sub.remove();
   }, [applyStack]);
@@ -3432,6 +3437,13 @@ function AppRoot() {
         )}
         {!showAuth ? <HelpSupport /> : null}
       </ScrollView>
+
+      {!showAuth ? (
+        <View
+          style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 16, zIndex: 40 }}
+          {...edgeSwipe.panHandlers}
+        />
+      ) : null}
 
       {showBottomNav ? (
         <BottomNav
