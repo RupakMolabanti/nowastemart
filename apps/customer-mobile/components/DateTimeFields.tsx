@@ -77,22 +77,28 @@ export function DateField({ value, onChange, minimumDate, label }: DateFieldProp
   return (
     <View style={styles.wrap}>
       {label ? <Text style={typography.label}>{label}</Text> : null}
-      <Pressable style={styles.nativeBtn} onPress={() => setOpen(true)}>
+      <Pressable style={styles.nativeBtn} onPress={() => setOpen((current) => !current)}>
         <Text style={styles.nativeBtnText}>{value || "Select date"}</Text>
-        <Text style={styles.nativeHint}>Calendar</Text>
+        <Text style={styles.nativeHint}>{open ? "Close" : "Calendar"}</Text>
       </Pressable>
       {open ? (
-        <DateTimePicker
-          value={selected}
-          mode="date"
-          display={Platform.OS === "ios" ? "spinner" : "default"}
-          minimumDate={minimumDate}
-          onChange={(_, date) => {
-            setOpen(Platform.OS === "ios");
-            if (date) onChange(toDateValue(date));
-            if (Platform.OS !== "ios") setOpen(false);
-          }}
-        />
+        <View style={styles.picker}>
+          <DateTimePicker
+            value={selected}
+            mode="date"
+            display={Platform.OS === "ios" ? "spinner" : "default"}
+            minimumDate={minimumDate}
+            onChange={(_, date) => {
+              if (date) onChange(toDateValue(date));
+              if (Platform.OS !== "ios") setOpen(false);
+            }}
+          />
+          {Platform.OS === "ios" ? (
+            <Pressable style={styles.doneBtn} onPress={() => setOpen(false)}>
+              <Text style={styles.doneText}>Done</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -126,22 +132,28 @@ export function TimeField({ value, onChange, label }: TimeFieldProps) {
   return (
     <View style={styles.wrap}>
       {label ? <Text style={typography.label}>{label}</Text> : null}
-      <Pressable style={styles.nativeBtn} onPress={() => setOpen(true)}>
+      <Pressable style={styles.nativeBtn} onPress={() => setOpen((current) => !current)}>
         <Text style={styles.nativeBtnText}>{value || "Select time"}</Text>
-        <Text style={styles.nativeHint}>Clock</Text>
+        <Text style={styles.nativeHint}>{open ? "Close" : "Clock"}</Text>
       </Pressable>
       {open ? (
-        <DateTimePicker
-          value={selected}
-          mode="time"
-          is24Hour
-          display={Platform.OS === "ios" ? "spinner" : "default"}
-          onChange={(_, date) => {
-            if (Platform.OS !== "ios") setOpen(false);
-            if (date) onChange(toTimeValue(date));
-            if (Platform.OS === "ios") setOpen(true);
-          }}
-        />
+        <View style={styles.picker}>
+          <DateTimePicker
+            value={selected}
+            mode="time"
+            is24Hour
+            display={Platform.OS === "ios" ? "spinner" : "default"}
+            onChange={(_, date) => {
+              if (date) onChange(toTimeValue(date));
+              if (Platform.OS !== "ios") setOpen(false);
+            }}
+          />
+          {Platform.OS === "ios" ? (
+            <Pressable style={styles.doneBtn} onPress={() => setOpen(false)}>
+              <Text style={styles.doneText}>Done</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );
@@ -163,4 +175,13 @@ const styles = StyleSheet.create({
   },
   nativeBtnText: { color: colors.text, fontSize: 16, fontWeight: "600" },
   nativeHint: { color: colors.muted, fontSize: 13 },
+  picker: { gap: 8 },
+  doneBtn: {
+    alignSelf: "flex-end",
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  doneText: { color: colors.onPrimary, fontSize: 15, fontWeight: "700" },
 });
