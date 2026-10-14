@@ -2960,11 +2960,6 @@ function AppRoot() {
           subtitle={CUSTOMER_APP_TAGLINE}
           onBack={goBack}
           onHome={openHome}
-          onAccount={
-            screen !== "account"
-              ? () => setScreen("account")
-              : undefined
-          }
         />
       ) : null}
 
@@ -3079,7 +3074,6 @@ function AppRoot() {
                   setSearchMode("products");
                   setScannerOpen(true);
                 }}
-                onAccount={() => setScreen("account")}
                 onBannerPress={onBannerPress}
                 onOpenDeals={() => setScreen("deals")}
                 onOpenImperfect={() => setScreen("imperfectSale")}

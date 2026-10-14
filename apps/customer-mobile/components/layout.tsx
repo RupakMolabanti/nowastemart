@@ -24,7 +24,6 @@ export function AppTopBar({
   subtitle,
   onBack,
   onHome,
-  onAccount,
   onCart,
   cartCount = 0,
 }: {
@@ -32,7 +31,6 @@ export function AppTopBar({
   subtitle?: string;
   onBack?: () => void;
   onHome?: () => void;
-  onAccount?: () => void;
   onCart?: () => void;
   cartCount?: number;
 }) {
@@ -74,12 +72,7 @@ export function AppTopBar({
                 </View>
               ) : null}
             </Pressable>
-          ) : null}
-          {onAccount ? (
-            <Pressable onPress={onAccount} style={styles.signOutBtn}>
-              <Text style={styles.signOutText}>Account</Text>
-            </Pressable>
-          ) : onCart ? null : (
+          ) : (
             <View style={styles.topBarSpacer} />
           )}
         </View>
