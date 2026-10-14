@@ -2915,8 +2915,6 @@ function AppRoot() {
     storeCatalogStoreName ||
     undefined;
   const cartItemCount = (cart?.items ?? []).reduce((sum, item) => sum + Math.max(0, item.quantity), 0);
-  const showStoreCartShortcut =
-    screen === "storeDetails" || screen === "storeCatalog" || screen === "product";
   const productBestPrice = bestOffer
     ? bestOffer.discountPercent > 0
       ? bestOffer.discountedPrice
@@ -2957,8 +2955,6 @@ function AppRoot() {
           subtitle={CUSTOMER_APP_TAGLINE}
           onBack={goBack}
           onHome={openHome}
-          onCart={showStoreCartShortcut ? () => void openCart() : undefined}
-          cartCount={showStoreCartShortcut ? cartItemCount : 0}
           onAccount={
             screen !== "account"
               ? () => setScreen("account")
