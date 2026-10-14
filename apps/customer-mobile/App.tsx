@@ -3,6 +3,7 @@ import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
 import * as Linking from "expo-linking";
 import { Image as ExpoImage } from "expo-image";
 import { displayImageUrl } from "./lib/images";
+import { FeedScrollProvider, useFeedScrollApi } from "./lib/feedScroll";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
@@ -354,6 +355,13 @@ function AppRoot() {
       hideSub.remove();
     };
   }, []);
+  useEffect(() => {
+    const sub = AppState.addEventListener("memoryWarning", () => {
+      void ExpoImage.clearMemoryCache().catch(() => undefined);
+    });
+    return () => sub.remove();
+  }, []);
+  const feedScroll = useFeedScrollApi();
   const [navStack, setNavStack] = useState<Screen[]>(["login"]);
   const screen = navStack[navStack.length - 1] ?? "login";
   const skipPopstate = useRef(false);
@@ -561,20 +569,35 @@ function AppRoot() {
 
   useEffect(() => {
     async function init() {
-      const token = await AsyncStorage.getItem("accessToken");
-      const refresh = await AsyncStorage.getItem("refreshToken");
-      const [savedStoreId, cachedCart] = await Promise.all([loadCachedCartStoreId(), loadCachedCart()]);
-      setAccessToken(token);
-      setRefreshToken(refresh);
-      if (savedStoreId) setCartStoreId(savedStoreId);
-      // Restore last known cart immediately so List isn't empty while the API refresh runs.
-      if (cachedCart && cachedCart.items.length > 0) {
-        setCart(cachedCart);
-        if (cachedCart.storeId) setCartStoreId(cachedCart.storeId);
+      try {
+        const token = await AsyncStorage.getItem("accessToken");
+        const refresh = await AsyncStorage.getItem("refreshToken");
+        const [savedStoreId, cachedCart] = await Promise.all([loadCachedCartStoreId(), loadCachedCart()]);
+        // Drop photos cached by the build that crashed after a few minutes.
+        try {
+          const epochKey = "inficart.imageCacheEpoch";
+          const epoch = await AsyncStorage.getItem(epochKey);
+          if (epoch !== "2") {
+            await ExpoImage.clearMemoryCache();
+            await ExpoImage.clearDiskCache();
+            await AsyncStorage.setItem(epochKey, "2");
+          }
+        } catch {
+          // Opening the app matters more than clearing the photo cache.
+        }
+        setAccessToken(token);
+        setRefreshToken(refresh);
+        if (savedStoreId) setCartStoreId(savedStoreId);
+        // Restore last known cart immediately so List isn't empty while the API refresh runs.
+        if (cachedCart && cachedCart.items.length > 0) {
+          setCart(cachedCart);
+          if (cachedCart.storeId) setCartStoreId(cachedCart.storeId);
+        }
+        setScreen(token ? "home" : "login");
+        void loadRecentSearches().then(setRecentSearches);
+      } finally {
+        setBooting(false);
       }
-      setScreen(token ? "home" : "login");
-      setBooting(false);
-      void loadRecentSearches().then(setRecentSearches);
     }
     void init();
   }, []);
@@ -2918,6 +2941,7 @@ function AppRoot() {
     };
   }) {
     const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+    feedScroll.publish(contentOffset.y);
     if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 480) {
       loadMoreList();
     }
@@ -2980,6 +3004,7 @@ function AppRoot() {
         />
       ) : null}
 
+      <FeedScrollProvider api={feedScroll}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={
@@ -3438,6 +3463,7 @@ function AppRoot() {
         )}
         {!showAuth ? <HelpSupport /> : null}
       </ScrollView>
+      </FeedScrollProvider>
 
       {!showAuth ? (
         <View

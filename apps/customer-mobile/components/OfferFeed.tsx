@@ -1,5 +1,6 @@
 import React from "react";
 import { View, StyleSheet } from "react-native";
+import { useFeedScrollY } from "../lib/feedScroll";
 import { EmptyState, OfferCard } from "./ui";
 import { colors, radii, spacing } from "../theme";
 
@@ -84,6 +85,7 @@ export function OfferFeed({
   onRemove,
   onToggleWatch,
 }: OfferFeedProps) {
+  const scrollY = useFeedScrollY();
   if (offers.length === 0 && loading) {
     return grid ? <ProductSkeletonGrid /> : <ProductSkeletonGrid count={2} />;
   }
@@ -99,7 +101,13 @@ export function OfferFeed({
     );
   }
 
-  const cards = offers.map((offer, index) => (
+  const cards = offers.map((offer, index) => {
+    // Keep only a window of photos decoded. Holding every full-size photo crashed iOS after a few minutes,
+    // and the disk cache then crashed the next launch.
+    const row = Math.floor(Math.max(0, scrollY) / 260);
+    const windowStart = Math.max(0, row * 2 - 4);
+    const showImage = !grid || index < 8 || (index >= windowStart && index < windowStart + 16);
+    return (
     <View key={`${offer.productId}-${offer.storeId}`} style={grid ? styles.gridItem : styles.railItem}>
       <OfferCard
         name={offer.productName}
@@ -112,7 +120,7 @@ export function OfferFeed({
         isDamaged={offer.isDamaged}
         barcode={offer.barcode}
         sku={offer.sku}
-        imageUrl={offer.imageUrl}
+        imageUrl={showImage ? offer.imageUrl : undefined}
         imagePriority={index < 6 ? "high" : "low"}
         cartQty={cartQtyForProduct(offer.productId)}
         watching={isWatching(offer.productId)}
@@ -125,7 +133,8 @@ export function OfferFeed({
         onNotifyMe={() => onToggleWatch(offer.productId)}
       />
     </View>
-  ));
+    );
+  });
 
   return (
     <>
