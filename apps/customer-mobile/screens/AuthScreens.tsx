@@ -27,6 +27,12 @@ function platformGoogleClientId(): string {
   return GOOGLE_WEB_CLIENT_ID;
 }
 
+function iosGoogleRedirectUri(clientId: string): string | undefined {
+  const suffix = ".apps.googleusercontent.com";
+  if (!clientId.endsWith(suffix)) return undefined;
+  return `com.googleusercontent.apps.${clientId.slice(0, -suffix.length)}:/oauthredirect`;
+}
+
 type AuthScreenProps = {
   screen: AuthScreenName;
   email: string;
@@ -56,10 +62,12 @@ function GoogleContinueButton({
   onPress: (prompt: () => void) => void;
 }) {
   const platformId = platformGoogleClientId();
+  const iosRedirectUri = Platform.OS === "ios" ? iosGoogleRedirectUri(GOOGLE_IOS_CLIENT_ID) : undefined;
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
     webClientId: Platform.OS === "web" ? platformId : GOOGLE_WEB_CLIENT_ID || undefined,
     iosClientId: Platform.OS === "ios" ? platformId : GOOGLE_IOS_CLIENT_ID || undefined,
     androidClientId: Platform.OS === "android" ? platformId : GOOGLE_ANDROID_CLIENT_ID || undefined,
+    ...(iosRedirectUri ? { redirectUri: iosRedirectUri } : {}),
   });
 
   useEffect(() => {

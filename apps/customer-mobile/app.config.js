@@ -7,6 +7,15 @@ const { withAndroidManifest } = require("@expo/config-plugins");
 const IS_EAS_BUILD = process.env.EAS_BUILD === "true";
 /** Hosted under https://nowastemart.com/app/ */
 const WEB_BASE = process.env.EXPO_WEB_BASE_URL || "/app";
+const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "";
+
+function googleIosUrlScheme(clientId) {
+  const suffix = ".apps.googleusercontent.com";
+  if (!clientId.endsWith(suffix)) return null;
+  return `com.googleusercontent.apps.${clientId.slice(0, -suffix.length)}`;
+}
+
+const googleIosScheme = googleIosUrlScheme(GOOGLE_IOS_CLIENT_ID);
 
 const config = {
   expo: {
@@ -51,6 +60,9 @@ const config = {
           "Get alerts when your order is accepted, preparing, out for delivery, or delivered.",
         NSPhotoLibraryUsageDescription:
           "Allow Inficart to attach a photo when you request a return.",
+        ...(googleIosScheme
+          ? { CFBundleURLTypes: [{ CFBundleURLSchemes: [googleIosScheme] }] }
+          : {}),
       },
     },
     web: {
