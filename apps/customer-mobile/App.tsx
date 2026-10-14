@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
 import * as Linking from "expo-linking";
 import { Image as ExpoImage } from "expo-image";
+import { displayImageUrl } from "./lib/images";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
@@ -1375,11 +1376,11 @@ function AppRoot() {
       setHomeHasMore(parsed.hasNext);
       if (!append) {
         const urls = parsed.items
-          .map((o) => o.imageUrl)
+          .map((o) => displayImageUrl(o.imageUrl, "card"))
           .filter((u): u is string => Boolean(u))
-          .slice(0, 12);
+          .slice(0, 6);
         for (const url of urls) {
-          void ExpoImage.prefetch(url).catch(() => undefined);
+          void ExpoImage.prefetch(url, "memory-disk").catch(() => undefined);
         }
       }
     } finally {
@@ -1551,11 +1552,11 @@ function AppRoot() {
           if (remembered.trim()) void pushRecentSearch(remembered).then(setRecentSearches);
         }
         const urls = parsed.items
-          .map((o) => o.imageUrl)
+          .map((o) => displayImageUrl(o.imageUrl, "card"))
           .filter((u): u is string => Boolean(u))
-          .slice(0, 8);
+          .slice(0, 6);
         for (const url of urls) {
-          void ExpoImage.prefetch(url).catch(() => undefined);
+          void ExpoImage.prefetch(url, "memory-disk").catch(() => undefined);
         }
         if (parsed.items.length === 0) {
           const looksLikeBarcode = /^\d{8,14}$/.test(term.trim());

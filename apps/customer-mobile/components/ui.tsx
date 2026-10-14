@@ -16,6 +16,7 @@ import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import {formatAud } from "../lib/currency";
 import { toCustomerProductName } from "../lib/displayName";
+import { displayImageUrl } from "../lib/images";
 import { formatDiscountPercent } from "../lib/format";
 import { calculatePlatformFee } from "../lib/platformFee";
 import {
@@ -367,26 +368,39 @@ export function PaginationBar({
 export function ProductImage({
   uri,
   size = 72,
+  fill = false,
+  priority = "normal",
   category,
   label,
 }: {
   uri?: string;
   size?: number;
+  /** Stretch to the parent (shop cards). */
+  fill?: boolean;
+  priority?: "low" | "normal" | "high";
   category?: string;
   label?: string;
 }) {
+  const preferred = displayImageUrl(uri, size >= 180 ? "detail" : "card");
+  const [src, setSrc] = useState(preferred);
   const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const showPlaceholder = !uri || failed;
-  if (showPlaceholder) {
+  useEffect(() => {
+    setSrc(preferred);
+    setFailed(false);
+  }, [preferred]);
+
+  const frame = fill
+    ? { width: "100%" as const, height: "100%" as const }
+    : { width: size, height: size };
+
+  if (!uri || failed) {
     return (
       <View
         style={{
-          width: size,
-          height: size,
+          ...frame,
           borderRadius: radii.sm,
           backgroundColor: colors.bgMuted,
-          borderWidth: 1,
+          borderWidth: fill ? 0 : 1,
           borderColor: colors.border,
           alignItems: "center",
           justifyContent: "center",
@@ -397,14 +411,14 @@ export function ProductImage({
       >
         <Image
           source={CUSTOMER_BRAND_LOGO}
-          style={{ width: Math.min(48, size * 0.45), height: Math.min(48, size * 0.45), opacity: 0.85 }}
+          style={{ width: Math.min(48, (fill ? 96 : size) * 0.45), height: Math.min(48, (fill ? 96 : size) * 0.45), opacity: 0.85 }}
           contentFit="contain"
         />
         {category ? (
           <Text
             numberOfLines={2}
             style={{
-              fontSize: Math.max(10, Math.round(size * 0.08)),
+              fontSize: Math.max(10, Math.round((fill ? 96 : size) * 0.08)),
               fontWeight: "600",
               color: colors.muted,
               textAlign: "center",
@@ -417,23 +431,19 @@ export function ProductImage({
     );
   }
   return (
-    <View style={{ width: size, height: size, borderRadius: radii.sm, overflow: "hidden", backgroundColor: colors.bgMuted }}>
-      {!loaded ? <SkeletonBlock style={{ width: size, height: size }} radius={radii.sm} /> : null}
+    <View style={{ ...frame, borderRadius: radii.sm, overflow: "hidden", backgroundColor: colors.bgMuted }}>
       <Image
-        source={{ uri }}
-        style={{
-          position: "absolute",
-          width: size,
-          height: size,
-          borderRadius: radii.sm,
-          opacity: loaded ? 1 : 0,
-        }}
+        source={{ uri: src }}
+        style={{ width: "100%", height: "100%", borderRadius: radii.sm }}
         contentFit="cover"
+        priority={priority}
         cachePolicy="memory-disk"
-        recyclingKey={uri}
+        recyclingKey={src}
         transition={0}
-        onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
+        onError={() => {
+          if (uri && src !== uri) setSrc(uri);
+          else setFailed(true);
+        }}
       />
     </View>
   );
@@ -485,6 +495,7 @@ export function OfferCard({
   barcode,
   sku,
   imageUrl,
+  imagePriority = "normal",
   cartQty = 0,
   watching,
   compact,
@@ -506,6 +517,7 @@ export function OfferCard({
   barcode?: string;
   sku?: string;
   imageUrl?: string;
+  imagePriority?: "low" | "normal" | "high";
   cartQty?: number;
   watching?: boolean;
   /** Vertical commerce card (Blinkit / Swiggy style) */
@@ -532,14 +544,7 @@ export function OfferCard({
       >
         <View style={styles.shopImageWrap}>
           {imageUrl ? (
-            <Image
-              source={{ uri: imageUrl }}
-              style={styles.shopImage}
-              contentFit="cover"
-              cachePolicy="memory-disk"
-              recyclingKey={imageUrl}
-              transition={100}
-            />
+            <ProductImage uri={imageUrl} fill priority={imagePriority} />
           ) : (
             <View style={[styles.shopImage, styles.shopImagePlaceholder]}>
               <Image
@@ -609,7 +614,7 @@ export function OfferCard({
   return (
     <View style={[styles.offerCard, outOfStock && styles.offerCardOos]}>
       <View style={styles.offerHeaderRow}>
-        <ProductImage uri={imageUrl} size={96} />
+        <ProductImage uri={imageUrl} size={96} priority={imagePriority} />
         <View style={{ flex: 1, gap: 6 }}>
           <View style={styles.offerTop}>
             {outOfStock ? (

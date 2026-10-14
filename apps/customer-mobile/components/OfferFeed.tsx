@@ -99,7 +99,7 @@ export function OfferFeed({
     );
   }
 
-  const cards = offers.map((offer) => (
+  const cards = offers.map((offer, index) => (
     <View key={`${offer.productId}-${offer.storeId}`} style={grid ? styles.gridItem : styles.railItem}>
       <OfferCard
         name={offer.productName}
@@ -113,6 +113,7 @@ export function OfferFeed({
         barcode={offer.barcode}
         sku={offer.sku}
         imageUrl={offer.imageUrl}
+        imagePriority={index < 6 ? "high" : "low"}
         cartQty={cartQtyForProduct(offer.productId)}
         watching={isWatching(offer.productId)}
         compact={compact || grid}

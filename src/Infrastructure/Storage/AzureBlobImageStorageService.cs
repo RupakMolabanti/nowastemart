@@ -57,7 +57,11 @@ public sealed class AzureBlobImageStorageService : IImageStorageService
 
         var blobName = $"{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
         var blob = container.GetBlobClient(blobName);
-        var headers = new BlobHttpHeaders { ContentType = ResolveContentType(extension) };
+        var headers = new BlobHttpHeaders
+        {
+            ContentType = ResolveContentType(extension),
+            CacheControl = "public, max-age=31536000, immutable"
+        };
 
         await blob.UploadAsync(stream, new BlobUploadOptions { HttpHeaders = headers }, cancellationToken);
         return blob.Uri.ToString();
