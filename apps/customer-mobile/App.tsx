@@ -44,6 +44,7 @@ import {
   persistCartSnapshot,
 } from "./lib/cartCache";
 import { mergeAllCategories } from "./lib/categoryIcons";
+import { CUSTOMER_APP_TAGLINE } from "./lib/brand";
 import { APP_ONLY_OFFERS_NOTICE } from "./lib/copy";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
@@ -231,37 +232,6 @@ function screenTitle(screen: Screen): string {
       return "Store";
     default:
       return "Inficart";
-  }
-}
-
-function screenSubtitle(screen: Screen): string | undefined {
-  switch (screen) {
-    case "home":
-      return "Browse in-stock products nearby";
-    case "deals":
-      return "Products on sale right now";
-    case "imperfectSale":
-      return "Clearance and marked-down stock";
-    case "search":
-      return "Search by name, category, or barcode";
-    case "categories":
-      return "Every department in one place";
-    case "shoppingList":
-      return "Your cart and checkout";
-    case "enquiries":
-      return "Ask a store — they reply here";
-    case "pickupVisits":
-      return "Track pickup and delivery orders";
-    case "payOrder":
-      return "Pay securely in the app — no Stripe popup";
-    case "account":
-      return "Your profile, addresses, and wallet";
-    case "storeDetails":
-      return "Hours, status, and how to visit";
-    case "storeCatalog":
-      return "Products from this store";
-    default:
-      return undefined;
   }
 }
 
@@ -2984,19 +2954,7 @@ function AppRoot() {
               ? storeCatalogStoreName
               : screenTitle(screen)
           }
-          subtitle={
-            screen === "product" && productStoreName
-              ? productStoreName
-              : screen === "storeCatalog"
-              ? storeCatalogLinkedOnly
-                ? "Promoted products"
-                : "Store catalog"
-              : screen === "storeDetails"
-                ? selectedStore?.openStatus
-                  ? selectedStore.openStatus
-                  : "Store"
-                : screenSubtitle(screen)
-          }
+          subtitle={CUSTOMER_APP_TAGLINE}
           onBack={goBack}
           onHome={openHome}
           onCart={showStoreCartShortcut ? () => void openCart() : undefined}

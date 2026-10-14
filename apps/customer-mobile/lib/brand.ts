@@ -7,7 +7,7 @@ export const LEGAL_TERMS_URL = "https://www.nowastemart.com/terms.html";
 export const LEGAL_DELETE_ACCOUNT_URL = "https://www.nowastemart.com/delete-account.html";
 
 export const CUSTOMER_APP_NAME = "InfiCart";
-export const CUSTOMER_APP_TAGLINE = "Indian & Asian groceries — deals from local supermarkets";
+export const CUSTOMER_APP_TAGLINE = "one cart infinite choices";
 /** @deprecated Prefer BrandMark image; kept for rare text fallbacks */
 export const CUSTOMER_BRAND_MARK = "I";
 /** Icon logo (cart mark) — app icons, favicon, small marks */

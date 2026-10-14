@@ -60,6 +60,7 @@ if (!html.includes('id="inficart-boot"')) {
     'animation:inficart-pulse 1.7s ease-in-out infinite;}',
     '#inficart-boot img.word{width:168px;height:auto;object-fit:contain;',
     'animation:inficart-pulse 1.7s ease-in-out infinite;}',
+    '#inficart-boot p{margin:0;color:#64748B;font-size:15px;font-weight:600;}',
     '@keyframes inficart-pulse{0%,100%{opacity:.62;transform:scale(.94)}50%{opacity:1;transform:scale(1)}}',
     'html,body{margin:0;background:#F1F5F9;min-height:100%;}',
     '#root,#main{min-height:100%;}',
@@ -70,6 +71,7 @@ if (!html.includes('id="inficart-boot"')) {
     '<div id="inficart-boot" aria-busy="true" aria-label="Loading InfiCart">',
     '<img class="logo" src="/app/brand-logo.png" width="96" height="96" alt="" />',
     '<img class="word" src="/app/brand-wordmark.png" width="168" height="60" alt="InfiCart" />',
+    '<p>one cart infinite choices</p>',
     '</div>',
   ].join('');
 

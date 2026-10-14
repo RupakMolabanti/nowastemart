@@ -245,6 +245,7 @@ export function BrandLoading({ message }: { message?: string } = {}) {
           accessibilityLabel={CUSTOMER_APP_NAME}
         />
       </Animated.View>
+      <Text style={styles.brandLoadingMsg}>{CUSTOMER_APP_TAGLINE}</Text>
       {message ? <Text style={styles.brandLoadingMsg}>{message}</Text> : null}
     </View>
   );
