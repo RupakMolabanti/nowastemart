@@ -48,7 +48,7 @@ const config = {
     },
     ios: {
       bundleIdentifier: "com.nowastemart.customer",
-      buildNumber: "4",
+      buildNumber: "6",
       supportsTablet: false,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
@@ -81,6 +81,14 @@ const config = {
       baseUrl: WEB_BASE,
     },
     plugins: [
+      [
+        "expo-build-properties",
+        {
+          ios: {
+            deploymentTarget: "15.0",
+          },
+        },
+      ],
       [
         "expo-camera",
         {

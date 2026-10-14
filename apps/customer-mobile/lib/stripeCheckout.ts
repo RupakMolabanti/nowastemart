@@ -98,6 +98,7 @@ export async function presentNativePayment(
     paymentIntentClientSecret: sheet.paymentIntentClientSecret,
     returnURL,
     allowsDelayedPaymentMethods: false,
+    ...(Platform.OS === "ios" ? { applePay: { merchantCountryCode: "AU" } } : {}),
     defaultBillingDetails: opts?.customerEmail
       ? { email: opts.customerEmail }
       : undefined,
