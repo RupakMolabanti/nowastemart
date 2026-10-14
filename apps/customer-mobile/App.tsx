@@ -44,6 +44,7 @@ import {
   persistCartSnapshot,
 } from "./lib/cartCache";
 import { mergeAllCategories } from "./lib/categoryIcons";
+import { toCustomerProductName } from "./lib/displayName";
 import { CUSTOMER_APP_TAGLINE } from "./lib/brand";
 import { APP_ONLY_OFFERS_NOTICE } from "./lib/copy";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
@@ -1522,7 +1523,11 @@ function AppRoot() {
       setSearchHasMore(parsed.hasNext);
       if (!append) {
         if (term.trim() && !category) {
-          void pushRecentSearch(term.trim()).then(setRecentSearches);
+          const scanned = /^\d{8,14}$/.test(term.trim());
+          const remembered = scanned
+            ? toCustomerProductName(parsed.items[0]?.productName ?? "")
+            : term.trim();
+          if (remembered.trim()) void pushRecentSearch(remembered).then(setRecentSearches);
         }
         const urls = parsed.items
           .map((o) => o.imageUrl)
