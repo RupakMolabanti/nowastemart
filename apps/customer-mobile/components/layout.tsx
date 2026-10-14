@@ -22,14 +22,12 @@ export function HomeLogoLink({ onPress }: { onPress: () => void }) {
 export function AppTopBar({
   title,
   subtitle,
-  onBack,
   onHome,
   onCart,
   cartCount = 0,
 }: {
   title: string;
   subtitle?: string;
-  onBack?: () => void;
   onHome?: () => void;
   onCart?: () => void;
   cartCount?: number;
@@ -37,11 +35,6 @@ export function AppTopBar({
   return (
     <View style={styles.topBar}>
       <View style={styles.topBarRow}>
-        {onBack ? (
-          <Pressable onPress={onBack} style={styles.topBarBack} hitSlop={8}>
-            <Text style={styles.topBarBackText}>←</Text>
-          </Pressable>
-        ) : null}
         <Pressable
           onPress={onHome}
           disabled={!onHome}
@@ -227,19 +220,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-  },
-  topBarBack: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  topBarBackText: {
-    color: colors.onChrome,
-    fontSize: 20,
-    fontWeight: "600",
   },
   topBarMark: {
     width: 40,

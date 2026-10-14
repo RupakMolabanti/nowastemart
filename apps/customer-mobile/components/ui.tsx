@@ -1,7 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  Animated,
-  Easing,
   Linking,
   Modal,
   Pressable,
@@ -205,89 +203,19 @@ export function StatusBanner({ type, message }: { type: StatusTone; message: str
   );
 }
 
-/** Full-screen / boot loading: pulsing cart logo + wordmark. */
+/** Full-screen / boot loading: wordmark only. */
 export function BrandLoading({ message }: { message?: string } = {}) {
-  const pulse = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-
-  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.62, 1] });
-  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
-
   return (
     <View style={styles.brandLoading} accessibilityRole="progressbar" accessibilityLabel={message ?? "Loading"}>
-      <Animated.View style={{ opacity, transform: [{ scale }] }}>
-        <Image source={CUSTOMER_BRAND_LOGO} style={styles.brandLoadingLogo} contentFit="contain" />
-      </Animated.View>
-      <Animated.View style={{ opacity }}>
-        <Image
-          source={CUSTOMER_BRAND_WORDMARK}
-          style={styles.brandLoadingWordmark}
-          contentFit="contain"
-          accessibilityLabel={CUSTOMER_APP_NAME}
-        />
-      </Animated.View>
+      <Image
+        source={CUSTOMER_BRAND_WORDMARK}
+        style={styles.brandLoadingWordmark}
+        contentFit="contain"
+        accessibilityLabel={CUSTOMER_APP_NAME}
+      />
       <Text style={styles.brandLoadingMsg}>{CUSTOMER_APP_TAGLINE}</Text>
       {message ? <Text style={styles.brandLoadingMsg}>{message}</Text> : null}
     </View>
-  );
-}
-
-/** Compact inline loader — small pulsing logo instead of a generic spinner. */
-export function LoadingSpinner() {
-  const pulse = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 750,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0,
-          duration: 750,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-
-  const opacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] });
-  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
-
-  return (
-    <Animated.View
-      style={{ opacity, transform: [{ scale }] }}
-      accessibilityRole="progressbar"
-      accessibilityLabel="Loading"
-    >
-      <Image source={CUSTOMER_BRAND_LOGO} style={styles.loadingSpinnerLogo} contentFit="contain" />
-    </Animated.View>
   );
 }
 
@@ -1055,10 +983,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
   },
-  brandLoadingLogo: {
-    width: 96,
-    height: 96,
-  },
   brandLoadingWordmark: {
     width: 180,
     height: 64,
@@ -1067,10 +991,6 @@ const styles = StyleSheet.create({
     ...typography.caption,
     marginTop: spacing.xs,
     color: colors.muted,
-  },
-  loadingSpinnerLogo: {
-    width: 28,
-    height: 28,
   },
   brandSub: {
     marginTop: 4,

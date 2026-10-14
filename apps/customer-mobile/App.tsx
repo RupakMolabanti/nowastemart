@@ -16,7 +16,6 @@ import {
   BrandLoading,
   ErrorDialog,
   HelpSupport,
-  LoadingSpinner,
 } from "./components/ui";
 import {
   AccountScreen,
@@ -2999,7 +2998,6 @@ function AppRoot() {
               : screenTitle(screen)
           }
           subtitle={CUSTOMER_APP_TAGLINE}
-          onBack={goBack}
           onHome={openHome}
         />
       ) : null}
@@ -3018,8 +3016,6 @@ function AppRoot() {
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
       >
-        {loading ? <LoadingSpinner /> : null}
-
         {showAuth ? (
           <AuthScreen
             screen={screen as AuthScreenName}
