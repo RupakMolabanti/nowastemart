@@ -3,7 +3,7 @@ import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
 import * as Linking from "expo-linking";
 import { Image as ExpoImage } from "expo-image";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, AppState, BackHandler, Keyboard, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
 import type { OfferFeedHandlers } from "./components/OfferFeed";
@@ -342,6 +342,17 @@ function groupCatalogOffers(offers: NormalizedOffer[]): CatalogCardOffer[] {
 
 function AppRoot() {
   const [booting, setBooting] = useState(true);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardOpen(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const [navStack, setNavStack] = useState<Screen[]>(["login"]);
   const screen = navStack[navStack.length - 1] ?? "login";
   const skipPopstate = useRef(false);
@@ -2965,10 +2976,16 @@ function AppRoot() {
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={showAuth ? shared.authScroll : shared.feedScroll}
+        contentContainerStyle={
+          showAuth
+            ? [shared.authScroll, keyboardOpen ? { justifyContent: "flex-start" as const, paddingBottom: 32 } : null]
+            : shared.feedScroll
+        }
         onScroll={onFeedScroll}
         scrollEventThrottle={200}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
       >
         {loading ? <LoadingSpinner /> : null}
 
