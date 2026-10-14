@@ -160,7 +160,6 @@ public sealed class AuthService : IAuthService
 
         invite.UsedAtUtc = DateTime.UtcNow;
         _db.Users.Add(user);
-        await _db.SaveChangesAsync(cancellationToken);
 
         return await IssueTokensAsync(user, null, cancellationToken);
     }
@@ -187,7 +186,6 @@ public sealed class AuthService : IAuthService
         };
 
         _db.Users.Add(user);
-        await _db.SaveChangesAsync(cancellationToken);
 
         return await IssueTokensAsync(user, null, cancellationToken);
     }
@@ -269,7 +267,6 @@ public sealed class AuthService : IAuthService
                 IsActive = true
             };
             _db.Users.Add(user);
-            await _db.SaveChangesAsync(cancellationToken);
         }
         else
         {
@@ -281,7 +278,6 @@ public sealed class AuthService : IAuthService
                 user.GoogleSubject = sub;
             else if (!string.Equals(user.GoogleSubject, sub, StringComparison.Ordinal))
                 throw new UnauthorizedAccessException("This email is linked to a different Google account.");
-            await _db.SaveChangesAsync(cancellationToken);
         }
 
         return await IssueTokensAsync(user, null, cancellationToken);

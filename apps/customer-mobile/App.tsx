@@ -1217,7 +1217,7 @@ function AppRoot() {
         setError("Password must be at least 8 characters and include upper, lower, and a number.");
         return;
       }
-      const res = await fetch(`${API}/api/auth/register`, {
+      const res = await resilientFetch(`${API}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1238,6 +1238,8 @@ function AppRoot() {
       setScreen("home");
       setNotice("Account created. Welcome to Inficart.");
       void refreshSavedState();
+    } catch (err) {
+      setError(describeCaughtError(err));
     } finally {
       setLoading(false);
     }

@@ -215,7 +215,19 @@ export function AuthScreen({
         ) : null}
         <ButtonRow>
           <PrimaryButton
-            label={screen === "login" ? "Sign in" : screen === "register" ? "Create account" : "Send reset link"}
+            label={
+              loading
+                ? screen === "login"
+                  ? "Signing in..."
+                  : screen === "register"
+                    ? "Creating account..."
+                    : "Sending..."
+                : screen === "login"
+                  ? "Sign in"
+                  : screen === "register"
+                    ? "Create account"
+                    : "Send reset link"
+            }
             onPress={() =>
               requireLegalAcceptance(() => {
                 if (screen === "login") onLogin();
