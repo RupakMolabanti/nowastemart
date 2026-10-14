@@ -71,7 +71,7 @@ if (!html.includes('id="inficart-boot"')) {
     '<div id="inficart-boot" aria-busy="true" aria-label="Loading InfiCart">',
     '<img class="logo" src="/app/brand-logo.png" width="96" height="96" alt="" />',
     '<img class="word" src="/app/brand-wordmark.png" width="168" height="60" alt="InfiCart" />',
-    '<p>one cart infinite choices</p>',
+    '<p>One cart, infinite choices.</p>',
     '</div>',
   ].join('');
 

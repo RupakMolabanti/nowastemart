@@ -1,7 +1,7 @@
 {
   "name": "Inficart",
   "short_name": "Inficart",
-  "description": "one cart infinite choices",
+  "description": "One cart, infinite choices.",
   "start_url": "/app/",
   "scope": "/app/",
   "display": "standalone",
