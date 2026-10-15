@@ -164,21 +164,11 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await db.Database.MigrateAsync();
-}
-
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-
-await SeedMasterAdminsAsync(app);
-await SeedBillingExemptOwnersAsync(app);
-await BootstrapWooCommerceAsync(app);
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 if (!app.Environment.IsDevelopment())
@@ -186,41 +176,69 @@ if (!app.Environment.IsDevelopment())
 app.UseCors("WebClients");
 app.UseRateLimiter();
 app.UseHangfireDashboard("/hangfire");
-RecurringJob.AddOrUpdate<Supermarket.Application.Pos.Interfaces.IPosIntegrationService>(
-    "pos-sales-inbox-sync",
-    s => s.ProcessSalesInboxAsync(default),
-    "*/30 * * * *");
-RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
-    "slow-moving-alerts-global",
-    s => s.CreateSlowMovingStockAlertsAsync(14, null, default),
-    Cron.Daily);
-RecurringJob.RemoveIfExists("owner-inventory-alerts");
-var australiaEastern = AustraliaEasternTime.Zone;
-RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
-    "owner-analytics-digest-morning",
-    s => s.ProcessOwnerInventoryAlertsAsync(null, default),
-    "0 6 * * *",
-    new RecurringJobOptions { TimeZone = australiaEastern });
-RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
-    "owner-analytics-digest-evening",
-    s => s.ProcessOwnerInventoryAlertsAsync(null, default),
-    "0 21 * * *",
-    new RecurringJobOptions { TimeZone = australiaEastern });
-RecurringJob.AddOrUpdate<WooCommerceSyncJobs>(
-    "woocommerce-catalog-sync",
-    j => j.SyncCatalogForAllStoresAsync(default),
-    "*/5 * * * *");
-RecurringJob.AddOrUpdate<Supermarket.Application.WooCommerce.Interfaces.IWooCommerceIntegrationService>(
-    "woocommerce-order-sync",
-    s => s.SyncAllActiveStoreOrdersAsync(default),
-    "*/30 * * * *");
-
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<StoreSubscriptionGateMiddleware>();
 app.MapControllers();
 
+// Listen first. Database migration and job setup used to run before the server
+// opened its port, so Azure cancelled startup and left the site stopped.
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    _ = CompleteStartupAsync(app);
+});
+
 app.Run();
+
+static async Task CompleteStartupAsync(WebApplication app)
+{
+    try
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.MigrateAsync();
+        await SeedMasterAdminsAsync(app);
+        await SeedBillingExemptOwnersAsync(app);
+        await BootstrapWooCommerceAsync(app);
+        RegisterRecurringJobs();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "The API is listening, but startup database work failed.");
+    }
+}
+
+static void RegisterRecurringJobs()
+{
+    RecurringJob.AddOrUpdate<Supermarket.Application.Pos.Interfaces.IPosIntegrationService>(
+        "pos-sales-inbox-sync",
+        s => s.ProcessSalesInboxAsync(default),
+        "*/30 * * * *");
+    RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
+        "slow-moving-alerts-global",
+        s => s.CreateSlowMovingStockAlertsAsync(14, null, default),
+        Cron.Daily);
+    RecurringJob.RemoveIfExists("owner-inventory-alerts");
+    var australiaEastern = AustraliaEasternTime.Zone;
+    RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
+        "owner-analytics-digest-morning",
+        s => s.ProcessOwnerInventoryAlertsAsync(null, default),
+        "0 6 * * *",
+        new RecurringJobOptions { TimeZone = australiaEastern });
+    RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
+        "owner-analytics-digest-evening",
+        s => s.ProcessOwnerInventoryAlertsAsync(null, default),
+        "0 21 * * *",
+        new RecurringJobOptions { TimeZone = australiaEastern });
+    RecurringJob.AddOrUpdate<WooCommerceSyncJobs>(
+        "woocommerce-catalog-sync",
+        j => j.SyncCatalogForAllStoresAsync(default),
+        "*/5 * * * *");
+    RecurringJob.AddOrUpdate<Supermarket.Application.WooCommerce.Interfaces.IWooCommerceIntegrationService>(
+        "woocommerce-order-sync",
+        s => s.SyncAllActiveStoreOrdersAsync(default),
+        "*/30 * * * *");
+}
 
 static async Task SeedMasterAdminsAsync(WebApplication app)
 {
