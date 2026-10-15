@@ -23,7 +23,8 @@
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "538149771992-s934ofiimq81s2829jp3ctrfefejqn4m.apps.googleusercontent.com"
       },
       "ios": {
-        "resourceClass": "m-medium"
+        "resourceClass": "m-medium",
+        "image": "macos-sequoia-15.6-xcode-26.0"
       },
       "android": {
         "buildType": "app-bundle"
@@ -38,7 +39,8 @@
         "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "538149771992-s934ofiimq81s2829jp3ctrfefejqn4m.apps.googleusercontent.com"
       },
       "ios": {
-        "resourceClass": "m-medium"
+        "resourceClass": "m-medium",
+        "image": "macos-sequoia-15.6-xcode-26.0"
       },
       "android": {
         "buildType": "app-bundle"
@@ -54,7 +56,8 @@
       },
       "ios": {
         "resourceClass": "m-medium",
-        "simulator": false
+        "simulator": false,
+        "image": "macos-sequoia-15.6-xcode-26.0"
       },
       "android": {
         "buildType": "apk"
@@ -63,6 +66,11 @@
   },
   "submit": {
     "preview": {},
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6822622580",
+        "appleTeamId": "NBL547XQ2J"
+      }
+    }
   }
 }

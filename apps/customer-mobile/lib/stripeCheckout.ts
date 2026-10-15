@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import * as Linking from "expo-linking";
-import { initPaymentSheet, presentPaymentSheet } from "@stripe/stripe-react-native";
+import { initPaymentSheet, isPlatformPaySupported, presentPaymentSheet } from "@stripe/stripe-react-native";
 
 export const PAYMENT_STATUS_LABELS: Record<number, string> = {
   0: "No payment needed",
@@ -92,13 +92,14 @@ export async function presentNativePayment(
 
   const sheet = await createOrderPaymentSheet(authedFetch, orderId);
   const returnURL = Linking.createURL("stripe-redirect");
+  const applePayReady =
+    Platform.OS === "ios" && (await isPlatformPaySupported().catch(() => false));
 
-  const { error: initError } = await initPaymentSheet({
+  const baseSheet = {
     merchantDisplayName: "Inficart",
     paymentIntentClientSecret: sheet.paymentIntentClientSecret,
     returnURL,
     allowsDelayedPaymentMethods: false,
-    ...(Platform.OS === "ios" ? { applePay: { merchantCountryCode: "AU" } } : {}),
     defaultBillingDetails: opts?.customerEmail
       ? { email: opts.customerEmail }
       : undefined,
@@ -107,11 +108,24 @@ export async function presentNativePayment(
         primary: "#0B3A5B",
       },
     },
+  };
+
+  // Apple Pay is only attached when the phone can actually use it. A missing Wallet
+  // setup was closing the app as soon as the payment sheet opened.
+  let { error: initError } = await initPaymentSheet({
+    ...baseSheet,
+    ...(applePayReady ? { applePay: { merchantCountryCode: "AU" as const } } : {}),
   });
+  if (initError && applePayReady) {
+    ({ error: initError } = await initPaymentSheet(baseSheet));
+  }
 
   if (initError) {
     throw new Error(initError.message || "Could not prepare card payment.");
   }
+
+  // Let the pay screen finish appearing before the native sheet is shown.
+  await new Promise((resolve) => setTimeout(resolve, 350));
 
   const { error: presentError } = await presentPaymentSheet();
   if (presentError) {

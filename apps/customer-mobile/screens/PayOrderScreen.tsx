@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { InteractionManager, Platform, Pressable, Text, View } from "react-native";
 import { WebStripePayment } from "../components/WebStripePayment";
 import { Card, PrimaryButton, StatusBanner } from "../components/ui";
 import { formatAud } from "../lib/currency";
@@ -28,53 +28,66 @@ export function PayOrderScreen({
   const [amountDue, setAmountDue] = useState(order.amountDue > 0 ? order.amountDue : order.totalAmount);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const authedFetchRef = useRef(authedFetch);
+  authedFetchRef.current = authedFetch;
+  const onPaidRef = useRef(onPaid);
+  onPaidRef.current = onPaid;
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+  const customerEmailRef = useRef(customerEmail);
+  customerEmailRef.current = customerEmail;
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      setLoading(true);
-      setError(null);
-      try {
+    const task = InteractionManager.runAfterInteractions(() => {
+      void (async () => {
+        setLoading(true);
+        setError(null);
         try {
-          const confirmed = normalizeOrder(await confirmOrderPayment(authedFetch, order.orderId));
-          if (!cancelled && (confirmed.paymentStatus === 2 || confirmed.paymentRequired === false)) {
-            onPaid();
+          try {
+            const confirmed = normalizeOrder(
+              await confirmOrderPayment(authedFetchRef.current, order.orderId)
+            );
+            if (!cancelled && (confirmed.paymentStatus === 2 || confirmed.paymentRequired === false)) {
+              onPaidRef.current();
+              return;
+            }
+          } catch {
+            // Stripe has not confirmed yet — open the card form.
+          }
+          if (Platform.OS !== "web") {
+            const outcome = await presentNativePayment(authedFetchRef.current, order.orderId, {
+              customerEmail: customerEmailRef.current,
+            });
+            if (cancelled) return;
+            if (outcome === "paid") onPaidRef.current();
+            else onCancelRef.current();
             return;
           }
-        } catch {
-          // Stripe has not confirmed yet — open the card form.
-        }
-        if (Platform.OS !== "web") {
-          const outcome = await presentNativePayment(authedFetch, order.orderId, {
-            customerEmail,
-          });
+          const sheet = await createOrderPaymentSheet(authedFetchRef.current, order.orderId);
           if (cancelled) return;
-          if (outcome === "paid") onPaid();
-          else onCancel();
-          return;
-        }
-        const sheet = await createOrderPaymentSheet(authedFetch, order.orderId);
-        if (cancelled) return;
-        setClientSecret(sheet.paymentIntentClientSecret);
-        setPublishableKey(sheet.publishableKey);
-        if (sheet.amountDue > 0) setAmountDue(sheet.amountDue);
-      } catch (err) {
-        if (!cancelled) {
-          const message = err instanceof Error ? err.message : "Could not start payment.";
-          if (/already paid/i.test(message)) {
-            onPaid();
-            return;
+          setClientSecret(sheet.paymentIntentClientSecret);
+          setPublishableKey(sheet.publishableKey);
+          if (sheet.amountDue > 0) setAmountDue(sheet.amountDue);
+        } catch (err) {
+          if (!cancelled) {
+            const message = err instanceof Error ? err.message : "Could not start payment.";
+            if (/already paid/i.test(message)) {
+              onPaidRef.current();
+              return;
+            }
+            setError(message);
           }
-          setError(message);
+        } finally {
+          if (!cancelled) setLoading(false);
         }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
+      })();
+    });
     return () => {
       cancelled = true;
+      task.cancel();
     };
-  }, [authedFetch, order.orderId]);
+  }, [order.orderId]);
 
   const amountLabel = formatAud(amountDue);
   const amountCents = Math.max(0, Math.round(amountDue * 100));
