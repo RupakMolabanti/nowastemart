@@ -45,6 +45,14 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
 
+      - name: Restart a stopped API and keep it awake
+        run: |
+          RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
+          echo "Resource group: $RG"
+          az webapp start --name nowastemart-api --resource-group "$RG" || true
+          az webapp config set --name nowastemart-api --resource-group "$RG" --always-on true || true
+          az webapp update --name nowastemart-api --resource-group "$RG" --set siteConfig.healthCheckPath="/api/health" || true
+
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
         uses: azure/webapps-deploy@v3
