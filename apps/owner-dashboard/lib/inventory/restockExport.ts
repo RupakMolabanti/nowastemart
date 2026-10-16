@@ -43,8 +43,10 @@ export type RestockSheetDraftRow = {
    * Used for row highlighting — not set for scan-map / one-by-one flow.
    */
   invoiceNameMatch?: "exact" | "best_match";
-  /** Invoice line description when a best_match was used (for the warning note). */
+  /** Invoice line description when qty/cost were taken from an invoice line. */
   invoiceLineName?: string;
+  /** 1-based product line on the invoice this row's qty/cost came from. */
+  invoiceSourceLine?: number;
 };
 
 export function draftRowTotalCost(row: RestockSheetDraftRow): number | null {

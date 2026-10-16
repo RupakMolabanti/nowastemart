@@ -2168,6 +2168,11 @@ select.input:focus {
   text-align: right;
   max-width: none;
 }
+.restock-sheet-table .cell-invline {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
 .restock-sheet-table .cell-input.cell-date {
   min-width: 0;
   padding: 6px 4px;
@@ -2175,8 +2180,9 @@ select.input:focus {
 .restock-sheet-table .col-idx { width: 2.5%; }
 .restock-sheet-table .col-code { width: 8%; }
 .restock-sheet-table .col-barcode { width: 10%; }
-.restock-sheet-table .col-name { width: 22%; }
-.restock-sheet-table .col-onhand { width: 7%; }
+.restock-sheet-table .col-name { width: 18%; }
+.restock-sheet-table .col-invline { width: 7%; }
+.restock-sheet-table .col-onhand { width: 6%; }
 .restock-sheet-table .col-qty { width: 5%; }
 .restock-sheet-table .col-cost { width: 6%; }
 .restock-sheet-table .col-total { width: 6%; }
@@ -2227,7 +2233,7 @@ select.input:focus {
     grid-template-columns: 1fr;
   }
   .restock-sheet-table {
-    min-width: 880px;
+    min-width: 980px;
   }
 }
 

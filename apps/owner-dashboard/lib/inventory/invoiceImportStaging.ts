@@ -21,6 +21,8 @@ export type StagedInvoiceLine = {
   supplierCode: string | null;
   /** yyyy-MM-dd when present on the invoice / pack-slip merge. */
   expiryDate?: string | null;
+  /** 1-based product line on the invoice, in the order it was read. */
+  sourceLine?: number;
   used: boolean;
 };
 
@@ -77,11 +79,12 @@ function parseImport(raw: string): StagedInvoiceImport | null {
     if (typeof parsed.importedAt !== "number") return null;
     if (typeof parsed.expiresAt !== "number") return null;
     if (!Array.isArray(parsed.lines)) return null;
-    const lines = parsed.lines.filter(isStagedLine).map((line) => ({
+    const lines = parsed.lines.filter(isStagedLine).map((line, index) => ({
       ...line,
       taxType: (line.taxType === "Gst" || line.taxType === "GstFree" ? line.taxType : "GstFree") as RestockTaxType,
       taxAmount:
         typeof line.taxAmount === "number" && Number.isFinite(line.taxAmount) ? line.taxAmount : null,
+      sourceLine: invoiceSourceLineNumber(line.sourceLine) ?? index + 1,
     }));
     if (lines.length === 0) return null;
     return {
@@ -275,4 +278,17 @@ export function markStagedLineUsed(
 
 export function unusedImportCount(staging: StagedInvoiceImport): number {
   return staging.lines.filter((l) => !l.used).length;
+}
+
+/** 1-based invoice product line, or null when the row did not come from an invoice. */
+export function invoiceSourceLineNumber(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(n) || n < 1) return null;
+  return Math.round(n);
+}
+
+/** Shown on the restock sheet so the owner can find this item on the invoice. */
+export function formatInvoiceSourceLine(lineNumber: number | null | undefined): string {
+  const n = invoiceSourceLineNumber(lineNumber);
+  return n ? `~line ${n}` : "";
 }
