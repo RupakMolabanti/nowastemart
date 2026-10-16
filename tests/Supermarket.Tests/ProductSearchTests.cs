@@ -84,4 +84,61 @@ public sealed class ProductSearchTests
         Assert.Contains(clearanceSearch.Items, i => i.Name == "a1");
         Assert.Contains(clearanceSearch.Items, i => i.Name == "a2");
     }
+
+    [Fact]
+    public async Task Missing_Image_Filter_Returns_Only_Products_Without_An_Image()
+    {
+        await using var db = TestDbFactory.Create();
+
+        var owner = new User
+        {
+            Email = "missing-image@test.com",
+            PasswordHash = "x",
+            FullName = "Owner",
+            Role = UserRole.Owner,
+            IsActive = true
+        };
+        var store = new Store { OwnerId = owner.Id, Name = "Main", IsActive = true };
+        var withImage = new Product
+        {
+            StoreId = store.Id,
+            Name = "Milk",
+            Category = "Dairy",
+            UnitPrice = 4m,
+            ImageUrl = "https://cdn.example/milk.jpg",
+            IsActive = true
+        };
+        var noImage = new Product
+        {
+            StoreId = store.Id,
+            Name = "Bread",
+            Category = "Bakery",
+            UnitPrice = 3m,
+            ImageUrl = null,
+            IsActive = true
+        };
+        var blankImage = new Product
+        {
+            StoreId = store.Id,
+            Name = "Eggs",
+            Category = "Dairy",
+            UnitPrice = 5m,
+            ImageUrl = "",
+            IsActive = true
+        };
+
+        db.Users.Add(owner);
+        db.Stores.Add(store);
+        db.Products.AddRange(withImage, noImage, blankImage);
+        await db.SaveChangesAsync();
+
+        var service = new OwnerProductCatalogService(db, new StoreScopeService(db, new FakeCurrentUser(owner.Id, UserRole.Owner)));
+
+        var result = await service.ListProductsAsync(store.Id, null, 1, 50, missingImageOnly: true);
+
+        Assert.Equal(2, result.TotalCount);
+        Assert.Contains(result.Items, i => i.Name == "Bread");
+        Assert.Contains(result.Items, i => i.Name == "Eggs");
+        Assert.DoesNotContain(result.Items, i => i.Name == "Milk");
+    }
 }

@@ -113,6 +113,7 @@ export default function ProductsPage() {
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [stockFilter, setStockFilter] = useState<"all" | "in" | "out">("all");
+  const [missingImageOnly, setMissingImageOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -199,6 +200,7 @@ export default function ProductsPage() {
       if (query) params.set("search", query);
       if (stockFilter === "out") params.set("outOfStockOnly", "true");
       if (stockFilter === "in") params.set("inStockOnly", "true");
+      if (missingImageOnly) params.set("missingImageOnly", "true");
 
       const res = await apiFetch(`/api/products?${params.toString()}`);
       const body = (await res.json().catch(() => ({}))) as ProductListResponse;
@@ -219,7 +221,7 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, storeId, page, pageSize, query, stockFilter]);
+  }, [token, storeId, page, pageSize, query, stockFilter, missingImageOnly]);
 
   useEffect(() => {
     loadProducts();
@@ -227,7 +229,7 @@ export default function ProductsPage() {
 
   useEffect(() => {
     setSelectedIds([]);
-  }, [storeId, page, query, stockFilter]);
+  }, [storeId, page, query, stockFilter, missingImageOnly]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -669,6 +671,17 @@ export default function ProductsPage() {
           />
           Out of stock
         </label>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+          <input
+            type="checkbox"
+            checked={missingImageOnly}
+            onChange={(e) => {
+              setMissingImageOnly(e.target.checked);
+              setPage(1);
+            }}
+          />
+          No image
+        </label>
         <span className="muted" style={{ fontSize: 12 }}>
           {loading ? "Loading…" : `${totalCount.toLocaleString()} product(s)`}
         </span>
@@ -700,24 +713,37 @@ export default function ProductsPage() {
       {!loading && products.length === 0 && !error ? (
         <EmptyState
           title={
-            stockFilter === "in"
-              ? "No in-stock products"
-              : stockFilter === "out"
-                ? "No out-of-stock products"
-                : "No products yet"
+            missingImageOnly && stockFilter === "in"
+              ? "No in-stock products without an image"
+              : missingImageOnly && stockFilter === "out"
+                ? "No out-of-stock products without an image"
+                : missingImageOnly
+                  ? "No products without an image"
+                  : stockFilter === "in"
+                    ? "No in-stock products"
+                    : stockFilter === "out"
+                      ? "No out-of-stock products"
+                      : "No products yet"
           }
           hint={
-            stockFilter !== "all"
-              ? "Nothing matches this filter. Choose All to see the full catalog."
+            stockFilter !== "all" || missingImageOnly
+              ? "Nothing matches this filter. Clear it to see the full catalog."
               : "Use Add product to create items, or sync from WooCommerce."
           }
           actions={
-            stockFilter === "all" ? (
+            stockFilter === "all" && !missingImageOnly ? (
               <button type="button" className="btn" onClick={() => setShowAdd(true)}>
                 Add product
               </button>
             ) : (
-              <button type="button" className="btn-secondary" onClick={() => setStockFilter("all")}>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setStockFilter("all");
+                  setMissingImageOnly(false);
+                }}
+              >
                 Clear filter
               </button>
             )

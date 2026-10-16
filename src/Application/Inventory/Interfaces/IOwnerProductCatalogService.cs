@@ -13,6 +13,7 @@ public interface IOwnerProductCatalogService
         bool outOfStockOnly = false,
         bool inStockOnly = false,
         bool dealsOnly = false,
+        bool missingImageOnly = false,
         CancellationToken cancellationToken = default);
 
     /// <summary>

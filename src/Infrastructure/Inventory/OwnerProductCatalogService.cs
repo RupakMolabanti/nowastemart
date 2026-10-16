@@ -30,6 +30,7 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         bool outOfStockOnly = false,
         bool inStockOnly = false,
         bool dealsOnly = false,
+        bool missingImageOnly = false,
         CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
@@ -65,6 +66,11 @@ public sealed class OwnerProductCatalogService : IOwnerProductCatalogService
         {
             query = query.Where(p =>
                 p.InventoryItems.Sum(i => i.Quantity - i.ReservedQuantity) <= 0);
+        }
+
+        if (missingImageOnly)
+        {
+            query = query.Where(p => p.ImageUrl == null || p.ImageUrl == "");
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
