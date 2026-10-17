@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Supermarket.Application.Common.Interfaces;
@@ -103,19 +104,85 @@ public sealed class CustomerPushService : ICustomerPushService
                 to,
                 title,
                 body = message,
-                sound = "default"
+                sound = "default",
+                priority = "high",
+                channelId = "orders"
             }).ToList();
 
             using var response = await client.PostAsJsonAsync(ExpoPushUri, payload, cancellationToken);
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                var body = await response.Content.ReadAsStringAsync(cancellationToken);
                 _logger.LogWarning("Expo push failed ({Status}): {Body}", (int)response.StatusCode, body);
+                return;
             }
+
+            await DropUnregisteredTokensAsync(tokens, body, cancellationToken);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Expo push send failed for customer {CustomerId}", customerId);
         }
+    }
+
+    private async Task DropUnregisteredTokensAsync(
+        IReadOnlyList<string> tokens,
+        string body,
+        CancellationToken cancellationToken)
+    {
+        ExpoPushEnvelope? envelope;
+        try
+        {
+            envelope = JsonSerializer.Deserialize<ExpoPushEnvelope>(body, JsonOptions);
+        }
+        catch
+        {
+            return;
+        }
+
+        var tickets = envelope?.Data;
+        if (tickets is null || tickets.Count == 0)
+            return;
+
+        var dead = new List<string>();
+        for (var i = 0; i < tokens.Count && i < tickets.Count; i++)
+        {
+            var error = tickets[i].Details?.Error;
+            if (string.Equals(error, "DeviceNotRegistered", StringComparison.OrdinalIgnoreCase))
+                dead.Add(tokens[i]);
+        }
+
+        if (dead.Count == 0)
+            return;
+
+        var rows = await _db.CustomerDeviceTokens
+            .Where(t => dead.Contains(t.ExpoPushToken))
+            .ToListAsync(cancellationToken);
+        if (rows.Count == 0)
+            return;
+
+        _db.CustomerDeviceTokens.RemoveRange(rows);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    private sealed class ExpoPushEnvelope
+    {
+        public List<ExpoPushTicket>? Data { get; set; }
+    }
+
+    private sealed class ExpoPushTicket
+    {
+        public string? Status { get; set; }
+        public ExpoPushTicketDetails? Details { get; set; }
+    }
+
+    private sealed class ExpoPushTicketDetails
+    {
+        public string? Error { get; set; }
     }
 }

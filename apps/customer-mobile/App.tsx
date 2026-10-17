@@ -5,7 +5,7 @@ import { Image as ExpoImage } from "expo-image";
 import { displayImageUrl } from "./lib/images";
 import { FeedScrollProvider, useFeedScrollApi } from "./lib/feedScroll";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
 import type { OfferFeedHandlers } from "./components/OfferFeed";
@@ -16,6 +16,7 @@ import {
   BrandLoading,
   ErrorDialog,
   HelpSupport,
+  StatusBanner,
 } from "./components/ui";
 import {
   AccountScreen,
@@ -565,6 +566,7 @@ function AppRoot() {
   const [loading, setLoading] = useState(false);
   const loadingMoreRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [orderAlert, setOrderAlert] = useState<string | null>(null);
   // Success toasts were noisy; keep a no-op so call sites stay simple. Errors still use setError.
   const setNotice = (_message?: string | null) => {};
   /** One shared refresh so parallel 401s don't hammer /auth/refresh and trip rate limits. */
@@ -609,8 +611,40 @@ function AppRoot() {
     if (!accessToken) return;
     void refreshSavedState();
     void registerForPushNotifications(authedFetch).catch(() => {
-      // Permission may be denied — in-app notices still work.
+      // Permission may be denied — the in-app order alert still shows.
     });
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    let cancelled = false;
+
+    async function pullOrderAlerts() {
+      try {
+        const res = await authedFetch("/api/notifications?type=OrderUpdate&unreadOnly=true&limit=5");
+        if (!res.ok || cancelled) return;
+        const rows = (await res.json().catch(() => [])) as Array<Record<string, unknown>>;
+        if (!Array.isArray(rows) || rows.length === 0) return;
+        const latest = rows[0];
+        const title = String(latest.title ?? latest.Title ?? "Order update");
+        const message = String(latest.message ?? latest.Message ?? "").trim();
+        if (!cancelled) setOrderAlert(message ? `${title}. ${message}` : title);
+        await authedFetch("/api/notifications/read-all?type=OrderUpdate", { method: "POST" }).catch(() => undefined);
+      } catch {
+        // Order alerts are best-effort.
+      }
+    }
+
+    void pullOrderAlerts();
+    const id = setInterval(() => void pullOrderAlerts(), 20000);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void pullOrderAlerts();
+    });
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+      sub.remove();
+    };
   }, [accessToken]);
 
   useEffect(() => {
@@ -2992,6 +3026,11 @@ function AppRoot() {
       <AmbientBackground subtle={!showAuth} />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
       <ErrorDialog message={error} onClose={() => setError(null)} />
+      {orderAlert ? (
+        <Pressable onPress={() => setOrderAlert(null)} style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+          <StatusBanner type="success" message={orderAlert} />
+        </Pressable>
+      ) : null}
 
       {!showAuth &&
       (navStack.length > 1 || (screen === "enquiries" && Boolean(enquiryProduct))) ? (

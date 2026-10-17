@@ -13,8 +13,11 @@ public static class CustomerOrderNotificationCopy
 
         return order.Status switch
         {
+            OrderStatus.Placed => (
+                "Order placed",
+                $"We received your order from {storeName}."),
             OrderStatus.Confirmed => (
-                "Order accepted",
+                "Store accepted",
                 $"{storeName} accepted your order."),
             OrderStatus.Cancelled when cancelledByCustomer => (
                 "Order cancelled",
@@ -26,14 +29,14 @@ public static class CustomerOrderNotificationCopy
                 "Packing",
                 $"{storeName} is packing your order."),
             OrderStatus.ReadyForPickup => (
-                "Ready to collect",
+                "Order ready",
                 $"Your order from {storeName} is ready to collect."),
             OrderStatus.OutForDelivery => (
                 "On the way",
                 $"Your order from {storeName} is on the way."),
             OrderStatus.Arrived => (
                 "Arrived",
-                $"Your order from {storeName} has arrived."),
+                $"Your delivery from {storeName} has arrived."),
             OrderStatus.Delivered => (
                 "Delivered",
                 $"Your order from {storeName} has been delivered."),
@@ -49,6 +52,6 @@ public static class CustomerOrderNotificationCopy
     }
 
     public static (string Title, string Message) ForPayment(Order order, string storeName) =>
-        ("Payment successful",
-            $"Payment received for your order from {storeName} ({order.TotalAmount:C}).");
+        ("Order placed",
+            $"Payment received. {storeName} has your order.");
 }

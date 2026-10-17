@@ -327,6 +327,8 @@ public sealed class OrderService : IOrderService
         await _db.SaveChangesAsync(cancellationToken);
 
         order.Store = store;
+        if (order.PaymentStatus != PaymentStatus.Pending)
+            await NotifyCustomerStatusAsync(order, null, cancellationToken);
         return ToCustomerDto(order, store.Name);
     }
 
