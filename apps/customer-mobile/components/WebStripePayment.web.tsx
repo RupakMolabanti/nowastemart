@@ -46,6 +46,7 @@ function PayForm({
   const [submitting, setSubmitting] = useState(false);
   const [ready, setReady] = useState(false);
   const [walletVisible, setWalletVisible] = useState(false);
+  const [phase, setPhase] = useState<"form" | "processing" | "received">("form");
 
   async function finishPayment() {
     if (!stripe || !elements) return false;
@@ -64,13 +65,15 @@ function PayForm({
     }
 
     if (paymentIntent?.status === "succeeded") {
+      setPhase("received");
       onPaid();
       return true;
     }
 
     if (paymentIntent?.status === "processing") {
-      onError("Payment is still processing. This screen will update once Stripe confirms it.");
-      return false;
+      setPhase("received");
+      onPaid();
+      return true;
     }
 
     onError("Payment was not completed. Please try again.");
@@ -78,12 +81,15 @@ function PayForm({
   }
 
   async function submitCard() {
-    if (!stripe || !elements || submitting) return;
+    if (!stripe || !elements || submitting || phase !== "form") return;
     setSubmitting(true);
+    setPhase("processing");
     onError("");
     try {
-      await finishPayment();
+      const paid = await finishPayment();
+      if (!paid) setPhase("form");
     } catch (err) {
+      setPhase("form");
       onError(err instanceof Error ? err.message : "Payment failed.");
     } finally {
       setSubmitting(false);
@@ -91,12 +97,15 @@ function PayForm({
   }
 
   async function onExpressConfirm() {
-    if (!stripe || !elements || submitting) return;
+    if (!stripe || !elements || submitting || phase !== "form") return;
     setSubmitting(true);
+    setPhase("processing");
     onError("");
     try {
-      await finishPayment();
+      const paid = await finishPayment();
+      if (!paid) setPhase("form");
     } catch (err) {
+      setPhase("form");
       onError(err instanceof Error ? err.message : "Payment failed.");
     } finally {
       setSubmitting(false);
@@ -105,6 +114,17 @@ function PayForm({
 
   return (
     <View style={styles.form}>
+      {phase !== "form" ? (
+        <View style={styles.loadingRow}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
+            {phase === "received"
+              ? "Payment received. Opening your confirmation…"
+              : "Processing payment…"}
+          </Text>
+        </View>
+      ) : null}
+      <View style={phase === "form" ? undefined : styles.concealed}>
       <View style={walletVisible ? styles.expressHost : styles.expressHidden}>
         <ExpressCheckoutElement
           options={{
@@ -168,6 +188,7 @@ function PayForm({
         <Text style={styles.payBtnText}>{submitting ? "Processing…" : `Pay ${amountLabel}`}</Text>
       </Pressable>
       <Text style={styles.secureHint}>Card details stay with Stripe.</Text>
+      </View>
     </View>
   );
 }
@@ -249,6 +270,9 @@ const styles = StyleSheet.create({
   expressHidden: {
     height: 0,
     overflow: "hidden",
+  },
+  concealed: {
+    display: "none",
   },
   elementHost: {
     marginBottom: 12,

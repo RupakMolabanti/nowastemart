@@ -236,10 +236,9 @@ public sealed class StripePaymentService : IPaymentService
         {
             Amount = amountCents,
             Currency = "aud",
-            AutomaticPaymentMethods = new PaymentIntentAutomaticPaymentMethodsOptions
-            {
-                Enabled = true,
-            },
+            // Card covers the in-app form plus Apple Pay and Google Pay.
+            // Leaving every automatic method on makes the payment page wait on each option.
+            PaymentMethodTypes = ["card"],
             ReceiptEmail = string.IsNullOrWhiteSpace(email) ? null : email,
             Description = $"NoWasteMart order · {order.Store.Name}",
             Metadata = metadata,

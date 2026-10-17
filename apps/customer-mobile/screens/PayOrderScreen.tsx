@@ -1,11 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { InteractionManager, Platform, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, Text, View } from "react-native";
 import { WebStripePayment } from "../components/WebStripePayment";
 import { Card, PrimaryButton, StatusBanner } from "../components/ui";
 import { formatAud } from "../lib/currency";
-import { confirmOrderPayment, createOrderPaymentSheet, presentNativePayment } from "../lib/stripeCheckout";
-import { normalizeOrder, type NormalizedOrder } from "../lib/normalize";
-import { FULFILLMENT_LABELS } from "../lib/normalize";
+import { createOrderPaymentSheet, presentNativePayment } from "../lib/stripeCheckout";
+import { FULFILLMENT_LABELS, type NormalizedOrder } from "../lib/normalize";
 import { colors, spacing, typography } from "../theme";
 
 type PayOrderScreenProps = {
@@ -27,7 +26,9 @@ export function PayOrderScreen({
   const [publishableKey, setPublishableKey] = useState("");
   const [amountDue, setAmountDue] = useState(order.amountDue > 0 ? order.amountDue : order.totalAmount);
   const [loading, setLoading] = useState(true);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const authedFetchRef = useRef(authedFetch);
   authedFetchRef.current = authedFetch;
   const onPaidRef = useRef(onPaid);
@@ -39,55 +40,49 @@ export function PayOrderScreen({
 
   useEffect(() => {
     let cancelled = false;
-    const task = InteractionManager.runAfterInteractions(() => {
-      void (async () => {
-        setLoading(true);
-        setError(null);
-        try {
-          try {
-            const confirmed = normalizeOrder(
-              await confirmOrderPayment(authedFetchRef.current, order.orderId)
-            );
-            if (!cancelled && (confirmed.paymentStatus === 2 || confirmed.paymentRequired === false)) {
-              onPaidRef.current();
-              return;
-            }
-          } catch {
-            // Stripe has not confirmed yet — open the card form.
+    void (async () => {
+      setLoading(true);
+      setConfirming(false);
+      setError(null);
+      setClientSecret("");
+      try {
+        if (Platform.OS !== "web") {
+          const outcome = await presentNativePayment(authedFetchRef.current, order.orderId, {
+            customerEmail: customerEmailRef.current,
+          });
+          if (cancelled) return;
+          if (outcome === "paid") {
+            setConfirming(true);
+            setLoading(false);
+            onPaidRef.current();
+          } else {
+            onCancelRef.current();
           }
-          if (Platform.OS !== "web") {
-            const outcome = await presentNativePayment(authedFetchRef.current, order.orderId, {
-              customerEmail: customerEmailRef.current,
-            });
-            if (cancelled) return;
-            if (outcome === "paid") onPaidRef.current();
-            else onCancelRef.current();
+          return;
+        }
+        const sheet = await createOrderPaymentSheet(authedFetchRef.current, order.orderId);
+        if (cancelled) return;
+        setClientSecret(sheet.paymentIntentClientSecret);
+        setPublishableKey(sheet.publishableKey);
+        if (sheet.amountDue > 0) setAmountDue(sheet.amountDue);
+      } catch (err) {
+        if (!cancelled) {
+          const message = err instanceof Error ? err.message : "Could not start payment.";
+          if (/already paid/i.test(message)) {
+            setConfirming(true);
+            onPaidRef.current();
             return;
           }
-          const sheet = await createOrderPaymentSheet(authedFetchRef.current, order.orderId);
-          if (cancelled) return;
-          setClientSecret(sheet.paymentIntentClientSecret);
-          setPublishableKey(sheet.publishableKey);
-          if (sheet.amountDue > 0) setAmountDue(sheet.amountDue);
-        } catch (err) {
-          if (!cancelled) {
-            const message = err instanceof Error ? err.message : "Could not start payment.";
-            if (/already paid/i.test(message)) {
-              onPaidRef.current();
-              return;
-            }
-            setError(message);
-          }
-        } finally {
-          if (!cancelled) setLoading(false);
+          setError(message);
         }
-      })();
-    });
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
     return () => {
       cancelled = true;
-      task.cancel();
     };
-  }, [order.orderId]);
+  }, [order.orderId, attempt]);
 
   const amountLabel = formatAud(amountDue);
   const amountCents = Math.max(0, Math.round(amountDue * 100));
@@ -109,11 +104,23 @@ export function PayOrderScreen({
         </View>
       ) : null}
 
-      {loading ? (
-        <Text style={{ ...typography.body, color: colors.muted, marginTop: 16 }}>Preparing secure payment…</Text>
+      {confirming ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 16 }}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
+            Payment received. Opening your confirmation…
+          </Text>
+        </View>
       ) : null}
 
-      {!loading && clientSecret && publishableKey && Platform.OS === "web" ? (
+      {loading && !confirming ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 16 }}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={{ ...typography.body, color: colors.muted, flex: 1 }}>Preparing secure payment…</Text>
+        </View>
+      ) : null}
+
+      {!loading && !confirming && clientSecret && publishableKey && Platform.OS === "web" ? (
         <View style={{ marginTop: 16 }}>
           <WebStripePayment
             publishableKey={publishableKey}
@@ -122,24 +129,30 @@ export function PayOrderScreen({
             amountLabel={amountLabel}
             amountCents={amountCents}
             orderId={order.orderId}
-            onPaid={onPaid}
+            onPaid={() => {
+              setConfirming(true);
+              setError(null);
+              onPaid();
+            }}
             onError={(message) => setError(message || null)}
           />
         </View>
       ) : null}
 
-      {!loading && !clientSecret ? (
-        <PrimaryButton label="Try again" onPress={() => setError("Reload and tap Pay again from your order.")} />
+      {!loading && !confirming && !clientSecret ? (
+        <PrimaryButton label="Try again" onPress={() => setAttempt((n) => n + 1)} />
       ) : null}
 
-      <Pressable
-        onPress={onCancel}
-        accessibilityRole="button"
-        accessibilityLabel="Cancel"
-        style={{ marginTop: spacing.md, alignItems: "center", paddingVertical: 8 }}
-      >
-        <Text style={{ ...typography.body, color: colors.muted }}>Cancel</Text>
-      </Pressable>
+      {!confirming ? (
+        <Pressable
+          onPress={onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel"
+          style={{ marginTop: spacing.md, alignItems: "center", paddingVertical: 8 }}
+        >
+          <Text style={{ ...typography.body, color: colors.muted }}>Cancel</Text>
+        </Pressable>
+      ) : null}
     </Card>
   );
 }

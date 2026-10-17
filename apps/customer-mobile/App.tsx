@@ -77,6 +77,7 @@ import {
 import { phoneValidationMessage } from "./lib/phone";
 import { ensureNotificationPermission, registerForPushNotifications } from "./lib/push";
 import { colors, shared } from "./theme";
+import { preloadStripe } from "./lib/preloadStripe";
 import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
 
 installGlobalErrorHandlers();
@@ -115,7 +116,10 @@ export default function App() {
         const res = await resilientFetch(`${API}/api/payments/config`);
         const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
         const key = String(body.publishableKey ?? body.PublishableKey ?? "");
-        if (!cancelled) setPublishableKey(key);
+        if (!cancelled) {
+          setPublishableKey(key);
+          if (Platform.OS === "web" && key) preloadStripe(key);
+        }
       } catch {
         if (!cancelled) setPublishableKey("");
       }
@@ -2495,8 +2499,8 @@ function AppRoot() {
       : await confirmOrderPayment(authedFetch, orderId).catch(() => refreshOrder(authedFetch, orderId));
     let normalized = normalizeOrder(refreshed);
     if (!opts?.cancelled) {
-      for (let attempt = 0; attempt < 4 && normalized.paymentMethod === 2 && normalized.paymentStatus === 1; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+      for (let attempt = 0; attempt < 5 && normalized.paymentMethod === 2 && normalized.paymentStatus === 1; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
         refreshed = await confirmOrderPayment(authedFetch, orderId).catch(() => refreshOrder(authedFetch, orderId));
         normalized = normalizeOrder(refreshed);
       }

@@ -124,9 +124,6 @@ export async function presentNativePayment(
     throw new Error(initError.message || "Could not prepare card payment.");
   }
 
-  // Let the pay screen finish appearing before the native sheet is shown.
-  await new Promise((resolve) => setTimeout(resolve, 350));
-
   const { error: presentError } = await presentPaymentSheet();
   if (presentError) {
     if (presentError.code === "Canceled") return "cancelled";
