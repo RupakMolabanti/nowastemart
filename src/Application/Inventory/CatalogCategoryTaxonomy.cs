@@ -125,21 +125,33 @@ public static class CatalogCategoryTaxonomy
         if (string.IsNullOrWhiteSpace(raw))
             return General;
 
-        TryParse(raw, out var parent, out var sub);
+        var trimmed = raw.Trim();
+        if (IsKnownParent(trimmed))
+            return Groups.First(g => string.Equals(g.Name, trimmed, StringComparison.OrdinalIgnoreCase)).Name;
+
+        TryParse(trimmed, out var parent, out var sub);
+
+        // "General / Basmati Rice" belongs in Rice, not in the General bucket.
+        if (!string.IsNullOrWhiteSpace(sub))
+        {
+            var fromSub = MapLegacyAlias(sub);
+            if (fromSub is not null)
+                return fromSub;
+        }
 
         if (IsKnownParent(parent))
             return Groups.First(g => string.Equals(g.Name, parent, StringComparison.OrdinalIgnoreCase)).Name;
 
-        // Legacy "General / Oil & Ghee" style paths
-        var subKey = (sub ?? string.Empty).Trim().ToLowerInvariant();
-        if (subKey is "oil & ghee" or "oil and ghee" or "ghee" or "cooking oil")
-            return "Cooking Oils & Ghee";
-        if (subKey is "pickles & chutneys" or "sauces & condiments" or "pickles" or "chutneys" or "sauces")
-            return "Pickles, Chutneys & Sauces";
-        if (subKey is "noodles" or "pasta" or "vermicelli")
-            return "Noodles, Pasta & Vermicelli";
+        return MapLegacyAlias(parent) ?? parent;
+    }
 
-        var key = parent.Trim().ToLowerInvariant();
+    /// <summary>Legacy free-text labels that should appear under a canonical department.</summary>
+    public static string? MapLegacyAlias(string? raw)
+    {
+        var key = (raw ?? string.Empty).Trim().ToLowerInvariant();
+        if (key.Length == 0)
+            return null;
+
         return key switch
         {
             "other snacks" or "other snack" or "deep snacks" or "indian snacks"
@@ -172,10 +184,10 @@ public static class CatalogCategoryTaxonomy
             "non basmati rice" or "basmati rice"
                 => "Rice",
             "cooking oil" or "other oil" or "bulk oil" or "ghee" or "bulk ghee"
-                or "oil & ghee" or "cooking oils & ghee"
+                or "oil & ghee" or "oil and ghee" or "cooking oils & ghee"
                 => "Cooking Oils & Ghee",
             "pickles" or "chutneys" or "pickles & chutneys" or "sauces & condiments"
-                or "pickles, chutneys & sauces"
+                or "pickles, chutneys & sauces" or "sauces"
                 => "Pickles, Chutneys & Sauces",
             "cereals" or "breakfast" or "breakfast cereals" or "corn flakes" or "oats"
                 or "breakfast & cereals"
@@ -195,7 +207,7 @@ public static class CatalogCategoryTaxonomy
                 => "Household",
             "baby care"
                 => "Personal Care",
-            _ => parent
+            _ => null
         };
     }
 }
