@@ -26,6 +26,22 @@ public static class PostgresConnectionStringNormalizer
         return value;
     }
 
+    /// <summary>
+    /// Keep the API and background jobs from opening enough database connections to stall every request.
+    /// </summary>
+    public static string LimitPool(string normalized)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(normalized)
+        {
+            Timeout = 15,
+            CommandTimeout = 30,
+            ConnectionIdleLifetime = 60
+        };
+        if (builder.MaxPoolSize > 15)
+            builder.MaxPoolSize = 15;
+        return builder.ConnectionString;
+    }
+
     private static string FromPostgresUri(string uriValue)
     {
         var uri = new Uri(uriValue);

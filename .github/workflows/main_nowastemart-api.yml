@@ -50,8 +50,11 @@ jobs:
           RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
           echo "Resource group: $RG"
           az webapp start --name nowastemart-api --resource-group "$RG" || true
-          az webapp config set --name nowastemart-api --resource-group "$RG" --always-on true || true
-          az webapp update --name nowastemart-api --resource-group "$RG" --set siteConfig.healthCheckPath="/api/health" || true
+          az webapp config set --name nowastemart-api --resource-group "$RG" --always-on true \
+            --generic-configurations '{"healthCheckPath":"/api/health","autoHealEnabled":true,"autoHealRules":{"triggers":{"slowRequests":{"timeTaken":"00:01:00","count":8,"timeInterval":"00:05:00"}},"actions":{"actionType":"Recycle","minProcessExecutionTime":"00:10:00"}}}' \
+            || true
+          az webapp config show --name nowastemart-api --resource-group "$RG" \
+            --query "{alwaysOn:alwaysOn,healthCheckPath:healthCheckPath,autoHealEnabled:autoHealEnabled}" -o json || true
 
       - name: Deploy to Azure Web App
         id: deploy-to-webapp

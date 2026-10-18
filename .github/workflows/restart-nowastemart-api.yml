@@ -22,7 +22,8 @@ jobs:
           RG=rg-nowastemart-prod
           echo "Before:"
           az webapp show -n nowastemart-api -g "$RG" --query "{state:state,availabilityState:availabilityState,enabled:enabled}" -o json
-          az webapp update -n nowastemart-api -g "$RG" --set siteConfig.healthCheckPath="" || true
+          az webapp config set -n nowastemart-api -g "$RG" --always-on true \
+            --generic-configurations '{"healthCheckPath":"/api/health","autoHealEnabled":true,"autoHealRules":{"triggers":{"slowRequests":{"timeTaken":"00:01:00","count":8,"timeInterval":"00:05:00"}},"actions":{"actionType":"Recycle","minProcessExecutionTime":"00:10:00"}}}'
           az webapp stop -n nowastemart-api -g "$RG"
           az webapp start -n nowastemart-api -g "$RG"
           echo "After:"

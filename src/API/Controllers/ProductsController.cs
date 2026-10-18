@@ -1,4 +1,5 @@
 using Hangfire;
+using Hangfire.States;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.Auth.Interfaces;
@@ -363,8 +364,9 @@ public sealed class ProductsController : ControllerBase
             });
         }
 
-        BackgroundJob.Enqueue<IProductImageAutoFillService>(
-            s => s.BackfillMissingImagesForStoreAsync(storeId, default));
+        new BackgroundJobClient().Create<IProductImageAutoFillService>(
+            s => s.BackfillMissingImagesForStoreAsync(storeId, default),
+            new EnqueuedState("sync"));
         return Accepted(new
         {
             message =

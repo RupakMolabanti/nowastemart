@@ -1134,5 +1134,5 @@ public sealed class WooCommerceBootstrapOptions
     public string? OwnerEmail { get; set; }
     public string? OwnerPassword { get; set; }
     public string? OwnerFullName { get; set; }
-    public bool RunSyncOnStartup { get; set; } = true;
+    public bool RunSyncOnStartup { get; set; }
 }

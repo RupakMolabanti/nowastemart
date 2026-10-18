@@ -1,4 +1,5 @@
 using Hangfire;
+using Hangfire.States;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.WooCommerce.Interfaces;
@@ -42,7 +43,9 @@ public sealed class WooCommerceController : ControllerBase
             });
         }
 
-        BackgroundJob.Enqueue<IWooCommerceIntegrationService>(s => s.SyncCatalogBackgroundAsync(storeId, default));
+        new BackgroundJobClient().Create<IWooCommerceIntegrationService>(
+            s => s.SyncCatalogBackgroundAsync(storeId, default),
+            new EnqueuedState("sync"));
         return Accepted(new
         {
             message = "Sync started in the background. Large catalogs (~3000 products) may take 5–10 minutes. Open Inventory when finished."
@@ -61,7 +64,9 @@ public sealed class WooCommerceController : ControllerBase
             });
         }
 
-        BackgroundJob.Enqueue<IWooCommerceIntegrationService>(s => s.SyncOrdersBackgroundAsync(storeId, default));
+        new BackgroundJobClient().Create<IWooCommerceIntegrationService>(
+            s => s.SyncOrdersBackgroundAsync(storeId, default),
+            new EnqueuedState("sync"));
         return Accepted(new
         {
             message = "Order sync started in the background. Completed WooCommerce orders will appear in Trends & Insights."

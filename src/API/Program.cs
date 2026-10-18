@@ -32,14 +32,31 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<WooCommerceSyncJobs>();
 
-var hangfireConnection = PostgresConnectionStringNormalizer.Normalize(
-    builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty);
+var hangfireConnection = PostgresConnectionStringNormalizer.LimitPool(
+    PostgresConnectionStringNormalizer.Normalize(
+        builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty));
 builder.Services.AddHangfire(config => config
     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
     .UseSimpleAssemblyNameTypeSerializer()
     .UseRecommendedSerializerSettings()
     .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(hangfireConnection)));
-builder.Services.AddHangfireServer();
+// One worker for catalog sync so a long WooCommerce run cannot occupy every thread.
+builder.Services.AddHangfireServer(options =>
+{
+    options.ServerName = "sync";
+    options.WorkerCount = 1;
+    options.Queues = ["sync"];
+    options.SchedulePollingInterval = TimeSpan.FromSeconds(30);
+    options.StopTimeout = TimeSpan.FromSeconds(20);
+});
+builder.Services.AddHangfireServer(options =>
+{
+    options.ServerName = "default";
+    options.WorkerCount = 1;
+    options.Queues = ["default"];
+    options.SchedulePollingInterval = TimeSpan.FromSeconds(30);
+    options.StopTimeout = TimeSpan.FromSeconds(20);
+});
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -164,6 +181,24 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+// Answer liveness before auth, billing, or the database. Azure uses this to recycle a frozen process.
+app.Use(async (context, next) =>
+{
+    if (!context.Request.Path.Equals("/api/health", StringComparison.OrdinalIgnoreCase))
+    {
+        await next();
+        return;
+    }
+
+    context.Response.StatusCode = StatusCodes.Status200OK;
+    await context.Response.WriteAsJsonAsync(new
+    {
+        status = "Healthy",
+        service = "Supermarket.Api",
+        utcNow = DateTime.UtcNow
+    });
+});
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -210,34 +245,48 @@ static async Task CompleteStartupAsync(WebApplication app)
 
 static void RegisterRecurringJobs()
 {
+    const string syncQueue = "sync";
     RecurringJob.AddOrUpdate<Supermarket.Application.Pos.Interfaces.IPosIntegrationService>(
         "pos-sales-inbox-sync",
+        syncQueue,
         s => s.ProcessSalesInboxAsync(default),
-        "*/30 * * * *");
+        "*/30 * * * *",
+        new RecurringJobOptions());
     RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
         "slow-moving-alerts-global",
+        syncQueue,
         s => s.CreateSlowMovingStockAlertsAsync(14, null, default),
-        Cron.Daily);
+        Cron.Daily,
+        new RecurringJobOptions());
     RecurringJob.RemoveIfExists("owner-inventory-alerts");
     var australiaEastern = AustraliaEasternTime.Zone;
+    var eastern = new RecurringJobOptions { TimeZone = australiaEastern };
     RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
         "owner-analytics-digest-morning",
+        syncQueue,
         s => s.ProcessOwnerInventoryAlertsAsync(null, default),
         "0 6 * * *",
-        new RecurringJobOptions { TimeZone = australiaEastern });
+        eastern);
     RecurringJob.AddOrUpdate<Supermarket.Application.Inventory.Interfaces.IInventoryService>(
         "owner-analytics-digest-evening",
+        syncQueue,
         s => s.ProcessOwnerInventoryAlertsAsync(null, default),
         "0 21 * * *",
-        new RecurringJobOptions { TimeZone = australiaEastern });
+        eastern);
+    // A full catalog sync takes several minutes. Every 5 minutes kept that work running
+    // almost continuously and froze the shop API.
     RecurringJob.AddOrUpdate<WooCommerceSyncJobs>(
         "woocommerce-catalog-sync",
+        syncQueue,
         j => j.SyncCatalogForAllStoresAsync(default),
-        "*/5 * * * *");
+        "*/20 * * * *",
+        new RecurringJobOptions());
     RecurringJob.AddOrUpdate<Supermarket.Application.WooCommerce.Interfaces.IWooCommerceIntegrationService>(
         "woocommerce-order-sync",
+        syncQueue,
         s => s.SyncAllActiveStoreOrdersAsync(default),
-        "*/30 * * * *");
+        "*/30 * * * *",
+        new RecurringJobOptions());
 }
 
 static async Task SeedMasterAdminsAsync(WebApplication app)

@@ -68,8 +68,9 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = PostgresConnectionStringNormalizer.Normalize(
-            configuration.GetConnectionString("DefaultConnection") ?? string.Empty);
+        var connectionString = PostgresConnectionStringNormalizer.LimitPool(
+            PostgresConnectionStringNormalizer.Normalize(
+                configuration.GetConnectionString("DefaultConnection") ?? string.Empty));
 
         var ai = BuildAiOptions(configuration);
         var posterAi = BuildPosterAiOptions(configuration);
@@ -152,10 +153,13 @@ public static class DependencyInjection
             o.Bootstrap.OwnerEmail = b["OwnerEmail"];
             o.Bootstrap.OwnerPassword = b["OwnerPassword"];
             o.Bootstrap.OwnerFullName = b["OwnerFullName"];
-            o.Bootstrap.RunSyncOnStartup = !bool.TryParse(b["RunSyncOnStartup"], out var run) || run;
+            o.Bootstrap.RunSyncOnStartup = bool.TryParse(b["RunSyncOnStartup"], out var run) && run;
         });
 
-        services.AddHttpClient<WooCommerceApiClient>();
+        services.AddHttpClient<WooCommerceApiClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(45);
+        });
         services.AddHttpClient<OpenFactsBarcodeProvider>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(8);
