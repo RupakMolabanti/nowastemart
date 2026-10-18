@@ -1,0 +1,29 @@
+name: Restart shop API
+
+on:
+  workflow_dispatch:
+
+jobs:
+  restart:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_61CD3138E33A4700A631EC5B89E0448F }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
+
+      - name: Recycle the API
+        run: |
+          set -euo pipefail
+          RG=rg-nowastemart-prod
+          echo "Before:"
+          az webapp show -n nowastemart-api -g "$RG" --query "{state:state,availabilityState:availabilityState,enabled:enabled}" -o json
+          az webapp update -n nowastemart-api -g "$RG" --set siteConfig.healthCheckPath="" || true
+          az webapp stop -n nowastemart-api -g "$RG"
+          az webapp start -n nowastemart-api -g "$RG"
+          echo "After:"
+          az webapp show -n nowastemart-api -g "$RG" --query "{state:state,availabilityState:availabilityState,enabled:enabled}" -o json
