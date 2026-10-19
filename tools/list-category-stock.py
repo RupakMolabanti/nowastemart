@@ -23,7 +23,7 @@ SELECT p."Category",
        COUNT(*) AS products,
        COUNT(*) FILTER (
          WHERE EXISTS (
-           SELECT 1 FROM "InventoryItems" i
+           SELECT 1 FROM "Inventory" i
            WHERE i."ProductId" = p."Id" AND i."Quantity" > i."ReservedQuantity"
          )
        ) AS in_stock
