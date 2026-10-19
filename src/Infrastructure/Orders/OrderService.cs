@@ -677,7 +677,7 @@ public sealed class OrderService : IOrderService
         if (order.Status is OrderStatus.Delivered or OrderStatus.Cancelled or OrderStatus.Returned or OrderStatus.Unavailable or OrderStatus.ReturnRequested)
             throw new InvalidOperationException("This order can no longer be marked unavailable.");
 
-        var creditAmount = order.TotalAmount;
+        var creditAmount = StoreCreditFor(order);
         if (creditAmount <= 0)
             throw new InvalidOperationException("Nothing to credit on this order.");
 
@@ -697,14 +697,14 @@ public sealed class OrderService : IOrderService
 
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
         var note = reason is null
-            ? $"Unavailable — A${creditAmount:0.00} store credit issued"
-            : $"Unavailable — {reason} — A${creditAmount:0.00} store credit issued";
+            ? $"Unavailable — A${creditAmount:0.00} store credit issued, app service fee excluded"
+            : $"Unavailable — {reason} — A${creditAmount:0.00} store credit issued, app service fee excluded";
         AppendStatusHistory(order, OrderStatus.Unavailable, note);
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(
             order,
-            $"A${creditAmount:0.00} was added to your wallet for {order.Store.Name}. Use it on your next order from this store.",
+            $"A${creditAmount:0.00} was added to your wallet for {order.Store.Name}. The app service fee is not included. Use it on your next order from this store.",
             cancellationToken);
         return ToOwnerDto(order);
     }
@@ -728,13 +728,41 @@ public sealed class OrderService : IOrderService
         if (order.Status is OrderStatus.OutForDelivery or OrderStatus.ReadyForPickup)
             throw new InvalidOperationException("This order is already on the way or ready — contact the store to cancel.");
 
-        const string notes = "Cancelled by customer";
+        var beforeArrival = order.Status is not OrderStatus.Arrived;
+        var creditAmount = beforeArrival ? StoreCreditFor(order) : 0m;
+        if (creditAmount > 0 && !order.RefundedToWallet)
+        {
+            await _wallet.CreditAsync(
+                order.CustomerId,
+                order.StoreId,
+                creditAmount,
+                $"Store credit — order cancelled before arrival ({order.Store.Name})",
+                order.Id,
+                cancellationToken);
+            order.UnavailableCreditAmount = creditAmount;
+            order.RefundedToWallet = true;
+            if (order.PaymentStatus is PaymentStatus.Paid or PaymentStatus.Pending)
+                order.PaymentStatus = PaymentStatus.Refunded;
+        }
+
+        var notes = creditAmount > 0
+            ? $"Cancelled by customer. A${creditAmount:0.00} store credit was added for {order.Store.Name}. The app service fee is not included."
+            : "Cancelled by customer";
         order.Status = OrderStatus.Cancelled;
         AppendStatusHistory(order, OrderStatus.Cancelled, notes);
 
         await _db.SaveChangesAsync(cancellationToken);
         await NotifyCustomerStatusAsync(order, notes, cancellationToken);
         return ToCustomerDto(order, order.Store.Name);
+    }
+
+    /// <summary>Money already collected for goods and delivery. The app service fee is excluded.</summary>
+    private static decimal StoreCreditFor(Order order)
+    {
+        var collected = order.PaymentStatus == PaymentStatus.Paid
+            ? order.WalletAmountApplied + order.AmountDue
+            : order.WalletAmountApplied;
+        return StoreCredit.ExcludingServiceFee(order.TotalAmount, order.PlatformFeeAmount, collected);
     }
 
     public async Task<CustomerOrderDto> RequestReturnAsync(

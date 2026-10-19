@@ -98,7 +98,7 @@ export function ScheduleConfirmScreen({
                 "Cancel order?",
                 order.paymentRequired && order.paymentStatus !== 2
                   ? "This unpaid order will be cancelled. The store was not notified yet."
-                  : "The store will be notified.",
+                  : "The store will be notified. What you already paid, except the app service fee, is added as store credit for this shop.",
                 "Cancel order",
                 "Keep order"
               ).then((ok) => {

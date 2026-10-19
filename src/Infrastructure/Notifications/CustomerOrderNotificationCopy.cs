@@ -21,7 +21,9 @@ public static class CustomerOrderNotificationCopy
                 $"{storeName} accepted your order."),
             OrderStatus.Cancelled when cancelledByCustomer => (
                 "Order cancelled",
-                $"Your order from {storeName} was cancelled."),
+                !string.IsNullOrWhiteSpace(notes) && notes.Contains("store credit", StringComparison.OrdinalIgnoreCase)
+                    ? notes
+                    : $"Your order from {storeName} was cancelled."),
             OrderStatus.Cancelled => (
                 "Order rejected",
                 $"{storeName} could not fulfil your order."),

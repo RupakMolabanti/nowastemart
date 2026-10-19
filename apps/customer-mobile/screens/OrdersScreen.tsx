@@ -237,7 +237,7 @@ export function PickupVisitsScreen({
                   onPress={() => {
                     void confirmAction(
                       "Cancel order?",
-                      "The store will be notified.",
+                      "The store will be notified. What you already paid, except the app service fee, is added as store credit for this shop.",
                       "Cancel",
                       "Keep"
                     ).then((ok) => {
@@ -559,7 +559,7 @@ export function OrderDetailsScreen({
             onPress={() => {
               void confirmAction(
                 "Cancel order?",
-                "The store will be notified.",
+                "The store will be notified. What you already paid, except the app service fee, is added as store credit for this shop.",
                 "Cancel order",
                 "Keep order"
               ).then((ok) => {

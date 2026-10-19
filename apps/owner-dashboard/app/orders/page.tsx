@@ -346,7 +346,7 @@ export default function OrdersPage() {
 
   async function markUnavailable(orderId: string) {
     const reason = window.prompt(
-      "Cancel / not available — customer gets store credit for this shop.\nOptional reason for your records:",
+      "Cancel / not available — customer gets store credit for this shop, excluding the app service fee.\nOptional reason for your records:",
       ""
     );
     if (reason === null) return;
