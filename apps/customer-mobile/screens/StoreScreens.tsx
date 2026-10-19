@@ -31,6 +31,7 @@ type StoreDetailsScreenProps = {
   hasMore: boolean;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
+  onSelectCategory?: (category: string) => void;
 };
 
 export function StoreDetailsScreen({
@@ -48,6 +49,7 @@ export function StoreDetailsScreen({
   hasMore,
   onPageChange,
   offerHandlers,
+  onSelectCategory,
 }: StoreDetailsScreenProps) {
   const dealOffers = useMemo(
     () => offers.filter((o) => (o.discountPercent ?? 0) > 0),
@@ -128,7 +130,7 @@ export function StoreDetailsScreen({
       ) : null}
 
       {tab === "products" ? (
-        <ProductFilters offers={offers}>
+        <ProductFilters offers={offers} onSelectCategory={onSelectCategory}>
           {(filtered) => (
             <OfferFeed
               offers={filtered}
@@ -153,7 +155,7 @@ export function StoreDetailsScreen({
           <Text style={{ ...typography.caption, color: colors.muted, marginBottom: 4 }}>
             {APP_ONLY_OFFERS_NOTICE}
           </Text>
-        <ProductFilters offers={dealOffers}>
+        <ProductFilters offers={dealOffers} onSelectCategory={onSelectCategory}>
           {(filtered) => (
             <OfferFeed
               offers={filtered}
@@ -231,6 +233,7 @@ type StoreCatalogScreenProps = {
   hasMore: boolean;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
+  onSelectCategory?: (category: string) => void;
 };
 
 export function StoreCatalogScreen({
@@ -242,6 +245,7 @@ export function StoreCatalogScreen({
   hasMore,
   onPageChange,
   offerHandlers,
+  onSelectCategory,
 }: StoreCatalogScreenProps) {
   return (
     <>
@@ -251,7 +255,7 @@ export function StoreCatalogScreen({
         title={storeName || "Store"}
         description={linkedOnly ? "Products promoted on this banner." : "In-stock products from this store."}
       />
-      <ProductFilters offers={offers}>
+      <ProductFilters offers={offers} onSelectCategory={onSelectCategory}>
         {(filtered) => (
           <OfferFeed
             offers={filtered}

@@ -3191,6 +3191,7 @@ function AppRoot() {
                 offerHandlers={offerHandlers}
                 onBrowseHome={() => setScreen("home")}
                 onBrowseImperfect={() => setScreen("imperfectSale")}
+                onSelectCategory={(name) => openCategory(name)}
               />
             ) : null}
 
@@ -3204,6 +3205,7 @@ function AppRoot() {
                 hasMore={listHasMore}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
+                onSelectCategory={(name) => openCategory(name)}
               />
             ) : null}
 
@@ -3215,6 +3217,7 @@ function AppRoot() {
                 hasMore={listHasMore}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
+                onSelectCategory={(name) => openCategory(name)}
               />
             ) : null}
 
@@ -3259,6 +3262,7 @@ function AppRoot() {
                 page={listPage}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
+                onSelectCategory={(name) => openCategory(name)}
               />
             ) : null}
 
@@ -3278,6 +3282,7 @@ function AppRoot() {
                 hasMore={listHasMore}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
+                onSelectCategory={(name) => openCategory(name)}
               />
             ) : null}
 

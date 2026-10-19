@@ -28,6 +28,8 @@ type ProductFiltersProps<T extends FilterableOffer> = {
   loading?: boolean;
   /** When already inside a category browse, hide the redundant category chips. */
   hideCategoryFilter?: boolean;
+  /** Load the whole department instead of filtering only the products already on screen. */
+  onSelectCategory?: (category: string) => void;
   children: (filtered: T[]) => React.ReactNode;
 };
 
@@ -37,6 +39,7 @@ export function ProductFilters<T extends FilterableOffer>({
   value,
   onChange,
   hideCategoryFilter,
+  onSelectCategory,
   children,
 }: ProductFiltersProps<T>) {
   const [open, setOpen] = useState(false);
@@ -117,7 +120,13 @@ export function ProductFilters<T extends FilterableOffer>({
                   return (
                     <Pressable
                       key={cat}
-                      onPress={() => setFilters({ ...filters, category: on ? null : cat })}
+                      onPress={() => {
+                    if (onSelectCategory) {
+                      onSelectCategory(cat);
+                      return;
+                    }
+                    setFilters({ ...filters, category: on ? null : cat });
+                  }}
                       style={[styles.chip, on && styles.chipActive]}
                     >
                       <Text style={[styles.chipText, on && styles.chipTextActive]}>{cat}</Text>

@@ -125,7 +125,7 @@ public static class CatalogCategoryTaxonomy
         if (string.IsNullOrWhiteSpace(raw))
             return General;
 
-        var trimmed = raw.Trim();
+        var trimmed = System.Text.RegularExpressions.Regex.Replace(raw.Trim(), @"\s*/\s*", " / ");
         if (IsKnownParent(trimmed))
             return Groups.First(g => string.Equals(g.Name, trimmed, StringComparison.OrdinalIgnoreCase)).Name;
 
@@ -171,7 +171,7 @@ public static class CatalogCategoryTaxonomy
             "frozen snacks" or "frozen vegetables" or "frozen fruits" or "frozen paratha"
                 or "deep frozen snacks" or "deep frozen paratha" or "ice cream"
                 => "Frozen Foods",
-            "groceries general" or "grocery" or "grocery & staples"
+            "groceries general" or "grocery" or "grocery & staples" or "other"
                 => General,
             "britannia biscuits" or "parle biscuits" or "biscuits" or "cookies" or "rusk"
                 or "biscuits & bakery"
@@ -183,6 +183,29 @@ public static class CatalogCategoryTaxonomy
                 => "Atta & Flour",
             "non basmati rice" or "basmati rice"
                 => "Rice",
+            "oms snacks" or "haldirams delhi" or "haldiram's delhi" or "kurkure" or "lays"
+                or "mirch masala snacks"
+                => "Snacks & Namkeen",
+            "pooja products" or "incense"
+                => "Pooja Items",
+            "vegies" or "veggies" or "vegetables"
+                => "Fresh Fruits & Vegetables",
+            "deep khari and khakra" or "khakra" or "khari" or "chikki"
+                => "Biscuits & Cookies",
+            "deep lentils" or "other lentils"
+                => "Lentils & Pulses",
+            "icecream" or "ice-cream" or "frozen parathas" or "frozen entrees" or "udupi frozen entrees"
+                => "Frozen Foods",
+            "dosa batter" or "poha/murmura" or "poha" or "murmura"
+                => "Breakfast & Cereals",
+            "instant sauce mix" or "pastes" or "other pickle"
+                => "Pickles, Chutneys & Sauces",
+            "frozen sweets" or "desert mix" or "dessert mix"
+                => "Sweets & Bakery",
+            "disposables" or "utensils"
+                => "Household",
+            "cosmetics" or "healthcare"
+                => "Personal Care",
             "cooking oil" or "other oil" or "bulk oil" or "ghee" or "bulk ghee"
                 or "oil & ghee" or "oil and ghee" or "cooking oils & ghee"
                 => "Cooking Oils & Ghee",

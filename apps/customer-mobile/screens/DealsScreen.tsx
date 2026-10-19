@@ -14,6 +14,7 @@ type DealsScreenProps = {
   offerHandlers: OfferFeedHandlers;
   onBrowseHome?: () => void;
   onBrowseImperfect?: () => void;
+  onSelectCategory?: (category: string) => void;
 };
 
 export function DealsScreen({
@@ -25,13 +26,14 @@ export function DealsScreen({
   offerHandlers,
   onBrowseHome,
   onBrowseImperfect,
+  onSelectCategory,
 }: DealsScreenProps) {
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>Deals near you</Text>
       <Text style={styles.sub}>Items stores have marked on discount right now.</Text>
       <Text style={styles.note}>{APP_ONLY_OFFERS_NOTICE}</Text>
-      <ProductFilters offers={offers} loading={loading}>
+      <ProductFilters offers={offers} loading={loading} onSelectCategory={onSelectCategory}>
         {(filtered) => {
           const filtersShrunk = offers.length > 0 && filtered.length === 0;
           return (

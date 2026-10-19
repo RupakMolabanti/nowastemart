@@ -12,6 +12,7 @@ type ImperfectSaleScreenProps = {
   hasMore: boolean;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
+  onSelectCategory?: (category: string) => void;
 };
 
 export function ImperfectSaleScreen({
@@ -21,13 +22,14 @@ export function ImperfectSaleScreen({
   hasMore,
   onPageChange,
   offerHandlers,
+  onSelectCategory,
 }: ImperfectSaleScreenProps) {
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>Imperfect sale</Text>
       <Text style={styles.sub}>Clearance and short-dated — same quality, lower price.</Text>
       <Text style={styles.note}>{APP_ONLY_OFFERS_NOTICE}</Text>
-      <ProductFilters offers={offers} loading={loading}>
+      <ProductFilters offers={offers} loading={loading} onSelectCategory={onSelectCategory}>
         {(filtered) => (
           <OfferFeed
             offers={filtered}

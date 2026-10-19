@@ -39,6 +39,7 @@ type SearchScreenProps = {
   onOpenStore: (storeId: string) => void;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
+  onSelectCategory?: (category: string) => void;
 };
 
 export function SearchScreen({
@@ -66,6 +67,7 @@ export function SearchScreen({
   onOpenStore,
   onPageChange,
   offerHandlers,
+  onSelectCategory,
 }: SearchScreenProps) {
   const stores = storeSearchResults.length > 0 ? storeSearchResults : nearbyStores;
   const browsingCategory = Boolean(activeCategory && activeCategory.trim());
@@ -97,6 +99,7 @@ export function SearchScreen({
                 offers={searchOffers}
                 loading={loading}
                 hideCategoryFilter={browsingCategory}
+                onSelectCategory={browsingCategory ? undefined : onSelectCategory}
                 key={activeCategory ?? "search"}
               >
                 {(filtered) => (
