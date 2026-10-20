@@ -96,7 +96,7 @@ public static class DependencyInjection
             o.Username = s["Username"] ?? string.Empty;
             o.Password = s["Password"] ?? string.Empty;
             o.FromEmail = s["FromEmail"] ?? string.Empty;
-            o.FromName = s["FromName"] ?? "Supermarket Alerts";
+            o.FromName = s["FromName"] ?? "NoWasteMart";
             o.ReplyToEmail = s["ReplyToEmail"] ?? string.Empty;
             o.EnableSsl = !bool.TryParse(s["EnableSsl"], out var ssl) || ssl;
         });

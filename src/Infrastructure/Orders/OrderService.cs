@@ -1252,29 +1252,39 @@ public sealed class OrderService : IOrderService
             new[] { customer.Email, customer.PhoneNumber }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
         var whenLine = order.FulfillmentType == FulfillmentType.StorePickup
-            ? $"Planned pickup: {order.PlannedPickupAtUtc!.Value.ToLocalTime():ddd d MMM yyyy, h:mm tt}"
-            : $"Delivery ETA: {order.DeliveryEtaUtc!.Value.ToLocalTime():ddd d MMM yyyy, h:mm tt}";
+            ? $"Pickup: {FormatStoreTime(order.PlannedPickupAtUtc, store.TimeZoneId)}"
+            : $"Delivery ETA: {FormatStoreTime(order.DeliveryEtaUtc, store.TimeZoneId)}";
+
+        var addressLine = order.FulfillmentType == FulfillmentType.StorePickup
+            ? ""
+            : $"Address: {FormatDeliveryAddress(order)}";
 
         var message = $"""
-            {customer.FullName} placed a {fulfillmentLabel.ToLower()} order ({order.PaymentMethod}).
+            New NoWasteMart order for {store.Name}.
 
+            {customer.FullName} placed a {fulfillmentLabel.ToLower()} order.
+            Payment: {order.PaymentMethod}
             {whenLine}
-            Merchandise + delivery: {(order.TotalAmount - order.PlatformFeeAmount):C}
-            Platform fee: {order.PlatformFeeAmount:C}
-            Total: {order.TotalAmount:C}
+            {(string.IsNullOrWhiteSpace(addressLine) ? "" : addressLine)}
 
             Items:
             {string.Join(Environment.NewLine, itemLines)}
+
+            Merchandise + delivery: A${order.TotalAmount - order.PlatformFeeAmount:0.00}
+            App service fee: A${order.PlatformFeeAmount:0.00}
+            Total: A${order.TotalAmount:0.00}
             {(string.IsNullOrWhiteSpace(customerContact) ? "" : $"{Environment.NewLine}Contact: {customerContact}")}
             {(string.IsNullOrWhiteSpace(order.CustomerNotes) ? "" : $"{Environment.NewLine}Note: {order.CustomerNotes}")}
             {(order.AllowBrandSubstitution ? $"{Environment.NewLine}Substitutions: OK to use another brand if unavailable" : $"{Environment.NewLine}Substitutions: Stick to the ordered brand")}
             {(order.DeliveryPreference is null ? "" : $"{Environment.NewLine}Delivery: {FormatDeliveryPreference(order)}")}
+
+            Open the order in the owner site: https://manager.nowastemart.com
             """.Trim();
 
         _db.Notifications.Add(new Notification
         {
             UserId = store.OwnerId,
-            Title = $"{fulfillmentLabel} order — {store.Name}",
+            Title = $"New NoWasteMart order — {store.Name}",
             Message = message,
             Type = NotificationType.OrderUpdate,
             IsRead = false,
@@ -1286,21 +1296,59 @@ public sealed class OrderService : IOrderService
             .Select(u => u.Email)
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(ownerEmail))
+        if (string.IsNullOrWhiteSpace(ownerEmail))
         {
-            try
-            {
-                await _emailSender.SendAsync(
-                    ownerEmail,
-                    $"{fulfillmentLabel} order — {store.Name}",
-                    message,
-                    cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Order notification email failed for store {StoreId}", store.Id);
-            }
+            _logger.LogWarning("Store {StoreId} has no owner email, so the order email was not sent.", store.Id);
+            return;
         }
+
+        try
+        {
+            var sent = await _emailSender.SendAsync(
+                ownerEmail,
+                $"New NoWasteMart order — {store.Name}",
+                message,
+                cancellationToken);
+            if (!sent)
+                _logger.LogWarning("Order email was not sent for store {StoreId}. Mail is not configured.", store.Id);
+            else
+                _logger.LogInformation("Order email sent for store {StoreId}.", store.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Order notification email failed for store {StoreId}", store.Id);
+        }
+    }
+
+    private static string FormatStoreTime(DateTime? utc, string? timeZoneId)
+    {
+        if (utc is null)
+            return "Not set";
+
+        var zoneId = string.IsNullOrWhiteSpace(timeZoneId) ? "Australia/Melbourne" : timeZoneId;
+        try
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+            var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc.Value, DateTimeKind.Utc), zone);
+            return local.ToString("ddd d MMM yyyy, h:mm tt");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            return utc.Value.ToString("ddd d MMM yyyy, h:mm tt") + " UTC";
+        }
+    }
+
+    private static string FormatDeliveryAddress(Order order)
+    {
+        var parts = new[]
+        {
+            order.DeliveryAddressLine1,
+            order.DeliveryAddressLine2,
+            order.DeliveryCity,
+            order.DeliveryPostalCode
+        }.Where(s => !string.IsNullOrWhiteSpace(s));
+        var address = string.Join(", ", parts);
+        return string.IsNullOrWhiteSpace(address) ? "Not set" : address;
     }
 
     internal static CustomerOrderDto ToCustomerDto(

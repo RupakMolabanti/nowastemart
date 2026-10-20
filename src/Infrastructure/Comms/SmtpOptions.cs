@@ -9,7 +9,7 @@ public sealed class SmtpOptions
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string FromEmail { get; set; } = string.Empty;
-    public string FromName { get; set; } = "Supermarket Alerts";
+    public string FromName { get; set; } = "NoWasteMart";
     public string ReplyToEmail { get; set; } = string.Empty;
     public bool EnableSsl { get; set; } = true;
 }
