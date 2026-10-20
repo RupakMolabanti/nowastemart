@@ -30,6 +30,7 @@ export type OfferFeedHandlers = {
   onDecrease: (productId: string) => void;
   onRemove: (productId: string) => void;
   onToggleWatch: (productId: string) => void;
+  onOpenStore?: (storeId: string, storeName: string) => void;
 };
 
 type OfferFeedProps = {
@@ -84,6 +85,7 @@ export function OfferFeed({
   onDecrease,
   onRemove,
   onToggleWatch,
+  onOpenStore,
 }: OfferFeedProps) {
   const scrollY = useFeedScrollY();
   if (offers.length === 0 && loading) {
@@ -131,6 +133,7 @@ export function OfferFeed({
         onDecrease={() => onDecrease(offer.productId)}
         onRemove={() => onRemove(offer.productId)}
         onNotifyMe={() => onToggleWatch(offer.productId)}
+        onOpenStore={onOpenStore ? () => onOpenStore(offer.storeId, offer.storeName) : undefined}
       />
     </View>
     );

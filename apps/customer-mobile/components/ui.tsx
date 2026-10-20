@@ -146,26 +146,33 @@ export function SecondaryButton({
   compact,
   disabled,
   active,
+  fill,
 }: {
   label: string;
   onPress: () => void;
   compact?: boolean;
   disabled?: boolean;
   active?: boolean;
+  fill?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.btnSecondary,
         compact && styles.btnCompact,
+        fill && styles.btnFill,
         active && styles.btnSecondaryActive,
         pressed && styles.btnSecondaryPressed,
         disabled && styles.btnDisabled,
       ]}
     >
-      <Text style={[styles.btnSecondaryText, active && styles.btnSecondaryTextActive]}>{label}</Text>
+      <Text style={[styles.btnSecondaryText, fill && styles.btnFillText, active && styles.btnSecondaryTextActive]}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -433,6 +440,7 @@ export function OfferCard({
   onDecrease,
   onRemove,
   onNotifyMe,
+  onOpenStore,
 }: {
   name: string;
   storeName: string;
@@ -456,6 +464,7 @@ export function OfferCard({
   onDecrease?: () => void;
   onRemove?: () => void;
   onNotifyMe?: () => void;
+  onOpenStore?: () => void;
 }) {
   const outOfStock = quantity <= 0;
   const roundedOff = formatDiscountPercent(discountPercent);
@@ -534,6 +543,19 @@ export function OfferCard({
             <Text style={styles.shopPrice}>{formatAud(price)}</Text>
             {hasDeal && !outOfStock ? <Text style={styles.shopWas}>{formatAud(originalPrice)}</Text> : null}
           </View>
+          {onOpenStore ? (
+            <Pressable
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                onOpenStore();
+              }}
+              style={styles.shopStoreBtn}
+              accessibilityRole="button"
+              accessibilityLabel={`Get products from ${storeName}`}
+            >
+              <Text style={styles.shopStoreBtnText}>Same store</Text>
+            </Pressable>
+          ) : null}
         </View>
       </Pressable>
     );
@@ -583,6 +605,9 @@ export function OfferCard({
         ) : inCart ? null : (
           <SecondaryButton label="+ Cart" onPress={onAddCart} compact />
         )}
+        {onOpenStore ? (
+          <SecondaryButton label="Same store" onPress={onOpenStore} compact />
+        ) : null}
       </ButtonRow>
       {!outOfStock && inCart && onIncrease && onDecrease && onRemove ? (
         <CartQtyControls
@@ -1052,6 +1077,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
+  btnFill: {
+    flexGrow: 1,
+    flexBasis: 140,
+  },
+  btnFillText: {
+    textAlign: "center",
+  },
   btnPressed: {
     opacity: 0.9,
     transform: [{ scale: 0.985 }],
@@ -1484,6 +1516,22 @@ const styles = StyleSheet.create({
     alignItems: "baseline",
     gap: 6,
     marginTop: 2,
+  },
+  shopStoreBtn: {
+    marginTop: 6,
+    backgroundColor: colors.bgMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    alignItems: "center",
+  },
+  shopStoreBtnText: {
+    color: colors.textSoft,
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
   },
   shopPrice: {
     color: colors.text,

@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -27,6 +27,7 @@ type ProductScreenProps = {
   unitPrice: number;
   nutritionSummary?: string;
   storeName?: string;
+  storeId?: string;
   storeSummaries: ProductStoreSummary[];
   outOfStock: boolean;
   bestPrice: number | null;
@@ -53,6 +54,7 @@ export function ProductScreen({
   unitPrice,
   nutritionSummary,
   storeName,
+  storeId,
   storeSummaries,
   outOfStock,
   bestPrice,
@@ -142,26 +144,50 @@ export function ProductScreen({
             <Text style={typography.body}>{nutritionSummary}</Text>
           </View>
         ) : null}
-        <ButtonRow>
-          {outOfStock ? (
+        {outOfStock ? (
+          <ButtonRow>
             <PrimaryButton
               label={watching ? "Watching — tap to stop" : "Notify me"}
               onPress={onToggleWatch}
               disabled={loading}
             />
-          ) : productCartQty > 0 ? null : (
+            {storeId && onOpenStore ? (
+              <SecondaryButton
+                label="Get products from this store"
+                onPress={() => onOpenStore(storeId)}
+                fill
+              />
+            ) : null}
+          </ButtonRow>
+        ) : productCartQty > 0 ? (
+          <>
+            <CartQtyControls
+              quantity={productCartQty}
+              maxQuantity={maxCartQuantity}
+              onIncrease={onIncrease}
+              onDecrease={onDecrease}
+              onRemove={onRemove}
+            />
+            {storeId && onOpenStore ? (
+              <SecondaryButton
+                label="Get products from this store"
+                onPress={() => onOpenStore(storeId)}
+                fill
+              />
+            ) : null}
+          </>
+        ) : (
+          <ButtonRow>
             <PrimaryButton label="Add to cart" onPress={onAddToCart} disabled={loading} />
-          )}
-        </ButtonRow>
-        {!outOfStock && productCartQty > 0 ? (
-          <CartQtyControls
-            quantity={productCartQty}
-            maxQuantity={maxCartQuantity}
-            onIncrease={onIncrease}
-            onDecrease={onDecrease}
-            onRemove={onRemove}
-          />
-        ) : null}
+            {storeId && onOpenStore ? (
+              <SecondaryButton
+                label="Get products from this store"
+                onPress={() => onOpenStore(storeId)}
+                fill
+              />
+            ) : null}
+          </ButtonRow>
+        )}
         <SecondaryButton label="Ask the store about this product" onPress={onEnquire} disabled={loading} />
         {roundedOff > 0 || showStrikethrough ? (
           <Text style={{ ...typography.caption, color: colors.muted, marginTop: spacing.sm }}>
@@ -183,18 +209,6 @@ export function ProductScreen({
               <View key={store.storeId} style={{ paddingVertical: 8, gap: 4 }}>
                 <Text style={{ ...typography.body, fontWeight: "700" }}>{store.storeName}</Text>
                 <Text style={typography.caption}>{detail}</Text>
-                {onOpenStore ? (
-                  <Pressable
-                    onPress={() => onOpenStore(store.storeId)}
-                    style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1, alignSelf: "flex-start" })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`View more in ${store.storeName}`}
-                  >
-                    <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600", textDecorationLine: "underline" }}>
-                      {`View more in ${store.storeName}`}
-                    </Text>
-                  </Pressable>
-                ) : null}
               </View>
             );
           })}

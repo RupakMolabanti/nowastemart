@@ -2950,6 +2950,7 @@ function AppRoot() {
       onRemove: (productId) => void removeFromCart(productId),
       onToggleWatch: (productId) =>
         void (stockWatchProductIds.has(productId) ? unwatchStock(productId) : watchStock(productId)),
+      onOpenStore: (storeId) => void openStoreDetails(storeId),
     }),
     [cartQtyByProduct, stockWatchProductIds, cart, cartStoreId]
   );
@@ -3303,6 +3304,7 @@ function AppRoot() {
                 unitPrice={productDetails.unitPrice}
                 nutritionSummary={productDetails.nutritionSummary}
                 storeName={productStoreName}
+                storeId={selectedProductStoreId || bestOffer?.storeId}
                 storeSummaries={productStoreSummaries}
                 outOfStock={productOutOfStock}
                 bestPrice={productBestPrice}
