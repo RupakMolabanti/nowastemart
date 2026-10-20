@@ -40,6 +40,7 @@ type SearchScreenProps = {
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
   onSelectCategory?: (category: string) => void;
+  onClearCategory?: () => void;
 };
 
 export function SearchScreen({
@@ -68,6 +69,7 @@ export function SearchScreen({
   onPageChange,
   offerHandlers,
   onSelectCategory,
+  onClearCategory,
 }: SearchScreenProps) {
   const stores = storeSearchResults.length > 0 ? storeSearchResults : nearbyStores;
   const browsingCategory = Boolean(activeCategory && activeCategory.trim());
@@ -98,8 +100,9 @@ export function SearchScreen({
               <ProductFilters
                 offers={searchOffers}
                 loading={loading}
-                hideCategoryFilter={browsingCategory}
-                onSelectCategory={browsingCategory ? undefined : onSelectCategory}
+                activeCategory={browsingCategory ? activeCategory : null}
+                onSelectCategory={onSelectCategory}
+                onClearCategory={onClearCategory}
                 key={activeCategory ?? "search"}
               >
                 {(filtered) => (

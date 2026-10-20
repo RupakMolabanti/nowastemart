@@ -28,6 +28,10 @@ type ProductFiltersProps<T extends FilterableOffer> = {
   loading?: boolean;
   /** When already inside a category browse, hide the redundant category chips. */
   hideCategoryFilter?: boolean;
+  /** Department already loaded from the server, so its chip stays highlighted. */
+  activeCategory?: string | null;
+  /** Leave the department browse when All is chosen. */
+  onClearCategory?: () => void;
   /** Load the whole department instead of filtering only the products already on screen. */
   onSelectCategory?: (category: string) => void;
   children: (filtered: T[]) => React.ReactNode;
@@ -39,6 +43,8 @@ export function ProductFilters<T extends FilterableOffer>({
   value,
   onChange,
   hideCategoryFilter,
+  activeCategory,
+  onClearCategory,
   onSelectCategory,
   children,
 }: ProductFiltersProps<T>) {
@@ -53,6 +59,7 @@ export function ProductFilters<T extends FilterableOffer>({
 
   // Always use the same parent departments as Shop by category (not random leaf names from the page).
   const categories = categoriesProp?.length ? categoriesProp : ALL_CATEGORY_PARENTS;
+  const selectedCategory = filters.category ?? (activeCategory?.trim() || null);
 
   const effectiveFilters = useMemo(
     () => (hideCategoryFilter ? { ...filters, category: null } : filters),
@@ -108,25 +115,32 @@ export function ProductFilters<T extends FilterableOffer>({
           {!hideCategoryFilter ? (
             <>
               <Text style={styles.sectionLabel}>Category</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chipRow}>
                 <Pressable
-                  onPress={() => setFilters({ ...filters, category: null })}
-                  style={[styles.chip, !filters.category && styles.chipActive]}
+                  onPress={() => {
+                    if (activeCategory && onClearCategory) {
+                      onClearCategory();
+                      return;
+                    }
+                    setFilters({ ...filters, category: null });
+                  }}
+                  style={[styles.chip, !selectedCategory && styles.chipActive]}
                 >
-                  <Text style={[styles.chipText, !filters.category && styles.chipTextActive]}>All</Text>
+                  <Text style={[styles.chipText, !selectedCategory && styles.chipTextActive]}>All</Text>
                 </Pressable>
                 {categories.map((cat) => {
-                  const on = filters.category === cat;
+                  const on = selectedCategory === cat;
                   return (
                     <Pressable
                       key={cat}
                       onPress={() => {
-                    if (onSelectCategory) {
-                      onSelectCategory(cat);
-                      return;
-                    }
-                    setFilters({ ...filters, category: on ? null : cat });
-                  }}
+                        if (onSelectCategory) {
+                          if (on && onClearCategory) onClearCategory();
+                          else onSelectCategory(cat);
+                          return;
+                        }
+                        setFilters({ ...filters, category: on ? null : cat });
+                      }}
                       style={[styles.chip, on && styles.chipActive]}
                     >
                       <Text style={[styles.chipText, on && styles.chipTextActive]}>{cat}</Text>
@@ -209,7 +223,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginTop: 4,
   },
-  chipRow: { gap: 8, paddingVertical: 2 },
+  chipScroll: { minHeight: 40 },
+  chipRow: { gap: 8, paddingVertical: 2, alignItems: "center" },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 7,

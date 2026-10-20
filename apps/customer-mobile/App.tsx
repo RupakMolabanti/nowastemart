@@ -3263,6 +3263,12 @@ function AppRoot() {
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
                 onSelectCategory={(name) => openCategory(name)}
+                onClearCategory={() => {
+                  setSelectedCategory(null);
+                  setSearch("");
+                  setSearchItems([]);
+                  setScreen("home");
+                }}
               />
             ) : null}
 
