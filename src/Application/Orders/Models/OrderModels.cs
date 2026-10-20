@@ -70,7 +70,8 @@ public sealed record FulfillmentOptionDto(
     string? BlockReason,
     decimal? DeliveryFee,
     int? EtaHours,
-    IReadOnlyList<PaymentMethod> AllowedPaymentMethods);
+    IReadOnlyList<PaymentMethod> AllowedPaymentMethods,
+    string? EtaLabel = null);
 
 public sealed record FulfillmentOptionsDto(
     Guid StoreId,

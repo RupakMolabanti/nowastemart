@@ -102,7 +102,8 @@ public sealed class OrderService : IOrderService
                 blockReason,
                 store.StoreDeliveryFee,
                 store.StoreDeliveryEtaHours,
-                payments));
+                payments,
+                DeliveryPromise.Label(DateTime.UtcNow, store.TimeZoneId, store.DeliveryByLocalTime)));
         }
 
         // Courier / third-party delivery is intentionally not offered until partner booking is ready.
@@ -241,7 +242,7 @@ public sealed class OrderService : IOrderService
                 ? request.PlannedPickupAtUtc!.Value.ToUniversalTime()
                 : null,
             DeliveryEtaUtc = request.FulfillmentType is FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery
-                ? now.AddHours(etaHours)
+                ? DeliveryPromise.ResolveUtc(now, store.TimeZoneId, store.DeliveryByLocalTime, etaHours)
                 : null,
             CustomerNotes = string.IsNullOrWhiteSpace(request.CustomerNotes) ? null : request.CustomerNotes.Trim(),
             AllowBrandSubstitution = request.AllowBrandSubstitution,

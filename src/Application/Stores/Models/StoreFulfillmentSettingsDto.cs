@@ -12,7 +12,8 @@ public sealed record StoreFulfillmentSettingsDto(
     int ThirdPartyDeliveryEtaHours,
     bool AllowCashOnDelivery,
     int MinExpiryBufferHoursForDelivery,
-    string? StoreDeliveryDescription);
+    string? StoreDeliveryDescription,
+    string? DeliveryByLocalTime);
 
 public sealed record UpdateStoreFulfillmentSettingsRequest(
     bool PickupEnabled,
@@ -25,4 +26,5 @@ public sealed record UpdateStoreFulfillmentSettingsRequest(
     int ThirdPartyDeliveryEtaHours,
     bool AllowCashOnDelivery,
     int MinExpiryBufferHoursForDelivery,
-    string? StoreDeliveryDescription);
+    string? StoreDeliveryDescription,
+    string? DeliveryByLocalTime);

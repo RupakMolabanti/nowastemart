@@ -33,6 +33,7 @@ public sealed class StoreConfiguration : IEntityTypeConfiguration<Store>
         builder.Property(s => s.StoreDeliveryFee).HasPrecision(18, 2);
         builder.Property(s => s.StoreDeliveryMinOrder).HasPrecision(18, 2);
         builder.Property(s => s.StoreDeliveryDescription).HasMaxLength(2000);
+        builder.Property(s => s.DeliveryByLocalTime).HasColumnType("time");
         builder.Property(s => s.DeliveryRadiusKm).HasPrecision(8, 2);
         builder.Property(s => s.StripeConnectAccountId).HasMaxLength(128);
         builder.HasIndex(s => s.StripeConnectAccountId);

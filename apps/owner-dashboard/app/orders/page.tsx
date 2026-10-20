@@ -78,6 +78,8 @@ type FulfillmentSettings = {
   MinExpiryBufferHoursForDelivery?: number;
   storeDeliveryDescription?: string;
   StoreDeliveryDescription?: string;
+  deliveryByLocalTime?: string | null;
+  DeliveryByLocalTime?: string | null;
 };
 
 function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T | undefined {
@@ -410,6 +412,8 @@ export default function OrdersPage() {
         minExpiryBufferHoursForDelivery: 0,
         storeDeliveryDescription:
           pick<string>(settings as Record<string, unknown>, "storeDeliveryDescription", "StoreDeliveryDescription") ?? null,
+        deliveryByLocalTime:
+          pick<string>(settings as Record<string, unknown>, "deliveryByLocalTime", "DeliveryByLocalTime") || null,
       };
       const res = await apiFetch(`/api/stores/${storeId}/fulfillment`, {
         method: "PATCH",
@@ -679,6 +683,22 @@ export default function OrdersPage() {
                         onChange={(e) => setSettings({ ...settings, deliveryRadiusKm: Number(e.target.value) })}
                       />
                     </label>
+                    <label>
+                      Deliver by
+                      <input
+                        className="input"
+                        type="time"
+                        value={
+                          pick<string>(settings as Record<string, unknown>, "deliveryByLocalTime", "DeliveryByLocalTime") ??
+                          ""
+                        }
+                        onChange={(e) => setSettings({ ...settings, deliveryByLocalTime: e.target.value })}
+                      />
+                    </label>
+                    <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                      Orders placed before this time are delivered today by this time. Orders placed after it are
+                      delivered the next day by the same time. Leave it blank to use the hour estimate below.
+                    </p>
                     <label>
                       Typical store delivery time (hours)
                       <input

@@ -251,6 +251,7 @@ export type FulfillmentOption = {
   blockReason?: string;
   deliveryFee?: number;
   etaHours?: number;
+  etaLabel?: string;
   allowedPaymentMethods: number[];
 };
 
@@ -267,6 +268,7 @@ export function normalizeFulfillmentOption(raw: unknown): FulfillmentOption {
       return Number.isFinite(n) ? n : undefined;
     })(),
     etaHours: num(raw, "etaHours", "EtaHours") || undefined,
+    etaLabel: str(raw, "etaLabel", "EtaLabel") || undefined,
     allowedPaymentMethods: paymentsRaw.map((p) => {
       if (typeof p === "number") return p;
       const n = Number(p);

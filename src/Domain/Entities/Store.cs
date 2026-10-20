@@ -31,6 +31,9 @@ public sealed class Store : AuditableEntity
     public decimal StoreDeliveryFee { get; set; }
     public decimal StoreDeliveryMinOrder { get; set; }
     public int StoreDeliveryEtaHours { get; set; } = 2;
+
+    /// <summary>Local clock time (store time zone). Orders placed before this are delivered today by this time.</summary>
+    public TimeSpan? DeliveryByLocalTime { get; set; }
     public int ThirdPartyDeliveryEtaHours { get; set; } = 1;
     public bool AllowCashOnDelivery { get; set; } = true;
     /// <summary>Minimum hours between expected delivery and item expiry (short-dated rule).</summary>

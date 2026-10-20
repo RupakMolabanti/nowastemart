@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
+using Supermarket.Application.Orders;
 using Supermarket.Application.Stores.Models;
 using Supermarket.Application.Suppliers.Interfaces;
 using Supermarket.Application.Suppliers.Models;
@@ -137,6 +138,9 @@ public sealed class StoresController : ControllerBase
         store.StoreDeliveryDescription = string.IsNullOrWhiteSpace(request.StoreDeliveryDescription)
             ? null
             : request.StoreDeliveryDescription.Trim();
+        if (!DeliveryPromise.TryParseClock(request.DeliveryByLocalTime, out var deliverBy))
+            return BadRequest(new { title = "Enter a delivery time like 16:00." });
+        store.DeliveryByLocalTime = deliverBy;
 
         await _db.SaveChangesAsync(cancellationToken);
         return Ok(ToFulfillmentDto(store));
@@ -249,7 +253,8 @@ public sealed class StoresController : ControllerBase
             store.ThirdPartyDeliveryEtaHours,
             store.AllowCashOnDelivery,
             store.MinExpiryBufferHoursForDelivery,
-            store.StoreDeliveryDescription);
+            store.StoreDeliveryDescription,
+            DeliveryPromise.FormatClock(store.DeliveryByLocalTime));
 
     private static readonly string[] DayKeys =
     [
