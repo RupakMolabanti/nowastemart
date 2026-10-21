@@ -28,102 +28,230 @@
 
     <main class="legal-page">
       <h1>Terms of Use</h1>
-      <p class="legal-meta">Last updated: 6 October 2026</p>
+      <p class="legal-meta">Last updated: 21 October 2026</p>
 
       <p>
-        These Terms of Use (“Terms”) govern your access to and use of the InfiCart customer
-        mobile app and website (the “Service”) operated by InfiCart. By creating an account or
-        using the Service, you agree to these Terms.
+        These terms explain how ordering on InfiCart works: who sells the groceries, what you pay,
+        when an order can be cancelled, and how store credit and returns are handled. By creating an
+        account or placing an order in the InfiCart app or at nowastemart.com, you agree to these
+        terms.
       </p>
 
-      <h2>The Service</h2>
-      <p>
-        InfiCart connects shoppers with participating stores offering near-expiry and discounted
-        groceries. We provide the marketplace platform. Product availability, pricing, and
-        fulfillment (pickup or delivery) are provided by participating stores unless we expressly
-        state otherwise.
-      </p>
-
-      <h2>Accounts</h2>
+      <h2>Who does what</h2>
       <ul>
-        <li>You must provide accurate registration information and keep it up to date.</li>
-        <li>You are responsible for activity under your account and for keeping your credentials secure.</li>
         <li>
-          You may delete your account from within the customer app. We may suspend or terminate
-          accounts that violate these Terms or create risk for users or stores.
+          <strong>The store</strong> sells the groceries. The store sets the product, the price, the
+          stock, the delivery fee, the delivery distance, the minimum order, and the time it delivers.
+        </li>
+        <li>
+          <strong>InfiCart</strong> provides the app and website, takes payment, and charges the
+          service fee shown at checkout. We are the marketplace, not the grocer, unless a screen says
+          otherwise.
+        </li>
+      </ul>
+      <p>
+        Many products are discounted because they are short-dated, imperfect, or on special. The
+        store is responsible for the food it sells, including its condition and date.
+      </p>
+
+      <h2>Who can use InfiCart</h2>
+      <ul>
+        <li>You must be able to enter a contract and pay for an order. The service is for adults.</li>
+        <li>You must give a real name, email, and, for delivery, a phone number we can reach.</li>
+        <li>You are responsible for keeping your password private and for orders placed from your account.</li>
+        <li>Google sign-in is optional. If you use it, you also follow Google’s terms for that sign-in.</li>
+        <li>We can refuse, pause, or close an account that is used to cheat payments, harass a store, or break these terms.</li>
+      </ul>
+
+      <h2>Products and prices</h2>
+      <ul>
+        <li>Prices, discounts, and stock can change until the store accepts the paid order.</li>
+        <li>A product name in the app can differ slightly from the wording on the pack. The store packs the item that was ordered.</li>
+        <li>Photos can be catalog photos. The pack you receive can look a little different.</li>
+        <li>Items marked imperfect or damaged are sold that way on purpose. The discount reflects that.</li>
+        <li>“Out of stock” means you cannot add the item. “Notify me” only asks for an alert if it returns. It does not reserve stock.</li>
+        <li>Category filters show the store’s departments. A tile named for a store opens that store’s products.</li>
+      </ul>
+
+      <h2>The cart</h2>
+      <ul>
+        <li>The cart belongs to one store at a time.</li>
+        <li>If you add an item from a different store, the app asks you to switch. Switching replaces the previous cart.</li>
+        <li>An item can only be added up to the quantity the store has available.</li>
+      </ul>
+
+      <h2>What you pay</h2>
+      <p>The checkout total is the sum of:</p>
+      <ul>
+        <li><strong>Goods</strong> — the store’s price after any discount shown.</li>
+        <li><strong>Delivery fee</strong> — A$0 for pickup. For delivery, the fee set by that store. It is shown before you pay. The store can also set a minimum goods amount for delivery.</li>
+        <li>
+          <strong>InfiCart service fee</strong> — charged on goods plus the delivery fee, in Australian dollars:
+          A$0.99 when that amount is A$150 or less, A$1.49 when it is over A$150 and up to A$250, and
+          A$1.99 when it is over A$250. The fee is shown before you pay. It is not a tip and it is not optional.
+        </li>
+      </ul>
+      <p>
+        Store credit, if you choose to use it, is taken off the total for that same store only. If
+        store credit leaves less than A$0.50 to pay, that remainder is not sent to the card. Stripe
+        cannot charge a card below that amount.
+      </p>
+
+      <h2>How you can pay</h2>
+      <ul>
+        <li>
+          <strong>Card in the app</strong> — processed by Stripe. Apple Pay or Google Pay appears only
+          when your device supports it. We never see your full card number.
+        </li>
+        <li><strong>Store credit</strong> — a balance at that one store. It is not cash and it cannot be moved to another store or paid out to a bank account.</li>
+        <li>
+          <strong>Cash on delivery</strong> — only for delivery, and only when that store has turned it
+          on. You pay the store when the order arrives. Pickup cannot be paid in cash.
+        </li>
+      </ul>
+      <p>
+        A pickup order is paid by card before the store is asked to pack it. A delivery card order is
+        sent to the store after Stripe confirms payment. Closing the payment sheet before it succeeds
+        leaves the items in the cart. The store is not expected to pack an unpaid card order.
+      </p>
+
+      <h2>Pickup</h2>
+      <ul>
+        <li>You choose a pickup date and time that is still in the future.</li>
+        <li>The store marks the order accepted, preparing, and then ready to collect.</li>
+        <li>You collect it from the store. Bring a way to show the order if the store asks.</li>
+      </ul>
+
+      <h2>Delivery</h2>
+      <ul>
+        <li>You must give a street address, suburb or city, postcode, and a phone number.</li>
+        <li>A map pin is required so we can check the store’s delivery radius. Addresses outside that radius cannot be delivered.</li>
+        <li>You choose how the order should be left, or you write your own instruction.</li>
+        <li>You say whether the store may use another brand if the one you ordered is unavailable.</li>
+        <li>
+          If the store has set a “deliver by” time, an order placed before that time is promised for
+          today by that time. An order placed after that time is promised for the next day by the same
+          time. If the store has not set a clock time, the app shows an hour estimate instead.
+        </li>
+        <li>That time is the store’s delivery promise. Traffic, stock, and the store’s hours can still delay it. It is not a guaranteed appointment to the minute.</li>
+        <li>Someone should be available to receive the order unless your instruction says it can be left.</li>
+      </ul>
+
+      <h2>Substitutions</h2>
+      <p>
+        If you allow another brand, the store may substitute a similar product when yours is
+        unavailable. If you choose to stick to the ordered brand, the store should not swap it. The
+        store can still mark the line unavailable if it cannot supply that brand.
+      </p>
+
+      <h2>Cancelling before the order arrives</h2>
+      <p>You can cancel in the app while the order is still placed, accepted, or being prepared.</p>
+      <ul>
+        <li>You cannot cancel in the app once a delivery is on the way or a pickup is marked ready. Contact the store.</li>
+        <li>You cannot cancel a delivered order here. Use the return steps below if something is wrong.</li>
+        <li>
+          If you cancel before the order has arrived, and you had already paid, the amount you paid
+          for the goods and delivery is added as store credit at that store. The InfiCart service fee
+          is not included.
+        </li>
+        <li>Example: you paid A$20.99, of which A$0.99 was the service fee. The store credit is A$20.00.</li>
+        <li>An order you have not paid, including an unpaid card or cash-on-delivery order, does not create store credit.</li>
+        <li>If you cancel after the app shows the order as arrived, no store credit is added.</li>
+        <li>This credit is store credit only. Cancelling does not send the money back to your card or bank account.</li>
+      </ul>
+      <p>
+        If the store cannot supply the order, it can mark the order unavailable and add the same
+        store credit (goods and delivery you already paid, without the service fee). The store also
+        has a separate way to cancel without adding credit.
+      </p>
+
+      <h2>Returns after delivery</h2>
+      <ul>
+        <li>You can ask for a return only after the order is marked delivered, and only if it has not already been credited.</li>
+        <li>You must give a short reason and a photo of the items.</li>
+        <li>The store reviews the request. It can accept or decline it.</li>
+        <li>Cash-on-delivery returns, and card returns where you chose store credit, are added to your store credit at that store if the store accepts the return. That credit is the order total.</li>
+        <li>
+          If you paid by card and you ask for the money to go back to the card, the store records the
+          refund as pending and handles it. InfiCart does not automatically send a Stripe refund to
+          your bank or card. Any store credit already used on that order is put back on the store
+          wallet.
         </li>
       </ul>
 
-      <h2>Orders, pricing, and payments</h2>
+      <h2>Store credit rules</h2>
       <ul>
-        <li>
-          Prices and stock are set by stores and may change. An order is confirmed when the store
-          accepts it (or as otherwise shown in the app).
-        </li>
-        <li>
-          Payments are processed by Stripe. By checking out, you authorize the charge for your order
-          and any applicable fees shown before you pay.
-        </li>
-        <li>
-          Refunds, cancellations, and substitutions are handled according to the store’s policies and
-          any options we show in the app. Contact support if something goes wrong.
-        </li>
+        <li>Credit belongs to you and to one store.</li>
+        <li>It is not a cash payout, a bank transfer, or a card refund.</li>
+        <li>You choose at checkout whether to apply the balance.</li>
+        <li>The service fee is left out of credit given for a cancellation or an unavailable order.</li>
       </ul>
 
-      <h2>Pickup and delivery</h2>
+      <h2>Alerts</h2>
       <p>
-        Pickup times and delivery windows are estimates. Delivery availability depends on the store
-        and your address. You are responsible for providing a correct delivery address and being
-        available for pickup or delivery as required.
+        If you allow notifications, we send an alert when a paid order is placed, when the store
+        accepts it, when it is being prepared, when a pickup is ready, and when a delivery is on the
+        way or has arrived. You can turn alerts off in the phone settings. The order status remains
+        in the app.
       </p>
 
-      <h2>Acceptable use</h2>
-      <p>You agree not to:</p>
+      <h2>Your responsibilities</h2>
       <ul>
-        <li>Misuse the Service, scrape it unreasonably, or interfere with its operation.</li>
-        <li>Attempt unauthorized access to accounts, stores, or systems.</li>
-        <li>Use the Service for unlawful purposes or to harass stores or other users.</li>
+        <li>Check allergens and use-by dates yourself. Listings do not promise a complete allergen statement.</li>
+        <li>Give a correct address and phone number. A wrong address can mean the order cannot be delivered, and the usual cancellation rules still apply.</li>
+        <li>Do not misuse the app, probe other people’s accounts, scrape the catalog in bulk, or interfere with orders.</li>
+        <li>Do not abuse store staff or use the service for anything unlawful.</li>
       </ul>
 
-      <h2>Permissions</h2>
-      <p>
-        The app may request camera (barcode scanning), location (nearby stores and delivery), and
-        notifications (order updates). You can deny these permissions; some features may be limited.
-      </p>
+      <h2>App permissions</h2>
+      <ul>
+        <li><strong>Camera</strong> — barcode scanning only, while the scanner is open.</li>
+        <li><strong>Location</strong> — nearby stores and the delivery pin. You can refuse it.</li>
+        <li><strong>Notifications</strong> — order alerts. You can refuse them.</li>
+      </ul>
 
-      <h2>Disclaimers</h2>
+      <h2>Account closure</h2>
       <p>
-        The Service is provided “as is” to the extent permitted by law. We do not guarantee
-        uninterrupted availability, that every listing is accurate, or that food will meet your
-        expectations. Food safety and product condition remain the responsibility of the selling
-        store. Nothing in these Terms excludes rights you have under Australian Consumer Law that
-        cannot be excluded.
-      </p>
-
-      <h2>Limitation of liability</h2>
-      <p>
-        To the maximum extent permitted by law, InfiCart is not liable for indirect, incidental,
-        or consequential damages arising from your use of the Service. Our aggregate liability for
-        claims relating to the Service is limited to the greater of (a) the amounts you paid through
-        the Service in the 12 months before the claim, or (b) AUD $100, except where liability cannot
-        be limited.
-      </p>
-
-      <h2>Privacy</h2>
-      <p>
-        Our collection and use of personal information is described in our
+        You can delete the shopper account in the app, or ask us by email as described on the
+        <a href="/delete-account.html">delete-account page</a>.
+        Deletion closes sign-in and removes the cart. Past orders can remain for the store’s records
+        and for accounting. Details are in the
         <a href="/privacy.html">Privacy Policy</a>.
       </p>
 
-      <h2>Changes</h2>
+      <h2>Service availability</h2>
       <p>
-        We may update these Terms by posting a revised version on this page. Continued use after
-        changes means you accept the updated Terms, except where applicable law requires otherwise.
+        We try to keep the app and the shop available. A store’s own hours, stock, and connection can
+        still stop an order. Maintenance or a server restart can interrupt the app for a short time.
+      </p>
+
+      <h2>Australian Consumer Law</h2>
+      <p>
+        Nothing in these terms takes away a right or guarantee you have under the Australian Consumer
+        Law that cannot legally be excluded. Where the law allows a remedy to be limited, and the
+        goods or service are not of a kind ordinarily acquired for personal use, liability for a
+        breach of a non-excludable guarantee is limited to resupplying the service or paying the cost
+        of resupply.
+      </p>
+
+      <h2>Liability</h2>
+      <p>
+        To the extent the law allows, InfiCart is not liable for indirect or consequential loss,
+        including a missed meal or a loss of profit, arising from use of the app. Food quality and
+        food safety sit with the selling store. Our total liability for claims about the service is
+        limited to the greater of the amounts you paid through InfiCart in the 12 months before the
+        claim, or A$100, except where the law says liability cannot be limited.
+      </p>
+
+      <h2>Changes to these terms</h2>
+      <p>
+        We post updates on this page and change the date at the top. Using the service after the new
+        date means you accept the update, except where the law requires a different form of notice.
       </p>
 
       <h2>Contact</h2>
       <p>
-        Questions:
+        Questions about an order or these terms:
         <a href="mailto:support@nowastemart.com">support@nowastemart.com</a>
       </p>
     </main>

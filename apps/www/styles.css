@@ -504,7 +504,8 @@ a {
   color: var(--text-muted);
 }
 
-.legal-page ul {
+.legal-page ul,
+.legal-page ol {
   padding-left: 1.25rem;
   margin: 0.5rem 0 1rem;
 }
