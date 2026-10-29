@@ -373,7 +373,6 @@ export function ProductImage({
         contentFit="cover"
         priority={priority}
         cachePolicy="memory-disk"
-        recyclingKey={src}
         transition={0}
         onError={() => {
           if (uri && src !== uri) setSrc(uri);

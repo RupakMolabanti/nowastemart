@@ -58,8 +58,18 @@ export async function registerForPushNotifications(
   const granted = await ensureNotificationPermission();
   if (!granted) return null;
 
-  const tokenResponse = await Notifications.getExpoPushTokenAsync({ projectId: PROJECT_ID });
-  const token = tokenResponse.data;
+  let token: string | null = null;
+  try {
+    const tokenResponse = await Notifications.getExpoPushTokenAsync({ projectId: PROJECT_ID });
+    token = tokenResponse.data || null;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // Android needs google-services.json + FCM in the store build. Fail quietly until that is set up.
+    if (/FirebaseApp is not initialized|fcm-credentials|Default FirebaseApp/i.test(message)) {
+      return null;
+    }
+    throw err;
+  }
   if (!token) return null;
 
   const res = await authedFetch(`/api/customer/push-token`, {

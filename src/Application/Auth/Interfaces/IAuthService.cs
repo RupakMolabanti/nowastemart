@@ -11,6 +11,7 @@ public interface IAuthService
 
     Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default);
     Task<AuthResponse> LoginWithGoogleAsync(GoogleLoginRequest request, CancellationToken cancellationToken = default);
+    Task<AuthResponse> LoginWithAppleAsync(AppleLoginRequest request, CancellationToken cancellationToken = default);
     Task<AuthResponse> RefreshAsync(RefreshRequest request, CancellationToken cancellationToken = default);
     Task RevokeRefreshTokenAsync(RefreshRequest request, CancellationToken cancellationToken = default);
     Task DeleteAccountAsync(Guid userId, CancellationToken cancellationToken = default);

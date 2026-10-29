@@ -77,22 +77,27 @@ public sealed class CustomerController : ControllerBase
         _imageStorage = imageStorage;
     }
 
+    [AllowAnonymous]
     [HttpGet("home")]
     public async Task<IActionResult> Home([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
         => Ok(await _service.GetHomeDiscountsAsync(page, pageSize, cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("deals")]
     public async Task<IActionResult> Deals([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
         => Ok(await _service.GetDealsAsync(page, pageSize, cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("banners")]
     public async Task<ActionResult<IReadOnlyList<StoreBannerDto>>> Banners(CancellationToken cancellationToken)
         => Ok(await _banners.ListActiveForCustomersAsync(cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("imperfect-sale")]
     public async Task<IActionResult> ImperfectSale([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
         => Ok(await _service.GetImperfectSaleAsync(page, pageSize, cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("search")]
     public async Task<IActionResult> Search(
         [FromQuery] string? q,
@@ -102,6 +107,7 @@ public sealed class CustomerController : ControllerBase
         CancellationToken cancellationToken = default)
         => Ok(await _service.SearchProductsAsync(q ?? string.Empty, page, pageSize, category, cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("suggest")]
     public async Task<ActionResult<SuggestResultDto>> Suggest(
         [FromQuery] string? q,
@@ -111,10 +117,12 @@ public sealed class CustomerController : ControllerBase
         CancellationToken cancellationToken = default)
         => Ok(await _service.SuggestAsync(q ?? string.Empty, mode, limit, storeId, cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("categories")]
     public async Task<IActionResult> Categories(CancellationToken cancellationToken = default)
         => Ok(await _service.GetCategoriesAsync(cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("products/{productId:guid}")]
     public async Task<IActionResult> ProductDetails(Guid productId, CancellationToken cancellationToken)
     {
@@ -122,14 +130,17 @@ public sealed class CustomerController : ControllerBase
         return details is null ? NotFound() : Ok(details);
     }
 
+    [AllowAnonymous]
     [HttpGet("nearby-stores")]
     public async Task<IActionResult> NearbyStores([FromQuery] double latitude, [FromQuery] double longitude, [FromQuery] double radiusKm = 10, CancellationToken cancellationToken = default)
         => Ok(await _service.GetNearbyStoresAsync(latitude, longitude, radiusKm, cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("stores")]
     public async Task<IActionResult> SearchStores([FromQuery] string? q, CancellationToken cancellationToken = default)
         => Ok(await _service.SearchStoresAsync(q ?? string.Empty, cancellationToken));
 
+    [AllowAnonymous]
     [HttpGet("stores/{storeId:guid}")]
     public async Task<IActionResult> StoreDetails(Guid storeId, CancellationToken cancellationToken)
     {
@@ -137,6 +148,7 @@ public sealed class CustomerController : ControllerBase
         return store is null ? NotFound() : Ok(store);
     }
 
+    [AllowAnonymous]
     [HttpGet("stores/{storeId:guid}/products")]
     public async Task<IActionResult> StoreProducts(
         Guid storeId,

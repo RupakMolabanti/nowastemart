@@ -2,12 +2,14 @@
  * Expo config for Inficart customer app.
  * After `eas init`, set extra.eas.projectId (or let EAS write it).
  */
-const { withAndroidManifest } = require("@expo/config-plugins");
 
 const IS_EAS_BUILD = process.env.EAS_BUILD === "true";
 /** Hosted under https://nowastemart.com/app/ */
 const WEB_BASE = process.env.EXPO_WEB_BASE_URL || "/app";
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "";
+const GOOGLE_ANDROID_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
+  "538149771992-vsqome7lqm48bui2i3ahgkpufnkjoag6.apps.googleusercontent.com";
 
 function googleIosUrlScheme(clientId) {
   const suffix = ".apps.googleusercontent.com";
@@ -16,6 +18,7 @@ function googleIosUrlScheme(clientId) {
 }
 
 const googleIosScheme = googleIosUrlScheme(GOOGLE_IOS_CLIENT_ID);
+const googleAndroidScheme = googleIosUrlScheme(GOOGLE_ANDROID_CLIENT_ID);
 
 const config = {
   expo: {
@@ -34,7 +37,13 @@ const config = {
     },
     android: {
       package: "com.nowastemart.customer",
-      versionCode: 8,
+      versionCode: 16,
+      blockedPermissions: [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+      ],
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
         backgroundColor: "#FFFFFF",
@@ -45,11 +54,23 @@ const config = {
         "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS",
       ],
+      ...(googleAndroidScheme
+        ? {
+            intentFilters: [
+              {
+                action: "VIEW",
+                category: ["BROWSABLE", "DEFAULT"],
+                data: [{ scheme: googleAndroidScheme }],
+              },
+            ],
+          }
+        : {}),
     },
     ios: {
       bundleIdentifier: "com.nowastemart.customer",
-      buildNumber: "10",
+      buildNumber: "11",
       supportsTablet: false,
+      usesAppleSignIn: true,
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         NSCameraUsageDescription:
@@ -84,6 +105,11 @@ const config = {
       [
         "expo-build-properties",
         {
+          android: {
+            minSdkVersion: 24,
+            compileSdkVersion: 36,
+            targetSdkVersion: 36,
+          },
           ios: {
             deploymentTarget: "15.0",
           },
@@ -109,11 +135,21 @@ const config = {
         },
       ],
       "expo-notifications",
+      "expo-apple-authentication",
       [
         "@stripe/stripe-react-native",
         {
           merchantIdentifier: "merchant.com.nowastemart.customer",
           enableGooglePay: true,
+        },
+      ],
+      "./plugins/withAndroidBack",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          iosUrlScheme:
+            googleIosScheme ||
+            "com.googleusercontent.apps.538149771992-s934ofiimq81s2829jp3ctrfefejqn4m",
         },
       ],
     ],
@@ -131,11 +167,4 @@ const config = {
   },
 };
 
-/** Android 13+ predictive back closes the activity before JS can handle the gesture. */
-module.exports = withAndroidManifest(config, (config) => {
-  const application = config.modResults.manifest.application?.[0];
-  if (application?.$) {
-    application.$["android:enableOnBackInvokedCallback"] = "false";
-  }
-  return config;
-});
+module.exports = config;

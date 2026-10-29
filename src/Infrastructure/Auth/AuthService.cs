@@ -1,7 +1,10 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.IdentityModel.Tokens;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Auth.Models;
 using Supermarket.Application.Common.Interfaces;
@@ -278,6 +281,114 @@ public sealed class AuthService : IAuthService
                 user.GoogleSubject = sub;
             else if (!string.Equals(user.GoogleSubject, sub, StringComparison.Ordinal))
                 throw new UnauthorizedAccessException("This email is linked to a different Google account.");
+        }
+
+        return await IssueTokensAsync(user, null, cancellationToken);
+    }
+
+    public async Task<AuthResponse> LoginWithAppleAsync(
+        AppleLoginRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var identityToken = (request.IdentityToken ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(identityToken))
+            throw new UnauthorizedAccessException("Missing Apple identity token.");
+
+        var clientIds = (_configuration["Auth:Apple:ClientIds"] ?? string.Empty)
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var section = _configuration.GetSection("Auth:Apple:ClientIds");
+        foreach (var child in section.GetChildren())
+        {
+            if (!string.IsNullOrWhiteSpace(child.Value))
+                clientIds.Add(child.Value.Trim());
+        }
+
+        if (clientIds.Count == 0)
+            clientIds.Add("com.nowastemart.customer");
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        using var keysRes = await http.GetAsync("https://appleid.apple.com/auth/keys", cancellationToken);
+        if (!keysRes.IsSuccessStatusCode)
+            throw new InvalidOperationException("Could not load Apple signing keys.");
+
+        var keysJson = await keysRes.Content.ReadAsStringAsync(cancellationToken);
+        var jwks = new JsonWebKeySet(keysJson);
+
+        var handler = new JwtSecurityTokenHandler();
+        ClaimsPrincipal principal;
+        try
+        {
+            principal = handler.ValidateToken(
+                identityToken,
+                new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuer = "https://appleid.apple.com",
+                    ValidateAudience = true,
+                    ValidAudiences = clientIds,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKeys = jwks.GetSigningKeys(),
+                    ClockSkew = TimeSpan.FromMinutes(2),
+                },
+                out _);
+        }
+        catch (Exception)
+        {
+            throw new UnauthorizedAccessException("Invalid Apple token.");
+        }
+
+        var sub = principal.FindFirst("sub")?.Value
+            ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var email = principal.FindFirst("email")?.Value;
+        if (string.IsNullOrWhiteSpace(sub))
+            throw new UnauthorizedAccessException("Apple token is missing the subject.");
+
+        User? user = await _db.Users.FirstOrDefaultAsync(u => u.AppleSubject == sub, cancellationToken);
+
+        if (user is null && !string.IsNullOrWhiteSpace(email))
+        {
+            email = email.Trim().ToLowerInvariant();
+            user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+        }
+
+        if (user is null)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+                throw new UnauthorizedAccessException("Apple did not provide an email for this new account. Sign in with Apple again and share your email.");
+
+            var displayName = string.IsNullOrWhiteSpace(request.FullName)
+                ? email.Split('@')[0]
+                : request.FullName.Trim();
+
+            user = new User
+            {
+                Email = email.Trim().ToLowerInvariant(),
+                PasswordHash = _passwordHasher.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                FullName = displayName,
+                AppleSubject = sub,
+                Role = UserRole.Customer,
+                IsActive = true
+            };
+            _db.Users.Add(user);
+        }
+        else
+        {
+            if (!user.IsActive)
+                throw new UnauthorizedAccessException("Account is disabled.");
+            if (user.Role is not UserRole.Customer)
+                throw new UnauthorizedAccessException("Apple sign-in is only available for customer accounts.");
+            if (string.IsNullOrWhiteSpace(user.AppleSubject))
+                user.AppleSubject = sub;
+            else if (!string.Equals(user.AppleSubject, sub, StringComparison.Ordinal))
+                throw new UnauthorizedAccessException("This email is linked to a different Apple account.");
+            if (!string.IsNullOrWhiteSpace(request.FullName)
+                && (string.IsNullOrWhiteSpace(user.FullName) || user.FullName == user.Email.Split('@')[0]))
+            {
+                user.FullName = request.FullName.Trim();
+            }
         }
 
         return await IssueTokensAsync(user, null, cancellationToken);

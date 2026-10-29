@@ -62,6 +62,13 @@ public sealed class AuthController : ControllerBase
         => Ok(await _authService.LoginWithGoogleAsync(request, cancellationToken));
 
     [AllowAnonymous]
+    [HttpPost("apple")]
+    public async Task<ActionResult<AuthResponse>> AppleLogin(
+        [FromBody] AppleLoginRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _authService.LoginWithAppleAsync(request, cancellationToken));
+
+    [AllowAnonymous]
     [HttpPost("refresh")]
     public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshRequest request, CancellationToken cancellationToken)
         => Ok(await _authService.RefreshAsync(request, cancellationToken));

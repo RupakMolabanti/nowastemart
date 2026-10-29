@@ -1699,6 +1699,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("AppleSubject")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<string>("GoogleSubject")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -1742,6 +1746,8 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("AppleSubject");
 
                     b.HasIndex("GoogleSubject");
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
+import { Platform, View, StyleSheet } from "react-native";
 import { useFeedScrollY } from "../lib/feedScroll";
 import { EmptyState, OfferCard } from "./ui";
 import { colors, radii, spacing } from "../theme";
@@ -108,7 +108,8 @@ export function OfferFeed({
     // and the disk cache then crashed the next launch.
     const row = Math.floor(Math.max(0, scrollY) / 260);
     const windowStart = Math.max(0, row * 2 - 4);
-    const showImage = !grid || index < 8 || (index >= windowStart && index < windowStart + 16);
+    const showImage =
+      Platform.OS !== "ios" || !grid || index < 8 || (index >= windowStart && index < windowStart + 16);
     return (
     <View key={`${offer.productId}-${offer.storeId}`} style={grid ? styles.gridItem : styles.railItem}>
       <OfferCard

@@ -46,17 +46,19 @@ export function BarcodeScannerModal({ visible, onClose, onScanned }: BarcodeScan
                 ? "Camera permission is blocked. Open Settings and allow camera for Inficart."
                 : "Allow camera access to scan product barcodes."}
             </Text>
-            <PrimaryButton
-              label={permission?.canAskAgain === false ? "Open Settings" : "Allow camera"}
-              onPress={() => {
-                if (permission?.canAskAgain === false) {
-                  void Linking.openSettings();
-                } else {
-                  void requestPermission();
-                }
-              }}
-            />
-            <SecondaryButton label="Cancel" onPress={onClose} />
+            <View style={styles.permissionActions}>
+              <PrimaryButton
+                label={permission?.canAskAgain === false ? "Open Settings" : "Allow camera"}
+                onPress={() => {
+                  if (permission?.canAskAgain === false) {
+                    void Linking.openSettings();
+                  } else {
+                    void requestPermission();
+                  }
+                }}
+              />
+              <SecondaryButton label="Cancel" onPress={onClose} />
+            </View>
           </View>
         ) : (
           <>
@@ -109,6 +111,10 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
     backgroundColor: colors.bg,
+  },
+  permissionActions: {
+    alignSelf: "stretch",
+    gap: spacing.sm,
   },
   overlay: {
     position: "absolute",

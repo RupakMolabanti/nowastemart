@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Image, Linking, Platform, Text, TextInput, View } from "react-native";
+import { Alert, Image, Platform, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { OrderTracker } from "../components/OrderTracker";
 import {
@@ -336,38 +336,12 @@ export function OrderDetailsScreen({
     }
 
     try {
-      let result = await ImagePicker.launchImageLibraryAsync({
+      const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         quality: 0.7,
         allowsEditing: false,
       });
 
-      if (!result.canceled && result.assets[0]?.uri) {
-        setPhotoUri(result.assets[0].uri);
-        return;
-      }
-
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      const limited =
-        "accessPrivileges" in perm &&
-        (perm as { accessPrivileges?: string }).accessPrivileges === "limited";
-      if (!(perm.granted || limited)) {
-        Alert.alert(
-          "Photos needed",
-          "Allow photo access to attach return evidence.",
-          [
-            { text: "Not now", style: "cancel" },
-            { text: "Open Settings", onPress: () => void Linking.openSettings() },
-          ]
-        );
-        return;
-      }
-
-      result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.7,
-        allowsEditing: false,
-      });
       if (!result.canceled && result.assets[0]?.uri) {
         setPhotoUri(result.assets[0].uri);
       }

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
 
 type Listener = (y: number) => void;
 
@@ -42,7 +43,7 @@ export function useFeedScrollY() {
   const api = useContext(FeedScrollContext);
   const [y, setY] = useState(0);
   useEffect(() => {
-    if (!api) return;
+    if (!api || Platform.OS !== "ios") return;
     return api.subscribe((next) => {
       setY((prev) => (Math.abs(prev - next) < 140 ? prev : next));
     });

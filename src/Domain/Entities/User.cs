@@ -11,6 +11,8 @@ public sealed class User : AuditableEntity
     public string? PhoneNumber { get; set; }
     /// <summary>Google account subject (sub) when the user signed in with Google.</summary>
     public string? GoogleSubject { get; set; }
+    /// <summary>Apple account subject (sub) when the user signed in with Apple.</summary>
+    public string? AppleSubject { get; set; }
     public UserRole Role { get; set; }
     public bool IsActive { get; set; } = true;
 

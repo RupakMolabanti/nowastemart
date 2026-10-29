@@ -1,0 +1,59 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "version": "1.0",
+    "release": {
+      "automaticRelease": true
+    },
+    "copyright": "2026 Sathwik Vijayendra Karthik Nagaraju and Rupak Molabanti",
+    "categories": ["SHOPPING", "FOOD_AND_DRINK"],
+    "info": {
+      "en-AU": {
+        "title": "InfiCart",
+        "subtitle": "One cart, infinite choices.",
+        "privacyPolicyUrl": "https://www.nowastemart.com/privacy.html",
+        "supportUrl": "https://www.nowastemart.com/",
+        "marketingUrl": "https://www.nowastemart.com/",
+        "keywords": ["grocery", "supermarket", "deals", "delivery", "pickup", "food"],
+        "description": "InfiCart lets you shop participating stores from your phone. Browse products and deals, scan a barcode, and order for pickup or delivery.\n\nPay by card in the app. Apple Pay and Google Pay appear when your phone supports them. Some stores also accept cash on delivery. Store credit from a cancelled order stays with that store.\n\nThe store packs the groceries. Prices, stock, delivery fees, and delivery times are set by the store and shown before you pay. A small InfiCart service fee is included in the total.\n\nTurn on notifications to hear when the store accepts your order, when it is ready, and when a delivery is on the way or has arrived.",
+        "releaseNotes": "First release of InfiCart for pickup and delivery from participating stores."
+      }
+    },
+    "review": {
+      "firstName": "Sathwik",
+      "lastName": "Nagaraju",
+      "email": "support@nowastemart.com",
+      "demoUsername": "rupakmolabanti18@gmail.com",
+      "notes": "Sign-in is optional for browsing. Reviewers can open the app and browse home, deals, categories, stores, and product details without creating an account.\n\nSign in with Apple is on the Sign in and Create account screens (iPhone/iPad). Google Sign-In is also available.\n\nUse the demo account above for cart, checkout, orders, and account. Enter the shopper password for that account in the Password field.\n\nApple Pay: After signing in, add an item, open checkout, place the order, then choose card payment. Apple Pay appears on the native Stripe payment sheet when the device supports it (iPhone with Wallet / cards). On iPad Air without a usable Apple Pay setup it may not show — use a card to continue without completing payment. You do not need to finish a payment for review."
+    },
+    "advisory": {
+      "ageRatingOverride": "NONE",
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "contests": "NONE",
+      "gambling": false,
+      "gamblingSimulated": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "kidsAgeBand": null,
+      "koreaAgeRatingOverride": "NONE",
+      "lootBox": false,
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "unrestrictedWebAccess": false,
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "advertising": false,
+      "ageAssurance": false,
+      "ageRatingOverrideV2": "NONE",
+      "developerAgeRatingInfoUrl": null,
+      "gunsOrOtherWeapons": "NONE",
+      "healthOrWellnessTopics": false,
+      "messagingAndChat": false,
+      "parentalControls": false,
+      "userGeneratedContent": false
+    }
+  }
+}

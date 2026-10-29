@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Linking, Platform, Pressable, Text, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, Text, View } from "react-native";
+import * as AppleAuthentication from "expo-apple-authentication";
 import * as Google from "expo-auth-session/providers/google";
 import * as WebBrowser from "expo-web-browser";
+import { GoogleSignin, statusCodes } from "@react-native-google-signin/google-signin";
 import { AuthHero } from "../components/layout";
 import {
   ButtonRow,
@@ -21,13 +23,24 @@ const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? "";
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? "";
 const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ?? "";
 
+let androidGoogleConfigured = false;
+
+function ensureAndroidGoogleConfigured() {
+  if (androidGoogleConfigured || !GOOGLE_WEB_CLIENT_ID) return;
+  GoogleSignin.configure({
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    offlineAccess: false,
+  });
+  androidGoogleConfigured = true;
+}
+
 function platformGoogleClientId(): string {
-  if (Platform.OS === "android") return GOOGLE_ANDROID_CLIENT_ID;
+  if (Platform.OS === "android") return GOOGLE_ANDROID_CLIENT_ID || GOOGLE_WEB_CLIENT_ID;
   if (Platform.OS === "ios") return GOOGLE_IOS_CLIENT_ID;
   return GOOGLE_WEB_CLIENT_ID;
 }
 
-function iosGoogleRedirectUri(clientId: string): string | undefined {
+function googleRedirectUri(clientId: string): string | undefined {
   const suffix = ".apps.googleusercontent.com";
   if (!clientId.endsWith(suffix)) return undefined;
   return `com.googleusercontent.apps.${clientId.slice(0, -suffix.length)}:/oauthredirect`;
@@ -50,6 +63,8 @@ type AuthScreenProps = {
   onForgotPassword: () => void;
   onSwitchScreen: (screen: AuthScreenName) => void;
   onGoogleIdToken: (idToken: string) => void;
+  onAppleSignIn: (identityToken: string, fullName?: string | null) => void;
+  onContinueBrowsing?: () => void;
 };
 
 function GoogleContinueButton({
@@ -62,7 +77,7 @@ function GoogleContinueButton({
   onPress: (prompt: () => void) => void;
 }) {
   const platformId = platformGoogleClientId();
-  const iosRedirectUri = Platform.OS === "ios" ? iosGoogleRedirectUri(GOOGLE_IOS_CLIENT_ID) : undefined;
+  const iosRedirectUri = Platform.OS === "ios" ? googleRedirectUri(GOOGLE_IOS_CLIENT_ID) : undefined;
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
     webClientId: Platform.OS === "web" ? platformId : GOOGLE_WEB_CLIENT_ID || undefined,
     iosClientId: Platform.OS === "ios" ? platformId : GOOGLE_IOS_CLIENT_ID || undefined,
@@ -71,6 +86,7 @@ function GoogleContinueButton({
   });
 
   useEffect(() => {
+    if (Platform.OS === "android") return;
     if (response?.type !== "success") return;
     const idToken =
       (response.params as { id_token?: string })?.id_token ??
@@ -78,11 +94,43 @@ function GoogleContinueButton({
     if (idToken) onIdToken(idToken);
   }, [response, onIdToken]);
 
+  async function signInWithNativeAndroid() {
+    try {
+      ensureAndroidGoogleConfigured();
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const userInfo = await GoogleSignin.signIn();
+      const idToken = userInfo.idToken ?? (await GoogleSignin.getTokens()).idToken;
+      if (!idToken) {
+        Alert.alert("Google sign-in", "Google did not return an ID token. Try again.");
+        return;
+      }
+      onIdToken(idToken);
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (code === statusCodes.SIGN_IN_CANCELLED || code === statusCodes.IN_PROGRESS) return;
+      if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        Alert.alert("Google Play Services", "Update Google Play Services, then try again.");
+        return;
+      }
+      Alert.alert(
+        "Google sign-in",
+        "Could not sign in with Google. Check that this app's SHA-1 fingerprint is on the Android OAuth client in Google Cloud."
+      );
+    }
+  }
+
+  const ready = Platform.OS === "android" ? Boolean(GOOGLE_WEB_CLIENT_ID) : Boolean(request);
+
   return (
     <SecondaryButton
       label="Continue with Google"
-      disabled={disabled || !request}
-      onPress={() => onPress(() => void promptAsync())}
+      disabled={disabled || !ready}
+      onPress={() =>
+        onPress(() => {
+          if (Platform.OS === "android") void signInWithNativeAndroid();
+          else void promptAsync();
+        })
+      }
     />
   );
 }
@@ -91,6 +139,62 @@ function authTitle(screen: AuthScreenName): string {
   if (screen === "login") return "Sign in";
   if (screen === "register") return "Create account";
   return "Reset password";
+}
+
+function AppleContinueButton({
+  disabled,
+  onSignIn,
+  onPress,
+}: {
+  disabled: boolean;
+  onSignIn: (identityToken: string, fullName?: string | null) => void;
+  onPress: (prompt: () => void) => void;
+}) {
+  const [available, setAvailable] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    void AppleAuthentication.isAvailableAsync().then(setAvailable).catch(() => setAvailable(false));
+  }, []);
+
+  if (Platform.OS !== "ios" || !available) return null;
+
+  async function signInWithApple() {
+    try {
+      const credential = await AppleAuthentication.signInAsync({
+        requestedScopes: [
+          AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+          AppleAuthentication.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+      if (!credential.identityToken) {
+        Alert.alert("Sign in with Apple", "Apple did not return an identity token. Try again.");
+        return;
+      }
+      const nameParts = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean);
+      const fullName = nameParts.length ? nameParts.join(" ") : null;
+      onSignIn(credential.identityToken, fullName);
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (code === "ERR_REQUEST_CANCELED" || code === "ERR_CANCELED") return;
+      Alert.alert("Sign in with Apple", "Could not sign in with Apple. Try again.");
+    }
+  }
+
+  return (
+    <AppleAuthentication.AppleAuthenticationButton
+      buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+      buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+      cornerRadius={radii.md}
+      style={{ width: "100%", height: 48, opacity: disabled ? 0.5 : 1 }}
+      onPress={() => {
+        if (disabled) return;
+        onPress(() => {
+          void signInWithApple();
+        });
+      }}
+    />
+  );
 }
 
 export function AuthScreen({
@@ -109,6 +213,8 @@ export function AuthScreen({
   onForgotPassword,
   onSwitchScreen,
   onGoogleIdToken,
+  onAppleSignIn,
+  onContinueBrowsing,
 }: AuthScreenProps) {
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [legalHint, setLegalHint] = useState<string | null>(null);
@@ -267,12 +373,33 @@ export function AuthScreen({
             <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Back to sign in</Text>
           </Pressable>
         )}
-        {screen !== "forgot" && platformGoogleClientId() ? (
-          <GoogleContinueButton
-            disabled={loading}
-            onIdToken={onGoogleIdToken}
-            onPress={(prompt) => requireLegalAcceptance(prompt)}
-          />
+        {screen !== "forgot" ? (
+          <View style={{ gap: 10, marginTop: 8 }}>
+            <AppleContinueButton
+              disabled={loading}
+              onSignIn={onAppleSignIn}
+              onPress={(prompt) => requireLegalAcceptance(prompt)}
+            />
+            {platformGoogleClientId() ? (
+              <GoogleContinueButton
+                disabled={loading}
+                onIdToken={onGoogleIdToken}
+                onPress={(prompt) => requireLegalAcceptance(prompt)}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {onContinueBrowsing ? (
+          <Pressable
+            onPress={onContinueBrowsing}
+            accessibilityRole="button"
+            accessibilityLabel="Continue browsing without signing in"
+            style={{ alignSelf: "center", marginTop: 12 }}
+          >
+            <Text style={{ ...typography.body, color: colors.muted, fontWeight: "600" }}>
+              Continue browsing without signing in
+            </Text>
+          </Pressable>
         ) : null}
         {screen === "login" ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16, marginTop: 12, justifyContent: "center" }}>

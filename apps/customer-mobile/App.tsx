@@ -360,6 +360,7 @@ function AppRoot() {
     };
   }, []);
   useEffect(() => {
+    if (Platform.OS !== "ios") return;
     const sub = AppState.addEventListener("memoryWarning", () => {
       void ExpoImage.clearMemoryCache().catch(() => undefined);
     });
@@ -598,7 +599,8 @@ function AppRoot() {
           setCart(cachedCart);
           if (cachedCart.storeId) setCartStoreId(cachedCart.storeId);
         }
-        setScreen(token ? "home" : "login");
+        // Guests can browse the catalogue; sign-in is only required for account actions.
+        setScreen("home");
         void loadRecentSearches().then(setRecentSearches);
       } finally {
         setBooting(false);
@@ -774,7 +776,6 @@ function AppRoot() {
   }, [accessToken]);
 
   useEffect(() => {
-    if (!accessToken) return;
     if (screen === "home") {
       setSearch("");
       setStoreSearch("");
@@ -897,8 +898,8 @@ function AppRoot() {
 
     const currentRefresh = refreshToken ?? (await AsyncStorage.getItem("refreshToken"));
     if (!currentRefresh) {
-      await clearTokens();
-      setScreen("login");
+      // Guest browse stays on catalogue screens; only clear a broken session.
+      if (token) await clearTokens();
       return res;
     }
 
@@ -966,6 +967,7 @@ function AppRoot() {
   }
 
   async function watchStock(productId: string) {
+    if (!requireSignIn("get stock alerts")) return;
     setLoading(true);
     setError(null);
     try {
@@ -1087,6 +1089,7 @@ function AppRoot() {
   }
 
   async function enquireAboutProduct() {
+    if (!requireSignIn("enquire about a product")) return;
     if (!productDetails) return;
     const preferred =
       (selectedProductStoreId
@@ -1256,6 +1259,44 @@ function AppRoot() {
       setLoading(false);
     }
   }, []);
+
+  const loginWithApple = useCallback(async (identityToken: string, fullName?: string | null) => {
+    setLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await resilientFetch(`${API}/api/auth/apple`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identityToken,
+          ...(fullName ? { fullName } : {}),
+        }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.title ?? body?.message ?? describeHttpError(res.status, `Apple sign-in failed (${res.status})`));
+        return;
+      }
+      await saveTokens(body);
+      setScreen("home");
+      setNotice("Signed in with Apple.");
+      void refreshSavedState();
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  function requireSignIn(actionLabel = "continue"): boolean {
+    if (accessToken) return true;
+    Alert.alert("Sign in required", `Sign in to ${actionLabel}. You can browse products without an account.`, [
+      { text: "Not now", style: "cancel" },
+      { text: "Sign in", onPress: () => setScreen("login") },
+    ]);
+    return false;
+  }
 
   async function register() {
     setLoading(true);
@@ -1931,6 +1972,7 @@ function AppRoot() {
   }
 
   async function addToCart(productId: string, quantity = 1, storeId?: string, storeName?: string) {
+    if (!requireSignIn("add items to your cart")) return;
     const hasCartItems = Boolean(cart && cart.items.length > 0);
     const switchingStore =
       hasCartItems && Boolean(cartStoreId) && Boolean(storeId) && cartStoreId !== storeId;
@@ -2017,6 +2059,7 @@ function AppRoot() {
   }
 
   async function openCart() {
+    if (!requireSignIn("open your cart")) return;
     const fromStoreBrowse =
       screen === "storeDetails" || screen === "storeCatalog" || screen === "product";
     setScreen("shoppingList", fromStoreBrowse ? { forcePush: true } : undefined);
@@ -2615,6 +2658,7 @@ function AppRoot() {
   }
 
   async function loadMyOrders() {
+    if (!requireSignIn("view your orders")) return;
     setLoading(true);
     setError(null);
     try {
@@ -2769,9 +2813,20 @@ function AppRoot() {
         return;
       }
       const token = await registerForPushNotifications(authedFetch);
-      setNotice(token ? "Notifications enabled — you’ll get order updates." : "Permission granted (push token unavailable on this device).");
+      setNotice(
+        token
+          ? "Notifications enabled — you’ll get order updates."
+          : "Notification permission is on. Order alerts still show in the app; phone push needs one more Android setup step."
+      );
     } catch (err) {
-      setError(describeCaughtError(err));
+      const msg = describeCaughtError(err);
+      if (/FirebaseApp is not initialized|fcm-credentials|Default FirebaseApp/i.test(msg)) {
+        setNotice(
+          "Notification permission is on. Order alerts still show in the app; phone push needs one more Android setup step."
+        );
+        return;
+      }
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -3078,6 +3133,8 @@ function AppRoot() {
             onForgotPassword={() => void forgotPassword()}
             onSwitchScreen={setScreen}
             onGoogleIdToken={(idToken) => void loginWithGoogle(idToken)}
+            onAppleSignIn={(identityToken, fullName) => void loginWithApple(identityToken, fullName)}
+            onContinueBrowsing={openHome}
           />
         ) : (
           <ScreenBody>
@@ -3532,7 +3589,10 @@ function AppRoot() {
           onDeals={() => setScreen("deals")}
           onList={() => void openCart()}
           onOrders={() => void loadMyOrders()}
-          onAccount={() => setScreen("account")}
+          onAccount={() => {
+            if (!requireSignIn("open your account")) return;
+            setScreen("account");
+          }}
         />
       ) : null}
     </SafeAreaView>
