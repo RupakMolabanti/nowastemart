@@ -23,6 +23,7 @@
       "firstName": "Sathwik",
       "lastName": "Nagaraju",
       "email": "support@nowastemart.com",
+      "phone": "+61420908465",
       "demoUsername": "rupakmolabanti18@gmail.com",
       "notes": "Sign-in is optional for browsing. Reviewers can open the app and browse home, deals, categories, stores, and product details without creating an account.\n\nSign in with Apple is on the Sign in and Create account screens (iPhone/iPad). Google Sign-In is also available.\n\nUse the demo account above for cart, checkout, orders, and account. Enter the shopper password for that account in the Password field.\n\nApple Pay: After signing in, add an item, open checkout, place the order, then choose card payment. Apple Pay appears on the native Stripe payment sheet when the device supports it (iPhone with Wallet / cards). On iPad Air without a usable Apple Pay setup it may not show — use a card to continue without completing payment. You do not need to finish a payment for review."
     },
