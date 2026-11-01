@@ -60,8 +60,9 @@ type AccountScreenProps = {
   onUseMyLocation: () => void;
   onToggleSaveAsDefault: () => void;
   onSaveAddress: () => void;
-  onEnableNotifications: () => void;
+  notificationsEnabled: boolean;
   onOpenInquiries: () => void;
+  onOpenNotificationSettings?: () => void;
   onLogout: () => void;
   onDeleteAccount: () => void;
 };
@@ -106,8 +107,9 @@ export function AccountScreen({
   onUseMyLocation,
   onToggleSaveAsDefault,
   onSaveAddress,
-  onEnableNotifications,
+  notificationsEnabled,
   onOpenInquiries,
+  onOpenNotificationSettings,
   onLogout,
   onDeleteAccount,
 }: AccountScreenProps) {
@@ -254,9 +256,16 @@ export function AccountScreen({
         <ButtonRow>
           <SecondaryButton label="Store inquiries" onPress={onOpenInquiries} />
         </ButtonRow>
-        <ButtonRow>
-          <PrimaryButton label="Enable order notifications" onPress={onEnableNotifications} disabled={loading} />
-        </ButtonRow>
+        <View style={{ gap: 6, marginVertical: 4 }}>
+          <Text style={typography.body}>
+            {notificationsEnabled
+              ? "Order notifications are on. You’ll get updates when your order status changes."
+              : "Order notifications turn on when you allow notifications for InfiCart."}
+          </Text>
+          {!notificationsEnabled && onOpenNotificationSettings ? (
+            <SecondaryButton label="Open notification settings" onPress={onOpenNotificationSettings} />
+          ) : null}
+        </View>
         <ButtonRow>
           <PrimaryButton label="Sign out" onPress={onLogout} disabled={loading} />
           <SecondaryButton label="Delete account" onPress={onDeleteAccount} disabled={loading} />

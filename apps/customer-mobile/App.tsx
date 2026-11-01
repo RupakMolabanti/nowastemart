@@ -77,7 +77,7 @@ import {
   type NormalizedStore,
 } from "./lib/normalize";
 import { phoneValidationMessage } from "./lib/phone";
-import { ensureNotificationPermission, registerForPushNotifications } from "./lib/push";
+import { ensureNotificationPermission, hasRegisteredPushToken, registerForPushNotifications } from "./lib/push";
 import { colors, shared } from "./theme";
 import { preloadStripe } from "./lib/preloadStripe";
 import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
@@ -574,6 +574,7 @@ function AppRoot() {
 
   const [loading, setLoading] = useState(false);
   const loadingMoreRef = useRef(false);
+  const [pushRegistered, setPushRegistered] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orderAlert, setOrderAlert] = useState<string | null>(null);
   // Success toasts were noisy; keep a no-op so call sites stay simple. Errors still use setError.
@@ -620,9 +621,31 @@ function AppRoot() {
   useEffect(() => {
     if (!accessToken) return;
     void refreshSavedState();
-    void registerForPushNotifications(authedFetch).catch(() => {
-      // Permission may be denied — the in-app order alert still shows.
+    // Asking for notification permission also registers the device for order push updates.
+    void registerForPushNotifications(authedFetch)
+      .then((token) => {
+        if (token) setPushRegistered(true);
+      })
+      .catch(() => {
+        // Permission may be denied — the in-app order alert still shows.
+      });
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!accessToken) {
+      setPushRegistered(false);
+      return;
+    }
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      // If the user allowed notifications in system Settings, register order push then.
+      void registerForPushNotifications(authedFetch)
+        .then((token) => {
+          if (token) setPushRegistered(true);
+        })
+        .catch(() => undefined);
     });
+    return () => sub.remove();
   }, [accessToken]);
 
   useEffect(() => {
@@ -990,7 +1013,8 @@ function AppRoot() {
           ]
         );
       } else {
-        await registerForPushNotifications(authedFetch).catch(() => null);
+        const token = await registerForPushNotifications(authedFetch).catch(() => null);
+        if (token) setPushRegistered(true);
       }
 
       const res = await authedFetch(`/api/customer/stock-watches`, {
@@ -2853,42 +2877,6 @@ function AppRoot() {
     }
   }
 
-  async function enableNotifications() {
-    setLoading(true);
-    setError(null);
-    try {
-      const granted = await ensureNotificationPermission();
-      if (!granted) {
-        Alert.alert(
-          "Notifications blocked",
-          "Enable notifications in Settings to get order updates.",
-          [
-            { text: "Not now", style: "cancel" },
-            { text: "Open Settings", onPress: () => void openAppSettings() },
-          ]
-        );
-        return;
-      }
-      const token = await registerForPushNotifications(authedFetch);
-      setNotice(
-        token
-          ? "Notifications enabled — you’ll get order updates."
-          : "Notification permission is on. Order alerts still show in the app; phone push needs one more Android setup step."
-      );
-    } catch (err) {
-      const msg = describeCaughtError(err);
-      if (/FirebaseApp is not initialized|fcm-credentials|Default FirebaseApp/i.test(msg)) {
-        setNotice(
-          "Notification permission is on. Order alerts still show in the app; phone push needs one more Android setup step."
-        );
-        return;
-      }
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   async function loadPickupVisits() {
     await loadMyOrders();
   }
@@ -3403,8 +3391,9 @@ function AppRoot() {
                 onUseMyLocation={() => void useMyLocationForDelivery()}
                 onToggleSaveAsDefault={() => setSaveAddressAsDefault((v) => !v)}
                 onSaveAddress={() => void saveCurrentAddress()}
-                onEnableNotifications={() => void enableNotifications()}
+                notificationsEnabled={pushRegistered || hasRegisteredPushToken()}
                 onOpenInquiries={() => void loadEnquiriesScreen()}
+                onOpenNotificationSettings={() => void openAppSettings()}
                 onLogout={() => void logout()}
                 onDeleteAccount={confirmDeleteAccount}
               />
