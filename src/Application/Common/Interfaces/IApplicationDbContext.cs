@@ -13,6 +13,7 @@ public interface IApplicationDbContext
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<PasswordResetToken> PasswordResetTokens { get; }
     DbSet<RegistrationInvite> RegistrationInvites { get; }
+    DbSet<EmailVerificationOtp> EmailVerificationOtps { get; }
 
     DbSet<Cart> Carts { get; }
     DbSet<CartItem> CartItems { get; }

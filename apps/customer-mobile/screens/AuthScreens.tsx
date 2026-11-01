@@ -52,14 +52,18 @@ type AuthScreenProps = {
   password: string;
   fullName: string;
   phoneNumber: string;
+  otp: string;
+  registrationOtpSent: boolean;
   loading: boolean;
   error?: string | null;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onFullNameChange: (value: string) => void;
   onPhoneChange: (value: string) => void;
+  onOtpChange: (value: string) => void;
   onLogin: () => void;
   onRegister: () => void;
+  onResendRegistrationOtp: () => void;
   onForgotPassword: () => void;
   onSwitchScreen: (screen: AuthScreenName) => void;
   onGoogleIdToken: (idToken: string) => void;
@@ -203,13 +207,17 @@ export function AuthScreen({
   password,
   fullName,
   phoneNumber,
+  otp,
+  registrationOtpSent,
   loading,
   onEmailChange,
   onPasswordChange,
   onFullNameChange,
   onPhoneChange,
+  onOtpChange,
   onLogin,
   onRegister,
+  onResendRegistrationOtp,
   onForgotPassword,
   onSwitchScreen,
   onGoogleIdToken,
@@ -266,6 +274,30 @@ export function AuthScreen({
         ) : null}
         {screen !== "forgot" ? (
           <PremiumInput value={password} onChangeText={onPasswordChange} placeholder="Password" secureTextEntry />
+        ) : null}
+        {screen === "register" && registrationOtpSent ? (
+          <View style={{ gap: 8 }}>
+            <Text style={typography.body}>
+              Enter the 6-digit code we sent to {email.trim() || "your email"}.
+            </Text>
+            <PremiumInput
+              value={otp}
+              onChangeText={onOtpChange}
+              placeholder="Verification code"
+              keyboardType="number-pad"
+              autoCapitalize="none"
+            />
+            <Pressable
+              onPress={() => requireLegalAcceptance(onResendRegistrationOtp)}
+              disabled={loading}
+              accessibilityRole="button"
+              accessibilityLabel="Resend verification code"
+            >
+              <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>
+                Resend code
+              </Text>
+            </Pressable>
+          </View>
         ) : null}
         {screen === "register" ? (
           <View style={{ gap: 8, marginTop: 4 }}>
@@ -326,12 +358,16 @@ export function AuthScreen({
                 ? screen === "login"
                   ? "Signing in..."
                   : screen === "register"
-                    ? "Creating account..."
+                    ? registrationOtpSent
+                      ? "Creating account..."
+                      : "Sending code..."
                     : "Sending..."
                 : screen === "login"
                   ? "Sign in"
                   : screen === "register"
-                    ? "Create account"
+                    ? registrationOtpSent
+                      ? "Verify and create account"
+                      : "Send verification code"
                     : "Send reset link"
             }
             onPress={() =>

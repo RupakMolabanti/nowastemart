@@ -16,6 +16,10 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
             .Matches("[a-z]").WithMessage("Password must contain at least one lowercase letter.")
             .Matches("[0-9]").WithMessage("Password must contain at least one number.");
         RuleFor(x => x.PhoneNumber).MaximumLength(40).When(x => !string.IsNullOrWhiteSpace(x.PhoneNumber));
+        RuleFor(x => x.Otp)
+            .NotEmpty().WithMessage("Enter the verification code sent to your email.")
+            .Length(6).WithMessage("Enter the 6-digit verification code.")
+            .Matches(@"^\d{6}$").WithMessage("Enter the 6-digit verification code.");
         // Public self-signup is Customer-only. Owners continue to use invite registration.
         RuleFor(x => x.Role)
             .Must(r => string.IsNullOrWhiteSpace(r) || r.Equals("Customer", StringComparison.OrdinalIgnoreCase))

@@ -167,6 +167,50 @@ public sealed class AuthService : IAuthService
         return await IssueTokensAsync(user, null, cancellationToken);
     }
 
+    public async Task RequestRegistrationOtpAsync(
+        RequestRegistrationOtpRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var email = (request.Email ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 256 || !email.Contains('@'))
+            return;
+
+        var alreadyRegistered = await _db.Users.AnyAsync(u => u.Email == email, cancellationToken);
+        if (alreadyRegistered)
+            return;
+
+        const string purpose = "CustomerRegister";
+        var existing = await _db.EmailVerificationOtps
+            .Where(o => o.Email == email && o.Purpose == purpose && o.UsedAtUtc == null && o.ExpiresAtUtc > DateTime.UtcNow)
+            .ToListAsync(cancellationToken);
+        foreach (var old in existing)
+            old.UsedAtUtc = DateTime.UtcNow;
+
+        var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        var codeHash = _jwt.HashRefreshToken(code);
+        _db.EmailVerificationOtps.Add(new EmailVerificationOtp
+        {
+            Email = email,
+            Purpose = purpose,
+            CodeHash = codeHash,
+            ExpiresAtUtc = DateTime.UtcNow.AddMinutes(10),
+        });
+        await _db.SaveChangesAsync(cancellationToken);
+
+        var body =
+            $"Your InfiCart verification code is {code}.\n\n" +
+            "It expires in 10 minutes. If you did not try to create an account, you can ignore this email.";
+
+        try
+        {
+            await _emailSender.SendAsync(email, "Your InfiCart verification code", body, cancellationToken);
+        }
+        catch
+        {
+            // Do not leak SMTP errors. Response remains generic.
+        }
+    }
+
     public async Task<AuthResponse> RegisterCustomerAsync(
         RegisterRequest request,
         CancellationToken cancellationToken = default)
@@ -177,6 +221,8 @@ public sealed class AuthService : IAuthService
         var exists = await _db.Users.AnyAsync(u => u.Email == email, cancellationToken);
         if (exists)
             throw new InvalidOperationException("Email is already registered.");
+
+        await ConsumeRegistrationOtpAsync(email, request.Otp!, cancellationToken);
 
         var user = new User
         {
@@ -191,6 +237,43 @@ public sealed class AuthService : IAuthService
         _db.Users.Add(user);
 
         return await IssueTokensAsync(user, null, cancellationToken);
+    }
+
+    private async Task ConsumeRegistrationOtpAsync(
+        string email,
+        string otp,
+        CancellationToken cancellationToken)
+    {
+        const string purpose = "CustomerRegister";
+        var code = (otp ?? string.Empty).Trim();
+        var codeHash = _jwt.HashRefreshToken(code);
+
+        var match = await _db.EmailVerificationOtps
+            .Where(o =>
+                o.Email == email &&
+                o.Purpose == purpose &&
+                o.UsedAtUtc == null &&
+                o.ExpiresAtUtc > DateTime.UtcNow)
+            .OrderByDescending(o => o.CreatedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? throw new InvalidOperationException("Invalid or expired verification code. Request a new code.");
+
+        match.AttemptCount += 1;
+        if (!string.Equals(match.CodeHash, codeHash, StringComparison.Ordinal))
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+            if (match.AttemptCount >= 5)
+            {
+                match.UsedAtUtc = DateTime.UtcNow;
+                await _db.SaveChangesAsync(cancellationToken);
+                throw new InvalidOperationException("Too many incorrect attempts. Request a new verification code.");
+            }
+
+            throw new InvalidOperationException("Invalid or expired verification code. Request a new code.");
+        }
+
+        match.UsedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)

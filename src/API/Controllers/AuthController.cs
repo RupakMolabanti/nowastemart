@@ -16,6 +16,16 @@ public sealed class AuthController : ControllerBase
     public AuthController(IAuthService authService) => _authService = authService;
 
     [AllowAnonymous]
+    [HttpPost("register/request-otp")]
+    public async Task<IActionResult> RequestRegistrationOtp(
+        [FromBody] RequestRegistrationOtpRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _authService.RequestRegistrationOtpAsync(request, cancellationToken);
+        return Ok(new { message = "If this email can be registered, a verification code has been sent." });
+    }
+
+    [AllowAnonymous]
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(
         [FromBody] RegisterRequest request,

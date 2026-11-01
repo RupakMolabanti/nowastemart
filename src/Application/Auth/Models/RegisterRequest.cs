@@ -5,4 +5,5 @@ public sealed record RegisterRequest(
     string Password,
     string FullName,
     string? PhoneNumber,
+    string? Otp,
     string Role = "Customer");

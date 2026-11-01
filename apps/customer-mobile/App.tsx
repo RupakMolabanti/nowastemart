@@ -437,6 +437,8 @@ function AppRoot() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
+  const [registrationOtp, setRegistrationOtp] = useState("");
+  const [registrationOtpSent, setRegistrationOtpSent] = useState(false);
   const [search, setSearch] = useState("");
   const [searchMode, setSearchMode] = useState<CatalogSearchMode>("products");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -1298,7 +1300,49 @@ function AppRoot() {
     return false;
   }
 
+  async function requestRegistrationOtp() {
+    setLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (!fullName.trim()) {
+        setError("Enter your full name.");
+        return;
+      }
+      if (!email.trim()) {
+        setError("Enter your email.");
+        return;
+      }
+      if (password.length < 8) {
+        setError("Password must be at least 8 characters and include upper, lower, and a number.");
+        return;
+      }
+      const res = await resilientFetch(`${API}/api/auth/register/request-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(body?.message ?? body?.title ?? `Could not send verification code (${res.status})`);
+        return;
+      }
+      setRegistrationOtp("");
+      setRegistrationOtpSent(true);
+      setNotice(body?.message ?? "If this email can be registered, a verification code has been sent.");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function register() {
+    if (!registrationOtpSent) {
+      await requestRegistrationOtp();
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -1311,6 +1355,10 @@ function AppRoot() {
         setError("Password must be at least 8 characters and include upper, lower, and a number.");
         return;
       }
+      if (!/^\d{6}$/.test(registrationOtp.trim())) {
+        setError("Enter the 6-digit verification code from your email.");
+        return;
+      }
       const res = await resilientFetch(`${API}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1319,16 +1367,19 @@ function AppRoot() {
           password,
           fullName: fullName.trim(),
           phoneNumber: phoneNumber.trim() || null,
+          otp: registrationOtp.trim(),
           role: "Customer",
         }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body?.message ?? `Sign up failed (${res.status})`);
+        setError(body?.message ?? body?.title ?? `Sign up failed (${res.status})`);
         return;
       }
       await saveTokens(body as AuthResponse);
       setPassword("");
+      setRegistrationOtp("");
+      setRegistrationOtpSent(false);
       setScreen("home");
       setNotice("Account created. Welcome to Inficart.");
       void refreshSavedState();
@@ -3122,16 +3173,30 @@ function AppRoot() {
             password={password}
             fullName={fullName}
             phoneNumber={phoneNumber}
+            otp={registrationOtp}
+            registrationOtpSent={registrationOtpSent}
             loading={loading}
             error={error}
-            onEmailChange={setEmail}
+            onEmailChange={(value) => {
+              setEmail(value);
+              if (registrationOtpSent) {
+                setRegistrationOtpSent(false);
+                setRegistrationOtp("");
+              }
+            }}
             onPasswordChange={setPassword}
             onFullNameChange={setFullName}
             onPhoneChange={setPhoneNumber}
+            onOtpChange={setRegistrationOtp}
             onLogin={() => void login()}
             onRegister={() => void register()}
+            onResendRegistrationOtp={() => void requestRegistrationOtp()}
             onForgotPassword={() => void forgotPassword()}
-            onSwitchScreen={setScreen}
+            onSwitchScreen={(next) => {
+              setRegistrationOtp("");
+              setRegistrationOtpSent(false);
+              setScreen(next);
+            }}
             onGoogleIdToken={(idToken) => void loginWithGoogle(idToken)}
             onAppleSignIn={(identityToken, fullName) => void loginWithApple(identityToken, fullName)}
             onContinueBrowsing={openHome}
