@@ -93,11 +93,25 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var searchTerm = (query ?? string.Empty).Trim();
         if (searchTerm.Length >= 2)
         {
-            var like = $"%{searchTerm.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
-            inventoryQuery = inventoryQuery.Where(i =>
-                EF.Functions.ILike(i.Product.Name, like) || (i.Product.DisplayName != null && EF.Functions.ILike(i.Product.DisplayName, like))
-                || EF.Functions.ILike(i.Product.Category, like)
-                || (i.Product.Barcode != null && EF.Functions.ILike(i.Product.Barcode, like)));
+            var barcodeDigits = BarcodeNormalizer.DigitsOnly(searchTerm);
+            if (barcodeDigits.Length >= 8)
+            {
+                var keys = BarcodeNormalizer.MatchKeys(searchTerm).ToList();
+                inventoryQuery = inventoryQuery.Where(i =>
+                    i.Product.Barcode != null
+                    && (keys.Contains(i.Product.Barcode)
+                        || keys.Contains(i.Product.Barcode.Trim())
+                        || i.Product.Barcode == barcodeDigits
+                        || i.Product.Barcode == searchTerm));
+            }
+            else
+            {
+                var like = $"%{searchTerm.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                inventoryQuery = inventoryQuery.Where(i =>
+                    EF.Functions.ILike(i.Product.Name, like) || (i.Product.DisplayName != null && EF.Functions.ILike(i.Product.DisplayName, like))
+                    || EF.Functions.ILike(i.Product.Category, like)
+                    || (i.Product.Barcode != null && EF.Functions.ILike(i.Product.Barcode, like)));
+            }
         }
 
         return await PageGroupedOffersAsync(inventoryQuery, page, pageSize, cancellationToken);

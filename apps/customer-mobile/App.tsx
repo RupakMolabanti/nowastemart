@@ -7,6 +7,7 @@ import { FeedScrollProvider, useFeedScrollApi } from "./lib/feedScroll";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
+import { ScanStorePickerModal, type ScanStoreChoice } from "./components/ScanStorePickerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
 import type { OfferFeedHandlers } from "./components/OfferFeed";
 import { AppTopBar, HomeLogoLink, ScreenBody, type CatalogSearchMode, type SearchSuggestion } from "./components/layout";
@@ -446,6 +447,11 @@ function AppRoot() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const scannerOpenRef = useRef(false);
   scannerOpenRef.current = scannerOpen;
+  const [pendingScanBarcode, setPendingScanBarcode] = useState("");
+  const [scanStorePickerOpen, setScanStorePickerOpen] = useState(false);
+  const [scanNearbyStores, setScanNearbyStores] = useState<NormalizedStore[]>([]);
+  const [scanNearbyLoading, setScanNearbyLoading] = useState(false);
+  const [scanNearbyError, setScanNearbyError] = useState<string | null>(null);
 
   const [homeItems, setHomeItems] = useState<NormalizedOffer[]>([]);
   const [homeBanners, setHomeBanners] = useState<PromoBannerItem[]>([]);
@@ -2887,12 +2893,136 @@ function AppRoot() {
     await loadMyOrders();
   }
 
+  async function loadScanNearbyStores() {
+    setScanNearbyLoading(true);
+    setScanNearbyError(null);
+    try {
+      const fix = await getLocationFix({ highAccuracy: false, maxAccuracyMeters: 250 });
+      if (!fix.ok) {
+        setScanNearbyStores([]);
+        setScanNearbyError(fix.message || "Location unavailable. Type a store name instead.");
+        return;
+      }
+      const { latitude, longitude } = fix;
+      const res = await authedFetch(
+        `/api/customer/nearby-stores?latitude=${latitude}&longitude=${longitude}&radiusKm=25`,
+        { method: "GET" }
+      );
+      const body = await res.json().catch(() => []);
+      if (!res.ok) {
+        setScanNearbyStores([]);
+        setScanNearbyError(describeHttpError(res.status, `Could not load nearby stores (${res.status})`));
+        return;
+      }
+      setScanNearbyStores((Array.isArray(body) ? body : []).map(normalizeStore));
+    } catch (err) {
+      setScanNearbyStores([]);
+      setScanNearbyError(describeCaughtError(err));
+    } finally {
+      setScanNearbyLoading(false);
+    }
+  }
+
+  const searchStoresForScan = useCallback(
+    async (query: string): Promise<ScanStoreChoice[]> => {
+      const q = query.trim();
+      if (q.length < 2) return [];
+      const [suggestRes, storesRes] = await Promise.all([
+        authedFetch(`/api/customer/suggest?${new URLSearchParams({ q, mode: "stores", limit: "8" })}`, {
+          method: "GET",
+        }),
+        authedFetch(`/api/customer/stores?q=${encodeURIComponent(q)}`, { method: "GET" }),
+      ]);
+      const suggestBody = await suggestRes.json().catch(() => ({}));
+      const storesBody = await storesRes.json().catch(() => []);
+      const fromSuggest = (
+        Array.isArray(suggestBody.stores)
+          ? suggestBody.stores
+          : Array.isArray(suggestBody.Stores)
+            ? suggestBody.Stores
+            : []
+      ).map((s: Record<string, unknown>) => ({
+        storeId: String(s.storeId ?? s.StoreId ?? ""),
+        name: String(s.name ?? s.Name ?? "Store"),
+        subtitle: (s.city ?? s.City) ? String(s.city ?? s.City) : undefined,
+      }));
+      const fromSearch = (Array.isArray(storesBody) ? storesBody : [])
+        .map(normalizeStore)
+        .map((s) => ({
+          storeId: s.storeId,
+          name: s.name,
+          subtitle: [s.city, s.addressLine1].filter(Boolean).join(" · ") || undefined,
+          distanceKm: s.distanceKm,
+        }));
+      const seen = new Set<string>();
+      const merged: ScanStoreChoice[] = [];
+      for (const row of [...fromSuggest, ...fromSearch]) {
+        if (!row.storeId || seen.has(row.storeId)) continue;
+        seen.add(row.storeId);
+        merged.push(row);
+      }
+      return merged;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [accessToken]
+  );
+
+  async function resolveScannedBarcodeAtStore(store: ScanStoreChoice, barcode: string) {
+    setScanStorePickerOpen(false);
+    setPendingScanBarcode("");
+    setSearchMode("products");
+    setSearch(barcode);
+    setSelectedCategory(null);
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        q: barcode,
+        page: "1",
+        pageSize: String(PAGE_SIZE),
+      });
+      const res = await authedFetch(
+        `/api/customer/stores/${encodeURIComponent(store.storeId)}/products?${params}`,
+        { method: "GET" }
+      );
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(describeHttpError(res.status, `Could not find product at ${store.name} (${res.status})`));
+        setScreen("search");
+        setSearchItems([]);
+        return;
+      }
+      const parsed = parsePagedOffers(body, []);
+      setSearchItems(parsed.items);
+      setSearchPage(parsed.page || 1);
+      setSearchHasMore(parsed.hasNext);
+      setStoreCatalogStoreId(store.storeId);
+      setStoreCatalogStoreName(store.name);
+
+      if (parsed.items.length === 1) {
+        const only = parsed.items[0];
+        const opened = await loadProduct(only.productId, store.storeId);
+        if (opened) return;
+      }
+
+      setScreen("search");
+      if (parsed.items.length === 0) {
+        setError(`No product with that barcode at ${store.name}.`);
+      }
+    } catch (err) {
+      setError(describeCaughtError(err));
+      setScreen("search");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function onBarcodeScanned(value: string) {
     const code = value.replace(/\D/g, "");
-    setSearchMode("products");
-    setSearch(code);
-    setScreen("search");
-    void runSearch(1, false, code);
+    if (!code) return;
+    setPendingScanBarcode(code);
+    setScanStorePickerOpen(true);
+    void loadScanNearbyStores();
   }
 
   function submitCatalogSearch() {
@@ -3132,6 +3262,19 @@ function AppRoot() {
     <SafeAreaView style={shared.safe}>
       <AmbientBackground subtle={!showAuth} />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
+      <ScanStorePickerModal
+        visible={scanStorePickerOpen}
+        barcode={pendingScanBarcode}
+        nearbyStores={scanNearbyStores}
+        nearbyLoading={scanNearbyLoading}
+        nearbyError={scanNearbyError}
+        onClose={() => {
+          setScanStorePickerOpen(false);
+          setPendingScanBarcode("");
+        }}
+        onSelect={(store) => void resolveScannedBarcodeAtStore(store, pendingScanBarcode)}
+        onSearchStores={searchStoresForScan}
+      />
       <ErrorDialog message={error} onClose={() => setError(null)} />
       {orderAlert ? (
         <Pressable onPress={() => setOrderAlert(null)} style={{ paddingHorizontal: 16, paddingTop: 8 }}>
