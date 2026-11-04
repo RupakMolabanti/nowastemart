@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
@@ -152,7 +152,10 @@ export function CatalogSearchBar({
           {...(Platform.OS === "web" ? ({ autoFocus } as object) : {})}
         />
         <Pressable
-          onPress={onScan}
+          onPress={() => {
+            Keyboard.dismiss();
+            onScan();
+          }}
           accessibilityRole="button"
           accessibilityLabel="Scan barcode"
           style={({ pressed }) => [styles.scanBtn, pressed && styles.scanBtnPressed]}

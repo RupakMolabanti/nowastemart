@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { colors, radii, spacing, typography } from "../theme";
 import { PrimaryButton, SecondaryButton } from "./ui";
@@ -15,7 +15,10 @@ export function BarcodeScannerModal({ visible, onClose, onScanned }: BarcodeScan
   const [scanned, setScanned] = useState(false);
 
   useEffect(() => {
-    if (visible) setScanned(false);
+    if (!visible) return;
+    setScanned(false);
+    // Search TextInput focus can leave the keyboard above this Modal on iOS.
+    Keyboard.dismiss();
   }, [visible]);
 
   if (Platform.OS === "web") {

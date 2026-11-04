@@ -67,7 +67,7 @@ type AuthScreenProps = {
   onForgotPassword: () => void;
   onSwitchScreen: (screen: AuthScreenName) => void;
   onGoogleIdToken: (idToken: string) => void;
-  onAppleSignIn: (identityToken: string, fullName?: string | null) => void;
+  onAppleSignIn: (identityToken: string, fullName?: string | null, email?: string | null) => void;
   onContinueBrowsing?: () => void;
 };
 
@@ -151,7 +151,7 @@ function AppleContinueButton({
   onPress,
 }: {
   disabled: boolean;
-  onSignIn: (identityToken: string, fullName?: string | null) => void;
+  onSignIn: (identityToken: string, fullName?: string | null, email?: string | null) => void;
   onPress: (prompt: () => void) => void;
 }) {
   const [available, setAvailable] = useState(false);
@@ -177,7 +177,7 @@ function AppleContinueButton({
       }
       const nameParts = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean);
       const fullName = nameParts.length ? nameParts.join(" ") : null;
-      onSignIn(credential.identityToken, fullName);
+      onSignIn(credential.identityToken, fullName, credential.email ?? null);
     } catch (error) {
       const code = (error as { code?: string })?.code;
       if (code === "ERR_REQUEST_CANCELED" || code === "ERR_CANCELED") return;

@@ -1292,7 +1292,7 @@ function AppRoot() {
     }
   }, []);
 
-  const loginWithApple = useCallback(async (identityToken: string, fullName?: string | null) => {
+  const loginWithApple = useCallback(async (identityToken: string, fullName?: string | null, email?: string | null) => {
     setLoading(true);
     setError(null);
     setNotice(null);
@@ -1303,6 +1303,7 @@ function AppRoot() {
         body: JSON.stringify({
           identityToken,
           ...(fullName ? { fullName } : {}),
+          ...(email ? { email } : {}),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -3329,7 +3330,7 @@ function AppRoot() {
               setScreen(next);
             }}
             onGoogleIdToken={(idToken) => void loginWithGoogle(idToken)}
-            onAppleSignIn={(identityToken, fullName) => void loginWithApple(identityToken, fullName)}
+            onAppleSignIn={(identityToken, fullName, email) => void loginWithApple(identityToken, fullName, email)}
             onContinueBrowsing={openHome}
           />
         ) : (
@@ -3413,6 +3414,7 @@ function AppRoot() {
                 onSearchChange={setSearch}
                 onSubmitSearch={submitCatalogSearch}
                 onScan={() => {
+                  Keyboard.dismiss();
                   setSearchMode("products");
                   setScannerOpen(true);
                 }}
@@ -3498,6 +3500,7 @@ function AppRoot() {
                 onStoreSearchChange={setStoreSearch}
                 onSubmitSearch={submitCatalogSearch}
                 onScan={() => {
+                  Keyboard.dismiss();
                   setSearchMode("products");
                   setSearchSuggestions([]);
                   setScannerOpen(true);

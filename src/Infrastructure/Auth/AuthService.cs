@@ -425,7 +425,10 @@ public sealed class AuthService : IAuthService
 
         var sub = principal.FindFirst("sub")?.Value
             ?? principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        // Email is only in the JWT / credential on the first authorization.
         var email = principal.FindFirst("email")?.Value;
+        if (string.IsNullOrWhiteSpace(email) && !string.IsNullOrWhiteSpace(request.Email))
+            email = request.Email;
         if (string.IsNullOrWhiteSpace(sub))
             throw new UnauthorizedAccessException("Apple token is missing the subject.");
 
@@ -439,16 +442,21 @@ public sealed class AuthService : IAuthService
 
         if (user is null)
         {
+            // Apple omits email on later sign-ins. Keep Sign in with Apple working by
+            // creating a stable unique placeholder tied to the Apple subject.
             if (string.IsNullOrWhiteSpace(email))
-                throw new UnauthorizedAccessException("Apple did not provide an email for this new account. Sign in with Apple again and share your email.");
+                email = $"apple.{SanitizeAppleSubject(sub)}@appleid.local";
 
+            email = email.Trim().ToLowerInvariant();
             var displayName = string.IsNullOrWhiteSpace(request.FullName)
-                ? email.Split('@')[0]
+                ? (email.EndsWith("@appleid.local", StringComparison.Ordinal) || email.EndsWith("@privaterelay.appleid.com", StringComparison.Ordinal)
+                    ? "Apple User"
+                    : email.Split('@')[0])
                 : request.FullName.Trim();
 
             user = new User
             {
-                Email = email.Trim().ToLowerInvariant(),
+                Email = email,
                 PasswordHash = _passwordHasher.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
                 FullName = displayName,
                 AppleSubject = sub,
@@ -592,6 +600,15 @@ public sealed class AuthService : IAuthService
 
     private static CurrentUserDto MapCurrentUser(User user) =>
         new(user.Id, user.FullName, user.Email, user.PhoneNumber, user.Role.ToString());
+
+    private static string SanitizeAppleSubject(string sub)
+    {
+        var chars = sub.Where(static c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_').ToArray();
+        var cleaned = new string(chars);
+        if (!string.IsNullOrWhiteSpace(cleaned))
+            return cleaned.Length <= 64 ? cleaned : cleaned[..64];
+        return Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(sub)))[..32];
+    }
 
     public async Task ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken = default)
     {
