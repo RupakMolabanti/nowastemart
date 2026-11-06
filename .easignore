@@ -1,0 +1,4 @@
+tools/
+**/*.md
+apps/customer-mobile/@nowastemart__inficart.jks
+apps/customer-mobile/patches/
