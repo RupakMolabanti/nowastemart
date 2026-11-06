@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
+  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -108,8 +111,11 @@ export function ScanStorePickerModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <SafeAreaView style={styles.sheet}>
           <Text style={typography.section}>Which store?</Text>
           <Text style={typography.body}>
             Scanned {barcode}. Pick a nearby store, or type the store name.
@@ -169,8 +175,8 @@ export function ScanStorePickerModal({
           <Pressable onPress={onClose} style={styles.cancel} accessibilityRole="button">
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
-        </View>
-      </View>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -185,15 +191,17 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(15, 23, 42, 0.45)",
-    justifyContent: "flex-end",
+    justifyContent: "flex-start",
   },
   sheet: {
     backgroundColor: colors.bgSurface,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
-    padding: 20,
+    borderBottomLeftRadius: radii.lg,
+    borderBottomRightRadius: radii.lg,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 16,
     gap: 12,
-    maxHeight: "82%",
+    maxHeight: "70%",
   },
   input: {
     borderWidth: 1,
