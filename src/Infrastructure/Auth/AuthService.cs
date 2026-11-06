@@ -476,9 +476,25 @@ public sealed class AuthService : IAuthService
             else if (!string.Equals(user.AppleSubject, sub, StringComparison.Ordinal))
                 throw new UnauthorizedAccessException("This email is linked to a different Apple account.");
             if (!string.IsNullOrWhiteSpace(request.FullName)
-                && (string.IsNullOrWhiteSpace(user.FullName) || user.FullName == user.Email.Split('@')[0]))
+                && (string.IsNullOrWhiteSpace(user.FullName)
+                    || string.Equals(user.FullName, "Apple User", StringComparison.OrdinalIgnoreCase)
+                    || user.FullName == user.Email.Split('@')[0]))
             {
                 user.FullName = request.FullName.Trim();
+            }
+
+            if (user.Email.EndsWith("@appleid.local", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(email))
+            {
+                var realEmail = email.Trim().ToLowerInvariant();
+                if (!realEmail.EndsWith("@appleid.local", StringComparison.OrdinalIgnoreCase))
+                {
+                    var taken = await _db.Users.AnyAsync(
+                        u => u.Id != user.Id && u.Email == realEmail,
+                        cancellationToken);
+                    if (!taken)
+                        user.Email = realEmail;
+                }
             }
         }
 
