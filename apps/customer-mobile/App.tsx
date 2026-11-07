@@ -570,6 +570,7 @@ function AppRoot() {
   const [profileStatus, setProfileStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [profileFullName, setProfileFullName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
   const [editingProfile, setEditingProfile] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -2191,6 +2192,7 @@ function AppRoot() {
       setAccountProfile(profile);
       setProfileFullName(profile.fullName);
       setProfilePhone(profile.phoneNumber ?? "");
+      setProfileEmail(profile.email.toLowerCase().endsWith("@appleid.local") ? "" : profile.email);
       setEmail(profile.email);
       setProfileStatus("ready");
     } catch (err) {
@@ -2209,6 +2211,16 @@ function AppRoot() {
       setError(phoneError);
       return;
     }
+    const needsEmail =
+      !!accountProfile?.email && accountProfile.email.toLowerCase().endsWith("@appleid.local");
+    if (needsEmail && !profileEmail.trim()) {
+      setError("Enter your email address.");
+      return;
+    }
+    if (needsEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileEmail.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -2217,6 +2229,7 @@ function AppRoot() {
         body: JSON.stringify({
           fullName: profileFullName.trim(),
           phoneNumber: profilePhone.trim() || null,
+          ...(needsEmail ? { email: profileEmail.trim() } : {}),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -2228,6 +2241,8 @@ function AppRoot() {
       setAccountProfile(profile);
       setProfileFullName(profile.fullName);
       setProfilePhone(profile.phoneNumber ?? "");
+      setProfileEmail(profile.email.toLowerCase().endsWith("@appleid.local") ? "" : profile.email);
+      setEmail(profile.email);
       setEditingProfile(false);
       setNotice("Profile updated.");
     } finally {
@@ -3345,6 +3360,7 @@ function AppRoot() {
                 editingProfile={editingProfile}
                 profileFullName={profileFullName}
                 profilePhone={profilePhone}
+                profileEmail={profileEmail}
                 savedAddresses={savedAddresses}
                 accountShowAddressForm={accountShowAddressForm}
                 editingAddressId={editingAddressId}
@@ -3363,12 +3379,18 @@ function AppRoot() {
                 onRetryProfile={() => void loadProfile()}
                 onProfileFullNameChange={setProfileFullName}
                 onProfilePhoneChange={setProfilePhone}
+                onProfileEmailChange={setProfileEmail}
                 onStartEditProfile={() => setEditingProfile(true)}
                 onCancelEditProfile={() => {
                   setEditingProfile(false);
                   if (accountProfile) {
                     setProfileFullName(accountProfile.fullName);
                     setProfilePhone(accountProfile.phoneNumber ?? "");
+                    setProfileEmail(
+                      accountProfile.email.toLowerCase().endsWith("@appleid.local")
+                        ? ""
+                        : accountProfile.email
+                    );
                   }
                 }}
                 onSaveProfile={() => void saveProfile()}

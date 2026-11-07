@@ -20,12 +20,17 @@ import { formatAud } from "../lib/currency";
 import type { NormalizedAccountProfile, NormalizedAddress } from "../lib/normalize";
 import { colors, typography } from "../theme";
 
+function isPlaceholderAppleEmail(email: string | undefined | null): boolean {
+  return !!email && email.toLowerCase().endsWith("@appleid.local");
+}
+
 type AccountScreenProps = {
   accountProfile: NormalizedAccountProfile | null;
   profileStatus?: "idle" | "loading" | "ready" | "error";
   editingProfile: boolean;
   profileFullName: string;
   profilePhone: string;
+  profileEmail: string;
   savedAddresses: NormalizedAddress[];
   accountShowAddressForm: boolean;
   editingAddressId: string | null;
@@ -44,6 +49,7 @@ type AccountScreenProps = {
   onRetryProfile?: () => void;
   onProfileFullNameChange: (value: string) => void;
   onProfilePhoneChange: (value: string) => void;
+  onProfileEmailChange: (value: string) => void;
   onStartEditProfile: () => void;
   onCancelEditProfile: () => void;
   onSaveProfile: () => void;
@@ -73,6 +79,7 @@ export function AccountScreen({
   editingProfile,
   profileFullName,
   profilePhone,
+  profileEmail,
   savedAddresses,
   accountShowAddressForm,
   editingAddressId,
@@ -91,6 +98,7 @@ export function AccountScreen({
   onRetryProfile,
   onProfileFullNameChange,
   onProfilePhoneChange,
+  onProfileEmailChange,
   onStartEditProfile,
   onCancelEditProfile,
   onSaveProfile,
@@ -133,7 +141,23 @@ export function AccountScreen({
                 placeholder="Phone (optional)"
                 keyboardType="phone-pad"
               />
-              <Text style={typography.caption}>Email: {accountProfile.email}</Text>
+              {isPlaceholderAppleEmail(accountProfile.email) ? (
+                <>
+                  <PremiumInput
+                    value={profileEmail}
+                    onChangeText={onProfileEmailChange}
+                    placeholder="Email"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
+                  <Text style={typography.caption}>
+                    Apple did not share an email for this account. Add yours here.
+                  </Text>
+                </>
+              ) : (
+                <Text style={typography.caption}>Email: {accountProfile.email}</Text>
+              )}
               <ButtonRow>
                 <PrimaryButton label="Save profile" onPress={onSaveProfile} disabled={loading} />
                 <SecondaryButton label="Cancel" onPress={onCancelEditProfile} />
@@ -142,7 +166,14 @@ export function AccountScreen({
           ) : (
             <>
               <Text style={{ ...typography.label, fontSize: 18 }}>{accountProfile.fullName}</Text>
-              <Text style={typography.body}>{accountProfile.email}</Text>
+              <Text style={typography.body}>
+                {isPlaceholderAppleEmail(accountProfile.email)
+                  ? "Signed in with Apple"
+                  : accountProfile.email}
+              </Text>
+              {isPlaceholderAppleEmail(accountProfile.email) ? (
+                <Text style={typography.caption}>Add your email in Edit profile.</Text>
+              ) : null}
               <Text style={typography.body}>
                 {accountProfile.phoneNumber ? accountProfile.phoneNumber : "No phone on file"}
               </Text>

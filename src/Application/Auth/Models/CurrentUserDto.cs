@@ -9,4 +9,5 @@ public sealed record CurrentUserDto(
 
 public sealed record UpdateCurrentUserRequest(
     string FullName,
-    string? PhoneNumber);
+    string? PhoneNumber,
+    string? Email = null);

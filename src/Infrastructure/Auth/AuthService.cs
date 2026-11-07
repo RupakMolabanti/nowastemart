@@ -609,6 +609,24 @@ public sealed class AuthService : IAuthService
 
         user.FullName = request.FullName.Trim();
         user.PhoneNumber = phone;
+
+        // Apple may omit email after the first authorization. Let those users set a real email once.
+        if (!string.IsNullOrWhiteSpace(request.Email)
+            && user.Email.EndsWith("@appleid.local", StringComparison.OrdinalIgnoreCase))
+        {
+            var nextEmail = request.Email.Trim().ToLowerInvariant();
+            if (nextEmail.EndsWith("@appleid.local", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Enter a real email address.");
+
+            var taken = await _db.Users.AnyAsync(
+                u => u.Id != user.Id && u.Email == nextEmail,
+                cancellationToken);
+            if (taken)
+                throw new InvalidOperationException("That email is already used by another account.");
+
+            user.Email = nextEmail;
+        }
+
         await _db.SaveChangesAsync(cancellationToken);
 
         return MapCurrentUser(user);
