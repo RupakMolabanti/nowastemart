@@ -183,6 +183,10 @@ type AuthResponse = {
   RefreshToken?: string;
 };
 
+function isPlaceholderAppleEmail(email: string | null | undefined): boolean {
+  return !!email && email.toLowerCase().endsWith("@appleid.local");
+}
+
 type CartState = {
   cartId: string;
   storeId: string;
@@ -874,6 +878,8 @@ function AppRoot() {
     setCartStoreId("");
     setAccountProfile(null);
     setProfileStatus("idle");
+    setEmail((prev) => (isPlaceholderAppleEmail(prev) ? "" : prev));
+    setPassword("");
   }
 
   async function tryRefreshSession(currentRefresh: string): Promise<boolean> {
@@ -2192,8 +2198,9 @@ function AppRoot() {
       setAccountProfile(profile);
       setProfileFullName(profile.fullName);
       setProfilePhone(profile.phoneNumber ?? "");
-      setProfileEmail(profile.email.toLowerCase().endsWith("@appleid.local") ? "" : profile.email);
-      setEmail(profile.email);
+      setProfileEmail(isPlaceholderAppleEmail(profile.email) ? "" : profile.email);
+      // Never put Apple stand-in emails into the shared login email field.
+      setEmail(isPlaceholderAppleEmail(profile.email) ? "" : profile.email);
       setProfileStatus("ready");
     } catch (err) {
       setProfileStatus("error");
@@ -2211,8 +2218,7 @@ function AppRoot() {
       setError(phoneError);
       return;
     }
-    const needsEmail =
-      !!accountProfile?.email && accountProfile.email.toLowerCase().endsWith("@appleid.local");
+    const needsEmail = isPlaceholderAppleEmail(accountProfile?.email);
     if (needsEmail && !profileEmail.trim()) {
       setError("Enter your email address.");
       return;
@@ -2241,8 +2247,8 @@ function AppRoot() {
       setAccountProfile(profile);
       setProfileFullName(profile.fullName);
       setProfilePhone(profile.phoneNumber ?? "");
-      setProfileEmail(profile.email.toLowerCase().endsWith("@appleid.local") ? "" : profile.email);
-      setEmail(profile.email);
+      setProfileEmail(isPlaceholderAppleEmail(profile.email) ? "" : profile.email);
+      setEmail(isPlaceholderAppleEmail(profile.email) ? "" : profile.email);
       setEditingProfile(false);
       setNotice("Profile updated.");
     } finally {
@@ -3316,7 +3322,7 @@ function AppRoot() {
         {showAuth ? (
           <AuthScreen
             screen={screen as AuthScreenName}
-            email={email}
+            email={isPlaceholderAppleEmail(email) ? "" : email}
             password={password}
             fullName={fullName}
             phoneNumber={phoneNumber}

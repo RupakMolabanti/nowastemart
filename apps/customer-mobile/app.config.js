@@ -68,7 +68,7 @@ const config = {
     },
     ios: {
       bundleIdentifier: "com.nowastemart.customer",
-      buildNumber: "16",
+      buildNumber: "17",
       supportsTablet: false,
       usesAppleSignIn: true,
       infoPlist: {
