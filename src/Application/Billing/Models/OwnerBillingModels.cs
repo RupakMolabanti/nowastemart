@@ -19,6 +19,7 @@ public sealed record StoreBillingStatusDto(
     string PlanName = "None",
     decimal PresencePriceAud = 15,
     decimal ManagerPriceAud = 35,
+    decimal SuperManagerPriceAud = 99,
     IReadOnlyList<StoreBillingPlanOptionDto>? AvailablePlans = null);
 
 public sealed record CreateSubscriptionCheckoutRequest(

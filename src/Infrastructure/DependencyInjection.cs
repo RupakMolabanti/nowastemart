@@ -117,6 +117,14 @@ public static class DependencyInjection
             o.ManagerProductId = s["ManagerProductId"] ?? o.ManagerProductId;
             if (decimal.TryParse(s["ManagerPriceAud"], out var priceAud))
                 o.ManagerPriceAud = priceAud;
+            o.PresencePriceId = s["PresencePriceId"] ?? o.PresencePriceId;
+            o.PresenceProductId = s["PresenceProductId"] ?? o.PresenceProductId;
+            if (decimal.TryParse(s["PresencePriceAud"], out var presenceAud))
+                o.PresencePriceAud = presenceAud;
+            o.SuperManagerPriceId = s["SuperManagerPriceId"] ?? o.SuperManagerPriceId;
+            o.SuperManagerProductId = s["SuperManagerProductId"] ?? o.SuperManagerProductId;
+            if (decimal.TryParse(s["SuperManagerPriceAud"], out var superAud))
+                o.SuperManagerPriceAud = superAud;
             o.ManagerBillingSuccessUrl = s["ManagerBillingSuccessUrl"] ?? o.ManagerBillingSuccessUrl;
             o.ManagerBillingCancelUrl = s["ManagerBillingCancelUrl"] ?? o.ManagerBillingCancelUrl;
             o.ManagerBillingPortalReturnUrl = s["ManagerBillingPortalReturnUrl"] ?? o.ManagerBillingPortalReturnUrl;

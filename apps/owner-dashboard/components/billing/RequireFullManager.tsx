@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import {
+  hasFullManagerAccess,
   normalizePlan,
   PlanUpgradePanel,
   type StorePlanKind,
@@ -20,7 +21,7 @@ type BillingStatus = {
 };
 
 /**
- * Renders children only when the first entitled store is on Full Manager.
+ * Renders children only when the first entitled store is on Full Manager or Super Manager.
  * Presence (or none) sees an upgrade panel instead.
  */
 export function RequireFullManager({
@@ -60,8 +61,8 @@ export function RequireFullManager({
           const p = normalizePlan(status.plan ?? status.Plan);
           if (!entitled && !exempt) continue;
           if (!bestId) bestId = id;
-          if (p === "FullManager") {
-            best = "FullManager";
+          if (hasFullManagerAccess(p)) {
+            best = p;
             bestId = id;
             break;
           }
@@ -76,10 +77,10 @@ export function RequireFullManager({
   }, []);
 
   if (plan === null) {
-    return <p className="muted">Checking planâ€¦</p>;
+    return <p className="muted">Checking plan…</p>;
   }
 
-  if (plan !== "FullManager") {
+  if (!hasFullManagerAccess(plan)) {
     return <PlanUpgradePanel feature={feature} storeId={storeId || undefined} />;
   }
 

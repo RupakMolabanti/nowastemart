@@ -54,13 +54,14 @@ public sealed class OwnerBillingService : IOwnerBillingService
                 "Exempt",
                 IsEntitled: true,
                 CurrentPeriodEndUtc: null,
-                PriceAud: exemptPlan == StorePlan.Presence ? _options.PresencePriceAud : _options.ManagerPriceAud,
+                PriceAud: PriceAudForPlan(exemptPlan),
                 PriceId: null,
                 IsBillingExempt: true,
                 Plan: exemptPlan.ToString(),
                 PlanName: PlanDisplayName(exemptPlan),
                 PresencePriceAud: _options.PresencePriceAud,
                 ManagerPriceAud: _options.ManagerPriceAud,
+                SuperManagerPriceAud: _options.SuperManagerPriceAud,
                 AvailablePlans: availablePlans);
         }
 
@@ -72,12 +73,6 @@ public sealed class OwnerBillingService : IOwnerBillingService
         var plan = entitled
             ? ResolvePlanFromPriceId(sub?.StripePriceId)
             : StorePlan.None;
-        var priceAud = plan switch
-        {
-            StorePlan.Presence => _options.PresencePriceAud,
-            StorePlan.FullManager => _options.ManagerPriceAud,
-            _ => _options.ManagerPriceAud,
-        };
 
         return new StoreBillingStatusDto(
             store.Id,
@@ -85,13 +80,14 @@ public sealed class OwnerBillingService : IOwnerBillingService
             status.ToString(),
             entitled,
             sub?.CurrentPeriodEndUtc,
-            priceAud,
+            PriceAudForPlan(plan),
             sub?.StripePriceId ?? (string.IsNullOrWhiteSpace(_options.ManagerPriceId) ? null : _options.ManagerPriceId),
             IsBillingExempt: false,
             Plan: plan.ToString(),
             PlanName: PlanDisplayName(plan),
             PresencePriceAud: _options.PresencePriceAud,
             ManagerPriceAud: _options.ManagerPriceAud,
+            SuperManagerPriceAud: _options.SuperManagerPriceAud,
             AvailablePlans: availablePlans);
     }
 
@@ -392,6 +388,10 @@ public sealed class OwnerBillingService : IOwnerBillingService
             && priceId.Equals(_options.ManagerPriceId, StringComparison.Ordinal))
             return StorePlan.FullManager;
 
+        if (!string.IsNullOrWhiteSpace(_options.SuperManagerPriceId)
+            && priceId.Equals(_options.SuperManagerPriceId, StringComparison.Ordinal))
+            return StorePlan.SuperManager;
+
         // Unknown active price (e.g. legacy / portal swap) → treat as Full Manager
         return StorePlan.FullManager;
     }
@@ -407,6 +407,15 @@ public sealed class OwnerBillingService : IOwnerBillingService
             return (_options.PresencePriceId, "store_subscription", "presence");
         }
 
+        if (plan == StorePlan.SuperManager)
+        {
+            if (string.IsNullOrWhiteSpace(_options.SuperManagerPriceId))
+                throw new InvalidOperationException(
+                    "Super Manager plan price is not configured yet. Create the Super Manager product in Stripe and set Stripe:SuperManagerPriceId.");
+
+            return (_options.SuperManagerPriceId, "store_subscription", "super_manager");
+        }
+
         if (string.IsNullOrWhiteSpace(_options.ManagerPriceId))
             throw new InvalidOperationException("Full Manager subscription price is not configured.");
 
@@ -420,7 +429,8 @@ public sealed class OwnerBillingService : IOwnerBillingService
         {
             "presence" or "listing" => StorePlan.Presence,
             "manager" or "fullmanager" or "full_manager" or "full-manager" => StorePlan.FullManager,
-            _ => throw new InvalidOperationException("Plan must be 'presence' or 'manager'."),
+            "super" or "supermanager" or "super_manager" or "super-manager" => StorePlan.SuperManager,
+            _ => throw new InvalidOperationException("Plan must be 'presence', 'manager', or 'super_manager'."),
         };
     }
 
@@ -436,13 +446,27 @@ public sealed class OwnerBillingService : IOwnerBillingService
             PlanDisplayName(StorePlan.FullManager),
             _options.ManagerPriceAud,
             !string.IsNullOrWhiteSpace(_options.ManagerPriceId)),
+        new StoreBillingPlanOptionDto(
+            "super_manager",
+            PlanDisplayName(StorePlan.SuperManager),
+            _options.SuperManagerPriceAud,
+            !string.IsNullOrWhiteSpace(_options.SuperManagerPriceId)),
     ];
 
     private static string PlanDisplayName(StorePlan plan) => plan switch
     {
         StorePlan.Presence => "Presence",
         StorePlan.FullManager => "Full Manager",
+        StorePlan.SuperManager => "Super Manager",
         _ => "None",
+    };
+
+    private decimal PriceAudForPlan(StorePlan plan) => plan switch
+    {
+        StorePlan.Presence => _options.PresencePriceAud,
+        StorePlan.SuperManager => _options.SuperManagerPriceAud,
+        StorePlan.FullManager => _options.ManagerPriceAud,
+        _ => _options.ManagerPriceAud,
     };
 
     private async Task EnsureCanAccessStoreAsync(Guid storeId, CancellationToken cancellationToken)
@@ -476,6 +500,7 @@ public sealed class OwnerBillingService : IOwnerBillingService
         {
             "presence" or "listing" => StorePlan.Presence,
             "fullmanager" or "full_manager" or "manager" => StorePlan.FullManager,
+            "supermanager" or "super_manager" or "super" => StorePlan.SuperManager,
             _ => StorePlan.FullManager,
         };
     }

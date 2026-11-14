@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { SUPER_MANAGER_DESCRIPTION } from "../../lib/billing/plans";
 import { apiFetch, getAccessToken } from "../../lib/api";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
@@ -42,6 +43,8 @@ type BillingStatus = {
   PresencePriceAud?: number;
   managerPriceAud?: number;
   ManagerPriceAud?: number;
+  superManagerPriceAud?: number;
+  SuperManagerPriceAud?: number;
   availablePlans?: PlanOption[];
   AvailablePlans?: PlanOption[];
 };
@@ -157,7 +160,7 @@ export default function BillingPageContent() {
     return () => window.clearInterval(timer);
   }, [token, storeId, searchParams, status, loadStatus]);
 
-  async function startCheckout(plan: "presence" | "manager") {
+  async function startCheckout(plan: "presence" | "manager" | "super_manager") {
     if (!storeId) return;
     setActionLoading(true);
     setMessage("");
@@ -223,6 +226,7 @@ export default function BillingPageContent() {
   const currentPlanName = String(status?.planName ?? status?.PlanName ?? "None");
   const presencePrice = status?.presencePriceAud ?? status?.PresencePriceAud ?? 15;
   const managerPrice = status?.managerPriceAud ?? status?.ManagerPriceAud ?? 35;
+  const superManagerPrice = status?.superManagerPriceAud ?? status?.SuperManagerPriceAud ?? 99;
   const periodEnd = status?.currentPeriodEndUtc ?? status?.CurrentPeriodEndUtc;
   const storeName =
     pick<string>((status ?? {}) as Record<string, unknown>, "storeName", "StoreName") ??
@@ -232,9 +236,15 @@ export default function BillingPageContent() {
   const availablePlans = status?.availablePlans ?? status?.AvailablePlans ?? [];
   const presenceOption = availablePlans.find((p) => planKey(p) === "presence");
   const managerOption = availablePlans.find((p) => planKey(p) === "manager");
+  const superOption = availablePlans.find(
+    (p) => planKey(p) === "super_manager" || planKey(p) === "supermanager"
+  );
   const presenceConfigured = presenceOption?.priceConfigured ?? presenceOption?.PriceConfigured ?? false;
   const managerConfigured = managerOption?.priceConfigured ?? managerOption?.PriceConfigured ?? true;
-  const isPresence = currentPlan.toLowerCase() === "presence";
+  const superConfigured = superOption?.priceConfigured ?? superOption?.PriceConfigured ?? false;
+  const planLower = currentPlan.toLowerCase();
+  const isPresence = planLower === "presence";
+  const isSuperManager = planLower === "supermanager" || planLower === "super_manager";
 
   return (
     <section>
@@ -243,7 +253,7 @@ export default function BillingPageContent() {
         subtitle={
           isExempt
             ? "This account is excluded from payment plans for testing."
-            : "Presence (listing) or Full Manager â€” change or cancel in Stripe."
+            : "Presence, Full Manager, or Super Manager — change or cancel in Stripe."
         }
       />
 
@@ -306,7 +316,9 @@ export default function BillingPageContent() {
                   <p className="muted" style={{ marginTop: 8, marginBottom: 0, fontSize: 13 }}>
                     {isPresence
                       ? "Presence unlocks catalog, orders, and inquiries. Upgrade for analytics, promotions, and integrations."
-                      : "Full Manager is active. Manage payment or change plan in the Stripe portal."}
+                      : isSuperManager
+                        ? SUPER_MANAGER_DESCRIPTION
+                        : "Full Manager is active. Manage payment or change plan in the Stripe portal."}
                   </p>
                 ) : (
                   <p className="muted" style={{ marginTop: 8, marginBottom: 0, fontSize: 13 }}>
@@ -335,7 +347,7 @@ export default function BillingPageContent() {
                       onClick={() => void startCheckout("presence")}
                     >
                       {actionLoading
-                        ? "Startingâ€¦"
+                        ? "Starting…"
                         : presenceConfigured
                           ? `Subscribe A$${presencePrice}/mo`
                           : "Price not configured"}
@@ -360,9 +372,34 @@ export default function BillingPageContent() {
                       onClick={() => void startCheckout("manager")}
                     >
                       {actionLoading
-                        ? "Startingâ€¦"
+                        ? "Starting…"
                         : managerConfigured
                           ? `Subscribe A$${managerPrice}/mo`
+                          : "Price not configured"}
+                    </button>
+                  </div>
+
+                  <div className="panel">
+                    <h3>Super Manager</h3>
+                    <p style={{ fontSize: 20, fontWeight: 700, margin: "4px 0 8px" }}>
+                      A${superManagerPrice}
+                      <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}>
+                        /mo
+                      </span>
+                    </p>
+                    <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
+                      {SUPER_MANAGER_DESCRIPTION}
+                    </p>
+                    <button
+                      className="btn"
+                      type="button"
+                      disabled={actionLoading || !superConfigured}
+                      onClick={() => void startCheckout("super_manager")}
+                    >
+                      {actionLoading
+                        ? "Starting…"
+                        : superConfigured
+                          ? `Subscribe A$${superManagerPrice}/mo`
                           : "Price not configured"}
                     </button>
                   </div>

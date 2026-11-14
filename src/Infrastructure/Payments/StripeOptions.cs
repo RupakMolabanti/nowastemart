@@ -27,6 +27,16 @@ public sealed class StripeOptions
 
     public decimal PresencePriceAud { get; set; } = 15m;
 
+    /// <summary>
+    /// Stripe Price ID for Super Manager (Full Manager + dedicated remote assistant).
+    /// Empty until created in Stripe.
+    /// </summary>
+    public string SuperManagerPriceId { get; set; } = "";
+
+    public string SuperManagerProductId { get; set; } = "";
+
+    public decimal SuperManagerPriceAud { get; set; } = 99m;
+
     public string ManagerBillingSuccessUrl { get; set; } =
         "https://manager.nowastemart.com/billing?checkout=success&storeId={STORE_ID}";
 
