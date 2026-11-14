@@ -142,6 +142,24 @@ public sealed class StoresController : ControllerBase
             return BadRequest(new { title = "Enter a delivery time like 16:00." });
         store.DeliveryByLocalTime = deliverBy;
 
+        var tierDtos = (request.DeliveryFeeTiers ?? [])
+            .Select(t => new DeliveryFeeTierDto(t.UpToAmount, t.Fee))
+            .ToList();
+        try
+        {
+            DeliveryFeeTiers.Validate(store.StoreDeliveryMinOrder, tierDtos, offerDelivery);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { title = ex.Message });
+        }
+
+        store.DeliveryFeeTiersJson = DeliveryFeeTiers.Serialize(tierDtos);
+        // Keep flat fee in sync with the lowest-order (first) tier for older clients.
+        var normalizedTiers = DeliveryFeeTiers.Normalize(tierDtos);
+        if (normalizedTiers.Count > 0)
+            store.StoreDeliveryFee = normalizedTiers[0].Fee;
+
         await _db.SaveChangesAsync(cancellationToken);
         return Ok(ToFulfillmentDto(store));
     }
@@ -240,8 +258,16 @@ public sealed class StoresController : ControllerBase
         }
     }
 
-    private static StoreFulfillmentSettingsDto ToFulfillmentDto(Store store) =>
-        new(
+    private static StoreFulfillmentSettingsDto ToFulfillmentDto(Store store)
+    {
+        var tiers = DeliveryFeeTiers.Parse(store.DeliveryFeeTiersJson);
+        if (tiers.Count == 0 && store.StoreDeliveryFee >= 0m)
+        {
+            // Legacy flat fee → single open-ended tier for the owner editor.
+            tiers = [new DeliveryFeeTierDto(null, Math.Max(0m, store.StoreDeliveryFee))];
+        }
+
+        return new(
             store.Id,
             store.PickupEnabled,
             store.StoreDeliveryEnabled,
@@ -249,12 +275,14 @@ public sealed class StoresController : ControllerBase
             store.DeliveryRadiusKm,
             store.StoreDeliveryFee,
             store.StoreDeliveryMinOrder,
+            tiers.Select(t => new DeliveryFeeTierSettingDto(t.UpToAmount, t.Fee)).ToList(),
             store.StoreDeliveryEtaHours,
             store.ThirdPartyDeliveryEtaHours,
             store.AllowCashOnDelivery,
             store.MinExpiryBufferHoursForDelivery,
             store.StoreDeliveryDescription,
             DeliveryPromise.FormatClock(store.DeliveryByLocalTime));
+    }
 
     private static readonly string[] DayKeys =
     [

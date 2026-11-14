@@ -55,6 +55,13 @@ type OrderRow = {
   Items?: OrderItem[];
 };
 
+type DeliveryFeeTier = {
+  upToAmount?: number | null;
+  UpToAmount?: number | null;
+  fee?: number;
+  Fee?: number;
+};
+
 type FulfillmentSettings = {
   pickupEnabled?: boolean;
   PickupEnabled?: boolean;
@@ -68,6 +75,8 @@ type FulfillmentSettings = {
   StoreDeliveryFee?: number;
   storeDeliveryMinOrder?: number;
   StoreDeliveryMinOrder?: number;
+  deliveryFeeTiers?: DeliveryFeeTier[];
+  DeliveryFeeTiers?: DeliveryFeeTier[];
   storeDeliveryEtaHours?: number;
   StoreDeliveryEtaHours?: number;
   thirdPartyDeliveryEtaHours?: number;
@@ -81,6 +90,53 @@ type FulfillmentSettings = {
   deliveryByLocalTime?: string | null;
   DeliveryByLocalTime?: string | null;
 };
+
+function readDeliveryTiers(settings: FulfillmentSettings): { upToAmount: number | null; fee: number }[] {
+  const raw =
+    pick<DeliveryFeeTier[]>(settings as Record<string, unknown>, "deliveryFeeTiers", "DeliveryFeeTiers") ?? [];
+  const tiers = raw.map((t) => ({
+    upToAmount:
+      t.upToAmount === undefined && t.UpToAmount === undefined
+        ? null
+        : (t.upToAmount ?? t.UpToAmount ?? null),
+    fee: Number(t.fee ?? t.Fee ?? 0),
+  }));
+  if (tiers.length === 0) {
+    const flat = Number(
+      pick(settings as Record<string, unknown>, "storeDeliveryFee", "StoreDeliveryFee") ?? 0
+    );
+    return [{ upToAmount: null, fee: flat }];
+  }
+  const finite = tiers
+    .filter((t) => t.upToAmount != null && Number(t.upToAmount) > 0)
+    .sort((a, b) => Number(a.upToAmount) - Number(b.upToAmount));
+  const open = tiers.find((t) => t.upToAmount == null) ?? {
+    upToAmount: null,
+    fee: finite.length ? finite[finite.length - 1].fee : 0,
+  };
+  return [...finite, { upToAmount: null, fee: open.fee }];
+}
+
+function formatAud(n: number): string {
+  return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(n);
+}
+
+function previewDeliveryTiers(minOrder: number, tiers: { upToAmount: number | null; fee: number }[]): string[] {
+  const lines: string[] = [];
+  let lower = Math.max(0, minOrder);
+  for (const tier of tiers) {
+    const feeLabel = tier.fee <= 0 ? "Free" : formatAud(tier.fee);
+    if (tier.upToAmount == null) {
+      lines.push(`${formatAud(lower)} and above — ${feeLabel}`);
+    } else if (lower <= 0) {
+      lines.push(`Under ${formatAud(tier.upToAmount)} — ${feeLabel}`);
+    } else {
+      lines.push(`${formatAud(lower)} – under ${formatAud(tier.upToAmount)} — ${feeLabel}`);
+    }
+    if (tier.upToAmount != null) lower = tier.upToAmount;
+  }
+  return lines;
+}
 
 function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T | undefined {
   return (obj[camel] ?? obj[pascal]) as T | undefined;
@@ -399,13 +455,18 @@ export default function OrdersPage() {
       const offerDelivery = Boolean(
         pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled")
       );
+      const tiers = readDeliveryTiers(settings);
       const body = {
         pickupEnabled: pick(settings as Record<string, unknown>, "pickupEnabled", "PickupEnabled") ?? true,
         storeDeliveryEnabled: offerDelivery,
         thirdPartyDeliveryEnabled: false,
         deliveryRadiusKm: pick(settings as Record<string, unknown>, "deliveryRadiusKm", "DeliveryRadiusKm") ?? 8,
-        storeDeliveryFee: pick(settings as Record<string, unknown>, "storeDeliveryFee", "StoreDeliveryFee") ?? 0,
+        storeDeliveryFee: tiers[0]?.fee ?? 0,
         storeDeliveryMinOrder: pick(settings as Record<string, unknown>, "storeDeliveryMinOrder", "StoreDeliveryMinOrder") ?? 0,
+        deliveryFeeTiers: tiers.map((t) => ({
+          upToAmount: t.upToAmount,
+          fee: t.fee,
+        })),
         storeDeliveryEtaHours: pick(settings as Record<string, unknown>, "storeDeliveryEtaHours", "StoreDeliveryEtaHours") ?? 2,
         thirdPartyDeliveryEtaHours: 1,
         allowCashOnDelivery: pick(settings as Record<string, unknown>, "allowCashOnDelivery", "AllowCashOnDelivery") ?? true,
@@ -421,7 +482,8 @@ export default function OrdersPage() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        report(`Could not save settings (${res.status})`, "error");
+        const err = await res.json().catch(() => ({}));
+        report(err?.title ?? err?.message ?? `Could not save settings (${res.status})`, "error");
         return;
       }
       setSettings((await res.json()) as FulfillmentSettings);
@@ -651,17 +713,6 @@ export default function OrdersPage() {
                 {Boolean(pick(settings as Record<string, unknown>, "storeDeliveryEnabled", "StoreDeliveryEnabled")) && (
                   <div className="ops-inset">
                     <label>
-                      Delivery fee (A$)
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        step={0.5}
-                        value={pick(settings as Record<string, unknown>, "storeDeliveryFee", "StoreDeliveryFee") ?? 0}
-                        onChange={(e) => setSettings({ ...settings, storeDeliveryFee: Number(e.target.value) })}
-                      />
-                    </label>
-                    <label>
                       Minimum order for store delivery (A$)
                       <input
                         className="input"
@@ -672,6 +723,111 @@ export default function OrdersPage() {
                         onChange={(e) => setSettings({ ...settings, storeDeliveryMinOrder: Number(e.target.value) })}
                       />
                     </label>
+                    {(() => {
+                      const tiers = readDeliveryTiers(settings);
+                      const minOrder = Number(
+                        pick(settings as Record<string, unknown>, "storeDeliveryMinOrder", "StoreDeliveryMinOrder") ?? 0
+                      );
+                      const setTiers = (next: { upToAmount: number | null; fee: number }[]) =>
+                        setSettings({
+                          ...settings,
+                          deliveryFeeTiers: next,
+                          storeDeliveryFee: next[0]?.fee ?? 0,
+                        });
+                      return (
+                        <div style={{ display: "grid", gap: 8 }}>
+                          <div style={{ fontWeight: 600 }}>Delivery fee by order value</div>
+                          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                            Set brackets like: under $50 → $12.99, then lower fees as the order grows. The last row is
+                            open-ended (e.g. $150 and above).
+                          </p>
+                          {tiers.map((tier, index) => {
+                            const isLast = index === tiers.length - 1;
+                            return (
+                              <div
+                                key={isLast ? "open" : `tier-${index}`}
+                                style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "end" }}
+                              >
+                                <label>
+                                  {isLast ? "From order value (A$)" : "Orders under (A$)"}
+                                  <input
+                                    className="input"
+                                    type="number"
+                                    min={0}
+                                    step={1}
+                                    disabled={isLast}
+                                    value={
+                                      isLast
+                                        ? Number(tiers[index - 1]?.upToAmount ?? minOrder)
+                                        : Number(tier.upToAmount ?? 0)
+                                    }
+                                    onChange={(e) => {
+                                      if (isLast) return;
+                                      const next = tiers.map((t, i) =>
+                                        i === index ? { ...t, upToAmount: Number(e.target.value) } : t
+                                      );
+                                      setTiers(next);
+                                    }}
+                                  />
+                                </label>
+                                <label>
+                                  Delivery fee (A$)
+                                  <input
+                                    className="input"
+                                    type="number"
+                                    min={0}
+                                    step={0.01}
+                                    value={tier.fee}
+                                    onChange={(e) => {
+                                      const next = tiers.map((t, i) =>
+                                        i === index ? { ...t, fee: Number(e.target.value) } : t
+                                      );
+                                      setTiers(next);
+                                    }}
+                                  />
+                                </label>
+                                {!isLast ? (
+                                  <button
+                                    type="button"
+                                    className="btn ghost"
+                                    onClick={() => setTiers(tiers.filter((_, i) => i !== index))}
+                                    disabled={tiers.length <= 2}
+                                  >
+                                    Remove
+                                  </button>
+                                ) : (
+                                  <span className="muted" style={{ fontSize: 12, paddingBottom: 10 }}>
+                                    and above
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                          <button
+                            type="button"
+                            className="btn ghost"
+                            onClick={() => {
+                              const open = tiers[tiers.length - 1] ?? { upToAmount: null, fee: 0 };
+                              const finite = tiers.filter((t) => t.upToAmount != null);
+                              const lastUp = Number(finite[finite.length - 1]?.upToAmount ?? minOrder);
+                              setTiers([
+                                ...finite,
+                                { upToAmount: lastUp + 30, fee: Math.max(0, open.fee) },
+                                { upToAmount: null, fee: open.fee },
+                              ]);
+                            }}
+                          >
+                            Add bracket
+                          </button>
+                          <div className="muted" style={{ fontSize: 13 }}>
+                            <div style={{ fontWeight: 600, marginBottom: 4 }}>Preview</div>
+                            {previewDeliveryTiers(minOrder, tiers).map((line) => (
+                              <div key={line}>{line}</div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
                     <label>
                       Delivery radius (km)
                       <input

@@ -1389,6 +1389,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<TimeSpan?>("DeliveryByLocalTime")
                         .HasColumnType("time");
 
+                    b.Property<string>("DeliveryFeeTiersJson")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
                     b.Property<double>("DeliveryRadiusKm")
                         .HasPrecision(8, 2)
                         .HasColumnType("double precision");

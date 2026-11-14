@@ -8,12 +8,15 @@ public sealed record StoreFulfillmentSettingsDto(
     double DeliveryRadiusKm,
     decimal StoreDeliveryFee,
     decimal StoreDeliveryMinOrder,
+    IReadOnlyList<DeliveryFeeTierSettingDto> DeliveryFeeTiers,
     int StoreDeliveryEtaHours,
     int ThirdPartyDeliveryEtaHours,
     bool AllowCashOnDelivery,
     int MinExpiryBufferHoursForDelivery,
     string? StoreDeliveryDescription,
     string? DeliveryByLocalTime);
+
+public sealed record DeliveryFeeTierSettingDto(decimal? UpToAmount, decimal Fee);
 
 public sealed record UpdateStoreFulfillmentSettingsRequest(
     bool PickupEnabled,
@@ -22,6 +25,7 @@ public sealed record UpdateStoreFulfillmentSettingsRequest(
     double DeliveryRadiusKm,
     decimal StoreDeliveryFee,
     decimal StoreDeliveryMinOrder,
+    IReadOnlyList<DeliveryFeeTierSettingDto>? DeliveryFeeTiers,
     int StoreDeliveryEtaHours,
     int ThirdPartyDeliveryEtaHours,
     bool AllowCashOnDelivery,

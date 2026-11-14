@@ -96,11 +96,31 @@ public sealed class OrderService : IOrderService
             if (store.AllowCashOnDelivery)
                 payments.Add(PaymentMethod.CashOnDelivery);
 
+            var discountedTotal = 0m;
+            if (cart.Items.Count > 0)
+            {
+                var quoteLines = await BuildOrderLinesAsync(cart, cancellationToken);
+                discountedTotal = quoteLines.Sum(l => l.DiscountedUnitPrice * l.Quantity);
+            }
+
+            if (blockReason is null
+                && cart.Items.Count > 0
+                && discountedTotal < store.StoreDeliveryMinOrder)
+            {
+                blockReason = $"Minimum order for store delivery is {store.StoreDeliveryMinOrder:C}.";
+            }
+
+            var deliveryFee = DeliveryFeeTiers.ResolveFromStoreJson(
+                discountedTotal,
+                store.StoreDeliveryMinOrder,
+                store.DeliveryFeeTiersJson,
+                store.StoreDeliveryFee);
+
             options.Add(new FulfillmentOptionDto(
                 FulfillmentType.StoreDelivery,
                 blockReason is null && cart.Items.Count > 0,
                 blockReason,
-                store.StoreDeliveryFee,
+                deliveryFee,
                 store.StoreDeliveryEtaHours,
                 payments,
                 DeliveryPromise.Label(DateTime.UtcNow, store.TimeZoneId, store.DeliveryByLocalTime)));
@@ -205,18 +225,23 @@ public sealed class OrderService : IOrderService
             }
         }
 
-        var deliveryFee = request.FulfillmentType switch
-        {
-            FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery => store.StoreDeliveryFee,
-            _ => 0m
-        };
-
         if (request.FulfillmentType == FulfillmentType.StoreDelivery &&
             discountedTotal < store.StoreDeliveryMinOrder)
         {
             throw new InvalidOperationException(
                 $"Minimum order for store delivery is {store.StoreDeliveryMinOrder:C}.");
         }
+
+        var deliveryFee = request.FulfillmentType switch
+        {
+            FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery
+                => DeliveryFeeTiers.ResolveFromStoreJson(
+                    discountedTotal,
+                    store.StoreDeliveryMinOrder,
+                    store.DeliveryFeeTiersJson,
+                    store.StoreDeliveryFee),
+            _ => 0m
+        };
 
         var merchandiseAndDelivery = discountedTotal + deliveryFee;
         var platformFee = PlatformFee.Calculate(merchandiseAndDelivery);

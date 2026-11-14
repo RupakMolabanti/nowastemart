@@ -30,6 +30,14 @@ public sealed class Store : AuditableEntity
     public double DeliveryRadiusKm { get; set; } = 8;
     public decimal StoreDeliveryFee { get; set; }
     public decimal StoreDeliveryMinOrder { get; set; }
+
+    /// <summary>
+    /// JSON array of order-value delivery fee brackets:
+    /// [{"upToAmount":50,"fee":12.99},{"upToAmount":null,"fee":0}].
+    /// Null/empty falls back to <see cref="StoreDeliveryFee"/>.
+    /// </summary>
+    public string? DeliveryFeeTiersJson { get; set; }
+
     public int StoreDeliveryEtaHours { get; set; } = 2;
 
     /// <summary>Local clock time (store time zone). Orders placed before this are delivered today by this time.</summary>
