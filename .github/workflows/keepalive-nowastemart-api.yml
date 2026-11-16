@@ -9,6 +9,7 @@ on:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    continue-on-error: true
     steps:
       - name: Hit /api/health
         run: |
