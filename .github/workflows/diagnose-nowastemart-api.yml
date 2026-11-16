@@ -1,0 +1,25 @@
+﻿name: Diagnose API host
+on:
+  workflow_dispatch:
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_61CD3138E33A4700A631EC5B89E0448F }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
+      - name: Inspect App Service
+        run: |
+          set -euo pipefail
+          RG=rg-nowastemart-prod
+          az appservice plan list -g "$RG" -o json
+          az webapp show -n nowastemart-api -g "$RG" --query "{state:state,sku:sku,serverFarmId:serverFarmId,httpsOnly:httpsOnly,clientAffinityEnabled:clientAffinityEnabled,siteConfig:siteConfig.{alwaysOn:alwaysOn,healthCheckPath:healthCheckPath,numberOfWorkers:numberOfWorkers,netFrameworkVersion:netFrameworkVersion,linuxFxVersion:linuxFxVersion,http20Enabled:http20Enabled,minTlsVersion:minTlsVersion,autoHealEnabled:autoHealEnabled}}" -o json
+          az webapp config show -n nowastemart-api -g "$RG" --query "{alwaysOn:alwaysOn,healthCheckPath:healthCheckPath,autoHealEnabled:autoHealEnabled,autoHealRules:autoHealRules,use32BitWorkerProcess:use32BitWorkerProcess,webSocketsEnabled:webSocketsEnabled,httpLoggingEnabled:httpLoggingEnabled}" -o json
+          az monitor metrics list --resource $(az webapp show -n nowastemart-api -g "$RG" --query id -o tsv) --metric AverageMemoryWorkingSet --interval PT1H --start-time $(date -u -d '6 hours ago' +%Y-%m-%dT%H:%M:%SZ) --end-time $(date -u +%Y-%m-%dT%H:%M:%SZ) -o table || true
+          az monitor metrics list --resource $(az webapp show -n nowastemart-api -g "$RG" --query id -o tsv) --metric AverageResponseTime --interval PT1H --start-time $(date -u -d '6 hours ago' +%Y-%m-%dT%H:%M:%SZ) --end-time $(date -u +%Y-%m-%dT%H:%M:%SZ) -o table || true
+          az monitor metrics list --resource $(az webapp show -n nowastemart-api -g "$RG" --query id -o tsv) --metric Http5xx --interval PT1H --start-time $(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ) --end-time $(date -u +%Y-%m-%dT%H:%M:%SZ) -o table || true
