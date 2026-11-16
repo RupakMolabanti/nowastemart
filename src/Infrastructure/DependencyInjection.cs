@@ -203,8 +203,14 @@ public static class DependencyInjection
         services.AddScoped<IStoreScopeService, StoreScopeService>();
         services.AddScoped<IStoreProvisioningService, StoreProvisioningService>();
 
+        services.AddMemoryCache();
         services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
+        services.AddSingleton<OidcJwksCache>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddHttpClient("oidc-jwks", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        });
         services.AddHttpClient("product-image-fetch", client =>
         {
             client.Timeout = TimeSpan.FromSeconds(30);

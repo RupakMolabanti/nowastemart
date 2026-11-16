@@ -17,11 +17,15 @@ namespace Supermarket.Infrastructure.Auth;
 
 public sealed class AuthService : IAuthService
 {
+    // Social accounts never use password login; skip expensive PBKDF2 on first sign-in.
+    private const string ExternalLoginPasswordMarker = "!ext!";
+
     private readonly IApplicationDbContext _db;
     private readonly IJwtTokenGenerator _jwt;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IEmailSender _emailSender;
     private readonly IConfiguration _configuration;
+    private readonly OidcJwksCache _oidcJwks;
     private readonly string _passwordResetBaseUrl;
     private readonly string _registrationBaseUrl;
     private readonly IValidator<RequestRegistrationInviteRequest> _inviteValidator;
@@ -37,6 +41,7 @@ public sealed class AuthService : IAuthService
         IPasswordHasher passwordHasher,
         IEmailSender emailSender,
         IConfiguration configuration,
+        OidcJwksCache oidcJwks,
         IValidator<RequestRegistrationInviteRequest> inviteValidator,
         IValidator<CompleteRegistrationRequest> completeRegistrationValidator,
         IValidator<RegisterRequest> registerValidator,
@@ -48,6 +53,7 @@ public sealed class AuthService : IAuthService
         _jwt = jwt;
         _passwordHasher = passwordHasher;
         _emailSender = emailSender;
+        _oidcJwks = oidcJwks;
         _configuration = configuration;
         _passwordResetBaseUrl = configuration["Auth:PasswordResetBaseUrl"] ?? "http://localhost:3000/reset-password";
         _registrationBaseUrl = configuration["Auth:RegistrationBaseUrl"] ?? "http://localhost:3000/register/complete";
@@ -284,7 +290,10 @@ public sealed class AuthService : IAuthService
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken)
             ?? throw new UnauthorizedAccessException("Invalid credentials.");
 
-        if (!user.IsActive || string.IsNullOrEmpty(user.PasswordHash) || !_passwordHasher.VerifyPassword(user.PasswordHash, request.Password))
+        if (!user.IsActive
+            || string.IsNullOrEmpty(user.PasswordHash)
+            || user.PasswordHash.StartsWith(ExternalLoginPasswordMarker, StringComparison.Ordinal)
+            || !_passwordHasher.VerifyPassword(user.PasswordHash, request.Password))
             throw new UnauthorizedAccessException("Invalid credentials.");
 
         return await IssueTokensAsync(user, null, cancellationToken);
@@ -313,26 +322,46 @@ public sealed class AuthService : IAuthService
         if (clientIds.Count == 0)
             throw new InvalidOperationException("Google sign-in is not configured.");
 
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        using var res = await http.GetAsync(
-            "https://oauth2.googleapis.com/tokeninfo?id_token=" + Uri.EscapeDataString(idToken),
-            cancellationToken);
-        if (!res.IsSuccessStatusCode)
+        var keys = await _oidcJwks.GetGoogleKeysAsync(cancellationToken);
+        var handler = new JwtSecurityTokenHandler();
+        ClaimsPrincipal principal;
+        try
+        {
+            principal = handler.ValidateToken(
+                idToken,
+                new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidIssuers =
+                    [
+                        "https://accounts.google.com",
+                        "accounts.google.com",
+                    ],
+                    ValidateAudience = true,
+                    ValidAudiences = clientIds,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKeys = keys,
+                    ClockSkew = TimeSpan.FromMinutes(2),
+                },
+                out _);
+        }
+        catch (Exception)
+        {
             throw new UnauthorizedAccessException("Invalid Google token.");
+        }
 
-        await using var stream = await res.Content.ReadAsStreamAsync(cancellationToken);
-        using var doc = await System.Text.Json.JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        var root = doc.RootElement;
-        var aud = root.TryGetProperty("aud", out var audEl) ? audEl.GetString() : null;
-        var sub = root.TryGetProperty("sub", out var subEl) ? subEl.GetString() : null;
-        var email = root.TryGetProperty("email", out var emailEl) ? emailEl.GetString() : null;
-        var emailVerified = root.TryGetProperty("email_verified", out var verEl)
-            && (verEl.ValueKind == System.Text.Json.JsonValueKind.True
-                || string.Equals(verEl.GetString(), "true", StringComparison.OrdinalIgnoreCase));
-        var name = root.TryGetProperty("name", out var nameEl) ? nameEl.GetString() : null;
+        var sub = principal.FindFirst("sub")?.Value
+            ?? principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var email = principal.FindFirst("email")?.Value
+            ?? principal.FindFirst(ClaimTypes.Email)?.Value;
+        var emailVerified = string.Equals(
+            principal.FindFirst("email_verified")?.Value,
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+        var name = principal.FindFirst("name")?.Value
+            ?? principal.FindFirst(ClaimTypes.Name)?.Value;
 
-        if (string.IsNullOrWhiteSpace(aud) || !clientIds.Contains(aud))
-            throw new UnauthorizedAccessException("Google token audience is not allowed.");
         if (string.IsNullOrWhiteSpace(sub) || string.IsNullOrWhiteSpace(email) || !emailVerified)
             throw new UnauthorizedAccessException("Google account email is not verified.");
 
@@ -346,7 +375,7 @@ public sealed class AuthService : IAuthService
             user = new User
             {
                 Email = email,
-                PasswordHash = _passwordHasher.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                PasswordHash = CreateExternalPasswordMarker(),
                 FullName = string.IsNullOrWhiteSpace(name) ? email.Split('@')[0] : name.Trim(),
                 GoogleSubject = sub,
                 Role = UserRole.Customer,
@@ -391,14 +420,7 @@ public sealed class AuthService : IAuthService
         if (clientIds.Count == 0)
             clientIds.Add("com.nowastemart.customer");
 
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        using var keysRes = await http.GetAsync("https://appleid.apple.com/auth/keys", cancellationToken);
-        if (!keysRes.IsSuccessStatusCode)
-            throw new InvalidOperationException("Could not load Apple signing keys.");
-
-        var keysJson = await keysRes.Content.ReadAsStringAsync(cancellationToken);
-        var jwks = new JsonWebKeySet(keysJson);
-
+        var keys = await _oidcJwks.GetAppleKeysAsync(cancellationToken);
         var handler = new JwtSecurityTokenHandler();
         ClaimsPrincipal principal;
         try
@@ -413,7 +435,7 @@ public sealed class AuthService : IAuthService
                     ValidAudiences = clientIds,
                     ValidateLifetime = true,
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKeys = jwks.GetSigningKeys(),
+                    IssuerSigningKeys = keys,
                     ClockSkew = TimeSpan.FromMinutes(2),
                 },
                 out _);
@@ -457,7 +479,7 @@ public sealed class AuthService : IAuthService
             user = new User
             {
                 Email = email,
-                PasswordHash = _passwordHasher.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                PasswordHash = CreateExternalPasswordMarker(),
                 FullName = displayName,
                 AppleSubject = sub,
                 Role = UserRole.Customer,
@@ -736,6 +758,9 @@ public sealed class AuthService : IAuthService
         var separator = _passwordResetBaseUrl.Contains('?') ? '&' : '?';
         return _passwordResetBaseUrl + separator + "token=" + Uri.EscapeDataString(rawToken);
     }
+
+    private static string CreateExternalPasswordMarker()
+        => ExternalLoginPasswordMarker + Guid.NewGuid().ToString("N");
 
     private async Task<AuthResponse> IssueTokensAsync(User user, RefreshToken? previousToken, CancellationToken cancellationToken)
     {

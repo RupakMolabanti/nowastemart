@@ -11,13 +11,19 @@ jobs:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
-      - name: Hit /api/health
+      - name: Hit health and warm auth
         run: |
           set -euo pipefail
           for i in 1 2 3 4 5; do
             if curl -fsS --max-time 40 "https://api.nowastemart.com/api/health"; then
               echo
-              echo "OK attempt $i"
+              echo "OK health attempt $i"
+              # Warm the login path (expects 401) so password verify + EF are JIT'd.
+              code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 40 \
+                -X POST "https://api.nowastemart.com/api/auth/login" \
+                -H "Content-Type: application/json" \
+                -d '{"email":"keepalive@nowastemart.invalid","password":"keepalive-warm"}' || true)
+              echo "login warm HTTP $code"
               exit 0
             fi
             echo "Attempt $i failed; retrying..."

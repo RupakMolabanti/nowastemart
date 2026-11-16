@@ -36,15 +36,20 @@ export default function LoginPage() {
       }
 
       setTokens(data);
-      const storesRes = await fetch(`${API}/api/stores`, {
-        headers: { Authorization: `Bearer ${data.accessToken ?? data.AccessToken}` },
-      });
-      if (storesRes.ok) {
-        const stores = (await storesRes.json()) as unknown[];
-        router.push(stores.length > 0 ? "/" : "/store/setup");
-      } else {
-        router.push("/store/setup");
-      }
+      // Enter the app immediately — don't keep "Signing in..." blocked on a second API call.
+      router.push("/");
+      void (async () => {
+        try {
+          const storesRes = await fetch(`${API}/api/stores`, {
+            headers: { Authorization: `Bearer ${data.accessToken ?? data.AccessToken}` },
+          });
+          if (!storesRes.ok) return;
+          const stores = (await storesRes.json()) as unknown[];
+          if (stores.length === 0) router.replace("/store/setup");
+        } catch {
+          /* overview can recover if stores load later */
+        }
+      })();
     } catch (err: any) {
       const msg = err?.message ?? "Login failed.";
       setError(
