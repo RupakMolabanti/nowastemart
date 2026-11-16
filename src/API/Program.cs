@@ -273,19 +273,19 @@ static void RegisterRecurringJobs()
         s => s.ProcessOwnerInventoryAlertsAsync(null, default),
         "0 21 * * *",
         eastern);
-    // A full catalog sync takes several minutes. Every 5 minutes kept that work running
-    // almost continuously and froze the shop API.
+    // A full catalog sync takes several minutes on Basic App Service. Running it too often
+    // saturates the only worker and makes customer/owner API calls hang or time out.
     RecurringJob.AddOrUpdate<WooCommerceSyncJobs>(
         "woocommerce-catalog-sync",
         syncQueue,
         j => j.SyncCatalogForAllStoresAsync(default),
-        "*/20 * * * *",
+        "0 * * * *",
         new RecurringJobOptions());
     RecurringJob.AddOrUpdate<Supermarket.Application.WooCommerce.Interfaces.IWooCommerceIntegrationService>(
         "woocommerce-order-sync",
         syncQueue,
         s => s.SyncAllActiveStoreOrdersAsync(default),
-        "*/30 * * * *",
+        "15,45 * * * *",
         new RecurringJobOptions());
 }
 

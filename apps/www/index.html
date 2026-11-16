@@ -12,19 +12,19 @@
     <link rel="icon" href="brand/logo.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <link rel="stylesheet" href="styles.css" />
-    <script type="importmap">
-      {
-        "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-        }
-      }
-    </script>
   </head>
   <body>
     <div class="site-bg" aria-hidden="true"></div>
@@ -141,11 +141,21 @@
       </nav>
     </footer>
 
-    <script src="config.js"></script>
-    <script src="main.js"></script>
+    <script src="config.js" defer></script>
+    <script src="main.js" defer></script>
     <script type="module">
-      import { initHero3d } from "./hero-3d.js";
-      initHero3d();
+      // CSS already paints the hero. Load Three.js only after first paint so the
+      // marketing page is usable even when the CDN or WebGL is slow.
+      const startHero = () => {
+        import("./hero-3d.js")
+          .then((m) => m.initHero3d())
+          .catch(() => {});
+      };
+      if ("requestIdleCallback" in window) {
+        requestIdleCallback(startHero, { timeout: 1600 });
+      } else {
+        setTimeout(startHero, 500);
+      }
     </script>
   </body>
 </html>

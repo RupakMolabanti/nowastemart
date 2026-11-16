@@ -1,8 +1,9 @@
 /**
  * Cinematic particle hero (agency-site style): gold-core orb of drifting
  * particles that react to the cursor and orbit on drag. Brand-aligned for NoWasteMart.
+ * Three.js is loaded lazily from the CDN so first paint does not wait on it.
  */
-import * as THREE from "three";
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
 const GOLD = 0xd4af5a;
 const GOLD_BRIGHT = 0xf0d78c;
@@ -19,7 +20,9 @@ function isMobile() {
 
 function buildScene(mount, hintEl) {
   const mobile = isMobile();
-  const count = mobile ? 2200 : 5200;
+  // Keep particle counts modest — Basic client devices and the marketing CDN path
+  // were spending seconds compiling a 5k-particle scene before the page felt ready.
+  const count = mobile ? 700 : 1600;
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(DEEP, 0.055);
@@ -28,11 +31,11 @@ function buildScene(mount, hintEl) {
   camera.position.set(0, 0.15, 6.2);
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobile,
+    antialias: false,
     alpha: true,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.35 : 1.85));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.1 : 1.35));
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   mount.appendChild(renderer.domElement);
@@ -145,7 +148,7 @@ function buildScene(mount, hintEl) {
   root.add(points);
 
   // Outer sparse drift field
-  const outerCount = mobile ? 180 : 420;
+  const outerCount = mobile ? 80 : 180;
   const outerPos = new Float32Array(outerCount * 3);
   for (let i = 0; i < outerCount; i++) {
     const u = Math.random();

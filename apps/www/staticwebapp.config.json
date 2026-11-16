@@ -44,6 +44,36 @@
       "statusCode": 301
     },
     {
+      "route": "/styles.css",
+      "headers": {
+        "cache-control": "public, max-age=86400"
+      }
+    },
+    {
+      "route": "/hero-3d.js",
+      "headers": {
+        "cache-control": "public, max-age=86400"
+      }
+    },
+    {
+      "route": "/main.js",
+      "headers": {
+        "cache-control": "public, max-age=86400"
+      }
+    },
+    {
+      "route": "/config.js",
+      "headers": {
+        "cache-control": "public, max-age=300"
+      }
+    },
+    {
+      "route": "/brand/*",
+      "headers": {
+        "cache-control": "public, max-age=604800"
+      }
+    },
+    {
       "route": "/app/sw.js",
       "headers": {
         "cache-control": "no-cache"
