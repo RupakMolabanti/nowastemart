@@ -8,7 +8,7 @@ import {
   EmptyState,
   SectionTitle,
 } from "../components/ui";
-import { FeedHeader, type SearchSuggestion } from "../components/layout";
+import { type SearchSuggestion } from "../components/layout";
 import type { NormalizedStore } from "../lib/normalize";
 import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
 import { APP_ONLY_OFFERS_NOTICE, PRODUCT_NAME_VARIANCE_NOTICE } from "../lib/copy";
