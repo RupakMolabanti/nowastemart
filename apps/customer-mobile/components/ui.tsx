@@ -500,35 +500,6 @@ export function OfferCard({
               <Text style={styles.shopBadgeClearanceText}>Imperfect</Text>
             </View>
           ) : null}
-          {!outOfStock ? (
-            <View style={styles.shopAddWrap}>
-              {inCart && onIncrease && onDecrease ? (
-                <View style={styles.shopQty}>
-                  <Pressable onPress={onDecrease} hitSlop={8} style={styles.shopQtyBtn}>
-                    <Text style={styles.shopQtyBtnText}>−</Text>
-                  </Pressable>
-                  <Text style={styles.shopQtyVal}>{cartQty}</Text>
-                  <Pressable onPress={onIncrease} hitSlop={8} style={styles.shopQtyBtn}>
-                    <Text style={styles.shopQtyBtnText}>+</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <Pressable
-                  onPress={(e) => {
-                    e?.stopPropagation?.();
-                    onAddCart();
-                  }}
-                  style={styles.shopAddBtn}
-                >
-                  <Text style={styles.shopAddBtnText}>ADD</Text>
-                </Pressable>
-              )}
-            </View>
-          ) : onNotifyMe ? (
-            <Pressable onPress={onNotifyMe} style={[styles.shopAddBtn, styles.shopNotifyBtn]}>
-              <Text style={styles.shopNotifyText}>{watching ? "ON" : "Notify"}</Text>
-            </Pressable>
-          ) : null}
         </View>
         <View style={styles.shopBody}>
           <Text style={styles.shopName} numberOfLines={2}>
@@ -542,6 +513,55 @@ export function OfferCard({
             <Text style={styles.shopPrice}>{formatAud(price)}</Text>
             {hasDeal && !outOfStock ? <Text style={styles.shopWas}>{formatAud(originalPrice)}</Text> : null}
           </View>
+          {!outOfStock ? (
+            inCart && onIncrease && onDecrease ? (
+              <View style={styles.shopQtyRow}>
+                <Pressable
+                  onPress={(e) => {
+                    e?.stopPropagation?.();
+                    onDecrease();
+                  }}
+                  hitSlop={8}
+                  style={styles.shopQtyBtnLarge}
+                >
+                  <Text style={styles.shopQtyBtnText}>−</Text>
+                </Pressable>
+                <Text style={styles.shopQtyValLarge}>{cartQty}</Text>
+                <Pressable
+                  onPress={(e) => {
+                    e?.stopPropagation?.();
+                    onIncrease();
+                  }}
+                  hitSlop={8}
+                  style={styles.shopQtyBtnLarge}
+                >
+                  <Text style={styles.shopQtyBtnText}>+</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                onPress={(e) => {
+                  e?.stopPropagation?.();
+                  onAddCart();
+                }}
+                style={styles.shopAddBtnFull}
+                accessibilityRole="button"
+                accessibilityLabel={`Add ${displayName} to cart`}
+              >
+                <Text style={styles.shopAddBtnText}>Add to cart</Text>
+              </Pressable>
+            )
+          ) : onNotifyMe ? (
+            <Pressable
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                onNotifyMe();
+              }}
+              style={[styles.shopAddBtnFull, styles.shopNotifyBtnFull]}
+            >
+              <Text style={styles.shopNotifyText}>{watching ? "Watching" : "Notify me"}</Text>
+            </Pressable>
+          ) : null}
           {onOpenStore ? (
             <Pressable
               onPress={(e) => {
@@ -550,9 +570,11 @@ export function OfferCard({
               }}
               style={styles.shopStoreBtn}
               accessibilityRole="button"
-              accessibilityLabel={`Get products from ${storeName}`}
+              accessibilityLabel={`Browse more products from ${storeName}`}
             >
-              <Text style={styles.shopStoreBtnText}>Same store</Text>
+              <Text style={styles.shopStoreBtnText} numberOfLines={1}>
+                More from this store
+              </Text>
             </Pressable>
           ) : null}
         </View>
@@ -602,12 +624,12 @@ export function OfferCard({
             active={watching}
           />
         ) : inCart ? null : (
-          <SecondaryButton label="+ Cart" onPress={onAddCart} compact />
+          <PrimaryButton label="Add to cart" onPress={onAddCart} />
         )}
-        {onOpenStore ? (
-          <SecondaryButton label="Same store" onPress={onOpenStore} compact />
-        ) : null}
       </ButtonRow>
+      {onOpenStore ? (
+        <SecondaryButton label="More from this store" onPress={onOpenStore} />
+      ) : null}
       {!outOfStock && inCart && onIncrease && onDecrease && onRemove ? (
         <CartQtyControls
           quantity={cartQty}
@@ -1443,59 +1465,56 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "700",
   },
-  shopAddWrap: {
-    position: "absolute",
-    right: 8,
-    bottom: 8,
-  },
-  shopAddBtn: {
+  shopAddBtnFull: {
+    marginTop: 8,
     backgroundColor: colors.primary,
-    borderWidth: 0,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    minWidth: 54,
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     alignItems: "center",
+    justifyContent: "center",
     ...shadows.card,
   },
   shopAddBtnText: {
     color: colors.onPrimary,
     fontWeight: "800",
-    fontSize: 12,
-    letterSpacing: 0.5,
+    fontSize: 13,
+    letterSpacing: 0.2,
   },
-  shopNotifyBtn: {
+  shopNotifyBtnFull: {
     backgroundColor: colors.bgElevated,
     borderWidth: 1,
     borderColor: colors.border,
-    minWidth: 54,
   },
   shopNotifyText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: colors.textSoft,
   },
-  shopQty: {
+  shopQtyRow: {
+    marginTop: 8,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     backgroundColor: colors.primary,
-    borderRadius: 8,
+    borderRadius: 10,
     overflow: "hidden",
+    minHeight: 40,
   },
-  shopQtyBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+  shopQtyBtnLarge: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   shopQtyBtnText: {
     color: colors.onPrimary,
     fontWeight: "800",
-    fontSize: 14,
+    fontSize: 16,
   },
-  shopQtyVal: {
+  shopQtyValLarge: {
     color: colors.onPrimary,
     fontWeight: "800",
-    fontSize: 12,
-    minWidth: 16,
+    fontSize: 14,
+    minWidth: 24,
     textAlign: "center",
   },
   shopName: {
@@ -1522,14 +1541,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 8,
-    paddingVertical: 7,
+    paddingVertical: 8,
     paddingHorizontal: 8,
     alignItems: "center",
   },
   shopStoreBtnText: {
     color: colors.textSoft,
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: "600",
     textAlign: "center",
   },
   shopPrice: {
