@@ -234,16 +234,26 @@ export function AccountScreen({
             label={accountShowAddressForm ? "Hide form" : editingAddressId ? "Editing…" : "Add address"}
             onPress={onToggleAddressForm}
           />
+          {accountShowAddressForm ? (
+            <PrimaryButton
+              label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured" : "Use my location"}
+              onPress={onUseMyLocation}
+              disabled={locatingDelivery}
+            />
+          ) : null}
         </ButtonRow>
         {accountShowAddressForm ? (
           <>
             <PremiumInput value={addressLabel} onChangeText={onAddressLabelChange} placeholder="Label (Home, Work…)" />
-            <SecondaryButton
-              label={locatingDelivery ? "Getting location…" : deliveryLat != null ? "✓ Location captured — update" : "Use my location"}
-              onPress={onUseMyLocation}
-              active={deliveryLat != null}
-              disabled={locatingDelivery}
-            />
+            {deliveryLat != null ? (
+              <Text style={{ ...typography.caption, color: colors.muted }}>
+                Location pin saved — you can still edit the address fields below.
+              </Text>
+            ) : (
+              <Text style={{ ...typography.caption, color: colors.muted }}>
+                Tap Use my location above to fill this address from GPS.
+              </Text>
+            )}
             <PremiumInput value={deliveryLine1} onChangeText={onDeliveryLine1Change} placeholder="Street address" />
             <PremiumInput value={deliveryLine2} onChangeText={onDeliveryLine2Change} placeholder="Unit / apartment (optional)" />
             <PremiumInput value={deliveryCity} onChangeText={onDeliveryCityChange} placeholder="City" />
