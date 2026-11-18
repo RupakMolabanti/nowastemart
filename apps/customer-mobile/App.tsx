@@ -107,6 +107,34 @@ const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com
 const PAGE_SIZE = 40;
 const ORDER_POLL_MS = 15000;
 const STRIPE_MERCHANT_ID = "merchant.com.nowastemart.customer";
+const ACCOUNT_PROFILE_CACHE_KEY = "inficart.accountProfile";
+
+async function loadCachedAccountProfile(): Promise<NormalizedAccountProfile | null> {
+  try {
+    const raw = await AsyncStorage.getItem(ACCOUNT_PROFILE_CACHE_KEY);
+    if (!raw) return null;
+    const profile = normalizeAccountProfile(JSON.parse(raw));
+    return profile.userId ? profile : null;
+  } catch {
+    return null;
+  }
+}
+
+async function persistAccountProfile(profile: NormalizedAccountProfile): Promise<void> {
+  try {
+    await AsyncStorage.setItem(ACCOUNT_PROFILE_CACHE_KEY, JSON.stringify(profile));
+  } catch {
+    // Cache is best-effort.
+  }
+}
+
+async function clearCachedAccountProfile(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(ACCOUNT_PROFILE_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 export default function App() {
   const [publishableKey, setPublishableKey] = useState<string | null>(null);
@@ -592,7 +620,11 @@ function AppRoot() {
       try {
         const token = await AsyncStorage.getItem("accessToken");
         const refresh = await AsyncStorage.getItem("refreshToken");
-        const [savedStoreId, cachedCart] = await Promise.all([loadCachedCartStoreId(), loadCachedCart()]);
+        const [savedStoreId, cachedCart, cachedProfile] = await Promise.all([
+          loadCachedCartStoreId(),
+          loadCachedCart(),
+          loadCachedAccountProfile(),
+        ]);
         // Drop photos cached by the build that crashed after a few minutes.
         try {
           const epochKey = "inficart.imageCacheEpoch";
@@ -613,6 +645,14 @@ function AppRoot() {
           setCart(cachedCart);
           if (cachedCart.storeId) setCartStoreId(cachedCart.storeId);
         }
+        // Show cached profile immediately so Account isn't stuck on "Loading profile".
+        if (token && cachedProfile) {
+          setAccountProfile(cachedProfile);
+          setProfileFullName(cachedProfile.fullName);
+          setProfilePhone(cachedProfile.phoneNumber ?? "");
+          setProfileEmail(isPlaceholderAppleEmail(cachedProfile.email) ? "" : cachedProfile.email);
+          setProfileStatus("ready");
+        }
         // Guests can browse the catalogue; sign-in is only required for account actions.
         setScreen("home");
         void loadRecentSearches().then(setRecentSearches);
@@ -626,6 +666,8 @@ function AppRoot() {
   useEffect(() => {
     if (!accessToken) return;
     void refreshSavedState();
+    // Prefetch profile so Account opens instantly instead of waiting on /api/auth/me.
+    void loadProfile();
     // Asking for notification permission also registers the device for order push updates.
     void registerForPushNotifications(authedFetch)
       .then((token) => {
@@ -874,6 +916,7 @@ function AppRoot() {
     await AsyncStorage.removeItem("accessToken");
     await AsyncStorage.removeItem("refreshToken");
     await clearCartCache();
+    await clearCachedAccountProfile();
     setCart(null);
     setCartStoreId("");
     setAccountProfile(null);
@@ -2190,10 +2233,13 @@ function AppRoot() {
   async function loadProfile() {
     setProfileStatus((prev) => (prev === "ready" && accountProfile ? "ready" : "loading"));
     try {
-      const res = await authedFetch(`/api/auth/me`, { method: "GET" });
+      const res = await authedFetch(`/api/auth/me`, { method: "GET" }, true, 12000);
       if (!res.ok) {
-        setProfileStatus("error");
-        if (!accountProfile) setError(`Could not load profile (${res.status}).`);
+        // Keep showing a cached profile rather than flipping to an error spinner.
+        if (!accountProfile) {
+          setProfileStatus("error");
+          setError(`Could not load profile (${res.status}).`);
+        }
         return;
       }
       const body = await res.json().catch(() => ({}));
@@ -2205,9 +2251,12 @@ function AppRoot() {
       // Never put Apple stand-in emails into the shared login email field.
       setEmail(isPlaceholderAppleEmail(profile.email) ? "" : profile.email);
       setProfileStatus("ready");
+      void persistAccountProfile(profile);
     } catch (err) {
-      setProfileStatus("error");
-      if (!accountProfile) setError(describeCaughtError(err));
+      if (!accountProfile) {
+        setProfileStatus("error");
+        setError(describeCaughtError(err));
+      }
     }
   }
 
@@ -2254,6 +2303,7 @@ function AppRoot() {
       setEmail(isPlaceholderAppleEmail(profile.email) ? "" : profile.email);
       setEditingProfile(false);
       setNotice("Profile updated.");
+      void persistAccountProfile(profile);
     } finally {
       setLoading(false);
     }

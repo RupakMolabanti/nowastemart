@@ -16,7 +16,12 @@ export async function isOnline(): Promise<boolean> {
     return typeof navigator === "undefined" || navigator.onLine !== false;
   }
   try {
-    const state = await NetInfo.fetch();
+    // NetInfo.fetch() can hang on some devices — never block requests forever.
+    const state = await Promise.race([
+      NetInfo.fetch(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
+    if (!state) return true;
     if (state.isConnected === false) return false;
     // null/undefined means unknown — do not treat as offline
     if (state.isInternetReachable === false) return false;

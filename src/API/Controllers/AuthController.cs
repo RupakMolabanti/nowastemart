@@ -100,6 +100,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [Authorize]
+    [DisableRateLimiting]
     [HttpPost("revoke")]
     public async Task<IActionResult> Revoke([FromBody] RefreshRequest request, CancellationToken cancellationToken)
     {
@@ -107,7 +108,9 @@ public sealed class AuthController : ControllerBase
         return NoContent();
     }
 
+    // Signed-in profile reads must not share the anonymous login/OTP throttle.
     [Authorize]
+    [DisableRateLimiting]
     [HttpGet("me")]
     public async Task<ActionResult<CurrentUserDto>> GetMe(
         [FromServices] Supermarket.Application.Common.Interfaces.ICurrentUser currentUser,
@@ -115,6 +118,7 @@ public sealed class AuthController : ControllerBase
         => Ok(await _authService.GetCurrentUserAsync(currentUser.UserId, cancellationToken));
 
     [Authorize(Roles = "Customer")]
+    [DisableRateLimiting]
     [HttpPut("me")]
     public async Task<ActionResult<CurrentUserDto>> UpdateMe(
         [FromBody] UpdateCurrentUserRequest request,
@@ -132,6 +136,7 @@ public sealed class AuthController : ControllerBase
     }
 
     [Authorize]
+    [DisableRateLimiting]
     [HttpDelete("me")]
     public async Task<IActionResult> DeleteAccount(
         [FromServices] Supermarket.Application.Common.Interfaces.ICurrentUser currentUser,

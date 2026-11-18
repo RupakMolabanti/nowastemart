@@ -29,52 +29,26 @@ public sealed class CustomerWalletService : ICustomerWalletService
         EnsureCustomer();
         var customerId = _currentUser.UserId;
 
-        var wallets = await _db.CustomerWallets.AsNoTracking()
-            .Include(w => w.Store)
+        // Single projected query — no Include + no ledger. Clients only use balances.
+        var storeBalances = await _db.CustomerWallets.AsNoTracking()
             .Where(w => w.CustomerId == customerId && w.Balance > 0)
             .OrderByDescending(w => w.Balance)
-            .ToListAsync(cancellationToken);
-
-        var storeBalances = wallets
             .Select(w => new StoreWalletBalanceDto(w.StoreId, w.Store.Name, w.Balance))
-            .ToList();
+            .ToListAsync(cancellationToken);
 
         if (storeId is Guid sid)
         {
-            var wallet = wallets.FirstOrDefault(w => w.StoreId == sid);
-            var balance = wallet?.Balance ?? 0m;
-            var entries = await LoadRecentEntriesAsync(customerId, sid, cancellationToken);
+            var wallet = storeBalances.FirstOrDefault(w => w.StoreId == sid);
             return new CustomerWalletDto(
-                balance,
+                wallet?.Balance ?? 0m,
                 sid,
-                wallet?.Store.Name,
+                wallet?.StoreName,
                 storeBalances,
-                entries);
+                []);
         }
 
-        var walletIds = await _db.CustomerWallets.AsNoTracking()
-            .Where(w => w.CustomerId == customerId)
-            .Select(w => w.Id)
-            .ToListAsync(cancellationToken);
-
-        var allEntries = walletIds.Count == 0
-            ? []
-            : await _db.WalletLedgerEntries.AsNoTracking()
-            .Where(e => walletIds.Contains(e.WalletId))
-            .OrderByDescending(e => e.CreatedAtUtc)
-            .Take(30)
-            .Select(e => new WalletLedgerEntryDto(
-                e.Id,
-                e.Type.ToString(),
-                e.Amount,
-                e.BalanceAfter,
-                e.Reason,
-                e.OrderId,
-                e.CreatedAtUtc))
-            .ToListAsync(cancellationToken);
-
         var total = storeBalances.Sum(b => b.Balance);
-        return new CustomerWalletDto(total, null, null, storeBalances, allEntries);
+        return new CustomerWalletDto(total, null, null, storeBalances, []);
     }
 
     public async Task<decimal> GetBalanceAsync(Guid customerId, Guid storeId, CancellationToken cancellationToken = default)
@@ -164,34 +138,6 @@ public sealed class CustomerWalletService : ICustomerWalletService
             w.Customer.PhoneNumber,
             w.Balance,
             lastCredits.GetValueOrDefault(w.Id))).ToList();
-    }
-
-    private async Task<IReadOnlyList<WalletLedgerEntryDto>> LoadRecentEntriesAsync(
-        Guid customerId,
-        Guid storeId,
-        CancellationToken cancellationToken)
-    {
-        var walletId = await _db.CustomerWallets.AsNoTracking()
-            .Where(w => w.CustomerId == customerId && w.StoreId == storeId)
-            .Select(w => w.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (walletId == Guid.Empty)
-            return [];
-
-        return await _db.WalletLedgerEntries.AsNoTracking()
-            .Where(e => e.WalletId == walletId)
-            .OrderByDescending(e => e.CreatedAtUtc)
-            .Take(30)
-            .Select(e => new WalletLedgerEntryDto(
-                e.Id,
-                e.Type.ToString(),
-                e.Amount,
-                e.BalanceAfter,
-                e.Reason,
-                e.OrderId,
-                e.CreatedAtUtc))
-            .ToListAsync(cancellationToken);
     }
 
     private async Task<CustomerWallet> GetOrCreateTrackedAsync(

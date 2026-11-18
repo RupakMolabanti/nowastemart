@@ -33,16 +33,20 @@ public sealed class OwnerProfileService : IOwnerProfileService
         if (_currentUser.Role != UserRole.Owner && _currentUser.Role != UserRole.Admin)
             throw new UnauthorizedAccessException("Profile is only available for store owners.");
 
-        var user = await _db.Users.AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == _currentUser.UserId && u.IsActive, cancellationToken)
-            ?? throw new InvalidOperationException("User not found.");
-
-        var store = await _db.Stores.AsNoTracking()
-            .Where(s => s.OwnerId == user.Id && s.IsActive)
+        var userId = _currentUser.UserId;
+        var userTask = _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId && u.IsActive, cancellationToken);
+        var storeTask = _db.Stores.AsNoTracking()
+            .Where(s => s.OwnerId == userId && s.IsActive)
             .OrderBy(s => s.CreatedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return ToDto(user, store);
+        await Task.WhenAll(userTask, storeTask);
+
+        var user = await userTask
+            ?? throw new InvalidOperationException("User not found.");
+
+        return ToDto(user, await storeTask);
     }
 
     public async Task<OwnerProfileDto> UpdateForCurrentUserAsync(
