@@ -13,8 +13,30 @@ public static class ProductFullTextSearch
             return products;
 
         var query = searchTerm.Trim();
+        var like = $"%{EscapeLikePattern(query)}%";
+
+        // 1–2 character queries (and English stop words like "a") often produce an empty
+        // websearch_to_tsquery, which makes Matches() fail or return nothing. Use ILIKE.
+        if (query.Length < 3)
+        {
+            return products.Where(p =>
+                EF.Functions.ILike(p.Name, like)
+                || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, like))
+                || EF.Functions.ILike(p.Category, like)
+                || (p.Barcode != null && EF.Functions.ILike(p.Barcode, like)));
+        }
 
         return products.Where(p =>
-            p.SearchVector.Matches(EF.Functions.WebSearchToTsQuery("english", query)));
+            p.SearchVector.Matches(EF.Functions.WebSearchToTsQuery("english", query))
+            || EF.Functions.ILike(p.Name, like)
+            || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, like))
+            || EF.Functions.ILike(p.Category, like)
+            || (p.Barcode != null && EF.Functions.ILike(p.Barcode, like)));
     }
+
+    private static string EscapeLikePattern(string value) =>
+        value
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
 }

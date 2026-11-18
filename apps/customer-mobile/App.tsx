@@ -1723,7 +1723,8 @@ function AppRoot() {
       });
       if (term.trim()) params.set("q", term.trim());
       if (category) params.set("category", category);
-      const res = await authedFetch(`/api/customer/search?${params}`, { method: "GET" });
+      // Short queries can be slower on cold DB; give search a bit more room than default fetches.
+      const res = await authedFetch(`/api/customer/search?${params}`, { method: "GET" }, true, 35000);
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(describeHttpError(res.status, `Search failed (${res.status})`));
@@ -1852,7 +1853,7 @@ function AppRoot() {
       const res = await authedFetch(`/api/customer/stores?q=${encodeURIComponent(q)}`, { method: "GET" });
       const body = await res.json().catch(() => []);
       if (!res.ok) {
-        setError(`Store search failed (${res.status})`);
+        setError(describeHttpError(res.status, `Store search failed (${res.status})`));
         return;
       }
       const stores = (Array.isArray(body) ? body : []).map(normalizeStore);
@@ -1862,6 +1863,8 @@ function AppRoot() {
           ? `${stores.length} supermarket${stores.length === 1 ? "" : "s"} matching “${q}”`
           : `${stores.length} supermarket${stores.length === 1 ? "" : "s"} found`
       );
+    } catch (err) {
+      setError(describeCaughtError(err));
     } finally {
       setLoading(false);
     }
@@ -1870,7 +1873,7 @@ function AppRoot() {
   const fetchSuggestions = useCallback(
     async (term: string, mode: CatalogSearchMode, storeId?: string) => {
       const q = term.trim();
-      if (q.length < 2) {
+      if (q.length < 1) {
         setSearchSuggestions([]);
         return;
       }
@@ -1930,7 +1933,7 @@ function AppRoot() {
   useEffect(() => {
     if (screen === "search") {
       const term = searchMode === "stores" ? storeSearch : search;
-      if (term.trim().length < 2) {
+      if (term.trim().length < 1) {
         setSearchSuggestions([]);
         return;
       }
@@ -1941,7 +1944,7 @@ function AppRoot() {
     }
     if (screen === "storeDetails") {
       const term = storeCatalogQuery;
-      if (term.trim().length < 2 || !selectedStore?.storeId) {
+      if (term.trim().length < 1 || !selectedStore?.storeId) {
         setSearchSuggestions([]);
         return;
       }
@@ -3039,11 +3042,22 @@ function AppRoot() {
     setSearchSuggestions([]);
     setScreen("search");
     if (searchMode === "stores") {
-      void searchStores(storeSearch);
+      const q = storeSearch.trim();
+      if (!q) {
+        setError(null);
+        setStoreSearchResults([]);
+        return;
+      }
+      void searchStores(q);
+      return;
+    }
+    const term = search.trim();
+    if (!term) {
+      setError(null);
       return;
     }
     setSelectedCategory(null);
-    void runSearch(1, false, search, null);
+    void runSearch(1, false, term, null);
   }
 
   const currentList = useMemo(() => {

@@ -75,9 +75,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 .Where(p => p.StoreId == storeId && p.IsActive && ids.Contains(p.Id));
 
             var term = (query ?? string.Empty).Trim();
-            if (term.Length >= 2)
+            if (term.Length >= 1)
             {
-                var like = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                var like = $"%{EscapeLikePattern(term)}%";
                 linkedProducts = linkedProducts.Where(p =>
                     EF.Functions.ILike(p.Name, like) || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, like))
                     || EF.Functions.ILike(p.Category, like)
@@ -91,7 +91,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .Where(i => i.Product.StoreId == storeId);
 
         var searchTerm = (query ?? string.Empty).Trim();
-        if (searchTerm.Length >= 2)
+        if (searchTerm.Length >= 1)
         {
             var barcodeDigits = BarcodeNormalizer.DigitsOnly(searchTerm);
             if (barcodeDigits.Length >= 8)
@@ -106,7 +106,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             }
             else
             {
-                var like = $"%{searchTerm.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+                var like = $"%{EscapeLikePattern(searchTerm)}%";
                 inventoryQuery = inventoryQuery.Where(i =>
                     EF.Functions.ILike(i.Product.Name, like) || (i.Product.DisplayName != null && EF.Functions.ILike(i.Product.DisplayName, like))
                     || EF.Functions.ILike(i.Product.Category, like)
@@ -326,7 +326,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
     {
         var take = Math.Clamp(limit, 1, 12);
         var term = (query ?? string.Empty).Trim();
-        if (term.Length < 2)
+        if (term.Length < 1)
             return new SuggestResultDto([], []);
 
         var modeNorm = (mode ?? "products").Trim().ToLowerInvariant();
