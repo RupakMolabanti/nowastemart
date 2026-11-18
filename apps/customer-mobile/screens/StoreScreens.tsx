@@ -62,9 +62,36 @@ export function StoreDetailsScreen({
     { key: "details", label: "Details" },
   ];
 
+  const locationLine = [store.addressLine1, store.city].filter(Boolean).join(", ");
+  const openColor =
+    store.openStatus === "Open"
+      ? "#15803D"
+      : store.openStatus === "Closed"
+        ? colors.error
+        : colors.muted;
+
   return (
     <View style={styles.root}>
       <ScrollingNoticeBanner text={PRODUCT_NAME_VARIANCE_NOTICE} />
+      <View style={styles.storeHero} accessibilityRole="header">
+        <Text style={styles.storeHeroLabel}>You are shopping at</Text>
+        <Text style={styles.storeHeroName} numberOfLines={2}>
+          {store.name || "Store"}
+        </Text>
+        {locationLine ? (
+          <Text style={styles.storeHeroMeta} numberOfLines={2}>
+            {locationLine}
+          </Text>
+        ) : null}
+        <View style={styles.storeHeroRow}>
+          {store.openStatus ? (
+            <Text style={[styles.storeHeroStatus, { color: openColor }]}>{store.openStatus}</Text>
+          ) : null}
+          {store.distanceKm != null ? (
+            <Text style={styles.storeHeroMeta}>{store.distanceKm.toFixed(1)} km away</Text>
+          ) : null}
+        </View>
+      </View>
       <View style={styles.tabRow}>
         {tabs.map((t) => {
           const active = tab === t.key;
@@ -88,7 +115,7 @@ export function StoreDetailsScreen({
               value={storeSearch}
               onChangeText={onStoreSearchChange}
               onSubmitEditing={() => onSubmitStoreSearch()}
-              placeholder={`Search in ${store.name}`}
+              placeholder="Search products in this store"
               placeholderTextColor={colors.muted}
               returnKeyType="search"
               style={styles.searchInput}
@@ -248,13 +275,17 @@ export function StoreCatalogScreen({
   onSelectCategory,
 }: StoreCatalogScreenProps) {
   return (
-    <>
+    <View style={styles.root}>
       <ScrollingNoticeBanner text={PRODUCT_NAME_VARIANCE_NOTICE} />
-      <FeedHeader
-        label="Store"
-        title={storeName || "Store"}
-        description={linkedOnly ? "Products promoted on this banner." : "In-stock products from this store."}
-      />
+      <View style={styles.storeHero} accessibilityRole="header">
+        <Text style={styles.storeHeroLabel}>You are shopping at</Text>
+        <Text style={styles.storeHeroName} numberOfLines={2}>
+          {storeName || "Store"}
+        </Text>
+        <Text style={styles.storeHeroMeta}>
+          {linkedOnly ? "Products promoted on this banner." : "In-stock products from this store."}
+        </Text>
+      </View>
       <ProductFilters offers={offers} onSelectCategory={onSelectCategory}>
         {(filtered) => (
           <OfferFeed
@@ -273,12 +304,49 @@ export function StoreCatalogScreen({
           />
         )}
       </ProductFilters>
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { gap: spacing.md },
+  storeHero: {
+    backgroundColor: colors.chrome,
+    borderRadius: radii.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    gap: 4,
+  },
+  storeHeroLabel: {
+    color: "rgba(255,255,255,0.72)",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  storeHeroName: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+    lineHeight: 26,
+  },
+  storeHeroMeta: {
+    color: "rgba(255,255,255,0.78)",
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  storeHeroRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 4,
+  },
+  storeHeroStatus: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
   tabRow: { flexDirection: "row", gap: 8 },
   tabChip: {
     flex: 1,

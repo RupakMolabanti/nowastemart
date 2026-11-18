@@ -3293,14 +3293,26 @@ function AppRoot() {
       ) : null}
 
       {!showAuth &&
-      (navStack.length > 1 || (screen === "enquiries" && Boolean(enquiryProduct))) ? (
+      (navStack.length > 1
+        || screen === "storeDetails"
+        || screen === "storeCatalog"
+        || (screen === "enquiries" && Boolean(enquiryProduct))) ? (
         <AppTopBar
           title={
             (screen === "storeCatalog" || screen === "storeDetails") && storeCatalogStoreName
               ? storeCatalogStoreName
               : screenTitle(screen)
           }
-          subtitle={CUSTOMER_APP_TAGLINE}
+          subtitle={
+            screen === "storeCatalog" || screen === "storeDetails"
+              ? [
+                  selectedStore?.city || selectedStore?.addressLine1,
+                  selectedStore?.openStatus,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "Browsing this store"
+              : CUSTOMER_APP_TAGLINE
+          }
           onHome={openHome}
         />
       ) : null}
