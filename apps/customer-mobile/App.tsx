@@ -3307,7 +3307,11 @@ function AppRoot() {
 
       <FeedScrollProvider api={feedScroll}>
       <ScrollView
-        style={{ flex: 1 }}
+        style={
+          Platform.OS === "web"
+            ? ({ flex: 1, backgroundColor: colors.bg, overscrollBehavior: "none" } as object)
+            : { flex: 1, backgroundColor: colors.bg }
+        }
         contentContainerStyle={
           showAuth
             ? [shared.authScroll, keyboardOpen ? { justifyContent: "flex-start" as const, paddingBottom: 32 } : null]
@@ -3318,6 +3322,8 @@ function AppRoot() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
+        bounces={showAuth}
+        overScrollMode="never"
       >
         {showAuth ? (
           <AuthScreen

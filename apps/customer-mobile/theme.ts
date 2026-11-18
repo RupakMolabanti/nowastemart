@@ -179,10 +179,12 @@ export const shared = StyleSheet.create({
   feedScroll: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
-    paddingBottom: 100,
+    // Clear the floating bottom nav only — do not flexGrow to fill the viewport.
+    // flexGrow: 1 made short pages (Orders, Account, end of Deals) scroll into a
+    // huge empty white region so the screen looked blank at the bottom.
+    paddingBottom: 88,
     gap: spacing.md,
     width: "100%",
-    flexGrow: 1,
   },
   center: {
     flex: 1,
