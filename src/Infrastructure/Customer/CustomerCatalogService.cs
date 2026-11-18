@@ -77,11 +77,13 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             var term = (query ?? string.Empty).Trim();
             if (term.Length >= 1)
             {
-                var like = $"%{EscapeLikePattern(term)}%";
+                var pattern = term.Length == 1
+                    ? $"{EscapeLikePattern(term)}%"
+                    : $"%{EscapeLikePattern(term)}%";
                 linkedProducts = linkedProducts.Where(p =>
-                    EF.Functions.ILike(p.Name, like) || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, like))
-                    || EF.Functions.ILike(p.Category, like)
-                    || (p.Barcode != null && EF.Functions.ILike(p.Barcode, like)));
+                    EF.Functions.ILike(p.Name, pattern) || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, pattern))
+                    || EF.Functions.ILike(p.Category, pattern)
+                    || (p.Barcode != null && EF.Functions.ILike(p.Barcode, pattern)));
             }
 
             return await PageProductOffersAsync(linkedProducts, page, pageSize, cancellationToken);
@@ -106,11 +108,13 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             }
             else
             {
-                var like = $"%{EscapeLikePattern(searchTerm)}%";
+                var pattern = searchTerm.Length == 1
+                    ? $"{EscapeLikePattern(searchTerm)}%"
+                    : $"%{EscapeLikePattern(searchTerm)}%";
                 inventoryQuery = inventoryQuery.Where(i =>
-                    EF.Functions.ILike(i.Product.Name, like) || (i.Product.DisplayName != null && EF.Functions.ILike(i.Product.DisplayName, like))
-                    || EF.Functions.ILike(i.Product.Category, like)
-                    || (i.Product.Barcode != null && EF.Functions.ILike(i.Product.Barcode, like)));
+                    EF.Functions.ILike(i.Product.Name, pattern) || (i.Product.DisplayName != null && EF.Functions.ILike(i.Product.DisplayName, pattern))
+                    || EF.Functions.ILike(i.Product.Category, pattern)
+                    || (i.Product.Barcode != null && EF.Functions.ILike(i.Product.Barcode, pattern)));
             }
         }
 

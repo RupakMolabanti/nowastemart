@@ -13,11 +13,24 @@ public static class ProductFullTextSearch
             return products;
 
         var query = searchTerm.Trim();
-        var like = $"%{EscapeLikePattern(query)}%";
+        var escaped = EscapeLikePattern(query);
 
-        // 1–2 character queries (and English stop words like "a") often produce an empty
-        // websearch_to_tsquery, which makes Matches() fail or return nothing. Use ILIKE.
-        if (query.Length < 3)
+        // Single-letter queries: prefix match only. Leading-wildcard ILIKE ("%a%") is too
+        // slow on the full catalog and timed out in the app.
+        if (query.Length == 1)
+        {
+            var prefix = $"{escaped}%";
+            return products.Where(p =>
+                EF.Functions.ILike(p.Name, prefix)
+                || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, prefix))
+                || EF.Functions.ILike(p.Category, prefix)
+                || (p.Barcode != null && EF.Functions.ILike(p.Barcode, prefix)));
+        }
+
+        var like = $"%{escaped}%";
+
+        // 2-character queries: FTS often misses substrings / stopwords — use contains.
+        if (query.Length == 2)
         {
             return products.Where(p =>
                 EF.Functions.ILike(p.Name, like)
