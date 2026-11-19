@@ -5,5 +5,15 @@
 @nowastemart__inficart.jks
 patches/
 
+# Monorepo: EAS archives from git root — exclude everything not needed for the app.
+../../src/
+../../.github/
+../../apps/owner-dashboard/
+../../apps/www/
+../../scripts/
 ../../tools/
-
+../../docs/
+**/bin/
+**/obj/
+**/.vs/
+**/TestResults/
