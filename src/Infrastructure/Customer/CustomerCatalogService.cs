@@ -377,7 +377,8 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 EF.Functions.ILike(p.Name, likeContains)
                 || EF.Functions.ILike(p.Category, likeContains)
                 || (p.Barcode != null && EF.Functions.ILike(p.Barcode, likeContains)))
-            .OrderByDescending(p => p.Name.ToLower().StartsWith(lower))
+            .OrderByDescending(p => p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity))
+            .ThenByDescending(p => p.Name.ToLower().StartsWith(lower))
             .ThenBy(p => p.Name)
             .Take(take)
             .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode, p.StoreId, p.Store.Name))
@@ -453,10 +454,11 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var take = Math.Clamp(pageSize, 1, 100);
         var skip = Math.Max(0, (pageNumber - 1) * take);
 
-        // Page the product ids first. Sorting every match by inventory aggregates was
-        // scanning the whole category before the first screen could render.
+        // Available (any sellable stock) first, then name. Use Any() — not Sum() — so
+        // paging stays correct without scanning inventory aggregates for every match.
         var idPage = await products
-            .OrderBy(p => p.Name)
+            .OrderByDescending(p => p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity))
+            .ThenBy(p => p.Name)
             .Skip(skip)
             .Take(take + 1)
             .Select(p => p.Id)
