@@ -237,6 +237,8 @@ type ProductDetailsState = {
 };
 
 const NAV_SCREENS: Screen[] = ["home", "deals", "imperfectSale", "search", "shoppingList", "pickupVisits", "enquiries"];
+/** Bottom-tab roots replace the stack instead of pushing (avoids Android back-stack junk). */
+const TAB_ROOT_SCREENS: Screen[] = [...NAV_SCREENS, "account"];
 
 function screenTitle(screen: Screen): string {
   switch (screen) {
@@ -445,17 +447,21 @@ function AppRoot() {
   }, []);
 
   const setScreen = useCallback(
-    (next: Screen, _opts?: { forcePush?: boolean }) => {
+    (next: Screen, opts?: { forcePush?: boolean }) => {
       const prev = navStackRef.current;
       const isAuth = next === "login" || next === "register" || next === "forgot";
       const fromAuth =
         prev.length === 1 && (prev[0] === "login" || prev[0] === "register" || prev[0] === "forgot");
+      const isTabRoot = TAB_ROOT_SCREENS.includes(next);
+      const forcePush = Boolean(opts?.forcePush);
       const top = prev[prev.length - 1];
       let nextStack: Screen[];
       if (isAuth || fromAuth) nextStack = [next];
+      else if (isTabRoot && !forcePush) nextStack = [next];
       else if (top === next) nextStack = prev;
       else nextStack = [...prev, next];
-      const replaceHistory = nextStack === prev || isAuth || fromAuth;
+      const replaceHistory =
+        nextStack === prev || isAuth || fromAuth || (isTabRoot && !forcePush);
       navStackRef.current = nextStack;
       setNavStack(nextStack);
       syncWebHistory(next, replaceHistory ? "replace" : "push");
@@ -3157,14 +3163,16 @@ function AppRoot() {
       return;
     }
     const prev = navStackRef.current;
+    const top = prev[prev.length - 1];
+    if (top === "home" || top === "login" || top === "register" || top === "forgot") {
+      if (prev.length > 1) {
+        applyStack([top]);
+        syncWebHistory(top, "replace");
+      }
+      return;
+    }
     if (prev.length <= 1) {
-      if (
-        prev[0] &&
-        prev[0] !== "home" &&
-        prev[0] !== "login" &&
-        prev[0] !== "register" &&
-        prev[0] !== "forgot"
-      ) {
+      if (top && top !== "home" && top !== "login" && top !== "register" && top !== "forgot") {
         applyStack(["home"]);
         syncWebHistory("home", "replace");
       }
@@ -3202,12 +3210,21 @@ function AppRoot() {
   useEffect(() => {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (scannerOpenRef.current) {
+        goBackRef.current();
+        return true;
+      }
       const prev = navStackRef.current;
-      const only = prev[0];
+      const top = prev[prev.length - 1];
+      // Visually on home/auth: drop buried tab history, then let the OS exit/minimize.
+      // Stops N home-backs from later yanking other tabs back to home.
+      if (top === "home" || top === "login" || top === "register" || top === "forgot") {
+        if (prev.length > 1) applyStack([top]);
+        return false;
+      }
       const canLeave =
-        scannerOpenRef.current ||
         prev.length > 1 ||
-        (only && only !== "home" && only !== "login" && only !== "register" && only !== "forgot");
+        (prev[0] && prev[0] !== "home" && prev[0] !== "login" && prev[0] !== "register" && prev[0] !== "forgot");
       if (!canLeave) return false;
       goBackRef.current();
       return true;
@@ -3223,7 +3240,8 @@ function AppRoot() {
     setSearchSuggestions([]);
     setSelectedCategory(null);
     setSearchItems([]);
-    setScreen("home");
+    applyStack(["home"]);
+    syncWebHistory("home", "replace");
   }
 
   const showAuth = screen === "login" || screen === "register" || screen === "forgot";
