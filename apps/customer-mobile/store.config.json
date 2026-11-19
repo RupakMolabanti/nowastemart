@@ -16,7 +16,7 @@
         "marketingUrl": "https://www.nowastemart.com/",
         "keywords": ["grocery", "supermarket", "deals", "delivery", "pickup", "food"],
         "description": "InfiCart lets you shop participating stores from your phone. Browse products and deals, scan a barcode, and order for pickup or delivery.\n\nPay by card in the app. Apple Pay and Google Pay appear when your phone supports them. Some stores also accept cash on delivery. Store credit from a cancelled order stays with that store.\n\nThe store packs the groceries. Prices, stock, delivery fees, and delivery times are set by the store and shown before you pay. A small InfiCart service fee is included in the total.\n\nTurn on notifications to hear when the store accepts your order, when it is ready, and when a delivery is on the way or has arrived.",
-        "releaseNotes": "First release of InfiCart for pickup and delivery from participating stores."
+        "releaseNotes": "Fixes Android back navigation so switching tabs from Home no longer keeps jumping back. Also improves search so in-stock products appear before out-of-stock items, and speeds up Account profile loading."
       }
     },
     "review": {
