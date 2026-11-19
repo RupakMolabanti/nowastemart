@@ -37,7 +37,7 @@ const config = {
     },
     android: {
       package: "com.nowastemart.customer",
-      versionCode: 18,
+      versionCode: 19,
       blockedPermissions: [
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
