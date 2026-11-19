@@ -377,11 +377,22 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 EF.Functions.ILike(p.Name, likeContains)
                 || EF.Functions.ILike(p.Category, likeContains)
                 || (p.Barcode != null && EF.Functions.ILike(p.Barcode, likeContains)))
-            .OrderByDescending(p => p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity))
-            .ThenByDescending(p => p.Name.ToLower().StartsWith(lower))
-            .ThenBy(p => p.Name)
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                p.Category,
+                p.Barcode,
+                p.StoreId,
+                StoreName = p.Store.Name,
+                InStock = p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity),
+                Prefix = p.Name.ToLower().StartsWith(lower),
+            })
+            .OrderByDescending(x => x.InStock)
+            .ThenByDescending(x => x.Prefix)
+            .ThenBy(x => x.Name)
             .Take(take)
-            .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode, p.StoreId, p.Store.Name))
+            .Select(x => new SuggestProductDto(x.Id, x.Name, x.Category, x.Barcode, x.StoreId, x.StoreName))
             .ToListAsync(cancellationToken);
 
         return new SuggestResultDto(rows, []);
@@ -454,14 +465,20 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var take = Math.Clamp(pageSize, 1, 100);
         var skip = Math.Max(0, (pageNumber - 1) * take);
 
-        // Available (any sellable stock) first, then name. Use Any() — not Sum() — so
-        // paging stays correct without scanning inventory aggregates for every match.
+        // Project sort keys before Skip/Take. Ordering then selecting only Id can drop
+        // the ORDER BY in EF, which left available/unavailable mixed alphabetically.
         var idPage = await products
-            .OrderByDescending(p => p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity))
-            .ThenBy(p => p.Name)
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                InStock = p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity),
+            })
+            .OrderByDescending(x => x.InStock)
+            .ThenBy(x => x.Name)
             .Skip(skip)
             .Take(take + 1)
-            .Select(p => p.Id)
+            .Select(x => x.Id)
             .ToListAsync(cancellationToken);
 
         var hasNext = idPage.Count > take;
