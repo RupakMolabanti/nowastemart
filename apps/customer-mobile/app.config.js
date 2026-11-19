@@ -25,7 +25,7 @@ const config = {
     name: "Inficart",
     slug: "inficart",
     owner: "nowastemart",
-    version: "1.0.0",
+    version: "1.0.1",
     orientation: "portrait",
     userInterfaceStyle: "light",
     icon: "./assets/icon.png",
@@ -68,7 +68,7 @@ const config = {
     },
     ios: {
       bundleIdentifier: "com.nowastemart.customer",
-      buildNumber: "18",
+      buildNumber: "19",
       supportsTablet: false,
       usesAppleSignIn: true,
       infoPlist: {
