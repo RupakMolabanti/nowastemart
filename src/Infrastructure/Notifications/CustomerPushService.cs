@@ -74,14 +74,15 @@ public sealed class CustomerPushService : ICustomerPushService
         Guid customerId,
         string title,
         string message,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        NotificationType type = NotificationType.OrderUpdate)
     {
         _db.Notifications.Add(new Notification
         {
             UserId = customerId,
             Title = title,
             Message = message,
-            Type = NotificationType.OrderUpdate,
+            Type = type,
             IsRead = false,
             CreatedAtUtc = DateTime.UtcNow
         });

@@ -1046,6 +1046,10 @@ function AppRoot() {
     }
   }
 
+  function stockWatchId(productId: string) {
+    return productId.trim().toLowerCase();
+  }
+
   async function loadStockWatches() {
     try {
       const res = await authedFetch(`/api/customer/stock-watches`, { method: "GET" });
@@ -1053,7 +1057,7 @@ function AppRoot() {
       const body = await res.json().catch(() => ({}));
       const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
       const ids = new Set(
-        itemsRaw.map((item) => str(item, "productId", "ProductId")).filter(Boolean)
+        itemsRaw.map((item) => stockWatchId(str(item, "productId", "ProductId"))).filter(Boolean)
       );
       setStockWatchProductIds(ids);
     } catch {
@@ -1061,66 +1065,100 @@ function AppRoot() {
     }
   }
 
+  async function ensureStockWatchPush() {
+    const granted = await ensureNotificationPermission();
+    if (!granted) {
+      Alert.alert(
+        "Alert saved",
+        "We’ll watch this item. Allow notifications so we can ping you when it’s back in stock.",
+        [
+          { text: "OK", style: "cancel" },
+          { text: "Open Settings", onPress: () => void openAppSettings() },
+        ]
+      );
+      return;
+    }
+    const token = await registerForPushNotifications(authedFetch).catch(() => null);
+    if (token) setPushRegistered(true);
+  }
+
   async function watchStock(productId: string) {
     if (!requireSignIn("get stock alerts")) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const granted = await ensureNotificationPermission();
-      if (!granted) {
-        Alert.alert(
-          "Notifications needed",
-          "Allow notifications so we can alert you when this item is back in stock.",
-          [
-            { text: "Not now", style: "cancel" },
-            { text: "Open Settings", onPress: () => void openAppSettings() },
-          ]
-        );
-      } else {
-        const token = await registerForPushNotifications(authedFetch).catch(() => null);
-        if (token) setPushRegistered(true);
-      }
+    const id = stockWatchId(productId);
+    if (!id) {
+      setError("This product link is invalid.");
+      return;
+    }
 
+    // Optimistic — don't wait on push permission (that used to block / feel broken).
+    setError(null);
+    setStockWatchProductIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+
+    try {
       const res = await authedFetch(`/api/customer/stock-watches`, {
         method: "POST",
-        body: JSON.stringify({ productId }),
+        body: JSON.stringify({ productId: id }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
+        setStockWatchProductIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
         setError(body?.message ?? body?.title ?? `Could not set alert (${res.status})`);
         return;
       }
       const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
-      setStockWatchProductIds(
-        new Set(itemsRaw.map((item) => str(item, "productId", "ProductId")).filter(Boolean))
-      );
-      setNotice("We’ll notify you when this is back in stock.");
+      if (itemsRaw.length > 0) {
+        setStockWatchProductIds(
+          new Set(itemsRaw.map((item) => stockWatchId(str(item, "productId", "ProductId"))).filter(Boolean))
+        );
+      }
+      void ensureStockWatchPush();
     } catch (err) {
+      setStockWatchProductIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
       setError(describeCaughtError(err));
-    } finally {
-      setLoading(false);
     }
   }
 
   async function unwatchStock(productId: string) {
-    setLoading(true);
+    const id = stockWatchId(productId);
+    if (!id) return;
+
+    const previous = stockWatchProductIds;
     setError(null);
+    setStockWatchProductIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+
     try {
-      const res = await authedFetch(`/api/customer/stock-watches/${productId}`, { method: "DELETE" });
+      const res = await authedFetch(`/api/customer/stock-watches/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body?.message ?? `Could not remove alert (${res.status})`);
+        setStockWatchProductIds(previous);
+        setError(body?.message ?? body?.title ?? `Could not remove alert (${res.status})`);
         return;
       }
       const itemsRaw = pick<unknown[]>(body, "items", "Items") ?? [];
       setStockWatchProductIds(
-        new Set(itemsRaw.map((item) => str(item, "productId", "ProductId")).filter(Boolean))
+        new Set(itemsRaw.map((item) => stockWatchId(str(item, "productId", "ProductId"))).filter(Boolean))
       );
-      setNotice("Stock alert removed.");
     } catch (err) {
+      setStockWatchProductIds(previous);
       setError(describeCaughtError(err));
-    } finally {
-      setLoading(false);
     }
   }
 
@@ -3274,7 +3312,7 @@ function AppRoot() {
   const offerHandlers = useMemo<OfferFeedHandlers>(
     () => ({
       cartQtyForProduct: (productId) => cartQtyByProduct.get(productId) ?? 0,
-      isWatching: (productId) => stockWatchProductIds.has(productId),
+      isWatching: (productId) => stockWatchProductIds.has(stockWatchId(productId)),
       onDetails: (productId, storeId) => void loadProduct(productId, storeId),
       onAddCart: (productId, storeId, storeName) => void addToCart(productId, 1, storeId, storeName),
       onIncrease: (productId, maxQuantity) => {
@@ -3286,7 +3324,9 @@ function AppRoot() {
         void updateCartQuantity(productId, (cartQtyByProduct.get(productId) ?? 1) - 1),
       onRemove: (productId) => void removeFromCart(productId),
       onToggleWatch: (productId) =>
-        void (stockWatchProductIds.has(productId) ? unwatchStock(productId) : watchStock(productId)),
+        void (stockWatchProductIds.has(stockWatchId(productId))
+          ? unwatchStock(productId)
+          : watchStock(productId)),
       onOpenStore: (storeId) => void openStoreDetails(storeId),
     }),
     [cartQtyByProduct, stockWatchProductIds, cart, cartStoreId]
@@ -3707,10 +3747,10 @@ function AppRoot() {
                 showStrikethrough={(bestOffer?.discountPercent ?? 0) > 0}
                 productCartQty={productCartQty}
                 maxCartQuantity={bestOffer?.availableQuantity}
-                watching={stockWatchProductIds.has(selectedProductId)}
+                watching={stockWatchProductIds.has(stockWatchId(selectedProductId))}
                 loading={loading}
                 onToggleWatch={() =>
-                  void (stockWatchProductIds.has(selectedProductId)
+                  void (stockWatchProductIds.has(stockWatchId(selectedProductId))
                     ? unwatchStock(selectedProductId)
                     : watchStock(selectedProductId))
                 }

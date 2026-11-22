@@ -357,7 +357,12 @@ internal sealed class FakeCustomerPushService : ICustomerPushService
     public Task RegisterTokenAsync(string expoPushToken, string? platform, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 
-    public Task NotifyCustomerAsync(Guid customerId, string title, string message, CancellationToken cancellationToken = default)
+    public Task NotifyCustomerAsync(
+        Guid customerId,
+        string title,
+        string message,
+        CancellationToken cancellationToken = default,
+        Supermarket.Domain.Enums.NotificationType type = Supermarket.Domain.Enums.NotificationType.OrderUpdate)
         => Task.CompletedTask;
 }
 

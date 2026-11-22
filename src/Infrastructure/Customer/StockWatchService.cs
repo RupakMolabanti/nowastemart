@@ -32,20 +32,45 @@ public sealed class StockWatchService : IStockWatchService
     {
         EnsureCustomer();
 
+        if (productId == Guid.Empty)
+            throw new InvalidOperationException("Product not found.");
+
+        // Prefer the active catalog row (same as product details). Banner/search can still
+        // point at a merged/inactive id — resolve before saving the watch.
         var product = await _db.Products.AsNoTracking()
-            .Include(p => p.Store)
-            .FirstOrDefaultAsync(p => p.Id == productId && p.IsActive, cancellationToken)
+            .FirstOrDefaultAsync(p => p.Id == productId, cancellationToken)
             ?? throw new InvalidOperationException("Product not found.");
 
-        var onHand = await _db.Inventory.AsNoTracking()
-            .Where(i => i.ProductId == productId)
-            .SumAsync(i => i.Quantity - i.ReservedQuantity, cancellationToken);
+        if (!product.IsActive)
+        {
+            Domain.Entities.Product? replacement = null;
+            var barcode = (product.Barcode ?? string.Empty).Trim();
+            if (barcode.Length >= 8)
+            {
+                replacement = await _db.Products.AsNoTracking()
+                    .Where(p => p.StoreId == product.StoreId && p.IsActive && p.Barcode != null && p.Barcode == barcode)
+                    .OrderByDescending(p => p.UpdatedAtUtc ?? p.CreatedAtUtc)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+            if (replacement is null)
+            {
+                var sku = (product.Sku ?? string.Empty).Trim();
+                if (!string.IsNullOrWhiteSpace(sku))
+                {
+                    replacement = await _db.Products.AsNoTracking()
+                        .Where(p => p.StoreId == product.StoreId && p.IsActive && p.Sku != null && p.Sku == sku)
+                        .OrderByDescending(p => p.UpdatedAtUtc ?? p.CreatedAtUtc)
+                        .FirstOrDefaultAsync(cancellationToken);
+                }
+            }
+            product = replacement ?? throw new InvalidOperationException("This product is no longer available.");
+        }
 
-        if (onHand > 0)
-            throw new InvalidOperationException("This product is already in stock — add it to your list instead.");
+        // Do not reject "already in stock" — the shopper UI can show OOS while reserved/lot
+        // math briefly disagrees. Watches only fire on a true 0 → in-stock transition.
 
         var exists = await _db.StockWatches.AnyAsync(
-            w => w.CustomerId == _currentUser.UserId && w.ProductId == productId,
+            w => w.CustomerId == _currentUser.UserId && w.ProductId == product.Id,
             cancellationToken);
 
         if (!exists)
@@ -120,7 +145,12 @@ public sealed class StockWatchService : IStockWatchService
         {
             try
             {
-                await _push.NotifyCustomerAsync(watch.CustomerId, title, message, cancellationToken);
+                await _push.NotifyCustomerAsync(
+                    watch.CustomerId,
+                    title,
+                    message,
+                    cancellationToken,
+                    NotificationType.System);
             }
             catch (Exception ex)
             {
