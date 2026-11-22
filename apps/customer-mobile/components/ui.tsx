@@ -558,9 +558,15 @@ export function OfferCard({
                 e?.stopPropagation?.();
                 onNotifyMe();
               }}
-              style={[styles.shopAddBtnFull, styles.shopNotifyBtnFull]}
+              style={[
+                styles.shopAddBtnFull,
+                styles.shopNotifyBtnFull,
+                watching && styles.shopNotifyBtnWatching,
+              ]}
             >
-              <Text style={styles.shopNotifyText}>{watching ? "Watching" : "Notify me"}</Text>
+              <Text style={[styles.shopNotifyText, watching && styles.shopNotifyTextWatching]}>
+                {watching ? "Watching" : "Notify me"}
+              </Text>
             </Pressable>
           ) : null}
           {onOpenStore ? (
@@ -618,12 +624,11 @@ export function OfferCard({
       <ButtonRow>
         <PrimaryButton label="View" onPress={onDetails} />
         {outOfStock ? (
-          <SecondaryButton
-            label={watching ? "Watching" : "Notify me"}
-            onPress={() => onNotifyMe?.()}
-            compact
-            active={watching}
-          />
+          watching ? (
+            <SecondaryButton label="Watching" onPress={() => onNotifyMe?.()} compact active />
+          ) : (
+            <PrimaryButton label="Notify me" onPress={() => onNotifyMe?.()} />
+          )
         ) : inCart ? null : (
           <PrimaryButton label="Add to cart" onPress={onAddCart} />
         )}
@@ -1496,14 +1501,22 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   shopNotifyBtnFull: {
-    backgroundColor: colors.bgElevated,
+    backgroundColor: colors.primary,
+    borderWidth: 0,
+  },
+  shopNotifyBtnWatching: {
+    backgroundColor: colors.primaryDimStrong,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.borderAccent,
   },
   shopNotifyText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: colors.textSoft,
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+    color: colors.onPrimary,
+  },
+  shopNotifyTextWatching: {
+    color: colors.primaryMuted,
   },
   shopQtyRow: {
     marginTop: 8,
