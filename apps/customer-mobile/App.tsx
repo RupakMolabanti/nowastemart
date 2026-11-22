@@ -407,6 +407,7 @@ function AppRoot() {
   const skipPopstate = useRef(false);
   const navStackRef = useRef(navStack);
   const goBackRef = useRef<() => void>(() => {});
+  const mainScrollRef = useRef<ScrollView>(null);
   const edgeSwipe = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, gesture) =>
@@ -417,6 +418,13 @@ function AppRoot() {
     })
   ).current;
   navStackRef.current = navStack;
+
+  // One shared ScrollView backs every tab. Reset to top on navigation so a deep
+  // Home/Deals scroll doesn't leave Account/Orders stuck showing only the footer.
+  useEffect(() => {
+    mainScrollRef.current?.scrollTo({ y: 0, animated: false });
+    feedScroll.publish(0);
+  }, [screen]);
 
   const syncWebHistory = useCallback((nextScreen: Screen, mode: "push" | "replace") => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
@@ -3402,6 +3410,7 @@ function AppRoot() {
 
       <FeedScrollProvider api={feedScroll}>
       <ScrollView
+        ref={mainScrollRef}
         style={
           Platform.OS === "web"
             ? ({ flex: 1, backgroundColor: colors.bg, overscrollBehavior: "none" } as object)
