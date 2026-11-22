@@ -1,4 +1,22 @@
+# EAS archives from the monorepo root — keep the customer app only.
+src/
+.github/
+apps/owner-dashboard/
+apps/www/
+scripts/
 tools/
+docs/
+tests/
 **/*.md
+**/bin/
+**/obj/
+**/.vs/
+**/TestResults/
+**/node_modules/
+**/.expo/
+.git/
 apps/customer-mobile/@nowastemart__inficart.jks
 apps/customer-mobile/patches/
+**/*.jks
+**/*.p8
+**/*.keystore
