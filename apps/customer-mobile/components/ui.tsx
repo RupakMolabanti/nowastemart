@@ -465,7 +465,8 @@ export function OfferCard({
   onNotifyMe?: () => void;
   onOpenStore?: () => void;
 }) {
-  const outOfStock = quantity <= 0;
+  const qty = Number(quantity);
+  const outOfStock = !Number.isFinite(qty) || qty <= 0;
   const roundedOff = formatDiscountPercent(discountPercent);
   const hasDeal = roundedOff >= 1;
   const inCart = cartQty > 0;

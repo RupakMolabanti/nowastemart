@@ -2158,8 +2158,48 @@ function AppRoot() {
     }
   }
 
+  function markProductUnavailableLocally(productId: string) {
+    const id = stockWatchId(productId);
+    if (!id) return;
+    const zeroQty = (items: NormalizedOffer[]) =>
+      items.map((o) => (stockWatchId(o.productId) === id ? { ...o, availableQuantity: 0 } : o));
+    setHomeItems(zeroQty);
+    setDealItems(zeroQty);
+    setImperfectSaleItems(zeroQty);
+    setSearchItems(zeroQty);
+    setStoreCatalogItems(zeroQty);
+    setProductDetails((prev) =>
+      prev && stockWatchId(prev.productId) === id
+        ? {
+            ...prev,
+            offers: prev.offers.map((o) => ({ ...o, availableQuantity: 0 })),
+          }
+        : prev
+    );
+  }
+
   async function addToCart(productId: string, quantity = 1, storeId?: string, storeName?: string) {
     if (!requireSignIn("add items to your cart")) return;
+
+    const knownQty =
+      (productDetails && stockWatchId(productDetails.productId) === stockWatchId(productId)
+        ? productDetails.offers
+            .filter((o) => !storeId || o.storeId === storeId)
+            .reduce((sum, o) => sum + Math.max(0, o.availableQuantity), 0)
+        : undefined) ??
+      [...homeItems, ...dealItems, ...imperfectSaleItems, ...searchItems, ...storeCatalogItems]
+        .filter((o) => stockWatchId(o.productId) === stockWatchId(productId))
+        .reduce((sum, o) => sum + Math.max(0, o.availableQuantity), 0);
+
+    if (knownQty <= 0) {
+      markProductUnavailableLocally(productId);
+      Alert.alert("Out of stock", "This item is unavailable. Want an alert when it’s back?", [
+        { text: "Not now", style: "cancel" },
+        { text: "Notify me", onPress: () => void watchStock(productId) },
+      ]);
+      return;
+    }
+
     const hasCartItems = Boolean(cart && cart.items.length > 0);
     const switchingStore =
       hasCartItems && Boolean(cartStoreId) && Boolean(storeId) && cartStoreId !== storeId;
@@ -2195,7 +2235,11 @@ function AppRoot() {
         }
         const message = String(body?.message ?? body?.title ?? "");
         if (/not enough stock|out of stock/i.test(message)) {
-          setError("This item is out of stock right now.");
+          markProductUnavailableLocally(productId);
+          Alert.alert("Out of stock", "This item is unavailable. Want an alert when it’s back?", [
+            { text: "Not now", style: "cancel" },
+            { text: "Notify me", onPress: () => void watchStock(productId) },
+          ]);
           return;
         }
         setError(message || `Add to cart failed (${res.status})`);
@@ -3362,14 +3406,17 @@ function AppRoot() {
     }
   }
 
-  const productInStockOffers = selectedProductStoreId
-    ? (productDetails?.offers.filter(
-        (o) => o.storeId === selectedProductStoreId && o.availableQuantity > 0
-      ) ?? [])
-    : (productDetails?.offers.filter((o) => o.availableQuantity > 0) ?? []);
-  const productOutOfStock = productInStockOffers.length === 0;
-  const productCartQty = selectedProductId ? cartQtyByProduct.get(selectedProductId) ?? 0 : 0;
   const productStoreSummaries = productDetails ? groupOffersByStore(productDetails.offers) : [];
+  const availableAtSelectedStore = selectedProductStoreId
+    ? productStoreSummaries.find((s) => s.storeId === selectedProductStoreId)?.quantity ?? 0
+    : productStoreSummaries.reduce((sum, s) => sum + Math.max(0, s.quantity), 0);
+  // Single source of truth with Availability rows — never show Add when qty is 0.
+  const productOutOfStock =
+    !productDetails ||
+    productStoreSummaries.length === 0 ||
+    availableAtSelectedStore <= 0 ||
+    (bestOffer?.availableQuantity ?? 0) <= 0;
+  const productCartQty = selectedProductId ? cartQtyByProduct.get(selectedProductId) ?? 0 : 0;
   const productStoreName =
     bestOffer?.storeName ||
     productStoreSummaries.find((s) => s.storeId === selectedProductStoreId)?.storeName ||

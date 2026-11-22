@@ -74,6 +74,9 @@ export function ProductScreen({
 }: ProductScreenProps) {
   const displayName = toCustomerProductName(productName);
   const roundedOff = formatDiscountPercent(bestDiscountPercent);
+  // Never show Add to cart when the selected offer has no sellable stock.
+  const effectivelyOutOfStock =
+    outOfStock || (typeof maxCartQuantity === "number" && maxCartQuantity <= 0);
 
   return (
     <>
@@ -90,7 +93,7 @@ export function ProductScreen({
           </Text>
         ) : null}
         {description ? <Text style={typography.body}>{description}</Text> : null}
-        {outOfStock ? (
+        {effectivelyOutOfStock ? (
           <View
             style={{
               marginTop: spacing.sm,
@@ -144,7 +147,7 @@ export function ProductScreen({
             <Text style={typography.body}>{nutritionSummary}</Text>
           </View>
         ) : null}
-        {outOfStock ? (
+        {effectivelyOutOfStock ? (
           <ButtonRow>
             <PrimaryButton
               label={watching ? "Watching — tap to stop" : "Notify me"}

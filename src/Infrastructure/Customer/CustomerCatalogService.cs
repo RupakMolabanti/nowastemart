@@ -89,34 +89,40 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             return await PageProductOffersAsync(linkedProducts, page, pageSize, cancellationToken);
         }
 
-        var inventoryQuery = InStockForCustomers(_db.Inventory.AsNoTracking(), includeDamaged: true)
-            .Where(i => i.Product.StoreId == storeId);
-
         var searchTerm = (query ?? string.Empty).Trim();
+        // Store search includes out-of-stock rows so shoppers can tap Notify me (same as global search).
         if (searchTerm.Length >= 1)
         {
+            IQueryable<Domain.Entities.Product> storeProducts = _db.Products.AsNoTracking()
+                .Where(p => p.StoreId == storeId && p.IsActive && p.Store.IsActive);
+
             var barcodeDigits = BarcodeNormalizer.DigitsOnly(searchTerm);
             if (barcodeDigits.Length >= 8)
             {
                 var keys = BarcodeNormalizer.MatchKeys(searchTerm).ToList();
-                inventoryQuery = inventoryQuery.Where(i =>
-                    i.Product.Barcode != null
-                    && (keys.Contains(i.Product.Barcode)
-                        || keys.Contains(i.Product.Barcode.Trim())
-                        || i.Product.Barcode == barcodeDigits
-                        || i.Product.Barcode == searchTerm));
+                storeProducts = storeProducts.Where(p =>
+                    p.Barcode != null
+                    && (keys.Contains(p.Barcode)
+                        || keys.Contains(p.Barcode.Trim())
+                        || p.Barcode == barcodeDigits
+                        || p.Barcode == searchTerm));
             }
             else
             {
                 var pattern = searchTerm.Length == 1
                     ? $"{EscapeLikePattern(searchTerm)}%"
                     : $"%{EscapeLikePattern(searchTerm)}%";
-                inventoryQuery = inventoryQuery.Where(i =>
-                    EF.Functions.ILike(i.Product.Name, pattern) || (i.Product.DisplayName != null && EF.Functions.ILike(i.Product.DisplayName, pattern))
-                    || EF.Functions.ILike(i.Product.Category, pattern)
-                    || (i.Product.Barcode != null && EF.Functions.ILike(i.Product.Barcode, pattern)));
+                storeProducts = storeProducts.Where(p =>
+                    EF.Functions.ILike(p.Name, pattern) || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, pattern))
+                    || EF.Functions.ILike(p.Category, pattern)
+                    || (p.Barcode != null && EF.Functions.ILike(p.Barcode, pattern)));
             }
+
+            return await PageProductOffersAsync(storeProducts, page, pageSize, cancellationToken);
         }
+
+        var inventoryQuery = InStockForCustomers(_db.Inventory.AsNoTracking(), includeDamaged: true)
+            .Where(i => i.Product.StoreId == storeId);
 
         return await PageGroupedOffersAsync(inventoryQuery, page, pageSize, cancellationToken);
     }
@@ -616,7 +622,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 row.DiscountPercent,
                 row.DiscountedPrice,
                 row.ExpiryDate,
-                row.AvailableQuantity,
+                Math.Max(0, row.AvailableQuantity),
                 damagedIds.Contains(product.Id),
                 null,
                 product.Barcode,
