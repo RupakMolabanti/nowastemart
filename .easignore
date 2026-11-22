@@ -1,12 +1,13 @@
 # EAS archives from the monorepo root — keep the customer app only.
-src/
-.github/
-apps/owner-dashboard/
-apps/www/
-scripts/
-tools/
-docs/
-tests/
+# Paths with a leading / are root-only so apps/customer-mobile/scripts stays included.
+/src/
+/.github/
+/apps/owner-dashboard/
+/apps/www/
+/scripts/
+/tools/
+/docs/
+/tests/
 **/*.md
 **/bin/
 **/obj/
