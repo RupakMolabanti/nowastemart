@@ -2687,7 +2687,8 @@ function AppRoot() {
       }
       const order = normalizeOrder(body);
       setLastOrder(order);
-      void loadWallet();
+      // Refresh this store's wallet so the deducted balance is visible immediately.
+      void loadWallet(cartStoreId || undefined);
       if (order.paymentRequired) {
         setNotice("Pay now to confirm. If you cancel, the items stay in your cart.");
         setScreen("payOrder");

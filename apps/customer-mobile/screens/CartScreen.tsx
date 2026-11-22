@@ -495,6 +495,8 @@ export function CartScreen({
                 : [deliveryLine1, deliveryCity, deliveryPostal].filter(Boolean).join(", ") || undefined
             }
             itemCount={cart!.items.reduce((sum, item) => sum + item.quantity, 0)}
+            walletBalance={walletBalance}
+            useWalletCredit={useWalletCredit}
           />
           <ButtonRow>
             <PrimaryButton

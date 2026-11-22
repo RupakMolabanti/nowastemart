@@ -740,6 +740,8 @@ export function CartSummary({
   itemCount,
   paymentLabel,
   addressSummary,
+  walletBalance = 0,
+  useWalletCredit = false,
 }: {
   subtotal: number;
   deliveryFee: number;
@@ -749,12 +751,17 @@ export function CartSummary({
   itemCount: number;
   paymentLabel?: string;
   addressSummary?: string;
+  walletBalance?: number;
+  useWalletCredit?: boolean;
 }) {
   const fee =
     platformFee != null && platformFee >= 0
       ? platformFee
       : calculatePlatformFee(Math.max(0, subtotal) + Math.max(0, deliveryFee));
   const total = Math.max(0, subtotal) + Math.max(0, deliveryFee) + Math.max(0, fee);
+  const walletApplied =
+    useWalletCredit && walletBalance > 0 ? Math.min(walletBalance, total) : 0;
+  const amountDue = Math.max(0, Math.round((total - walletApplied) * 100) / 100);
   return (
     <View style={styles.cartSummary}>
       <Text style={styles.cartSummaryTitle}>Order summary</Text>
@@ -792,9 +799,15 @@ export function CartSummary({
         <Text style={typography.body}>Service fee</Text>
         <Text style={typography.body}>{formatAud(fee)}</Text>
       </View>
+      {walletApplied > 0 ? (
+        <View style={styles.cartSummaryRow}>
+          <Text style={typography.body}>Wallet credit</Text>
+          <Text style={typography.body}>-{formatAud(walletApplied)}</Text>
+        </View>
+      ) : null}
       <View style={[styles.cartSummaryRow, styles.cartSummaryTotalRow]}>
-        <Text style={styles.cartSummaryTotalLabel}>Total</Text>
-        <Text style={styles.cartSummaryTotalValue}>{formatAud(total)}</Text>
+        <Text style={styles.cartSummaryTotalLabel}>{walletApplied > 0 ? "Amount due" : "Total"}</Text>
+        <Text style={styles.cartSummaryTotalValue}>{formatAud(amountDue)}</Text>
       </View>
     </View>
   );

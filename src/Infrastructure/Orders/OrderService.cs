@@ -282,28 +282,6 @@ public sealed class OrderService : IOrderService
             ThirdPartyProvider = request.FulfillmentType == FulfillmentType.ThirdPartyDelivery ? "manual" : null
         };
 
-        if (request.UseWalletCredit && total > 0)
-        {
-            var applied = await _wallet.DebitAsync(
-                customerId,
-                store.Id,
-                total,
-                $"Applied to order at {store.Name}",
-                order.Id,
-                cancellationToken);
-            order.WalletAmountApplied = applied;
-            order.AmountDue = Math.Round(total - applied, 2, MidpointRounding.AwayFromZero);
-        }
-
-        var paymentStatus = request.PaymentMethod switch
-        {
-            PaymentMethod.PayInStore => PaymentStatus.NotRequired,
-            PaymentMethod.CashOnDelivery => PaymentStatus.NotRequired,
-            PaymentMethod.OnlineCard => order.AmountDue < 0.50m ? PaymentStatus.Paid : PaymentStatus.Pending,
-            _ => PaymentStatus.NotRequired
-        };
-        order.PaymentStatus = paymentStatus;
-
         if (request.DeliveryAddress is not null)
         {
             order.DeliveryAddressLine1 = request.DeliveryAddress.Line1.Trim();
@@ -337,7 +315,30 @@ public sealed class OrderService : IOrderService
 
         AppendStatusHistory(order, OrderStatus.Placed, "Order placed");
 
+        // Track the order before debiting so wallet ledger OrderId FK resolves on SaveChanges.
         _db.Orders.Add(order);
+
+        if (request.UseWalletCredit && total > 0)
+        {
+            var applied = await _wallet.DebitAsync(
+                customerId,
+                store.Id,
+                total,
+                $"Applied to order at {store.Name}",
+                order.Id,
+                cancellationToken);
+            order.WalletAmountApplied = applied;
+            order.AmountDue = Math.Round(total - applied, 2, MidpointRounding.AwayFromZero);
+        }
+
+        var paymentStatus = request.PaymentMethod switch
+        {
+            PaymentMethod.PayInStore => PaymentStatus.NotRequired,
+            PaymentMethod.CashOnDelivery => PaymentStatus.NotRequired,
+            PaymentMethod.OnlineCard => order.AmountDue < 0.50m ? PaymentStatus.Paid : PaymentStatus.Pending,
+            _ => PaymentStatus.NotRequired
+        };
+        order.PaymentStatus = paymentStatus;
 
         if (order.PaymentStatus == PaymentStatus.Pending)
             await CancelOtherUnpaidOnlineOrdersAsync(customerId, store.Id, order.Id, cancellationToken);
@@ -476,6 +477,10 @@ public sealed class OrderService : IOrderService
 
             foreach (var order in group)
             {
+                await RestoreWalletAppliedAsync(
+                    order,
+                    "Wallet restored — payment was not completed",
+                    cancellationToken);
                 order.Status = OrderStatus.Cancelled;
                 AppendStatusHistory(order, OrderStatus.Cancelled, "Returned to cart — payment was not completed");
             }
@@ -505,9 +510,35 @@ public sealed class OrderService : IOrderService
 
         foreach (var other in others)
         {
+            await RestoreWalletAppliedAsync(
+                other,
+                "Wallet restored — replaced by a newer payment attempt",
+                cancellationToken);
             other.Status = OrderStatus.Cancelled;
             AppendStatusHistory(other, OrderStatus.Cancelled, "Replaced after a newer payment attempt");
         }
+    }
+
+    /// <summary>
+    /// Puts store-wallet credit back when an unpaid order is abandoned/replaced.
+    /// Uses the full WalletAmountApplied (not fee-stripped) — this is an un-apply, not a refund.
+    /// </summary>
+    private async Task RestoreWalletAppliedAsync(
+        Order order,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        if (order.RefundedToWallet || order.WalletAmountApplied <= 0)
+            return;
+
+        await _wallet.CreditAsync(
+            order.CustomerId,
+            order.StoreId,
+            order.WalletAmountApplied,
+            reason,
+            order.Id,
+            cancellationToken);
+        order.RefundedToWallet = true;
     }
 
     private async Task CloseActiveCartAsync(
@@ -755,25 +786,54 @@ public sealed class OrderService : IOrderService
             throw new InvalidOperationException("This order is already on the way or ready — contact the store to cancel.");
 
         var beforeArrival = order.Status is not OrderStatus.Arrived;
-        var creditAmount = beforeArrival ? StoreCreditFor(order) : 0m;
-        if (creditAmount > 0 && !order.RefundedToWallet)
+        var unpaidOnline = order.PaymentMethod == PaymentMethod.OnlineCard
+            && order.PaymentStatus is PaymentStatus.Pending or PaymentStatus.Failed;
+
+        // Unpaid: put the exact wallet debit back. Paid: refund goods+delivery (fee excluded).
+        decimal creditAmount = 0m;
+        string creditNote;
+        if (!order.RefundedToWallet && unpaidOnline && order.WalletAmountApplied > 0)
         {
+            creditAmount = order.WalletAmountApplied;
             await _wallet.CreditAsync(
                 order.CustomerId,
                 order.StoreId,
                 creditAmount,
-                $"Store credit — order cancelled before arrival ({order.Store.Name})",
+                $"Wallet restored — order cancelled before payment ({order.Store.Name})",
                 order.Id,
                 cancellationToken);
-            order.UnavailableCreditAmount = creditAmount;
             order.RefundedToWallet = true;
-            if (order.PaymentStatus is PaymentStatus.Paid or PaymentStatus.Pending)
-                order.PaymentStatus = PaymentStatus.Refunded;
+            creditNote =
+                $"Cancelled by customer. A${creditAmount:0.00} wallet credit was put back for {order.Store.Name}.";
+        }
+        else if (beforeArrival && !order.RefundedToWallet)
+        {
+            creditAmount = StoreCreditFor(order);
+            if (creditAmount > 0)
+            {
+                await _wallet.CreditAsync(
+                    order.CustomerId,
+                    order.StoreId,
+                    creditAmount,
+                    $"Store credit — order cancelled before arrival ({order.Store.Name})",
+                    order.Id,
+                    cancellationToken);
+                order.UnavailableCreditAmount = creditAmount;
+                order.RefundedToWallet = true;
+                if (order.PaymentStatus is PaymentStatus.Paid or PaymentStatus.Pending)
+                    order.PaymentStatus = PaymentStatus.Refunded;
+            }
+
+            creditNote = creditAmount > 0
+                ? $"Cancelled by customer. A${creditAmount:0.00} store credit was added for {order.Store.Name}. The app service fee is not included."
+                : "Cancelled by customer";
+        }
+        else
+        {
+            creditNote = "Cancelled by customer";
         }
 
-        var notes = creditAmount > 0
-            ? $"Cancelled by customer. A${creditAmount:0.00} store credit was added for {order.Store.Name}. The app service fee is not included."
-            : "Cancelled by customer";
+        var notes = creditNote;
         order.Status = OrderStatus.Cancelled;
         AppendStatusHistory(order, OrderStatus.Cancelled, notes);
 
