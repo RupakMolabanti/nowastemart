@@ -37,7 +37,7 @@ const config = {
     },
     android: {
       package: "com.nowastemart.customer",
-      versionCode: 19,
+      versionCode: 20,
       blockedPermissions: [
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
@@ -68,7 +68,7 @@ const config = {
     },
     ios: {
       bundleIdentifier: "com.nowastemart.customer",
-      buildNumber: "19",
+      buildNumber: "20",
       supportsTablet: false,
       usesAppleSignIn: true,
       infoPlist: {
