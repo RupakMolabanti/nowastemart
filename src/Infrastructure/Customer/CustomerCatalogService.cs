@@ -123,13 +123,10 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 var barcodeDigits = BarcodeNormalizer.DigitsOnly(searchTerm);
                 if (barcodeDigits.Length >= 8)
                 {
-                    var keys = BarcodeNormalizer.MatchKeys(searchTerm).ToList();
-                    storeProducts = storeProducts.Where(p =>
-                        p.Barcode != null
-                        && (keys.Contains(p.Barcode)
-                            || keys.Contains(p.Barcode.Trim())
-                            || p.Barcode == barcodeDigits
-                            || p.Barcode == searchTerm));
+                    var matchedIds = await MatchProductIdsByBarcodeAsync(searchTerm, storeId, cancellationToken);
+                    if (matchedIds.Count == 0)
+                        return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
+                    storeProducts = storeProducts.Where(p => matchedIds.Contains(p.Id));
                 }
                 else
                 {
@@ -150,6 +147,40 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .Where(i => i.Product.StoreId == storeId);
 
         return await PageGroupedOffersAsync(inventoryQuery, page, pageSize, cancellationToken);
+    }
+
+    /// <summary>
+    /// Same barcode matching as suggest/typeahead: normalize DB values with DigitsOnly so
+    /// spaced/punctuated store barcodes still match a clean scan.
+    /// </summary>
+    private async Task<List<Guid>> MatchProductIdsByBarcodeAsync(
+        string scanned,
+        Guid? storeId,
+        CancellationToken cancellationToken)
+    {
+        var keys = BarcodeNormalizer.MatchKeys(scanned).ToHashSet(StringComparer.Ordinal);
+        if (keys.Count == 0)
+            return [];
+
+        var barcodeQuery = _db.Products.AsNoTracking()
+            .Where(p => p.IsActive && p.Barcode != null && p.Store.IsActive);
+        if (storeId is Guid sid)
+            barcodeQuery = barcodeQuery.Where(p => p.StoreId == sid);
+
+        var rows = await barcodeQuery
+            .Select(p => new { p.Id, p.Barcode })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .Where(p =>
+            {
+                var raw = (p.Barcode ?? string.Empty).Trim();
+                var digits = BarcodeNormalizer.DigitsOnly(raw);
+                return keys.Contains(raw) || (digits.Length > 0 && keys.Contains(digits));
+            })
+            .Select(p => p.Id)
+            .Distinct()
+            .ToList();
     }
 
     private async Task<List<string>?> ResolveCategoryLabelsAsync(
@@ -228,13 +259,10 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             var barcodeDigits = BarcodeNormalizer.DigitsOnly(trimmed);
             if (barcodeDigits.Length >= 8)
             {
-                var keys = BarcodeNormalizer.MatchKeys(trimmed).ToList();
-                products = products.Where(p =>
-                    p.Barcode != null
-                    && (keys.Contains(p.Barcode)
-                        || keys.Contains(p.Barcode.Trim())
-                        || p.Barcode == barcodeDigits
-                        || p.Barcode == trimmed));
+                var matchedIds = await MatchProductIdsByBarcodeAsync(trimmed, storeId: null, cancellationToken);
+                if (matchedIds.Count == 0)
+                    return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), take, 0);
+                products = products.Where(p => matchedIds.Contains(p.Id));
             }
             else
             {
@@ -466,21 +494,17 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         var barcodeDigits = BarcodeNormalizer.DigitsOnly(term);
         if (barcodeDigits.Length >= 8)
         {
-            var keys = BarcodeNormalizer.MatchKeys(term).ToHashSet(StringComparer.Ordinal);
-            var barcodeQuery = _db.Products.AsNoTracking()
-                .Where(p => p.IsActive && p.Barcode != null && p.Store.IsActive);
-            if (storeId is Guid barcodeStoreId)
-                barcodeQuery = barcodeQuery.Where(p => p.StoreId == barcodeStoreId);
+            var matchedIds = await MatchProductIdsByBarcodeAsync(term, storeId, cancellationToken);
+            if (matchedIds.Count == 0)
+                return new SuggestResultDto([], []);
 
-            var matches = await barcodeQuery
-                .Select(p => new { p.Id, p.Name, p.Category, p.Barcode, p.StoreId, StoreName = p.Store.Name })
-                .ToListAsync(cancellationToken);
-
-            var products = matches
-                .Where(p => keys.Contains(p.Barcode!.Trim()) || keys.Contains(BarcodeNormalizer.DigitsOnly(p.Barcode)))
+            var products = await _db.Products.AsNoTracking()
+                .Where(p => matchedIds.Contains(p.Id))
+                .OrderByDescending(p => p.InventoryItems.Any(i => i.Quantity > i.ReservedQuantity))
+                .ThenBy(p => p.Name)
                 .Take(take)
-                .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode, p.StoreId, p.StoreName))
-                .ToList();
+                .Select(p => new SuggestProductDto(p.Id, p.Name, p.Category, p.Barcode, p.StoreId, p.Store.Name))
+                .ToListAsync(cancellationToken);
             return new SuggestResultDto(products, []);
         }
 

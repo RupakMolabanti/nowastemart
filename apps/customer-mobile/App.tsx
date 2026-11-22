@@ -3178,50 +3178,97 @@ function AppRoot() {
     [accessToken]
   );
 
+  async function lookupBarcodeSuggestions(barcode: string, storeId?: string) {
+    const params = new URLSearchParams({
+      q: barcode,
+      mode: "products",
+      limit: "8",
+    });
+    if (storeId) params.set("storeId", storeId);
+    const res = await authedFetch(`/api/customer/suggest?${params}`, { method: "GET" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) return [];
+    const products = Array.isArray(body.products)
+      ? body.products
+      : Array.isArray(body.Products)
+        ? body.Products
+        : [];
+    return products
+      .map((p: Record<string, unknown>) => ({
+        productId: String(p.productId ?? p.ProductId ?? ""),
+        storeId: String(p.storeId ?? p.StoreId ?? ""),
+        storeName: String(p.storeName ?? p.StoreName ?? ""),
+        productName: String(p.name ?? p.Name ?? p.productName ?? p.ProductName ?? ""),
+      }))
+      .filter((p: { productId: string }) => Boolean(p.productId));
+  }
+
   async function resolveScannedBarcodeAtStore(store: ScanStoreChoice, barcode: string) {
     setScanStorePickerOpen(false);
     setPendingScanBarcode("");
     setSearchMode("products");
-    setSearch(barcode);
     setSelectedCategory(null);
+    setSearchSuggestions([]);
     setLoading(true);
     setError(null);
     try {
+      // Use the same suggest matcher that powers the typeahead under the search bar.
+      let hits = await lookupBarcodeSuggestions(barcode, store.storeId);
+      let usedStore = store;
+
+      if (hits.length === 0) {
+        hits = await lookupBarcodeSuggestions(barcode);
+        if (hits.length > 0) {
+          const alt = hits[0];
+          usedStore = {
+            storeId: alt.storeId || store.storeId,
+            name: alt.storeName || "Store",
+          };
+        }
+      }
+
+      if (hits.length === 0) {
+        setSearch(barcode);
+        setSearchItems([]);
+        setScreen("search");
+        setError(`No product found for barcode ${barcode}.`);
+        return;
+      }
+
+      setStoreCatalogStoreId(usedStore.storeId);
+      setStoreCatalogStoreName(usedStore.name);
+      setSearch(hits[0].productName || barcode);
+
+      if (hits.length === 1 || hits.every((h) => h.productId === hits[0].productId)) {
+        const opened = await loadProduct(hits[0].productId, hits[0].storeId || usedStore.storeId);
+        if (opened) {
+          if (usedStore.storeId !== store.storeId) {
+            setError(`Not at ${store.name} — opened from ${usedStore.name}.`);
+          }
+          return;
+        }
+      }
+
+      // Multiple catalog rows — show search results for this barcode.
       const params = new URLSearchParams({
         q: barcode,
         page: "1",
         pageSize: String(PAGE_SIZE),
       });
-      const res = await authedFetch(
-        `/api/customer/stores/${encodeURIComponent(store.storeId)}/products?${params}`,
-        { method: "GET" }
-      );
+      const res = await authedFetch(`/api/customer/search?${params}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(describeHttpError(res.status, `Could not find product at ${store.name} (${res.status})`));
-        setScreen("search");
-        setSearchItems([]);
-        return;
-      }
       const parsed = parsePagedOffers(body, []);
       setSearchItems(parsed.items);
       setSearchPage(parsed.page || 1);
       setSearchHasMore(parsed.hasNext);
-      setStoreCatalogStoreId(store.storeId);
-      setStoreCatalogStoreName(store.name);
-
-      if (parsed.items.length === 1) {
-        const only = parsed.items[0];
-        const opened = await loadProduct(only.productId, store.storeId);
-        if (opened) return;
-      }
-
       setScreen("search");
       if (parsed.items.length === 0) {
-        setError(`No product with that barcode at ${store.name}.`);
+        // Suggest found it but search paging returned empty — open first hit anyway.
+        await loadProduct(hits[0].productId, hits[0].storeId || usedStore.storeId);
       }
     } catch (err) {
       setError(describeCaughtError(err));
+      setSearch(barcode);
       setScreen("search");
     } finally {
       setLoading(false);
