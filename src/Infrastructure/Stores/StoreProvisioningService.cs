@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
+using Supermarket.Application.Stores.Interfaces;
 using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
 
@@ -12,15 +13,18 @@ public sealed class StoreProvisioningService : IStoreProvisioningService
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IValidator<CreateStoreRequest> _validator;
+    private readonly IStoreGeocoder _geocoder;
 
     public StoreProvisioningService(
         IApplicationDbContext db,
         ICurrentUser currentUser,
-        IValidator<CreateStoreRequest> validator)
+        IValidator<CreateStoreRequest> validator,
+        IStoreGeocoder geocoder)
     {
         _db = db;
         _currentUser = currentUser;
         _validator = validator;
+        _geocoder = geocoder;
     }
 
     public async Task<StoreSelectionDto> CreateForCurrentOwnerAsync(
@@ -47,17 +51,27 @@ public sealed class StoreProvisioningService : IStoreProvisioningService
         if (codeTaken)
             throw new InvalidOperationException($"Store code '{storeCode}' is already in use. Choose another code.");
 
+        var addressLine1 = string.IsNullOrWhiteSpace(request.AddressLine1) ? null : request.AddressLine1.Trim();
+        var city = string.IsNullOrWhiteSpace(request.City) ? null : request.City.Trim();
+
         var store = new Store
         {
             OwnerId = _currentUser.UserId,
             Name = request.Name.Trim(),
             ExternalStoreCode = storeCode,
-            City = string.IsNullOrWhiteSpace(request.City) ? null : request.City.Trim(),
-            AddressLine1 = string.IsNullOrWhiteSpace(request.AddressLine1) ? null : request.AddressLine1.Trim(),
+            City = city,
+            AddressLine1 = addressLine1,
             PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim(),
             Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
             IsActive = true
         };
+
+        var pin = await _geocoder.GeocodeAsync(addressLine1, city, postalCode: null, cancellationToken);
+        if (pin is not null)
+        {
+            store.Latitude = pin.Value.Latitude;
+            store.Longitude = pin.Value.Longitude;
+        }
 
         _db.Stores.Add(store);
         await _db.SaveChangesAsync(cancellationToken);

@@ -1894,7 +1894,8 @@ function AppRoot() {
     setLoading(true);
     setError(null);
     try {
-      const fix = await getLocationFix({ highAccuracy: false, maxAccuracyMeters: 250 });
+      // Indoors GPS is often ±300–1000 m — don't reject the fix for nearby store discovery.
+      const fix = await getLocationFix({ highAccuracy: false, maxAccuracyMeters: null });
       if (!fix.ok) {
         if (fix.reason === "permission_denied" || fix.reason === "services_disabled") {
           if (Platform.OS === "web") setError(fix.message);
@@ -1907,12 +1908,17 @@ function AppRoot() {
         } else {
           setError(fix.message);
         }
-        setNotice("You can still search stores by name or suburb.");
+        // Fall back to the full store list so the shopper is never stuck.
+        const allRes = await authedFetch(`/api/customer/stores?q=`, { method: "GET" });
+        if (allRes.ok) {
+          const allBody = await allRes.json().catch(() => []);
+          setNearbyStores((Array.isArray(allBody) ? allBody : []).map(normalizeStore));
+        }
         return;
       }
       const { latitude, longitude } = fix;
       const res = await authedFetch(
-        `/api/customer/nearby-stores?latitude=${latitude}&longitude=${longitude}&radiusKm=25`,
+        `/api/customer/nearby-stores?latitude=${latitude}&longitude=${longitude}&radiusKm=40`,
         { method: "GET" }
       );
       const body = await res.json().catch(() => []);
@@ -1920,18 +1926,18 @@ function AppRoot() {
         setError(describeHttpError(res.status, `Could not load stores (${res.status})`));
         return;
       }
-      const stores = (Array.isArray(body) ? body : []).map(normalizeStore);
-      setNearbyStores(stores);
+      let stores = (Array.isArray(body) ? body : []).map(normalizeStore);
       if (stores.length === 0) {
-        setNotice("No stores with location data nearby — try searching by suburb.");
-      } else {
-        const closest = stores[0];
-        setNotice(
-          closest.distanceKm != null
-            ? `Closest: ${closest.name} (${closest.distanceKm.toFixed(1)} km) · ${stores.length} nearby`
-            : `${stores.length} store${stores.length === 1 ? "" : "s"} nearby`
-        );
+        const allRes = await authedFetch(`/api/customer/stores?q=`, { method: "GET" });
+        if (allRes.ok) {
+          const allBody = await allRes.json().catch(() => []);
+          stores = (Array.isArray(allBody) ? allBody : []).map(normalizeStore);
+        }
+        if (stores.length === 0) {
+          setError("No stores found yet. Search by suburb or store name.");
+        }
       }
+      setNearbyStores(stores);
     } catch (err) {
       setError(describeCaughtError(err));
     } finally {
@@ -3057,15 +3063,22 @@ function AppRoot() {
     setScanNearbyLoading(true);
     setScanNearbyError(null);
     try {
-      const fix = await getLocationFix({ highAccuracy: false, maxAccuracyMeters: 250 });
+      const fix = await getLocationFix({ highAccuracy: false, maxAccuracyMeters: null });
       if (!fix.ok) {
-        setScanNearbyStores([]);
-        setScanNearbyError(fix.message || "Location unavailable. Type a store name instead.");
+        const allRes = await authedFetch(`/api/customer/stores?q=`, { method: "GET" });
+        if (allRes.ok) {
+          const allBody = await allRes.json().catch(() => []);
+          setScanNearbyStores((Array.isArray(allBody) ? allBody : []).map(normalizeStore));
+          setScanNearbyError("Location unavailable — showing all stores. Or type a store name.");
+        } else {
+          setScanNearbyStores([]);
+          setScanNearbyError(fix.message || "Location unavailable. Type a store name instead.");
+        }
         return;
       }
       const { latitude, longitude } = fix;
       const res = await authedFetch(
-        `/api/customer/nearby-stores?latitude=${latitude}&longitude=${longitude}&radiusKm=25`,
+        `/api/customer/nearby-stores?latitude=${latitude}&longitude=${longitude}&radiusKm=40`,
         { method: "GET" }
       );
       const body = await res.json().catch(() => []);
@@ -3074,7 +3087,18 @@ function AppRoot() {
         setScanNearbyError(describeHttpError(res.status, `Could not load nearby stores (${res.status})`));
         return;
       }
-      setScanNearbyStores((Array.isArray(body) ? body : []).map(normalizeStore));
+      let stores = (Array.isArray(body) ? body : []).map(normalizeStore);
+      if (stores.length === 0) {
+        const allRes = await authedFetch(`/api/customer/stores?q=`, { method: "GET" });
+        if (allRes.ok) {
+          const allBody = await allRes.json().catch(() => []);
+          stores = (Array.isArray(allBody) ? allBody : []).map(normalizeStore);
+        }
+        if (stores.length === 0) {
+          setScanNearbyError("No stores found. Type a store name to search.");
+        }
+      }
+      setScanNearbyStores(stores);
     } catch (err) {
       setScanNearbyStores([]);
       setScanNearbyError(describeCaughtError(err));

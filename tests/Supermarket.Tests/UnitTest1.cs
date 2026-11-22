@@ -79,7 +79,8 @@ public sealed class StoreProvisioningServiceTests
         var service = new StoreProvisioningService(
             db,
             new FakeCurrentUser(owner.Id, UserRole.Owner),
-            new CreateStoreRequestValidator());
+            new CreateStoreRequestValidator(),
+            new FakeStoreGeocoder());
 
         var created = await service.CreateForCurrentOwnerAsync(
             new CreateStoreRequest("My Store", "my-store", "Sydney"));
@@ -364,6 +365,16 @@ internal sealed class FakeCustomerPushService : ICustomerPushService
         CancellationToken cancellationToken = default,
         Supermarket.Domain.Enums.NotificationType type = Supermarket.Domain.Enums.NotificationType.OrderUpdate)
         => Task.CompletedTask;
+}
+
+internal sealed class FakeStoreGeocoder : Supermarket.Application.Stores.Interfaces.IStoreGeocoder
+{
+    public Task<(double Latitude, double Longitude)?> GeocodeAsync(
+        string? addressLine1,
+        string? city,
+        string? postalCode,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<(double, double)?>((-33.8688, 151.2093));
 }
 
 internal sealed class FakeCustomerWalletService : Supermarket.Application.Wallet.Interfaces.ICustomerWalletService

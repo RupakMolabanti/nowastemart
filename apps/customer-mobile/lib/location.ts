@@ -171,10 +171,12 @@ export async function geocodeDeliveryAddress(parts: {
 
 export async function getLocationFix(options?: {
   highAccuracy?: boolean;
-  maxAccuracyMeters?: number;
+  /** When set, reject fixes worse than this. Omit/undefined to accept any GPS reading (better indoors). */
+  maxAccuracyMeters?: number | null;
 }): Promise<LocationFixResult> {
   const highAccuracy = options?.highAccuracy ?? false;
-  const maxAccuracy = options?.maxAccuracyMeters ?? 150;
+  const maxAccuracy =
+    options && "maxAccuracyMeters" in options ? options.maxAccuracyMeters : 150;
 
   try {
     const servicesOn = await Location.hasServicesEnabledAsync();
@@ -202,7 +204,11 @@ export async function getLocationFix(options?: {
     });
 
     const { latitude, longitude, accuracy } = position.coords;
-    if (accuracy != null && accuracy > maxAccuracy) {
+    if (
+      maxAccuracy != null &&
+      accuracy != null &&
+      accuracy > maxAccuracy
+    ) {
       return {
         ok: false,
         reason: "inaccurate",

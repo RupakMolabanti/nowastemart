@@ -5,6 +5,7 @@ using Supermarket.Application.Common.Models;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Application.Inventory;
+using Supermarket.Application.Stores.Interfaces;
 using Supermarket.Infrastructure.Persistence.FullTextSearch;
 using Supermarket.Infrastructure.Stores;
 
@@ -15,12 +16,18 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
     private readonly IApplicationDbContext _db;
     private readonly IAiChatClient _ai;
     private readonly INutritionLookupService _nutrition;
+    private readonly IStoreGeocoder _geocoder;
 
-    public CustomerCatalogService(IApplicationDbContext db, IAiChatClient ai, INutritionLookupService nutrition)
+    public CustomerCatalogService(
+        IApplicationDbContext db,
+        IAiChatClient ai,
+        INutritionLookupService nutrition,
+        IStoreGeocoder geocoder)
     {
         _db = db;
         _ai = ai;
         _nutrition = nutrition;
+        _geocoder = geocoder;
     }
 
     public async Task<PagedResult<DiscountProductDto>> GetHomeDiscountsAsync(int page, int pageSize, CancellationToken cancellationToken = default)
@@ -291,18 +298,76 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
     public async Task<IReadOnlyList<StoreDto>> GetNearbyStoresAsync(double latitude, double longitude, double radiusKm, CancellationToken cancellationToken = default)
     {
+        // Backfill pins for active stores that were created before geocoding existed.
+        await EnsureStoreCoordinatesAsync(cancellationToken);
+
         var stores = await _db.Stores.AsNoTracking()
             .Where(s => s.IsActive && s.Latitude != null && s.Longitude != null)
             .ToListAsync(cancellationToken);
 
-        return stores.Select(s =>
+        var radius = radiusKm > 0 ? radiusKm : 25;
+
+        var nearby = stores.Select(s =>
             {
                 var d = Haversine(latitude, longitude, s.Latitude!.Value, s.Longitude!.Value);
                 return MapStore(s, d);
             })
-            .Where(s => s.DistanceKm <= radiusKm)
+            .Where(s => s.DistanceKm <= radius)
             .OrderBy(s => s.DistanceKm)
             .ToList();
+
+        // If nothing is inside the radius but we have geocoded stores, still return the closest
+        // few so a shopper standing in-store is never shown an empty list due to a bad pin.
+        if (nearby.Count == 0 && stores.Count > 0)
+        {
+            return stores.Select(s =>
+                {
+                    var d = Haversine(latitude, longitude, s.Latitude!.Value, s.Longitude!.Value);
+                    return MapStore(s, d);
+                })
+                .OrderBy(s => s.DistanceKm)
+                .Take(5)
+                .ToList();
+        }
+
+        return nearby;
+    }
+
+    private async Task EnsureStoreCoordinatesAsync(CancellationToken cancellationToken)
+    {
+        var missing = await _db.Stores
+            .Where(s => s.IsActive && (s.Latitude == null || s.Longitude == null)
+                && (s.AddressLine1 != null || s.City != null || s.PostalCode != null))
+            .OrderBy(s => s.CreatedAtUtc)
+            .Take(20)
+            .ToListAsync(cancellationToken);
+
+        if (missing.Count == 0)
+            return;
+
+        var changed = false;
+        foreach (var store in missing)
+        {
+            // Prefer street address; fall back to store name + suburb so pins still resolve.
+            var street = !string.IsNullOrWhiteSpace(store.AddressLine1)
+                ? store.AddressLine1
+                : store.Name;
+            var pin = await _geocoder.GeocodeAsync(
+                street,
+                store.City,
+                store.PostalCode,
+                cancellationToken);
+            if (pin is null)
+                continue;
+
+            store.Latitude = pin.Value.Latitude;
+            store.Longitude = pin.Value.Longitude;
+            store.UpdatedAtUtc = DateTime.UtcNow;
+            changed = true;
+        }
+
+        if (changed)
+            await _db.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<StoreDto>> SearchStoresAsync(string query, CancellationToken cancellationToken = default)

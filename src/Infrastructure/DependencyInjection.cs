@@ -28,6 +28,7 @@ using Supermarket.Application.Suppliers.Interfaces;
 using Supermarket.Application.WooCommerce.Interfaces;
 using Supermarket.Application.Billing.Interfaces;
 using Supermarket.Application.Banners.Interfaces;
+using Supermarket.Application.Stores.Interfaces;
 using Supermarket.Application.Wallet.Interfaces;
 using Supermarket.Infrastructure.Billing;
 using Supermarket.Infrastructure.Banners;
@@ -202,6 +203,13 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUser, CurrentUser>();
         services.AddScoped<IStoreScopeService, StoreScopeService>();
         services.AddScoped<IStoreProvisioningService, StoreProvisioningService>();
+        services.AddHttpClient("store-geocoder", client =>
+        {
+            client.BaseAddress = new Uri("https://photon.komoot.io/");
+            client.Timeout = TimeSpan.FromSeconds(8);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("InfiCartStoreGeocoder/1.0");
+        });
+        services.AddScoped<IStoreGeocoder, PhotonStoreGeocoder>();
 
         services.AddMemoryCache();
         services.AddSingleton<IPasswordHasher, PasswordHasherAdapter>();
