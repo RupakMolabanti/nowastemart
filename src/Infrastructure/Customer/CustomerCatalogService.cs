@@ -64,11 +64,20 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         int pageSize,
         IReadOnlyList<Guid>? productIds = null,
         string? query = null,
+        string? category = null,
         CancellationToken cancellationToken = default)
     {
         var storeExists = await _db.Stores.AsNoTracking()
             .AnyAsync(s => s.Id == storeId && s.IsActive, cancellationToken);
         if (!storeExists)
+            return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
+
+        var categoryFilter = (category ?? string.Empty).Trim();
+        var matchingCategories = string.IsNullOrWhiteSpace(categoryFilter)
+            ? null
+            : await ResolveCategoryLabelsAsync(categoryFilter, storeId, cancellationToken);
+
+        if (matchingCategories is { Count: 0 })
             return PagedResult<DiscountProductDto>.Create([], Math.Max(1, page), Math.Clamp(pageSize, 1, 100), 0);
 
         // Banner / deep-link product lists: show the linked catalog products even when out of stock.
@@ -80,6 +89,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
 
             IQueryable<Domain.Entities.Product> linkedProducts = _db.Products.AsNoTracking()
                 .Where(p => p.StoreId == storeId && p.IsActive && ids.Contains(p.Id));
+
+            if (matchingCategories is not null)
+                linkedProducts = linkedProducts.Where(p => p.Category != null && matchingCategories.Contains(p.Category));
 
             var term = (query ?? string.Empty).Trim();
             if (term.Length >= 1)
@@ -97,32 +109,38 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
         }
 
         var searchTerm = (query ?? string.Empty).Trim();
-        // Store search includes out-of-stock rows so shoppers can tap Notify me (same as global search).
-        if (searchTerm.Length >= 1)
+        // Search or category browse: product query so out-of-stock can still appear for Notify me.
+        if (searchTerm.Length >= 1 || matchingCategories is not null)
         {
             IQueryable<Domain.Entities.Product> storeProducts = _db.Products.AsNoTracking()
                 .Where(p => p.StoreId == storeId && p.IsActive && p.Store.IsActive);
 
-            var barcodeDigits = BarcodeNormalizer.DigitsOnly(searchTerm);
-            if (barcodeDigits.Length >= 8)
+            if (matchingCategories is not null)
+                storeProducts = storeProducts.Where(p => p.Category != null && matchingCategories.Contains(p.Category));
+
+            if (searchTerm.Length >= 1)
             {
-                var keys = BarcodeNormalizer.MatchKeys(searchTerm).ToList();
-                storeProducts = storeProducts.Where(p =>
-                    p.Barcode != null
-                    && (keys.Contains(p.Barcode)
-                        || keys.Contains(p.Barcode.Trim())
-                        || p.Barcode == barcodeDigits
-                        || p.Barcode == searchTerm));
-            }
-            else
-            {
-                var pattern = searchTerm.Length == 1
-                    ? $"{EscapeLikePattern(searchTerm)}%"
-                    : $"%{EscapeLikePattern(searchTerm)}%";
-                storeProducts = storeProducts.Where(p =>
-                    EF.Functions.ILike(p.Name, pattern) || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, pattern))
-                    || EF.Functions.ILike(p.Category, pattern)
-                    || (p.Barcode != null && EF.Functions.ILike(p.Barcode, pattern)));
+                var barcodeDigits = BarcodeNormalizer.DigitsOnly(searchTerm);
+                if (barcodeDigits.Length >= 8)
+                {
+                    var keys = BarcodeNormalizer.MatchKeys(searchTerm).ToList();
+                    storeProducts = storeProducts.Where(p =>
+                        p.Barcode != null
+                        && (keys.Contains(p.Barcode)
+                            || keys.Contains(p.Barcode.Trim())
+                            || p.Barcode == barcodeDigits
+                            || p.Barcode == searchTerm));
+                }
+                else
+                {
+                    var pattern = searchTerm.Length == 1
+                        ? $"{EscapeLikePattern(searchTerm)}%"
+                        : $"%{EscapeLikePattern(searchTerm)}%";
+                    storeProducts = storeProducts.Where(p =>
+                        EF.Functions.ILike(p.Name, pattern) || (p.DisplayName != null && EF.Functions.ILike(p.DisplayName, pattern))
+                        || EF.Functions.ILike(p.Category, pattern)
+                        || (p.Barcode != null && EF.Functions.ILike(p.Barcode, pattern)));
+                }
             }
 
             return await PageProductOffersAsync(storeProducts, page, pageSize, cancellationToken);
@@ -132,6 +150,33 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .Where(i => i.Product.StoreId == storeId);
 
         return await PageGroupedOffersAsync(inventoryQuery, page, pageSize, cancellationToken);
+    }
+
+    private async Task<List<string>?> ResolveCategoryLabelsAsync(
+        string categoryFilter,
+        Guid? storeId,
+        CancellationToken cancellationToken)
+    {
+        var canonical = CatalogCategoryTaxonomy.NormalizeParent(categoryFilter);
+        if (!CatalogCategoryTaxonomy.IsKnownParent(canonical))
+            canonical = categoryFilter;
+
+        var categoriesQuery = _db.Products.AsNoTracking()
+            .Where(p => p.IsActive && p.Store.IsActive && p.Category != null && p.Category != "");
+        if (storeId is Guid sid)
+            categoriesQuery = categoriesQuery.Where(p => p.StoreId == sid);
+
+        var storedCategories = await categoriesQuery
+            .Select(p => p.Category!)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return storedCategories
+            .Where(name => string.Equals(
+                CatalogCategoryTaxonomy.NormalizeParent(name),
+                canonical,
+                StringComparison.OrdinalIgnoreCase))
+            .ToList();
     }
 
     public async Task<PagedResult<DiscountProductDto>> SearchProductsAsync(

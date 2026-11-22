@@ -155,9 +155,10 @@ public sealed class CustomerController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] string? q = null,
+        [FromQuery] string? category = null,
         [FromQuery] List<Guid>? productIds = null,
         CancellationToken cancellationToken = default)
-        => Ok(await _service.GetStoreProductsAsync(storeId, page, pageSize, productIds, q, cancellationToken));
+        => Ok(await _service.GetStoreProductsAsync(storeId, page, pageSize, productIds, q, category, cancellationToken));
 
     [HttpPost("ai-chat")]
     public async Task<ActionResult<AiChatResponse>> AiChat([FromBody] AiChatRequest request, CancellationToken cancellationToken)

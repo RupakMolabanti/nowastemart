@@ -446,9 +446,14 @@ function AppRoot() {
   const applyStack = useCallback((nextStack: Screen[]) => {
     const leaving = navStackRef.current[navStackRef.current.length - 1];
     const entering = nextStack[nextStack.length - 1];
-    if (leaving === "storeCatalog" && entering !== "storeCatalog") {
+    if (
+      (leaving === "storeCatalog" || leaving === "storeDetails") &&
+      entering !== "storeCatalog" &&
+      entering !== "storeDetails"
+    ) {
       setStoreCatalogStoreId("");
       setStoreCatalogProductIds([]);
+      setStoreSelectedCategory(null);
     }
     navStackRef.current = nextStack.length ? nextStack : ["home"];
     setNavStack(navStackRef.current);
@@ -489,6 +494,8 @@ function AppRoot() {
   const [search, setSearch] = useState("");
   const [searchMode, setSearchMode] = useState<CatalogSearchMode>("products");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  /** Category filter while browsing one store — must not touch home/search category. */
+  const [storeSelectedCategory, setStoreSelectedCategory] = useState<string | null>(null);
   const [categories, setCategories] = useState<{ name: string; offerCount: number }[]>([]);
   const [scannerOpen, setScannerOpen] = useState(false);
   const scannerOpenRef = useRef(false);
@@ -1697,8 +1704,9 @@ function AppRoot() {
     setStoreCatalogLinkedOnly(productIds.length > 0);
     setStoreCatalogItems([]);
     setStoreCatalogQuery("");
+    setStoreSelectedCategory(null);
     setScreen("storeCatalog");
-    await loadStoreCatalog(storeId, productIds, 1, false, "");
+    await loadStoreCatalog(storeId, productIds, 1, false, "", null);
   }
 
   async function loadStoreCatalog(
@@ -1706,7 +1714,8 @@ function AppRoot() {
     productIds: string[],
     page = 1,
     append = false,
-    query = storeCatalogQuery
+    query = storeCatalogQuery,
+    category: string | null = storeSelectedCategory
   ) {
     if (!append) setLoading(true);
     setError(null);
@@ -1717,6 +1726,8 @@ function AppRoot() {
       });
       const q = String(query ?? "").trim();
       if (q) params.set("q", q);
+      const cat = String(category ?? "").trim();
+      if (cat) params.set("category", cat);
       for (const id of productIds) {
         params.append("productIds", id);
       }
@@ -1743,7 +1754,22 @@ function AppRoot() {
     setStoreCatalogQuery(next);
     setSearchSuggestions([]);
     if (!storeCatalogStoreId) return;
-    void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, 1, false, next);
+    void loadStoreCatalog(storeCatalogStoreId, storeCatalogProductIds, 1, false, next, storeSelectedCategory);
+  }
+
+  function browseStoreCategory(name: string) {
+    const next = storeSelectedCategory === name ? null : name;
+    setStoreSelectedCategory(next);
+    const storeId = storeCatalogStoreId || selectedStore?.storeId || "";
+    if (!storeId) return;
+    void loadStoreCatalog(storeId, storeCatalogProductIds, 1, false, storeCatalogQuery, next);
+  }
+
+  function clearStoreCategory() {
+    setStoreSelectedCategory(null);
+    const storeId = storeCatalogStoreId || selectedStore?.storeId || "";
+    if (!storeId) return;
+    void loadStoreCatalog(storeId, storeCatalogProductIds, 1, false, storeCatalogQuery, null);
   }
 
   function onBannerPress(banner: PromoBannerItem) {
@@ -2086,6 +2112,7 @@ function AppRoot() {
     setStoreCatalogLinkedOnly(false);
     setStoreCatalogItems([]);
     setStoreCatalogQuery("");
+    setStoreSelectedCategory(null);
     try {
       const res = await authedFetch(`/api/customer/stores/${storeId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
@@ -2098,7 +2125,7 @@ function AppRoot() {
       setStoreCatalogStoreId(store.storeId);
       setStoreCatalogStoreName(store.name || "Store");
       setScreen("storeDetails");
-      await loadStoreCatalog(store.storeId, [], 1, false, "");
+      await loadStoreCatalog(store.storeId, [], 1, false, "", null);
     } finally {
       setLoading(false);
     }
@@ -3350,6 +3377,7 @@ function AppRoot() {
   function openHome() {
     setStoreCatalogStoreId("");
     setStoreCatalogProductIds([]);
+    setStoreSelectedCategory(null);
     setSearch("");
     setStoreSearch("");
     setSearchSuggestions([]);
@@ -3711,7 +3739,9 @@ function AppRoot() {
                 hasMore={listHasMore}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
-                onSelectCategory={(name) => openCategory(name)}
+                activeCategory={storeSelectedCategory}
+                onSelectCategory={browseStoreCategory}
+                onClearCategory={clearStoreCategory}
               />
             ) : null}
 
@@ -3795,7 +3825,9 @@ function AppRoot() {
                 hasMore={listHasMore}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
-                onSelectCategory={(name) => openCategory(name)}
+                activeCategory={storeSelectedCategory}
+                onSelectCategory={browseStoreCategory}
+                onClearCategory={clearStoreCategory}
               />
             ) : null}
 

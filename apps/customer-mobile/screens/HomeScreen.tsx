@@ -149,7 +149,7 @@ export function HomeScreen({
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>All products</Text>
-        <ProductFilters offers={offers} loading={loading} onSelectCategory={onOpenCategory}>
+        <ProductFilters key="home-filters" offers={offers} loading={loading} onSelectCategory={onOpenCategory}>
           {(filtered) => (
             <OfferFeed
               offers={filtered}

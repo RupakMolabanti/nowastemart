@@ -31,7 +31,9 @@ type StoreDetailsScreenProps = {
   hasMore: boolean;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
+  activeCategory?: string | null;
   onSelectCategory?: (category: string) => void;
+  onClearCategory?: () => void;
 };
 
 export function StoreDetailsScreen({
@@ -49,7 +51,9 @@ export function StoreDetailsScreen({
   hasMore,
   onPageChange,
   offerHandlers,
+  activeCategory = null,
   onSelectCategory,
+  onClearCategory,
 }: StoreDetailsScreenProps) {
   const dealOffers = useMemo(
     () => offers.filter((o) => (o.discountPercent ?? 0) > 0),
@@ -157,7 +161,13 @@ export function StoreDetailsScreen({
       ) : null}
 
       {tab === "products" ? (
-        <ProductFilters offers={offers} onSelectCategory={onSelectCategory}>
+        <ProductFilters
+          key={`store-${store.storeId}-products-${activeCategory ?? "all"}`}
+          offers={offers}
+          activeCategory={activeCategory}
+          onSelectCategory={onSelectCategory}
+          onClearCategory={onClearCategory}
+        >
           {(filtered) => (
             <OfferFeed
               offers={filtered}
@@ -169,7 +179,9 @@ export function StoreDetailsScreen({
               emptyMessage={
                 storeSearch.trim()
                   ? "No products match your search in this store."
-                  : "No products in stock at this store right now."
+                  : activeCategory
+                    ? `No products in ${activeCategory} at this store.`
+                    : "No products in stock at this store right now."
               }
               {...offerHandlers}
             />
@@ -182,7 +194,13 @@ export function StoreDetailsScreen({
           <Text style={{ ...typography.caption, color: colors.muted, marginBottom: 4 }}>
             {APP_ONLY_OFFERS_NOTICE}
           </Text>
-        <ProductFilters offers={dealOffers} onSelectCategory={onSelectCategory}>
+        <ProductFilters
+          key={`store-${store.storeId}-deals`}
+          offers={dealOffers}
+          activeCategory={activeCategory}
+          onSelectCategory={onSelectCategory}
+          onClearCategory={onClearCategory}
+        >
           {(filtered) => (
             <OfferFeed
               offers={filtered}
@@ -260,7 +278,9 @@ type StoreCatalogScreenProps = {
   hasMore: boolean;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
+  activeCategory?: string | null;
   onSelectCategory?: (category: string) => void;
+  onClearCategory?: () => void;
 };
 
 export function StoreCatalogScreen({
@@ -272,7 +292,9 @@ export function StoreCatalogScreen({
   hasMore,
   onPageChange,
   offerHandlers,
+  activeCategory = null,
   onSelectCategory,
+  onClearCategory,
 }: StoreCatalogScreenProps) {
   return (
     <View style={styles.root}>
@@ -286,7 +308,13 @@ export function StoreCatalogScreen({
           {linkedOnly ? "Products promoted on this banner." : "In-stock products from this store."}
         </Text>
       </View>
-      <ProductFilters offers={offers} onSelectCategory={onSelectCategory}>
+      <ProductFilters
+        key={`store-catalog-${activeCategory ?? "all"}`}
+        offers={offers}
+        activeCategory={activeCategory}
+        onSelectCategory={onSelectCategory}
+        onClearCategory={onClearCategory}
+      >
         {(filtered) => (
           <OfferFeed
             offers={filtered}
@@ -298,7 +326,9 @@ export function StoreCatalogScreen({
             emptyMessage={
               linkedOnly
                 ? "None of the promoted products are in stock right now."
-                : "No products match these filters."
+                : activeCategory
+                  ? `No products in ${activeCategory} at this store.`
+                  : "No products match these filters."
             }
             {...offerHandlers}
           />
