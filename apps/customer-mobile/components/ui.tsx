@@ -221,112 +221,189 @@ export function StatusBanner({ type, message }: { type: StatusTone; message: str
  * Boot intro (lively): logo overshoots in, amber ring pulses, items cascade into the cart
  * with a catch-shake, then wordmark snaps up and tagline pops.
  */
-/** Cart rolls under each grocery icon and “catches” it into the basket. */
+/** Lanes the drawn cart rolls under to catch simple grocery icons. */
 const BOOT_CATCH_ITEMS = [
-  { emoji: "🍎", lane: -56, appearAt: 120, fallAt: 380 },
-  { emoji: "🥛", lane: 60, appearAt: 780, fallAt: 1040 },
-  { emoji: "🥖", lane: -12, appearAt: 1440, fallAt: 1700 },
-  { emoji: "🧀", lane: 32, appearAt: 2080, fallAt: 2320 },
-] as const;
+  { kind: "apple" as const, lane: -72, appearAt: 80, fallAt: 320 },
+  { kind: "milk" as const, lane: 78, appearAt: 700, fallAt: 960 },
+  { kind: "bread" as const, lane: -18, appearAt: 1340, fallAt: 1600 },
+  { kind: "cheese" as const, lane: 40, appearAt: 1980, fallAt: 2220 },
+];
+
+function BootIconApple() {
+  return (
+    <View style={styles.bootIcon}>
+      <View style={styles.bootAppleLeaf} />
+      <View style={styles.bootAppleStem} />
+      <View style={styles.bootAppleBody} />
+    </View>
+  );
+}
+
+function BootIconMilk() {
+  return (
+    <View style={styles.bootIcon}>
+      <View style={styles.bootMilkCarton}>
+        <View style={styles.bootMilkCap} />
+        <View style={styles.bootMilkBand} />
+      </View>
+    </View>
+  );
+}
+
+function BootIconBread() {
+  return (
+    <View style={styles.bootIcon}>
+      <View style={styles.bootBreadLoaf} />
+      <View style={styles.bootBreadShine} />
+    </View>
+  );
+}
+
+function BootIconCheese() {
+  return (
+    <View style={styles.bootIcon}>
+      <View style={styles.bootCheeseWedge} />
+      <View style={styles.bootCheeseHoleA} />
+      <View style={styles.bootCheeseHoleB} />
+    </View>
+  );
+}
+
+function BootProductIcon({ kind }: { kind: (typeof BOOT_CATCH_ITEMS)[number]["kind"] }) {
+  if (kind === "apple") return <BootIconApple />;
+  if (kind === "milk") return <BootIconMilk />;
+  if (kind === "bread") return <BootIconBread />;
+  return <BootIconCheese />;
+}
+
+/** Drawn shopping cart — wheels spin; no brand logo card. */
+function BootCartArt({
+  wheelRotate,
+  ghost,
+}: {
+  wheelRotate?: Animated.AnimatedInterpolation<string> | Animated.Value;
+  ghost?: boolean;
+}) {
+  const wheelStyle = wheelRotate
+    ? { transform: [{ rotate: wheelRotate as Animated.AnimatedInterpolation<string> }] }
+    : undefined;
+  return (
+    <View style={[styles.bootCart, ghost && styles.bootCartGhost]} pointerEvents="none">
+      <View style={styles.bootCartHandle} />
+      <View style={styles.bootCartBasket}>
+        <View style={styles.bootCartRim} />
+        <View style={[styles.bootCartBar, { left: 8 }]} />
+        <View style={[styles.bootCartBar, { left: 20 }]} />
+        <View style={[styles.bootCartBar, { left: 32 }]} />
+        <View style={styles.bootCartBase} />
+      </View>
+      <Animated.View style={[styles.bootWheel, styles.bootWheelBack, wheelStyle]}>
+        <View style={styles.bootWheelHub} />
+        <View style={styles.bootWheelSpokeH} />
+        <View style={styles.bootWheelSpokeV} />
+      </Animated.View>
+      <Animated.View style={[styles.bootWheel, styles.bootWheelFront, wheelStyle]}>
+        <View style={styles.bootWheelHub} />
+        <View style={styles.bootWheelSpokeH} />
+        <View style={styles.bootWheelSpokeV} />
+      </Animated.View>
+    </View>
+  );
+}
 
 export function BrandLoading({ message }: { message?: string } = {}) {
-  const cartX = useRef(new Animated.Value(-180)).current;
-  const cartY = useRef(new Animated.Value(8)).current;
+  const cartX = useRef(new Animated.Value(-200)).current;
+  const cartY = useRef(new Animated.Value(0)).current;
   const cartOpacity = useRef(new Animated.Value(0)).current;
-  const cartTilt = useRef(new Animated.Value(-0.4)).current;
-  const cartScale = useRef(new Animated.Value(0.9)).current;
-  const shadowOpacity = useRef(new Animated.Value(0)).current;
+  const wheelSpin = useRef(new Animated.Value(0)).current;
+  const trail1X = useRef(new Animated.Value(-200)).current;
+  const trail2X = useRef(new Animated.Value(-200)).current;
+  const trail1Opacity = useRef(new Animated.Value(0)).current;
+  const trail2Opacity = useRef(new Animated.Value(0)).current;
   const productAnims = useRef(
     BOOT_CATCH_ITEMS.map(() => ({
       opacity: new Animated.Value(0),
-      y: new Animated.Value(-100),
-      scale: new Animated.Value(0.65),
+      y: new Animated.Value(-92),
+      scale: new Animated.Value(0.7),
       wobble: new Animated.Value(0),
     }))
   ).current;
+  const brandOpacity = useRef(new Animated.Value(0)).current;
+  const brandScale = useRef(new Animated.Value(0.85)).current;
   const wordOpacity = useRef(new Animated.Value(0)).current;
-  const wordY = useRef(new Animated.Value(22)).current;
-  const wordScale = useRef(new Animated.Value(0.9)).current;
+  const wordY = useRef(new Animated.Value(18)).current;
   const tagOpacity = useRef(new Animated.Value(0)).current;
-  const tagY = useRef(new Animated.Value(10)).current;
 
   useEffect(() => {
-    const rollTo = (x: number, duration: number, fromLeft: boolean) =>
-      Animated.parallel([
+    let wheelAccum = 0;
+
+    const rollTo = (x: number, duration: number, fromX: number) => {
+      const distance = Math.abs(x - fromX);
+      const spins = distance / 14;
+      wheelAccum += spins;
+      const targetSpin = wheelAccum;
+      return Animated.parallel([
         Animated.timing(cartX, {
           toValue: x,
           duration,
           easing: Easing.inOut(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.sequence([
-          Animated.timing(cartTilt, {
-            toValue: fromLeft ? -0.45 : 0.45,
-            duration: duration * 0.4,
-            useNativeDriver: true,
-          }),
-          Animated.timing(cartTilt, {
-            toValue: fromLeft ? 0.25 : -0.25,
-            duration: duration * 0.35,
-            useNativeDriver: true,
-          }),
-          Animated.timing(cartTilt, {
-            toValue: 0,
-            duration: duration * 0.25,
-            useNativeDriver: true,
-          }),
-        ]),
+        Animated.timing(wheelSpin, {
+          toValue: targetSpin,
+          duration,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: true,
+        }),
       ]);
+    };
+
+    const trailFollow = (
+      node: Animated.Value,
+      delayMs: number,
+      segments: ({ t: "move"; x: number; d: number } | { t: "wait"; d: number })[]
+    ) => {
+      const steps: Animated.CompositeAnimation[] = [Animated.delay(delayMs)];
+      for (const seg of segments) {
+        if (seg.t === "wait") {
+          steps.push(Animated.delay(seg.d));
+        } else {
+          steps.push(
+            Animated.timing(node, {
+              toValue: seg.x,
+              duration: seg.d,
+              easing: Easing.inOut(Easing.cubic),
+              useNativeDriver: true,
+            })
+          );
+        }
+      }
+      return Animated.sequence(steps);
+    };
 
     const catchDip = () =>
       Animated.sequence([
-        Animated.timing(cartY, {
-          toValue: 10,
-          duration: 80,
+        Animated.timing(cartY, { toValue: 5, duration: 70, useNativeDriver: true }),
+        Animated.spring(cartY, {
+          toValue: 0,
+          friction: 4,
+          tension: 180,
           useNativeDriver: true,
         }),
-        Animated.parallel([
-          Animated.spring(cartY, {
-            toValue: 0,
-            friction: 4,
-            tension: 170,
-            useNativeDriver: true,
-          }),
-          Animated.sequence([
-            Animated.timing(cartScale, {
-              toValue: 1.07,
-              duration: 110,
-              useNativeDriver: true,
-            }),
-            Animated.spring(cartScale, {
-              toValue: 1,
-              friction: 5,
-              tension: 150,
-              useNativeDriver: true,
-            }),
-          ]),
-        ]),
       ]);
 
-    /** Appear → soft hover → drop into basket → vanish. */
     const productCatch = (index: number) => {
       const anim = productAnims[index];
       const meta = BOOT_CATCH_ITEMS[index];
-      const hoverMs = Math.max(80, meta.fallAt - meta.appearAt - 40);
+      const hoverMs = Math.max(60, meta.fallAt - meta.appearAt);
       return Animated.sequence([
         Animated.delay(meta.appearAt),
         Animated.parallel([
-          Animated.timing(anim.opacity, { toValue: 1, duration: 140, useNativeDriver: true }),
+          Animated.timing(anim.opacity, { toValue: 1, duration: 120, useNativeDriver: true }),
           Animated.spring(anim.scale, {
             toValue: 1,
             friction: 5,
-            tension: 130,
-            useNativeDriver: true,
-          }),
-          Animated.timing(anim.y, {
-            toValue: -88,
-            duration: 180,
-            easing: Easing.out(Easing.cubic),
+            tension: 140,
             useNativeDriver: true,
           }),
         ]),
@@ -339,7 +416,7 @@ export function BrandLoading({ message }: { message?: string } = {}) {
               useNativeDriver: true,
             }),
             Animated.timing(anim.wobble, {
-              toValue: -0.6,
+              toValue: -0.5,
               duration: hoverMs / 2,
               easing: Easing.inOut(Easing.sin),
               useNativeDriver: true,
@@ -347,7 +424,7 @@ export function BrandLoading({ message }: { message?: string } = {}) {
           ]),
           Animated.sequence([
             Animated.timing(anim.y, {
-              toValue: -96,
+              toValue: -98,
               duration: hoverMs / 2,
               easing: Easing.inOut(Easing.sin),
               useNativeDriver: true,
@@ -362,168 +439,156 @@ export function BrandLoading({ message }: { message?: string } = {}) {
         ]),
         Animated.parallel([
           Animated.timing(anim.y, {
-            toValue: 14,
-            duration: 380,
+            toValue: 22,
+            duration: 360,
             easing: Easing.in(Easing.quad),
             useNativeDriver: true,
           }),
-          Animated.timing(anim.wobble, {
-            toValue: 0,
-            duration: 380,
-            useNativeDriver: true,
-          }),
+          Animated.timing(anim.wobble, { toValue: 0, duration: 360, useNativeDriver: true }),
         ]),
         Animated.parallel([
-          Animated.timing(anim.y, {
-            toValue: 28,
-            duration: 180,
-            easing: Easing.in(Easing.quad),
-            useNativeDriver: true,
-          }),
-          Animated.timing(anim.scale, {
-            toValue: 0.12,
-            duration: 180,
-            useNativeDriver: true,
-          }),
-          Animated.timing(anim.opacity, {
-            toValue: 0,
-            duration: 160,
-            useNativeDriver: true,
-          }),
+          Animated.timing(anim.y, { toValue: 34, duration: 160, useNativeDriver: true }),
+          Animated.timing(anim.scale, { toValue: 0.1, duration: 160, useNativeDriver: true }),
+          Animated.timing(anim.opacity, { toValue: 0, duration: 140, useNativeDriver: true }),
         ]),
       ]);
     };
 
-    // Cart arrives under each lane just as the product finishes falling (~fallAt+380).
+    const moves = [
+      { x: BOOT_CATCH_ITEMS[0].lane, d: 420 },
+      { x: BOOT_CATCH_ITEMS[1].lane, d: 480 },
+      { x: BOOT_CATCH_ITEMS[2].lane, d: 460 },
+      { x: BOOT_CATCH_ITEMS[3].lane, d: 420 },
+      { x: 0, d: 360 },
+    ];
+    // Hold + catchDip(~150) + pause between rolls
+    const waits = [360 + 150 + 80, 280 + 150 + 80, 280 + 150 + 80, 260 + 150 + 60];
+
     const cartStory = Animated.sequence([
       Animated.parallel([
-        Animated.timing(cartOpacity, { toValue: 1, duration: 160, useNativeDriver: true }),
-        Animated.timing(shadowOpacity, { toValue: 0.4, duration: 200, useNativeDriver: true }),
-        Animated.spring(cartScale, {
+        Animated.timing(cartOpacity, { toValue: 1, duration: 140, useNativeDriver: true }),
+        Animated.timing(trail1Opacity, { toValue: 0.3, duration: 200, useNativeDriver: true }),
+        Animated.timing(trail2Opacity, { toValue: 0.15, duration: 200, useNativeDriver: true }),
+        rollTo(moves[0].x, moves[0].d, -200),
+      ]),
+      Animated.delay(360),
+      catchDip(),
+      Animated.delay(80),
+      rollTo(moves[1].x, moves[1].d, moves[0].x),
+      Animated.delay(280),
+      catchDip(),
+      Animated.delay(80),
+      rollTo(moves[2].x, moves[2].d, moves[1].x),
+      Animated.delay(280),
+      catchDip(),
+      Animated.delay(80),
+      rollTo(moves[3].x, moves[3].d, moves[2].x),
+      Animated.delay(260),
+      catchDip(),
+      Animated.delay(60),
+      rollTo(moves[4].x, moves[4].d, moves[3].x),
+      Animated.parallel([
+        Animated.timing(trail1Opacity, { toValue: 0, duration: 280, useNativeDriver: true }),
+        Animated.timing(trail2Opacity, { toValue: 0, duration: 280, useNativeDriver: true }),
+      ]),
+    ]);
+
+    const trailSegments: ({ t: "move"; x: number; d: number } | { t: "wait"; d: number })[] = [];
+    for (let i = 0; i < moves.length; i++) {
+      trailSegments.push({ t: "move", x: moves[i].x, d: moves[i].d });
+      if (i < waits.length) trailSegments.push({ t: "wait", d: waits[i] });
+    }
+    const trail1Story = trailFollow(trail1X, 100, trailSegments);
+    const trail2Story = trailFollow(trail2X, 190, trailSegments);
+
+    const brandIn = Animated.sequence([
+      Animated.delay(3000),
+      Animated.parallel([
+        Animated.timing(brandOpacity, { toValue: 1, duration: 280, useNativeDriver: true }),
+        Animated.spring(brandScale, {
           toValue: 1,
-          friction: 5,
+          friction: 6,
           tension: 110,
           useNativeDriver: true,
         }),
-        Animated.timing(cartY, { toValue: 0, duration: 200, useNativeDriver: true }),
-        rollTo(BOOT_CATCH_ITEMS[0].lane, 420, true),
-      ]),
-      Animated.delay(340),
-      catchDip(),
-      Animated.delay(120),
-      rollTo(BOOT_CATCH_ITEMS[1].lane, 460, true),
-      Animated.delay(200),
-      catchDip(),
-      Animated.delay(120),
-      rollTo(BOOT_CATCH_ITEMS[2].lane, 440, false),
-      Animated.delay(200),
-      catchDip(),
-      Animated.delay(120),
-      rollTo(BOOT_CATCH_ITEMS[3].lane, 400, true),
-      Animated.delay(180),
-      catchDip(),
-      Animated.delay(60),
-      rollTo(0, 340, false),
-      Animated.spring(cartScale, {
-        toValue: 1.05,
-        friction: 4,
-        tension: 120,
-        useNativeDriver: true,
-      }),
-      Animated.spring(cartScale, {
-        toValue: 1,
-        friction: 5,
-        tension: 110,
-        useNativeDriver: true,
-      }),
-    ]);
-
-    const wordIn = Animated.sequence([
-      Animated.delay(2900),
-      Animated.parallel([
-        Animated.timing(wordOpacity, { toValue: 1, duration: 280, useNativeDriver: true }),
+        Animated.timing(wordOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
         Animated.timing(wordY, {
           toValue: 0,
-          duration: 340,
+          duration: 320,
           easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.spring(wordScale, {
-          toValue: 1,
-          friction: 6,
-          tension: 100,
           useNativeDriver: true,
         }),
       ]),
     ]);
 
     const tagIn = Animated.sequence([
-      Animated.delay(3120),
-      Animated.parallel([
-        Animated.timing(tagOpacity, { toValue: 1, duration: 260, useNativeDriver: true }),
-        Animated.timing(tagY, {
-          toValue: 0,
-          duration: 280,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]),
+      Animated.delay(3280),
+      Animated.timing(tagOpacity, { toValue: 1, duration: 240, useNativeDriver: true }),
     ]);
 
     Animated.parallel([
       cartStory,
+      trail1Story,
+      trail2Story,
       ...productAnims.map((_, i) => productCatch(i)),
-      wordIn,
+      brandIn,
       tagIn,
     ]).start();
   }, [
     cartX,
     cartY,
     cartOpacity,
-    cartTilt,
-    cartScale,
-    shadowOpacity,
+    wheelSpin,
+    trail1X,
+    trail2X,
+    trail1Opacity,
+    trail2Opacity,
     productAnims,
+    brandOpacity,
+    brandScale,
     wordOpacity,
     wordY,
-    wordScale,
     tagOpacity,
-    tagY,
   ]);
 
-  const cartSpin = cartTilt.interpolate({
-    inputRange: [-1, 1],
-    outputRange: ["-8deg", "8deg"],
+  const wheelRotate = wheelSpin.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "360deg"],
   });
 
   return (
     <View style={styles.brandLoading} accessibilityRole="progressbar" accessibilityLabel={message ?? "Loading"}>
       <View style={styles.brandLoadingStage}>
+        <View style={styles.bootGround} pointerEvents="none" />
         <Animated.View
           pointerEvents="none"
           style={[
-            styles.brandLoadingShadow,
-            {
-              opacity: shadowOpacity,
-              transform: [{ translateX: cartX }, { scaleX: cartScale }],
-            },
+            styles.bootTrailWrap,
+            { opacity: trail2Opacity, transform: [{ translateX: trail2X }] },
           ]}
-        />
+        >
+          <BootCartArt ghost />
+        </Animated.View>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.bootTrailWrap,
+            { opacity: trail1Opacity, transform: [{ translateX: trail1X }] },
+          ]}
+        >
+          <BootCartArt ghost />
+        </Animated.View>
         {productAnims.map((anim, i) => {
           const wobbleX = anim.wobble.interpolate({
             inputRange: [-1, 1],
-            outputRange: [-6, 6],
-          });
-          const wobbleRot = anim.wobble.interpolate({
-            inputRange: [-1, 1],
-            outputRange: ["-10deg", "10deg"],
+            outputRange: [-5, 5],
           });
           return (
-            <Animated.Text
-              key={`catch-${BOOT_CATCH_ITEMS[i].emoji}`}
+            <Animated.View
+              key={BOOT_CATCH_ITEMS[i].kind}
               pointerEvents="none"
               style={[
-                styles.brandLoadingProduct,
+                styles.bootProductWrap,
                 {
                   opacity: anim.opacity,
                   transform: [
@@ -531,41 +596,44 @@ export function BrandLoading({ message }: { message?: string } = {}) {
                     { translateX: wobbleX },
                     { translateY: anim.y },
                     { scale: anim.scale },
-                    { rotate: wobbleRot },
                   ],
                 },
               ]}
             >
-              {BOOT_CATCH_ITEMS[i].emoji}
-            </Animated.Text>
+              <BootProductIcon kind={BOOT_CATCH_ITEMS[i].kind} />
+            </Animated.View>
           );
         })}
         <Animated.View
           style={[
-            styles.brandLoadingMarkWrap,
+            styles.bootCartWrap,
             {
               opacity: cartOpacity,
-              transform: [
-                { translateX: cartX },
-                { translateY: cartY },
-                { scale: cartScale },
-                { rotate: cartSpin },
-              ],
+              transform: [{ translateX: cartX }, { translateY: cartY }],
             },
           ]}
         >
-          <Image
-            source={CUSTOMER_BRAND_LOGO}
-            style={styles.brandLoadingMark}
-            contentFit="contain"
-            accessibilityLabel={CUSTOMER_APP_NAME}
-          />
+          <BootCartArt wheelRotate={wheelRotate} />
         </Animated.View>
       </View>
       <Animated.View
         style={{
+          opacity: brandOpacity,
+          transform: [{ scale: brandScale }],
+          alignItems: "center",
+        }}
+      >
+        <Image
+          source={CUSTOMER_BRAND_LOGO}
+          style={styles.brandLoadingMarkBare}
+          contentFit="contain"
+          accessibilityLabel={CUSTOMER_APP_NAME}
+        />
+      </Animated.View>
+      <Animated.View
+        style={{
           opacity: wordOpacity,
-          transform: [{ translateY: wordY }, { scale: wordScale }],
+          transform: [{ translateY: wordY }],
         }}
       >
         <Image
@@ -575,14 +643,7 @@ export function BrandLoading({ message }: { message?: string } = {}) {
           accessibilityLabel={CUSTOMER_APP_NAME}
         />
       </Animated.View>
-      <Animated.View
-        style={{
-          opacity: tagOpacity,
-          transform: [{ translateY: tagY }],
-          alignItems: "center",
-          gap: 6,
-        }}
-      >
+      <Animated.View style={{ opacity: tagOpacity, alignItems: "center", gap: 6 }}>
         <Text style={styles.brandLoadingMsg}>{CUSTOMER_APP_TAGLINE}</Text>
         {message ? <Text style={styles.brandLoadingMsg}>{message}</Text> : null}
       </Animated.View>
@@ -1452,40 +1513,222 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   brandLoadingStage: {
-    width: 280,
-    height: 200,
+    width: 300,
+    height: 210,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 4,
+    marginBottom: 8,
     overflow: "visible",
   },
-  brandLoadingShadow: {
+  bootGround: {
     position: "absolute",
-    bottom: 28,
-    width: 72,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: "rgba(15,23,42,0.18)",
+    bottom: 36,
+    left: 24,
+    right: 24,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: "rgba(148,163,184,0.45)",
   },
-  brandLoadingMarkWrap: {
-    width: 96,
-    height: 96,
-    borderRadius: 24,
-    backgroundColor: "#FFFFFF",
+  bootTrailWrap: {
+    position: "absolute",
+  },
+  bootCartWrap: {
+    position: "absolute",
+    zIndex: 3,
+  },
+  bootCart: {
+    width: 72,
+    height: 56,
+  },
+  bootCartGhost: {
+    opacity: 1,
+  },
+  bootCartHandle: {
+    position: "absolute",
+    right: -2,
+    top: 4,
+    width: 18,
+    height: 22,
+    borderTopWidth: 3,
+    borderRightWidth: 3,
+    borderColor: "#1E293B",
+    borderTopRightRadius: 10,
+  },
+  bootCartBasket: {
+    position: "absolute",
+    left: 4,
+    top: 10,
+    width: 48,
+    height: 28,
+  },
+  bootCartRim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: "#F59E0B",
+  },
+  bootCartBar: {
+    position: "absolute",
+    top: 4,
+    width: 3,
+    height: 18,
+    borderRadius: 1,
+    backgroundColor: "#1E293B",
+  },
+  bootCartBase: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#1E293B",
+  },
+  bootWheel: {
+    position: "absolute",
+    bottom: 0,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 2.5,
+    borderColor: "#1E293B",
+    backgroundColor: "#F8FAFC",
     alignItems: "center",
     justifyContent: "center",
-    ...shadows.card,
   },
-  brandLoadingMark: {
-    width: 78,
-    height: 78,
+  bootWheelBack: {
+    left: 8,
   },
-  brandLoadingProduct: {
+  bootWheelFront: {
+    left: 36,
+  },
+  bootWheelHub: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#F59E0B",
+  },
+  bootWheelSpokeH: {
     position: "absolute",
-    fontSize: 36,
-    lineHeight: 42,
-    textAlign: "center",
+    width: 10,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: "#94A3B8",
+  },
+  bootWheelSpokeV: {
+    position: "absolute",
+    width: 2,
+    height: 10,
+    borderRadius: 1,
+    backgroundColor: "#94A3B8",
+  },
+  bootProductWrap: {
+    position: "absolute",
     zIndex: 2,
+  },
+  bootIcon: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bootAppleBody: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#EF4444",
+    marginTop: 4,
+  },
+  bootAppleLeaf: {
+    position: "absolute",
+    top: 2,
+    right: 6,
+    width: 10,
+    height: 7,
+    borderRadius: 6,
+    backgroundColor: "#4ADE80",
+    transform: [{ rotate: "28deg" }],
+  },
+  bootAppleStem: {
+    position: "absolute",
+    top: 4,
+    width: 2,
+    height: 5,
+    borderRadius: 1,
+    backgroundColor: "#78716C",
+  },
+  bootMilkCarton: {
+    width: 18,
+    height: 26,
+    borderRadius: 3,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1.5,
+    borderColor: "#CBD5E1",
+    overflow: "hidden",
+    alignItems: "center",
+  },
+  bootMilkCap: {
+    width: 10,
+    height: 5,
+    marginTop: 2,
+    borderRadius: 1,
+    backgroundColor: "#94A3B8",
+  },
+  bootMilkBand: {
+    marginTop: 4,
+    width: 18,
+    height: 7,
+    backgroundColor: "#38BDF8",
+  },
+  bootBreadLoaf: {
+    width: 28,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "#D97706",
+  },
+  bootBreadShine: {
+    position: "absolute",
+    top: 8,
+    width: 14,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#FBBF24",
+  },
+  bootCheeseWedge: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 14,
+    borderRightWidth: 14,
+    borderBottomWidth: 22,
+    borderLeftColor: "transparent",
+    borderRightColor: "transparent",
+    borderBottomColor: "#FBBF24",
+  },
+  bootCheeseHoleA: {
+    position: "absolute",
+    top: 14,
+    left: 10,
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: "#F59E0B",
+  },
+  bootCheeseHoleB: {
+    position: "absolute",
+    top: 20,
+    left: 16,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#F59E0B",
+  },
+  brandLoadingMarkBare: {
+    width: 56,
+    height: 56,
+    marginBottom: 4,
   },
   brandLoadingWordmark: {
     width: 196,
