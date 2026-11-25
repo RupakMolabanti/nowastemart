@@ -94,6 +94,12 @@ export function PayOrderScreen({
       <Text style={{ ...typography.caption, color: colors.textSoft }}>{order.storeName}</Text>
       <Text style={{ ...typography.caption, color: colors.muted, marginTop: 2 }}>{fulfillment}</Text>
       <Text style={{ ...typography.display, marginTop: spacing.sm }}>{amountLabel}</Text>
+      {order.walletAmountApplied > 0 ? (
+        <Text style={{ ...typography.body, color: colors.success, marginTop: spacing.xs }}>
+          {formatAud(order.walletAmountApplied)} substituted from your wallet
+          {order.totalAmount > 0 ? ` (order ${formatAud(order.totalAmount)})` : ""}
+        </Text>
+      ) : null}
       <Text style={{ ...typography.caption, color: colors.muted, marginTop: spacing.xs }}>
         The store gets this order after payment.
       </Text>

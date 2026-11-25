@@ -748,6 +748,7 @@ export function CartSummary({
   addressSummary,
   walletBalance = 0,
   useWalletCredit = false,
+  walletAmountApplied,
 }: {
   subtotal: number;
   deliveryFee: number;
@@ -759,6 +760,8 @@ export function CartSummary({
   addressSummary?: string;
   walletBalance?: number;
   useWalletCredit?: boolean;
+  /** Exact wallet amount already applied on a placed order (preferred over preview math). */
+  walletAmountApplied?: number;
 }) {
   const fee =
     platformFee != null && platformFee >= 0
@@ -766,7 +769,11 @@ export function CartSummary({
       : calculatePlatformFee(Math.max(0, subtotal) + Math.max(0, deliveryFee));
   const total = Math.max(0, subtotal) + Math.max(0, deliveryFee) + Math.max(0, fee);
   const walletApplied =
-    useWalletCredit && walletBalance > 0 ? Math.min(walletBalance, total) : 0;
+    walletAmountApplied != null && walletAmountApplied > 0
+      ? Math.min(walletAmountApplied, total)
+      : useWalletCredit && walletBalance > 0
+        ? Math.min(walletBalance, total)
+        : 0;
   const amountDue = Math.max(0, Math.round((total - walletApplied) * 100) / 100);
   return (
     <View style={styles.cartSummary}>
@@ -806,10 +813,16 @@ export function CartSummary({
         <Text style={typography.body}>{formatAud(fee)}</Text>
       </View>
       {walletApplied > 0 ? (
-        <View style={styles.cartSummaryRow}>
-          <Text style={typography.body}>Wallet credit</Text>
-          <Text style={typography.body}>-{formatAud(walletApplied)}</Text>
-        </View>
+        <>
+          <View style={styles.cartSummaryRow}>
+            <Text style={typography.body}>Order total</Text>
+            <Text style={typography.body}>{formatAud(total)}</Text>
+          </View>
+          <View style={styles.cartSummaryRow}>
+            <Text style={typography.body}>Wallet substituted</Text>
+            <Text style={{ ...typography.body, color: colors.success }}>-{formatAud(walletApplied)}</Text>
+          </View>
+        </>
       ) : null}
       <View style={[styles.cartSummaryRow, styles.cartSummaryTotalRow]}>
         <Text style={styles.cartSummaryTotalLabel}>{walletApplied > 0 ? "Amount due" : "Total"}</Text>

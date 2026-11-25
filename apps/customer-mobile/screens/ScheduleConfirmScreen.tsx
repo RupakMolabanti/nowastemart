@@ -65,8 +65,11 @@ export function ScheduleConfirmScreen({
       ) : null}
       <Text style={typography.body}>
         Status: {order.statusLabel} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} ·{" "}
-        {PAYMENT_LABELS[order.paymentMethod] ?? "Payment"} · {formatAud(order.totalAmount)}
-        {order.deliveryFee > 0 || order.platformFeeAmount > 0
+        {PAYMENT_LABELS[order.paymentMethod] ?? "Payment"} ·{" "}
+        {order.walletAmountApplied > 0
+          ? `${formatAud(order.amountDue)} due (${formatAud(order.walletAmountApplied)} wallet substituted from ${formatAud(order.totalAmount)})`
+          : formatAud(order.totalAmount)}
+        {order.walletAmountApplied <= 0 && (order.deliveryFee > 0 || order.platformFeeAmount > 0)
           ? ` (incl.${order.deliveryFee > 0 ? ` ${formatAud(order.deliveryFee)} delivery` : ""}${order.platformFeeAmount > 0 ? ` ${formatAud(order.platformFeeAmount)} service fee` : ""})`
           : ""}
       </Text>

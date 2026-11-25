@@ -445,10 +445,8 @@ export function OrderDetailsScreen({
             : undefined
         }
         itemCount={order.items.reduce((sum, item) => sum + item.quantity, 0)}
+        walletAmountApplied={order.walletAmountApplied}
       />
-      {order.walletAmountApplied > 0 ? (
-        <Text style={typography.body}>Wallet used: {formatAud(order.walletAmountApplied)}</Text>
-      ) : null}
       {order.refundedToWallet ? <Text style={typography.body}>Refund credited to your wallet.</Text> : null}
       {order.paymentRequired ? (
         <Text style={typography.body}>
