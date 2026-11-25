@@ -45,26 +45,26 @@ jobs:
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
 
-      - name: Send order mail from NoWasteMart
+      - name: Send mail from support@nowastemart.com
         env:
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
         run: |
           set -euo pipefail
           if [ -z "${SMTP_PASSWORD}" ]; then
-            echo "SMTP password secret is missing; order emails stay off."
+            echo "SMTP password secret is missing; transactional emails stay off."
             exit 0
           fi
           RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
           az webapp config appsettings set --name nowastemart-api --resource-group "$RG" --output none --settings \
             Smtp__Host=smtp.gmail.com \
             Smtp__Port=587 \
-            Smtp__Username=manager@nowastemart.com \
+            Smtp__Username=support@nowastemart.com \
             Smtp__Password="$SMTP_PASSWORD" \
-            Smtp__FromEmail=manager@nowastemart.com \
-            Smtp__FromName=NoWasteMart \
+            Smtp__FromEmail=support@nowastemart.com \
+            Smtp__FromName=InfiCart \
             Smtp__ReplyToEmail=support@nowastemart.com \
             Smtp__EnableSsl=true
-          echo "Order mail sender is manager@nowastemart.com"
+          echo "Mail sender is support@nowastemart.com"
 
       - name: Restart a stopped API and keep it awake
         run: |
