@@ -265,7 +265,7 @@ export function CartScreen({
                 label="Pickup date"
                 value={pickupDate}
                 onChange={onPickupDateChange}
-                minimumDate={new Date()}
+                minimumDate={new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}
               />
               <TimeField label="Pickup time" value={pickupTime} onChange={onPickupTimeChange} />
               {pickupPassed ? (

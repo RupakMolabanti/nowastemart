@@ -3999,6 +3999,19 @@ function AppRoot() {
                 onPickupDateChange={(v) => {
                   setError(null);
                   setPickupDate(v);
+                  // If user picks today and the default/current time is already past, bump forward.
+                  const now = new Date();
+                  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+                  if (v === today) {
+                    const planned = new Date(`${v}T${pickupTime}:00`);
+                    if (!Number.isNaN(planned.getTime()) && planned.getTime() <= now.getTime() + 5 * 60 * 1000) {
+                      const bump = new Date(now.getTime() + 30 * 60 * 1000);
+                      bump.setSeconds(0, 0);
+                      setPickupTime(
+                        `${String(bump.getHours()).padStart(2, "0")}:${String(bump.getMinutes()).padStart(2, "0")}`
+                      );
+                    }
+                  }
                 }}
                 onPickupTimeChange={(v) => {
                   setError(null);

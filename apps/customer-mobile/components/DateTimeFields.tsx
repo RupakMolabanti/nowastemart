@@ -1,6 +1,9 @@
 import React, { createElement, useMemo, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import DateTimePicker, {
+  DateTimePickerAndroid,
+  type DateTimePickerEvent,
+} from "@react-native-community/datetimepicker";
 import { colors, radii, spacing, typography } from "../theme";
 
 function parseDateOnly(value: string): Date {
@@ -27,6 +30,11 @@ function toDateValue(d: Date): string {
 
 function toTimeValue(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/** Android date dialogs treat minimumDate's clock time as part of the bound — use local midnight. */
+function startOfLocalDay(d: Date = new Date()): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
 }
 
 const webStyle: Record<string, string | number> = {
@@ -57,6 +65,23 @@ type DateFieldProps = {
 export function DateField({ value, onChange, minimumDate, label }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   const selected = useMemo(() => parseDateOnly(value || toDateValue(new Date())), [value]);
+  const minDate = useMemo(
+    () => (minimumDate ? startOfLocalDay(minimumDate) : undefined),
+    // Compare calendar day only so parent `new Date()` each render does not thrash the dialog.
+    [minimumDate ? toDateValue(minimumDate) : ""]
+  );
+
+  function openAndroidDate() {
+    DateTimePickerAndroid.open({
+      value: selected,
+      mode: "date",
+      minimumDate: minDate,
+      onChange: (event: DateTimePickerEvent, date?: Date) => {
+        if (event.type !== "set" || !date) return;
+        onChange(toDateValue(date));
+      },
+    });
+  }
 
   if (Platform.OS === "web") {
     return (
@@ -65,11 +90,25 @@ export function DateField({ value, onChange, minimumDate, label }: DateFieldProp
         {createElement("input", {
           type: "date",
           value: value || "",
-          min: minimumDate ? toDateValue(minimumDate) : undefined,
-          onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+          min: minDate ? toDateValue(minDate) : undefined,
+          onChange: (e: { target: { value: string } }) => {
+            if (e.target.value) onChange(e.target.value);
+          },
           style: webStyle,
           "aria-label": label ?? "Date",
         })}
+      </View>
+    );
+  }
+
+  if (Platform.OS === "android") {
+    return (
+      <View style={styles.wrap}>
+        {label ? <Text style={typography.label}>{label}</Text> : null}
+        <Pressable style={styles.nativeBtn} onPress={openAndroidDate}>
+          <Text style={styles.nativeBtnText}>{value || "Select date"}</Text>
+          <Text style={styles.nativeHint}>Calendar</Text>
+        </Pressable>
       </View>
     );
   }
@@ -86,18 +125,15 @@ export function DateField({ value, onChange, minimumDate, label }: DateFieldProp
           <DateTimePicker
             value={selected}
             mode="date"
-            display={Platform.OS === "ios" ? "spinner" : "default"}
-            minimumDate={minimumDate}
+            display="spinner"
+            minimumDate={minDate}
             onChange={(_, date) => {
               if (date) onChange(toDateValue(date));
-              if (Platform.OS !== "ios") setOpen(false);
             }}
           />
-          {Platform.OS === "ios" ? (
-            <Pressable style={styles.doneBtn} onPress={() => setOpen(false)}>
-              <Text style={styles.doneText}>Done</Text>
-            </Pressable>
-          ) : null}
+          <Pressable style={styles.doneBtn} onPress={() => setOpen(false)}>
+            <Text style={styles.doneText}>Done</Text>
+          </Pressable>
         </View>
       ) : null}
     </View>
@@ -114,6 +150,18 @@ export function TimeField({ value, onChange, label }: TimeFieldProps) {
   const [open, setOpen] = useState(false);
   const selected = useMemo(() => parseTimeOnly(value || "10:00"), [value]);
 
+  function openAndroidTime() {
+    DateTimePickerAndroid.open({
+      value: selected,
+      mode: "time",
+      is24Hour: true,
+      onChange: (event: DateTimePickerEvent, date?: Date) => {
+        if (event.type !== "set" || !date) return;
+        onChange(toTimeValue(date));
+      },
+    });
+  }
+
   if (Platform.OS === "web") {
     return (
       <View style={styles.wrap}>
@@ -121,10 +169,24 @@ export function TimeField({ value, onChange, label }: TimeFieldProps) {
         {createElement("input", {
           type: "time",
           value: value || "",
-          onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+          onChange: (e: { target: { value: string } }) => {
+            if (e.target.value) onChange(e.target.value);
+          },
           style: webStyle,
           "aria-label": label ?? "Time",
         })}
+      </View>
+    );
+  }
+
+  if (Platform.OS === "android") {
+    return (
+      <View style={styles.wrap}>
+        {label ? <Text style={typography.label}>{label}</Text> : null}
+        <Pressable style={styles.nativeBtn} onPress={openAndroidTime}>
+          <Text style={styles.nativeBtnText}>{value || "Select time"}</Text>
+          <Text style={styles.nativeHint}>Clock</Text>
+        </Pressable>
       </View>
     );
   }
@@ -142,17 +204,14 @@ export function TimeField({ value, onChange, label }: TimeFieldProps) {
             value={selected}
             mode="time"
             is24Hour
-            display={Platform.OS === "ios" ? "spinner" : "default"}
+            display="spinner"
             onChange={(_, date) => {
               if (date) onChange(toTimeValue(date));
-              if (Platform.OS !== "ios") setOpen(false);
             }}
           />
-          {Platform.OS === "ios" ? (
-            <Pressable style={styles.doneBtn} onPress={() => setOpen(false)}>
-              <Text style={styles.doneText}>Done</Text>
-            </Pressable>
-          ) : null}
+          <Pressable style={styles.doneBtn} onPress={() => setOpen(false)}>
+            <Text style={styles.doneText}>Done</Text>
+          </Pressable>
         </View>
       ) : null}
     </View>
