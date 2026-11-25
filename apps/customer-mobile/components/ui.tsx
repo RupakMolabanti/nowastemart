@@ -1148,12 +1148,14 @@ const styles = StyleSheet.create({
     minWidth: 88,
     flexGrow: 1,
     alignItems: "center",
+    justifyContent: "center",
     alignSelf: "stretch",
   },
   btnPrimaryText: {
     color: colors.onPrimary,
     fontWeight: "700",
     fontSize: 14,
+    textAlign: "center",
   },
   btnSecondary: {
     backgroundColor: colors.bgMuted,
@@ -1164,11 +1166,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     minWidth: 72,
     alignItems: "center",
+    justifyContent: "center",
   },
   btnSecondaryText: {
     color: colors.textSoft,
     fontWeight: "600",
     fontSize: 14,
+    textAlign: "center",
   },
   btnCompact: {
     minWidth: 48,
