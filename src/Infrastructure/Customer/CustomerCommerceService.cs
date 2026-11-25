@@ -101,7 +101,8 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
 
         await _db.SaveChangesAsync(cancellationToken);
 
-        return await GetActiveCartAsync(storeId, cancellationToken)
+        // Skip unpaid-order recovery on mutate — Stripe lookups made Add feel laggy.
+        return await GetActiveCartAsync(storeId, cancellationToken, recoverUnpaidOrders: false)
                ?? throw new InvalidOperationException("Cart was not created.");
     }
 
@@ -139,7 +140,7 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         item.Quantity = quantity;
         await _db.SaveChangesAsync(cancellationToken);
 
-        return await GetActiveCartAsync(product.StoreId, cancellationToken)
+        return await GetActiveCartAsync(product.StoreId, cancellationToken, recoverUnpaidOrders: false)
                ?? throw new InvalidOperationException("Cart not found after update.");
     }
 
@@ -167,20 +168,26 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         _db.CartItems.Remove(item);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return await GetActiveCartAsync(product.StoreId, cancellationToken)
+        return await GetActiveCartAsync(product.StoreId, cancellationToken, recoverUnpaidOrders: false)
                ?? new CartDto(cart.Id, cart.StoreId, "Store", Array.Empty<CartItemDto>(), 0m);
     }
 
-    public async Task<CartDto?> GetActiveCartAsync(Guid storeId, CancellationToken cancellationToken = default)
+    public async Task<CartDto?> GetActiveCartAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default,
+        bool recoverUnpaidOrders = true)
     {
         if (_currentUser.Role != UserRole.Customer)
             throw new UnauthorizedAccessException("Customer access required.");
 
         var customerId = _currentUser.UserId;
 
-        await _orders.ReturnUnpaidOnlineOrdersToCartAsync(
-            storeId == Guid.Empty ? null : storeId,
-            cancellationToken);
+        if (recoverUnpaidOrders)
+        {
+            await _orders.ReturnUnpaidOnlineOrdersToCartAsync(
+                storeId == Guid.Empty ? null : storeId,
+                cancellationToken);
+        }
 
         if (storeId == Guid.Empty)
         {

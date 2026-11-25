@@ -645,6 +645,9 @@ function AppRoot() {
   const setNotice = (_message?: string | null) => {};
   /** One shared refresh so parallel 401s don't hammer /auth/refresh and trip rate limits. */
   const refreshInFlightRef = React.useRef<Promise<boolean> | null>(null);
+  const accountProfileRef = useRef<NormalizedAccountProfile | null>(null);
+  const profileLoadGenRef = useRef(0);
+  accountProfileRef.current = accountProfile;
 
   useEffect(() => {
     async function init() {
@@ -697,8 +700,10 @@ function AppRoot() {
   useEffect(() => {
     if (!accessToken) return;
     void refreshSavedState();
-    // Prefetch profile so Account opens instantly instead of waiting on /api/auth/me.
-    void loadProfile();
+    // Prefetch profile after home starts so /me isn't competing with the login storm.
+    const profileTimer = setTimeout(() => {
+      void loadProfile();
+    }, 800);
     // Defer push permission so home posters aren't fighting for bandwidth right after login.
     const pushTimer = setTimeout(() => {
       void registerForPushNotifications(authedFetch)
@@ -709,7 +714,10 @@ function AppRoot() {
           // Permission may be denied — the in-app order alert still shows.
         });
     }, 2500);
-    return () => clearTimeout(pushTimer);
+    return () => {
+      clearTimeout(profileTimer);
+      clearTimeout(pushTimer);
+    };
   }, [accessToken]);
 
   useEffect(() => {
@@ -2273,8 +2281,55 @@ function AppRoot() {
       if (!confirmed) return;
     }
 
-    setLoading(true);
     setError(null);
+
+    // Optimistic UI — show qty immediately; reconcile when the API returns.
+    const snapshot = cart;
+    const offer =
+      [...homeItems, ...dealItems, ...imperfectSaleItems, ...searchItems, ...storeCatalogItems].find(
+        (o) => stockWatchId(o.productId) === stockWatchId(productId) && (!storeId || o.storeId === storeId)
+      ) ??
+      (productDetails && stockWatchId(productDetails.productId) === stockWatchId(productId)
+        ? productDetails.offers.find((o) => !storeId || o.storeId === storeId)
+        : undefined);
+    const targetStoreId = storeId || cartStoreId || offer?.storeId || "";
+    const targetStoreName = storeName || cart?.storeName || offer?.storeName || "";
+    const prevItems =
+      cart && cart.storeId && targetStoreId && cart.storeId !== targetStoreId ? [] : [...(cart?.items ?? [])];
+    const existingIdx = prevItems.findIndex((i) => stockWatchId(i.productId) === stockWatchId(productId));
+    const nextItems = [...prevItems];
+    if (existingIdx >= 0) {
+      const cur = nextItems[existingIdx];
+      nextItems[existingIdx] = { ...cur, quantity: cur.quantity + quantity };
+    } else {
+      nextItems.push({
+        productId,
+        productName: offer?.productName || productDetails?.productName || "Product",
+        barcode: offer?.barcode || productDetails?.barcode,
+        sku: offer?.sku || productDetails?.sku,
+        unitPrice: offer?.originalPrice ?? productDetails?.unitPrice ?? 0,
+        discountedUnitPrice:
+          offer && offer.discountedPrice > 0 && offer.discountedPrice < offer.originalPrice
+            ? offer.discountedPrice
+            : undefined,
+        quantity,
+        imageUrl: offer?.imageUrl || productDetails?.imageUrl,
+      });
+    }
+    const optimisticSubtotal = nextItems.reduce((sum, item) => {
+      const unit = item.discountedUnitPrice && item.discountedUnitPrice > 0 ? item.discountedUnitPrice : item.unitPrice;
+      return sum + unit * item.quantity;
+    }, 0);
+    const optimistic: CartState = {
+      cartId: cart?.cartId || "",
+      storeId: targetStoreId,
+      storeName: targetStoreName,
+      items: nextItems,
+      subtotal: optimisticSubtotal,
+    };
+    setCart(optimistic);
+    if (targetStoreId) setCartStoreId(targetStoreId);
+
     try {
       const res = await authedFetch(`/api/customer/cart/items`, {
         method: "POST",
@@ -2282,6 +2337,9 @@ function AppRoot() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
+        setCart(snapshot ?? null);
+        if (snapshot?.storeId) setCartStoreId(snapshot.storeId);
+        else setCartStoreId("");
         if (res.status === 403) {
           setError("Shopping list requires a customer account. Register or sign in as a customer (not store owner).");
           return;
@@ -2300,15 +2358,28 @@ function AppRoot() {
       }
       applyCartBody(body, storeId, storeName);
       setNotice(switchingStore ? `Switched cart to ${storeName || "new store"}` : "Added to your list");
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      setCart(snapshot ?? null);
+      if (snapshot?.storeId) setCartStoreId(snapshot.storeId);
+      else setCartStoreId("");
+      setError(describeCaughtError(err));
     }
   }
 
   async function updateCartQuantity(productId: string, quantity: number) {
     if (quantity <= 0) return removeFromCart(productId);
-    setLoading(true);
     setError(null);
+    const snapshot = cart;
+    if (cart) {
+      const nextItems = cart.items.map((i) =>
+        stockWatchId(i.productId) === stockWatchId(productId) ? { ...i, quantity } : i
+      );
+      const subtotal = nextItems.reduce((sum, item) => {
+        const unit = item.discountedUnitPrice && item.discountedUnitPrice > 0 ? item.discountedUnitPrice : item.unitPrice;
+        return sum + unit * item.quantity;
+      }, 0);
+      setCart({ ...cart, items: nextItems, subtotal });
+    }
     try {
       const res = await authedFetch(`/api/customer/cart/items`, {
         method: "PUT",
@@ -2316,29 +2387,41 @@ function AppRoot() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (snapshot) setCart(snapshot);
         setError(body?.message ?? `Update failed (${res.status})`);
         return;
       }
       applyCartBody(body);
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      if (snapshot) setCart(snapshot);
+      setError(describeCaughtError(err));
     }
   }
 
   async function removeFromCart(productId: string) {
-    setLoading(true);
     setError(null);
+    const snapshot = cart;
+    if (cart) {
+      const nextItems = cart.items.filter((i) => stockWatchId(i.productId) !== stockWatchId(productId));
+      const subtotal = nextItems.reduce((sum, item) => {
+        const unit = item.discountedUnitPrice && item.discountedUnitPrice > 0 ? item.discountedUnitPrice : item.unitPrice;
+        return sum + unit * item.quantity;
+      }, 0);
+      setCart({ ...cart, items: nextItems, subtotal });
+    }
     try {
       const res = await authedFetch(`/api/customer/cart/items/${productId}`, { method: "DELETE" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (snapshot) setCart(snapshot);
         setError(body?.message ?? `Remove failed (${res.status})`);
         return;
       }
       const next = applyCartBody(body);
       if (next.items.length === 0) setNotice("Your list is empty.");
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      if (snapshot) setCart(snapshot);
+      setError(describeCaughtError(err));
     }
   }
 
@@ -2379,21 +2462,31 @@ function AppRoot() {
     }
   }
 
-  async function loadProfile() {
-    setProfileStatus((prev) => (prev === "ready" && accountProfile ? "ready" : "loading"));
+  async function loadProfile(retry = 0) {
+    const gen = ++profileLoadGenRef.current;
+    const hadProfile = Boolean(accountProfileRef.current);
+    setProfileStatus((prev) => (prev === "ready" && hadProfile ? "ready" : "loading"));
     try {
-      const res = await authedFetch(`/api/auth/me`, { method: "GET" }, true, 12000);
+      // 20s — /me is cheap but cold starts + post-login traffic used to trip 12s often.
+      const res = await authedFetch(`/api/auth/me`, { method: "GET" }, true, 20000);
+      if (gen !== profileLoadGenRef.current) return;
       if (!res.ok) {
-        // Keep showing a cached profile rather than flipping to an error spinner.
-        if (!accountProfile) {
+        if (!accountProfileRef.current) {
+          if (retry < 1 && (res.status >= 500 || res.status === 429 || res.status === 0)) {
+            await new Promise((r) => setTimeout(r, 600));
+            if (gen === profileLoadGenRef.current) await loadProfile(retry + 1);
+            return;
+          }
           setProfileStatus("error");
           setError(`Could not load profile (${res.status}).`);
         }
         return;
       }
       const body = await res.json().catch(() => ({}));
+      if (gen !== profileLoadGenRef.current) return;
       const profile = normalizeAccountProfile(body);
       setAccountProfile(profile);
+      accountProfileRef.current = profile;
       setProfileFullName(profile.fullName);
       setProfilePhone(profile.phoneNumber ?? "");
       setProfileEmail(isPlaceholderAppleEmail(profile.email) ? "" : profile.email);
@@ -2402,7 +2495,13 @@ function AppRoot() {
       setProfileStatus("ready");
       void persistAccountProfile(profile);
     } catch (err) {
-      if (!accountProfile) {
+      if (gen !== profileLoadGenRef.current) return;
+      if (!accountProfileRef.current) {
+        if (retry < 1) {
+          await new Promise((r) => setTimeout(r, 600));
+          if (gen === profileLoadGenRef.current) await loadProfile(retry + 1);
+          return;
+        }
         setProfileStatus("error");
         setError(describeCaughtError(err));
       }
