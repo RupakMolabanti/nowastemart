@@ -218,93 +218,201 @@ export function StatusBanner({ type, message }: { type: StatusTone; message: str
 }
 
 /**
- * Boot intro: cart mark pops in → item drops into cart → wordmark + tagline fade up.
- * Uses RN Animated only (no extra packages).
+ * Boot intro (lively): logo overshoots in, amber ring pulses, items cascade into the cart
+ * with a catch-shake, then wordmark snaps up and tagline pops.
  */
 export function BrandLoading({ message }: { message?: string } = {}) {
-  const markScale = useRef(new Animated.Value(0.35)).current;
+  const markScale = useRef(new Animated.Value(0.2)).current;
   const markOpacity = useRef(new Animated.Value(0)).current;
-  const itemY = useRef(new Animated.Value(-56)).current;
-  const itemOpacity = useRef(new Animated.Value(0)).current;
+  const markRotate = useRef(new Animated.Value(0)).current;
+  const markShake = useRef(new Animated.Value(0)).current;
+  const ringScale = useRef(new Animated.Value(0.6)).current;
+  const ringOpacity = useRef(new Animated.Value(0)).current;
+  const item1Y = useRef(new Animated.Value(-72)).current;
+  const item1X = useRef(new Animated.Value(-18)).current;
+  const item1Opacity = useRef(new Animated.Value(0)).current;
+  const item2Y = useRef(new Animated.Value(-84)).current;
+  const item2X = useRef(new Animated.Value(16)).current;
+  const item2Opacity = useRef(new Animated.Value(0)).current;
+  const item3Y = useRef(new Animated.Value(-96)).current;
+  const item3X = useRef(new Animated.Value(0)).current;
+  const item3Opacity = useRef(new Animated.Value(0)).current;
   const wordOpacity = useRef(new Animated.Value(0)).current;
-  const wordY = useRef(new Animated.Value(14)).current;
+  const wordY = useRef(new Animated.Value(22)).current;
+  const wordScale = useRef(new Animated.Value(0.92)).current;
   const tagOpacity = useRef(new Animated.Value(0)).current;
+  const tagScale = useRef(new Animated.Value(0.9)).current;
 
   useEffect(() => {
+    const dropItem = (
+      opacity: Animated.Value,
+      y: Animated.Value,
+      delay: number,
+      landY: number
+    ) =>
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(opacity, { toValue: 1, duration: 90, useNativeDriver: true }),
+        Animated.timing(y, {
+          toValue: landY,
+          duration: 480,
+          easing: Easing.bounce,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0,
+          duration: 140,
+          delay: 40,
+          useNativeDriver: true,
+        }),
+      ]);
+
     const markIn = Animated.parallel([
       Animated.spring(markScale, {
         toValue: 1,
-        friction: 6,
-        tension: 80,
+        friction: 4.2,
+        tension: 120,
         useNativeDriver: true,
       }),
       Animated.timing(markOpacity, {
         toValue: 1,
-        duration: 280,
+        duration: 220,
         useNativeDriver: true,
-        easing: Easing.out(Easing.cubic),
       }),
-    ]);
-
-    const itemDrop = Animated.sequence([
-      Animated.delay(220),
-      Animated.parallel([
-        Animated.timing(itemOpacity, {
+      Animated.sequence([
+        Animated.timing(markRotate, {
           toValue: 1,
-          duration: 120,
+          duration: 280,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.timing(itemY, {
-          toValue: 10,
-          duration: 420,
-          easing: Easing.bounce,
+        Animated.spring(markRotate, {
+          toValue: 0,
+          friction: 4,
+          tension: 140,
           useNativeDriver: true,
         }),
       ]),
-      Animated.timing(itemOpacity, {
-        toValue: 0,
-        duration: 180,
-        delay: 80,
-        useNativeDriver: true,
-      }),
+    ]);
+
+    const ringPulse = Animated.sequence([
+      Animated.delay(80),
+      Animated.parallel([
+        Animated.timing(ringOpacity, { toValue: 0.55, duration: 160, useNativeDriver: true }),
+        Animated.timing(ringScale, {
+          toValue: 1.35,
+          duration: 700,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.timing(ringOpacity, { toValue: 0, duration: 280, useNativeDriver: true }),
+    ]);
+
+    const catchShake = Animated.sequence([
+      Animated.delay(520),
+      Animated.sequence([
+        Animated.timing(markShake, { toValue: 1, duration: 50, useNativeDriver: true }),
+        Animated.timing(markShake, { toValue: -1, duration: 50, useNativeDriver: true }),
+        Animated.timing(markShake, { toValue: 0.6, duration: 45, useNativeDriver: true }),
+        Animated.timing(markShake, { toValue: 0, duration: 55, useNativeDriver: true }),
+      ]),
+      Animated.delay(120),
+      Animated.sequence([
+        Animated.timing(markShake, { toValue: 0.8, duration: 45, useNativeDriver: true }),
+        Animated.timing(markShake, { toValue: -0.7, duration: 45, useNativeDriver: true }),
+        Animated.timing(markShake, { toValue: 0, duration: 50, useNativeDriver: true }),
+      ]),
+    ]);
+
+    const items = Animated.parallel([
+      dropItem(item1Opacity, item1Y, 280, 14),
+      dropItem(item2Opacity, item2Y, 420, 12),
+      dropItem(item3Opacity, item3Y, 560, 16),
     ]);
 
     const wordIn = Animated.sequence([
-      Animated.delay(520),
+      Animated.delay(900),
       Animated.parallel([
-        Animated.timing(wordOpacity, {
+        Animated.spring(wordScale, {
           toValue: 1,
-          duration: 360,
+          friction: 5,
+          tension: 110,
           useNativeDriver: true,
         }),
+        Animated.timing(wordOpacity, { toValue: 1, duration: 280, useNativeDriver: true }),
         Animated.timing(wordY, {
           toValue: 0,
-          duration: 360,
-          easing: Easing.out(Easing.cubic),
+          duration: 320,
+          easing: Easing.out(Easing.back(1.4)),
           useNativeDriver: true,
         }),
       ]),
     ]);
 
     const tagIn = Animated.sequence([
-      Animated.delay(780),
-      Animated.timing(tagOpacity, {
-        toValue: 1,
-        duration: 320,
-        useNativeDriver: true,
-      }),
+      Animated.delay(1120),
+      Animated.parallel([
+        Animated.spring(tagScale, {
+          toValue: 1,
+          friction: 5,
+          tension: 120,
+          useNativeDriver: true,
+        }),
+        Animated.timing(tagOpacity, { toValue: 1, duration: 260, useNativeDriver: true }),
+      ]),
     ]);
 
-    Animated.parallel([markIn, itemDrop, wordIn, tagIn]).start();
-  }, [markScale, markOpacity, itemY, itemOpacity, wordOpacity, wordY, tagOpacity]);
+    Animated.parallel([markIn, ringPulse, items, catchShake, wordIn, tagIn]).start();
+  }, [
+    markScale,
+    markOpacity,
+    markRotate,
+    markShake,
+    ringScale,
+    ringOpacity,
+    item1Y,
+    item1X,
+    item1Opacity,
+    item2Y,
+    item2X,
+    item2Opacity,
+    item3Y,
+    item3X,
+    item3Opacity,
+    wordOpacity,
+    wordY,
+    wordScale,
+    tagOpacity,
+    tagScale,
+  ]);
+
+  const markSpin = markRotate.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "-12deg"],
+  });
+  const markNudge = markShake.interpolate({
+    inputRange: [-1, 1],
+    outputRange: [-7, 7],
+  });
 
   return (
     <View style={styles.brandLoading} accessibilityRole="progressbar" accessibilityLabel={message ?? "Loading"}>
       <View style={styles.brandLoadingStage}>
         <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.brandLoadingRing,
+            { opacity: ringOpacity, transform: [{ scale: ringScale }] },
+          ]}
+        />
+        <Animated.View
           style={[
             styles.brandLoadingMarkWrap,
-            { opacity: markOpacity, transform: [{ scale: markScale }] },
+            {
+              opacity: markOpacity,
+              transform: [{ scale: markScale }, { rotate: markSpin }, { translateX: markNudge }],
+            },
           ]}
         >
           <Image
@@ -318,11 +426,33 @@ export function BrandLoading({ message }: { message?: string } = {}) {
           pointerEvents="none"
           style={[
             styles.brandLoadingItem,
-            { opacity: itemOpacity, transform: [{ translateY: itemY }] },
+            styles.brandLoadingItemA,
+            { opacity: item1Opacity, transform: [{ translateX: item1X }, { translateY: item1Y }] },
+          ]}
+        />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.brandLoadingItem,
+            styles.brandLoadingItemB,
+            { opacity: item2Opacity, transform: [{ translateX: item2X }, { translateY: item2Y }] },
+          ]}
+        />
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.brandLoadingItem,
+            styles.brandLoadingItemC,
+            { opacity: item3Opacity, transform: [{ translateX: item3X }, { translateY: item3Y }] },
           ]}
         />
       </View>
-      <Animated.View style={{ opacity: wordOpacity, transform: [{ translateY: wordY }] }}>
+      <Animated.View
+        style={{
+          opacity: wordOpacity,
+          transform: [{ translateY: wordY }, { scale: wordScale }],
+        }}
+      >
         <Image
           source={CUSTOMER_BRAND_WORDMARK}
           style={styles.brandLoadingWordmark}
@@ -330,7 +460,14 @@ export function BrandLoading({ message }: { message?: string } = {}) {
           accessibilityLabel={CUSTOMER_APP_NAME}
         />
       </Animated.View>
-      <Animated.View style={{ opacity: tagOpacity, alignItems: "center", gap: 6 }}>
+      <Animated.View
+        style={{
+          opacity: tagOpacity,
+          transform: [{ scale: tagScale }],
+          alignItems: "center",
+          gap: 6,
+        }}
+      >
         <Text style={styles.brandLoadingMsg}>{CUSTOMER_APP_TAGLINE}</Text>
         {message ? <Text style={styles.brandLoadingMsg}>{message}</Text> : null}
       </Animated.View>
@@ -1200,38 +1337,60 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   brandLoadingStage: {
-    width: 112,
-    height: 112,
+    width: 140,
+    height: 140,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 4,
+    marginBottom: 8,
+  },
+  brandLoadingRing: {
+    position: "absolute",
+    width: 108,
+    height: 108,
+    borderRadius: 54,
+    borderWidth: 3,
+    borderColor: colors.primary,
   },
   brandLoadingMarkWrap: {
-    width: 96,
-    height: 96,
-    borderRadius: 22,
+    width: 104,
+    height: 104,
+    borderRadius: 26,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
     ...shadows.card,
   },
   brandLoadingMark: {
-    width: 78,
-    height: 78,
+    width: 84,
+    height: 84,
   },
   brandLoadingItem: {
     position: "absolute",
-    top: 8,
-    width: 18,
-    height: 18,
-    borderRadius: 6,
-    backgroundColor: colors.primary,
+    top: 10,
     borderWidth: 2,
     borderColor: "#FFFFFF",
   },
+  brandLoadingItemA: {
+    width: 16,
+    height: 16,
+    borderRadius: 5,
+    backgroundColor: colors.primary,
+  },
+  brandLoadingItemB: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: "#FBBF24",
+  },
+  brandLoadingItemC: {
+    width: 12,
+    height: 18,
+    borderRadius: 4,
+    backgroundColor: "#EA580C",
+  },
   brandLoadingWordmark: {
-    width: 180,
-    height: 64,
+    width: 196,
+    height: 70,
   },
   brandLoadingMsg: {
     ...typography.caption,
