@@ -791,7 +791,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
     {
         var (isOpen, status, todayHours) = StoreHoursEvaluator.Evaluate(s.OpeningHoursJson, s.TimeZoneId);
         var weekly = StoreHoursEvaluator.GetWeeklyHours(s.OpeningHoursJson)
-            .Select(d => new StoreDayHoursDto(d.Day, d.HoursLabel, d.IsClosed))
+            .Select(d => new StoreDayHoursDto(d.Day, d.HoursLabel, d.IsClosed, d.OpenTime, d.CloseTime))
             .ToList();
 
         return new StoreDto(

@@ -13,6 +13,7 @@ using Supermarket.Domain.Entities;
 using Supermarket.Domain.Enums;
 using Supermarket.Infrastructure.Customer;
 using Supermarket.Infrastructure.Notifications;
+using Supermarket.Infrastructure.Stores;
 
 namespace Supermarket.Infrastructure.Orders;
 
@@ -128,11 +129,18 @@ public sealed class OrderService : IOrderService
 
         // Courier / third-party delivery is intentionally not offered until partner booking is ready.
 
+        var (_, _, todayHours) = StoreHoursEvaluator.Evaluate(store.OpeningHoursJson, store.TimeZoneId);
+        var weeklyHours = StoreHoursEvaluator.GetWeeklyHours(store.OpeningHoursJson)
+            .Select(d => new PickupHoursDayDto(d.Day, d.HoursLabel, d.IsClosed, d.OpenTime, d.CloseTime))
+            .ToList();
+
         return new FulfillmentOptionsDto(
             store.Id,
             store.Name,
             string.IsNullOrWhiteSpace(store.StoreDeliveryDescription) ? null : store.StoreDeliveryDescription.Trim(),
-            options);
+            options,
+            weeklyHours,
+            todayHours);
     }
 
     public async Task<CustomerOrderDto> PlaceOrderAsync(
@@ -155,6 +163,17 @@ public sealed class OrderService : IOrderService
             if (request.PlannedPickupAtUtc <= DateTime.UtcNow.AddMinutes(-5))
                 throw new InvalidOperationException(
                     "That pickup time has already passed. Choose a later date or time when you will collect.");
+
+            var pickupUtc = new DateTimeOffset(
+                DateTime.SpecifyKind(request.PlannedPickupAtUtc.Value.ToUniversalTime(), DateTimeKind.Utc));
+            if (!StoreHoursEvaluator.TryValidatePickupWithinHours(
+                    store.OpeningHoursJson,
+                    store.TimeZoneId,
+                    pickupUtc,
+                    out var hoursError))
+            {
+                throw new InvalidOperationException(hoursError ?? "Choose a pickup time during store opening hours.");
+            }
         }
         else
         {

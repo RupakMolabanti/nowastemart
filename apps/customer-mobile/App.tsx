@@ -66,6 +66,7 @@ import {
   normalizeOffer,
   normalizeOrder,
   normalizeFulfillmentOption,
+  normalizePickupHoursDays,
   normalizeStore,
   type FulfillmentOption,
   type NormalizedAccountProfile,
@@ -78,6 +79,7 @@ import {
   type NormalizedStore,
 } from "./lib/normalize";
 import { phoneValidationMessage } from "./lib/phone";
+import { pickupOutsideStoreHours } from "./lib/storeHours";
 import { ensureNotificationPermission, hasRegisteredPushToken, registerForPushNotifications } from "./lib/push";
 import { colors, shared } from "./theme";
 import { preloadStripe } from "./lib/preloadStripe";
@@ -614,6 +616,10 @@ function AppRoot() {
   const [deliveryPreference, setDeliveryPreference] = useState(1);
   const [deliveryPreferenceNote, setDeliveryPreferenceNote] = useState("");
   const [fulfillmentOptions, setFulfillmentOptions] = useState<FulfillmentOption[]>([]);
+  const [storePickupHours, setStorePickupHours] = useState<
+    NonNullable<NormalizedStore["weeklyHours"]>
+  >([]);
+  const [storeTodayHours, setStoreTodayHours] = useState<string | null>(null);
   const [deliveryLine1, setDeliveryLine1] = useState("");
   const [deliveryLine2, setDeliveryLine2] = useState("");
   const [deliveryCity, setDeliveryCity] = useState("");
@@ -2776,6 +2782,8 @@ function AppRoot() {
     // Courier (type 2) is hidden until partner delivery is implemented.
     const options = optionsRaw.map(normalizeFulfillmentOption).filter((o) => o.type !== 2);
     setFulfillmentOptions(options);
+    setStorePickupHours(normalizePickupHoursDays(body));
+    setStoreTodayHours(str(body, "todayHours", "TodayHours") || null);
     const desc = str(body, "deliveryDescription", "DeliveryDescription");
     setDeliveryDescription(desc || null);
     if (!opts?.preserveSelection || fulfillmentType === 2) {
@@ -2859,6 +2867,11 @@ function AppRoot() {
         }
         if (planned.getTime() <= Date.now() - 5 * 60 * 1000) {
           setError("That pickup time has already passed. Choose a later date or time when you will collect.");
+          return;
+        }
+        const hoursError = pickupOutsideStoreHours(pickupDate, pickupTime, storePickupHours);
+        if (hoursError) {
+          setError(hoursError);
           return;
         }
         plannedPickupAtUtc = planned.toISOString();
@@ -4068,6 +4081,8 @@ function AppRoot() {
                 pickupDate={pickupDate}
                 pickupTime={pickupTime}
                 pickupNotes={pickupNotes}
+                storeTodayHours={storeTodayHours}
+                storeWeeklyHours={storePickupHours}
                 allowBrandSubstitution={allowBrandSubstitution}
                 savedAddresses={savedAddresses}
                 selectedAddressId={selectedAddressId}

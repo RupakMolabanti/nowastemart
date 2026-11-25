@@ -3,7 +3,9 @@ namespace Supermarket.Application.Customer.Models;
 public sealed record StoreDayHoursDto(
     string Day,
     string HoursLabel,
-    bool IsClosed);
+    bool IsClosed,
+    string? OpenTime = null,
+    string? CloseTime = null);
 
 public sealed record StoreDto(
     Guid StoreId,

@@ -21,20 +21,24 @@ public static class StoreHoursEvaluator
 
     public const string DefaultTimeZoneId = "Australia/Melbourne";
 
-    public static IReadOnlyList<(string Day, string HoursLabel, bool IsClosed)> GetWeeklyHours(string? openingHoursJson)
+    public static IReadOnlyList<(string Day, string HoursLabel, bool IsClosed, string? OpenTime, string? CloseTime)> GetWeeklyHours(
+        string? openingHoursJson)
     {
         var map = ParseHoursMap(openingHoursJson);
-        var list = new List<(string, string, bool)>(7);
+        var list = new List<(string, string, bool, string?, string?)>(7);
         for (var i = 0; i < 7; i++)
         {
             var key = DayKeys[i];
             if (!map.TryGetValue(key, out var raw) || string.IsNullOrWhiteSpace(raw) || IsClosedToken(raw))
             {
-                list.Add((DayLabels[i], "Closed", true));
+                list.Add((DayLabels[i], "Closed", true, null, null));
                 continue;
             }
 
-            list.Add((DayLabels[i], FormatHoursLabel(raw), false));
+            if (TryParseRange(raw, out var open, out var close))
+                list.Add((DayLabels[i], FormatHoursLabel(raw), false, FormatHHmm(open), FormatHHmm(close)));
+            else
+                list.Add((DayLabels[i], FormatHoursLabel(raw), false, null, null));
         }
 
         return list;
@@ -62,6 +66,57 @@ public static class StoreHoursEvaluator
         var openNow = time >= open && time < close;
         return (openNow, openNow ? "Open" : "Closed", todayLabel);
     }
+
+    /// <summary>
+    /// True when <paramref name="pickupUtc"/> falls inside the store's opening hours
+    /// in its local timezone (open inclusive, close exclusive).
+    /// </summary>
+    public static bool TryValidatePickupWithinHours(
+        string? openingHoursJson,
+        string? timeZoneId,
+        DateTimeOffset pickupUtc,
+        out string? errorMessage)
+    {
+        errorMessage = null;
+        var local = ToLocal(pickupUtc, timeZoneId);
+        var dayIndex = ((int)local.DayOfWeek + 6) % 7; // Monday=0
+        var map = ParseHoursMap(openingHoursJson);
+        var key = DayKeys[dayIndex];
+        var dayLabel = DayLabels[dayIndex];
+
+        if (!map.TryGetValue(key, out var raw) || string.IsNullOrWhiteSpace(raw) || IsClosedToken(raw))
+        {
+            errorMessage = $"The store is closed on {dayLabel}. Choose a pickup day when the store is open.";
+            return false;
+        }
+
+        if (!TryParseRange(raw, out var open, out var close))
+        {
+            errorMessage = "Store opening hours are unavailable. Try again later or contact the store.";
+            return false;
+        }
+
+        var time = local.TimeOfDay;
+        var hoursLabel = FormatHoursLabel(raw);
+        if (time < open)
+        {
+            errorMessage =
+                $"The store opens at {FormatTime(open)} on {dayLabel}. Choose a pickup time during opening hours ({hoursLabel}).";
+            return false;
+        }
+
+        if (time >= close)
+        {
+            errorMessage =
+                $"The store closes at {FormatTime(close)} on {dayLabel}. Choose a pickup time during opening hours ({hoursLabel}).";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string FormatHHmm(TimeSpan time)
+        => $"{(int)time.TotalHours:00}:{time.Minutes:00}";
 
     private static DateTimeOffset ToLocal(DateTimeOffset utcNow, string? timeZoneId)
     {

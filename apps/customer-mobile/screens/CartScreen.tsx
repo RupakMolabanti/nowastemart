@@ -24,6 +24,7 @@ import {
 } from "../lib/normalize";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { DELIVERY_PREFERENCE_OPTIONS } from "../lib/deliveryPrefs";
+import { pickupOutsideStoreHours, type StoreHoursDay } from "../lib/storeHours";
 import { colors, typography } from "../theme";
 
 type CartScreenProps = {
@@ -34,6 +35,8 @@ type CartScreenProps = {
   pickupDate: string;
   pickupTime: string;
   pickupNotes: string;
+  storeTodayHours?: string | null;
+  storeWeeklyHours?: StoreHoursDay[];
   allowBrandSubstitution: boolean;
   savedAddresses: NormalizedAddress[];
   selectedAddressId: string | null;
@@ -99,6 +102,8 @@ export function CartScreen({
   pickupDate,
   pickupTime,
   pickupNotes,
+  storeTodayHours,
+  storeWeeklyHours,
   allowBrandSubstitution,
   savedAddresses,
   selectedAddressId,
@@ -151,8 +156,12 @@ export function CartScreen({
   const activeFulfillment = fulfillmentOptions.find((o) => o.type === fulfillmentType);
   const hasItems = Boolean(cart && cart.items.length > 0);
   const pickupPassed = fulfillmentType === 0 && pickupTimeAlreadyPassed(pickupDate, pickupTime);
+  const pickupHoursError =
+    fulfillmentType === 0 ? pickupOutsideStoreHours(pickupDate, pickupTime, storeWeeklyHours) : null;
+  const pickupBlocked = pickupPassed || Boolean(pickupHoursError);
   const pickupPastMessage =
     "That pickup time has already passed. Choose a later date or time when you will collect.";
+  const pickupBlockMessage = pickupPassed ? pickupPastMessage : pickupHoursError;
 
   return (
     <>
@@ -259,7 +268,8 @@ export function CartScreen({
             <>
               <Text style={typography.label}>When will you collect?</Text>
               <Text style={{ ...typography.body, color: colors.muted, marginBottom: 6 }}>
-                You can place this order even if the store is closed now — choose a pickup time when you will collect.
+                Pickup must be during store opening hours
+                {storeTodayHours ? ` (today: ${storeTodayHours})` : ""}.
               </Text>
               <DateField
                 label="Pickup date"
@@ -268,9 +278,9 @@ export function CartScreen({
                 minimumDate={new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())}
               />
               <TimeField label="Pickup time" value={pickupTime} onChange={onPickupTimeChange} />
-              {pickupPassed ? (
+              {pickupBlockMessage ? (
                 <View style={{ marginTop: 8 }}>
-                  <StatusBanner type="error" message={pickupPastMessage} />
+                  <StatusBanner type="error" message={pickupBlockMessage} />
                 </View>
               ) : null}
               <Text style={typography.body}>
@@ -504,14 +514,14 @@ export function CartScreen({
               onPress={onPlaceOrder}
               disabled={
                 loading ||
-                pickupPassed ||
+                pickupBlocked ||
                 !fulfillmentOptions.some((o) => o.type === fulfillmentType && o.available)
               }
             />
           </ButtonRow>
-          {pickupPassed ? (
+          {pickupBlockMessage ? (
             <View style={{ marginTop: 10 }}>
-              <StatusBanner type="error" message={pickupPastMessage} />
+              <StatusBanner type="error" message={pickupBlockMessage} />
             </View>
           ) : null}
         </Card>

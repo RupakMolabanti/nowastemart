@@ -177,8 +177,24 @@ export type NormalizedStore = {
   isOpenNow?: boolean | null;
   openStatus?: string;
   todayHours?: string;
-  weeklyHours?: { day: string; hoursLabel: string; isClosed: boolean }[];
+  weeklyHours?: {
+    day: string;
+    hoursLabel: string;
+    isClosed: boolean;
+    openTime?: string;
+    closeTime?: string;
+  }[];
 };
+
+function normalizeHoursDay(day: unknown): NonNullable<NormalizedStore["weeklyHours"]>[number] {
+  return {
+    day: str(day, "day", "Day"),
+    hoursLabel: str(day, "hoursLabel", "HoursLabel"),
+    isClosed: Boolean(pick(day, "isClosed", "IsClosed")),
+    openTime: str(day, "openTime", "OpenTime") || undefined,
+    closeTime: str(day, "closeTime", "CloseTime") || undefined,
+  };
+}
 
 export function normalizeStore(raw: unknown): NormalizedStore {
   const weeklyRaw = pick<unknown[]>(raw, "weeklyHours", "WeeklyHours") ?? [];
@@ -197,12 +213,13 @@ export function normalizeStore(raw: unknown): NormalizedStore {
     isOpenNow: pick(raw, "isOpenNow", "IsOpenNow") as boolean | null | undefined,
     openStatus: str(raw, "openStatus", "OpenStatus") || undefined,
     todayHours: str(raw, "todayHours", "TodayHours") || undefined,
-    weeklyHours: weeklyRaw.map((day) => ({
-      day: str(day, "day", "Day"),
-      hoursLabel: str(day, "hoursLabel", "HoursLabel"),
-      isClosed: Boolean(pick(day, "isClosed", "IsClosed")),
-    })),
+    weeklyHours: weeklyRaw.map(normalizeHoursDay),
   };
+}
+
+export function normalizePickupHoursDays(raw: unknown): NonNullable<NormalizedStore["weeklyHours"]> {
+  const weeklyRaw = pick<unknown[]>(raw, "weeklyHours", "WeeklyHours") ?? [];
+  return weeklyRaw.map(normalizeHoursDay);
 }
 
 export type NormalizedPickupVisit = {

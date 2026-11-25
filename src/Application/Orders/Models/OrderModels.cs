@@ -73,11 +73,20 @@ public sealed record FulfillmentOptionDto(
     IReadOnlyList<PaymentMethod> AllowedPaymentMethods,
     string? EtaLabel = null);
 
+public sealed record PickupHoursDayDto(
+    string Day,
+    string HoursLabel,
+    bool IsClosed,
+    string? OpenTime,
+    string? CloseTime);
+
 public sealed record FulfillmentOptionsDto(
     Guid StoreId,
     string StoreName,
     string? DeliveryDescription,
-    IReadOnlyList<FulfillmentOptionDto> Options);
+    IReadOnlyList<FulfillmentOptionDto> Options,
+    IReadOnlyList<PickupHoursDayDto>? WeeklyHours = null,
+    string? TodayHours = null);
 
 public sealed record MarkOrderUnavailableRequest(
     string? Reason);

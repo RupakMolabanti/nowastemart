@@ -8,7 +8,10 @@ public interface ICustomerCommerceService
     Task<CartDto> UpdateCartItemAsync(Guid productId, int quantity, CancellationToken cancellationToken = default);
     Task<CartDto> RemoveFromCartAsync(Guid productId, CancellationToken cancellationToken = default);
 
-    Task<CartDto?> GetActiveCartAsync(Guid storeId, CancellationToken cancellationToken = default);
+    Task<CartDto?> GetActiveCartAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default,
+        bool recoverUnpaidOrders = true);
 
     Task<WishlistDto> AddToWishlistAsync(Guid productId, CancellationToken cancellationToken = default);
     Task<WishlistDto> RemoveFromWishlistAsync(Guid productId, CancellationToken cancellationToken = default);
