@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
+  Animated,
+  Easing,
   Linking,
   Modal,
   Pressable,
@@ -215,18 +217,123 @@ export function StatusBanner({ type, message }: { type: StatusTone; message: str
   );
 }
 
-/** Full-screen / boot loading: wordmark only. */
+/**
+ * Boot intro: cart mark pops in → item drops into cart → wordmark + tagline fade up.
+ * Uses RN Animated only (no extra packages).
+ */
 export function BrandLoading({ message }: { message?: string } = {}) {
+  const markScale = useRef(new Animated.Value(0.35)).current;
+  const markOpacity = useRef(new Animated.Value(0)).current;
+  const itemY = useRef(new Animated.Value(-56)).current;
+  const itemOpacity = useRef(new Animated.Value(0)).current;
+  const wordOpacity = useRef(new Animated.Value(0)).current;
+  const wordY = useRef(new Animated.Value(14)).current;
+  const tagOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const markIn = Animated.parallel([
+      Animated.spring(markScale, {
+        toValue: 1,
+        friction: 6,
+        tension: 80,
+        useNativeDriver: true,
+      }),
+      Animated.timing(markOpacity, {
+        toValue: 1,
+        duration: 280,
+        useNativeDriver: true,
+        easing: Easing.out(Easing.cubic),
+      }),
+    ]);
+
+    const itemDrop = Animated.sequence([
+      Animated.delay(220),
+      Animated.parallel([
+        Animated.timing(itemOpacity, {
+          toValue: 1,
+          duration: 120,
+          useNativeDriver: true,
+        }),
+        Animated.timing(itemY, {
+          toValue: 10,
+          duration: 420,
+          easing: Easing.bounce,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.timing(itemOpacity, {
+        toValue: 0,
+        duration: 180,
+        delay: 80,
+        useNativeDriver: true,
+      }),
+    ]);
+
+    const wordIn = Animated.sequence([
+      Animated.delay(520),
+      Animated.parallel([
+        Animated.timing(wordOpacity, {
+          toValue: 1,
+          duration: 360,
+          useNativeDriver: true,
+        }),
+        Animated.timing(wordY, {
+          toValue: 0,
+          duration: 360,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+    ]);
+
+    const tagIn = Animated.sequence([
+      Animated.delay(780),
+      Animated.timing(tagOpacity, {
+        toValue: 1,
+        duration: 320,
+        useNativeDriver: true,
+      }),
+    ]);
+
+    Animated.parallel([markIn, itemDrop, wordIn, tagIn]).start();
+  }, [markScale, markOpacity, itemY, itemOpacity, wordOpacity, wordY, tagOpacity]);
+
   return (
     <View style={styles.brandLoading} accessibilityRole="progressbar" accessibilityLabel={message ?? "Loading"}>
-      <Image
-        source={CUSTOMER_BRAND_WORDMARK}
-        style={styles.brandLoadingWordmark}
-        contentFit="contain"
-        accessibilityLabel={CUSTOMER_APP_NAME}
-      />
-      <Text style={styles.brandLoadingMsg}>{CUSTOMER_APP_TAGLINE}</Text>
-      {message ? <Text style={styles.brandLoadingMsg}>{message}</Text> : null}
+      <View style={styles.brandLoadingStage}>
+        <Animated.View
+          style={[
+            styles.brandLoadingMarkWrap,
+            { opacity: markOpacity, transform: [{ scale: markScale }] },
+          ]}
+        >
+          <Image
+            source={CUSTOMER_BRAND_LOGO}
+            style={styles.brandLoadingMark}
+            contentFit="contain"
+            accessibilityLabel={CUSTOMER_APP_NAME}
+          />
+        </Animated.View>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.brandLoadingItem,
+            { opacity: itemOpacity, transform: [{ translateY: itemY }] },
+          ]}
+        />
+      </View>
+      <Animated.View style={{ opacity: wordOpacity, transform: [{ translateY: wordY }] }}>
+        <Image
+          source={CUSTOMER_BRAND_WORDMARK}
+          style={styles.brandLoadingWordmark}
+          contentFit="contain"
+          accessibilityLabel={CUSTOMER_APP_NAME}
+        />
+      </Animated.View>
+      <Animated.View style={{ opacity: tagOpacity, alignItems: "center", gap: 6 }}>
+        <Text style={styles.brandLoadingMsg}>{CUSTOMER_APP_TAGLINE}</Text>
+        {message ? <Text style={styles.brandLoadingMsg}>{message}</Text> : null}
+      </Animated.View>
     </View>
   );
 }
@@ -1092,6 +1199,36 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
   },
+  brandLoadingStage: {
+    width: 112,
+    height: 112,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  brandLoadingMarkWrap: {
+    width: 96,
+    height: 96,
+    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    ...shadows.card,
+  },
+  brandLoadingMark: {
+    width: 78,
+    height: 78,
+  },
+  brandLoadingItem: {
+    position: "absolute",
+    top: 8,
+    width: 18,
+    height: 18,
+    borderRadius: 6,
+    backgroundColor: colors.primary,
+    borderWidth: 2,
+    borderColor: "#FFFFFF",
+  },
   brandLoadingWordmark: {
     width: 180,
     height: 64,
@@ -1100,6 +1237,7 @@ const styles = StyleSheet.create({
     ...typography.caption,
     marginTop: spacing.xs,
     color: colors.muted,
+    textAlign: "center",
   },
   brandSub: {
     marginTop: 4,
