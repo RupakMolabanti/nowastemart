@@ -1,5 +1,6 @@
 import React from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
@@ -32,8 +33,9 @@ export function AppTopBar({
   onCart?: () => void;
   cartCount?: number;
 }) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.topBar}>
+    <View style={[styles.topBar, { paddingTop: spacing.sm + insets.top }]}>
       <View style={styles.topBarRow}>
         <Pressable
           onPress={onHome}

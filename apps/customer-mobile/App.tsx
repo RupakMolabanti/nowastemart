@@ -5,7 +5,8 @@ import { Image as ExpoImage } from "expo-image";
 import { displayImageUrl } from "./lib/images";
 import { FeedScrollProvider, useFeedScrollApi } from "./lib/feedScroll";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, Pressable, ScrollView, StatusBar, Text, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import { ScanStorePickerModal, type ScanStoreChoice } from "./components/ScanStorePickerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
@@ -161,17 +162,20 @@ export default function App() {
 
   if (publishableKey === null) {
     return (
-      <View style={shared.phoneShellOuter}>
-        <View style={shared.phoneShellInner}>
-          <SafeAreaView style={[shared.safe, shared.center]}>
-            <BrandLoading />
-          </SafeAreaView>
+      <SafeAreaProvider>
+        <View style={shared.phoneShellOuter}>
+          <View style={shared.phoneShellInner}>
+            <SafeAreaView style={[shared.safe, shared.center]} edges={["top", "right", "bottom", "left"]}>
+              <BrandLoading />
+            </SafeAreaView>
+          </View>
         </View>
-      </View>
+      </SafeAreaProvider>
     );
   }
 
   return (
+    <SafeAreaProvider>
     <AppErrorBoundary>
       <StripeProvider
         publishableKey={publishableKey || "pk_placeholder"}
@@ -181,6 +185,7 @@ export default function App() {
         <AppRoot />
       </StripeProvider>
     </AppErrorBoundary>
+    </SafeAreaProvider>
   );
 }
 
@@ -3543,11 +3548,20 @@ function AppRoot() {
       : bestOffer.originalPrice || productDetails!.unitPrice
     : null;
 
+  const insets = useSafeAreaInsets();
+  const bottomClearance = showBottomNav ? 88 + Math.max(insets.bottom, 0) : 24 + Math.max(insets.bottom, 0);
+  const showAppTopBar =
+    !showAuth &&
+    (navStack.length > 1 ||
+      screen === "storeDetails" ||
+      screen === "storeCatalog" ||
+      (screen === "enquiries" && Boolean(enquiryProduct)));
+
   if (booting) {
     return (
       <View style={shared.phoneShellOuter}>
         <View style={shared.phoneShellInner}>
-          <SafeAreaView style={shared.safe}>
+          <SafeAreaView style={shared.safe} edges={["top", "right", "left"]}>
             <AmbientBackground />
             <View style={shared.center}>
               <BrandLoading message="Starting Inficart…" />
@@ -3561,7 +3575,15 @@ function AppRoot() {
   return (
     <View style={shared.phoneShellOuter}>
       <View style={shared.phoneShellInner}>
-    <SafeAreaView style={shared.safe}>
+    <SafeAreaView
+      style={shared.safe}
+      edges={showAppTopBar ? ["right", "left"] : ["top", "right", "left"]}
+    >
+      <StatusBar
+        barStyle={showAppTopBar ? "light-content" : "dark-content"}
+        backgroundColor="transparent"
+        translucent
+      />
       <AmbientBackground subtle={!showAuth} />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
       <ScanStorePickerModal
@@ -3584,11 +3606,7 @@ function AppRoot() {
         </Pressable>
       ) : null}
 
-      {!showAuth &&
-      (navStack.length > 1
-        || screen === "storeDetails"
-        || screen === "storeCatalog"
-        || (screen === "enquiries" && Boolean(enquiryProduct))) ? (
+      {showAppTopBar ? (
         <AppTopBar
           title={
             (screen === "storeCatalog" || screen === "storeDetails") && storeCatalogStoreName
@@ -3619,8 +3637,12 @@ function AppRoot() {
         }
         contentContainerStyle={
           showAuth
-            ? [shared.authScroll, keyboardOpen ? { justifyContent: "flex-start" as const, paddingBottom: 32 } : null]
-            : shared.feedScroll
+            ? [
+                shared.authScroll,
+                { paddingBottom: Math.max(32, 24 + insets.bottom) },
+                keyboardOpen ? { justifyContent: "flex-start" as const } : null,
+              ]
+            : [shared.feedScroll, { paddingBottom: bottomClearance }]
         }
         onScroll={onFeedScroll}
         scrollEventThrottle={200}

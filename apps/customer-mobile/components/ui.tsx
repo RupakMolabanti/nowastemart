@@ -10,6 +10,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import {formatAud } from "../lib/currency";
@@ -716,6 +717,7 @@ export function BottomNav({
   onOrders: () => void;
   onAccount: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   const items = [
     { key: "home" as const, label: "Home", icon: "home-outline" as const, iconActive: "home" as const, onPress: onHome },
     { key: "deals" as const, label: "Deals", icon: "pricetag-outline" as const, iconActive: "pricetag" as const, onPress: onDeals },
@@ -725,7 +727,7 @@ export function BottomNav({
   ];
 
   return (
-    <View style={styles.bottomNav}>
+    <View style={[styles.bottomNav, { paddingBottom: Math.max(10, insets.bottom) }]}>
       {items.map((item) => {
         const isActive = active === item.key;
         const showBadge = item.key === "list" && cartCount > 0;
