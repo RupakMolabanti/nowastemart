@@ -221,331 +221,280 @@ export function StatusBanner({ type, message }: { type: StatusTone; message: str
  * Boot intro (lively): logo overshoots in, amber ring pulses, items cascade into the cart
  * with a catch-shake, then wordmark snaps up and tagline pops.
  */
+/** Cart rolls under each grocery icon and “catches” it into the basket. */
+const BOOT_CATCH_ITEMS = [
+  { emoji: "🍎", lane: -56, appearAt: 120, fallAt: 380 },
+  { emoji: "🥛", lane: 60, appearAt: 780, fallAt: 1040 },
+  { emoji: "🥖", lane: -12, appearAt: 1440, fallAt: 1700 },
+  { emoji: "🧀", lane: 32, appearAt: 2080, fallAt: 2320 },
+] as const;
+
 export function BrandLoading({ message }: { message?: string } = {}) {
-  const glowScale = useRef(new Animated.Value(0.4)).current;
-  const glowOpacity = useRef(new Animated.Value(0)).current;
-  const markScale = useRef(new Animated.Value(0.05)).current;
-  const markOpacity = useRef(new Animated.Value(0)).current;
-  const markRotate = useRef(new Animated.Value(-1)).current;
-  const markY = useRef(new Animated.Value(48)).current;
-  const markBounce = useRef(new Animated.Value(0)).current;
-  const ring1Scale = useRef(new Animated.Value(0.4)).current;
-  const ring1Opacity = useRef(new Animated.Value(0)).current;
-  const ring2Scale = useRef(new Animated.Value(0.4)).current;
-  const ring2Opacity = useRef(new Animated.Value(0)).current;
-  const itemAnims = useRef(
-    [0, 1, 2, 3, 4].map(() => ({
-      x: new Animated.Value(0),
-      y: new Animated.Value(0),
+  const cartX = useRef(new Animated.Value(-180)).current;
+  const cartY = useRef(new Animated.Value(8)).current;
+  const cartOpacity = useRef(new Animated.Value(0)).current;
+  const cartTilt = useRef(new Animated.Value(-0.4)).current;
+  const cartScale = useRef(new Animated.Value(0.9)).current;
+  const shadowOpacity = useRef(new Animated.Value(0)).current;
+  const productAnims = useRef(
+    BOOT_CATCH_ITEMS.map(() => ({
       opacity: new Animated.Value(0),
-      scale: new Animated.Value(0.4),
-      rotate: new Animated.Value(0),
-    }))
-  ).current;
-  const sparkAnims = useRef(
-    [0, 1, 2, 3, 4, 5].map(() => ({
-      x: new Animated.Value(0),
-      y: new Animated.Value(0),
-      opacity: new Animated.Value(0),
-      scale: new Animated.Value(0.2),
+      y: new Animated.Value(-100),
+      scale: new Animated.Value(0.65),
+      wobble: new Animated.Value(0),
     }))
   ).current;
   const wordOpacity = useRef(new Animated.Value(0)).current;
-  const wordY = useRef(new Animated.Value(36)).current;
-  const wordScale = useRef(new Animated.Value(0.7)).current;
+  const wordY = useRef(new Animated.Value(22)).current;
+  const wordScale = useRef(new Animated.Value(0.9)).current;
   const tagOpacity = useRef(new Animated.Value(0)).current;
-  const tagScale = useRef(new Animated.Value(0.7)).current;
-  const tagRotate = useRef(new Animated.Value(-0.4)).current;
+  const tagY = useRef(new Animated.Value(10)).current;
 
   useEffect(() => {
-    const itemPaths = [
-      { fromX: -70, fromY: -110, landX: -20, landY: 10, spin: -1.2, delay: 260 },
-      { fromX: 74, fromY: -120, landX: 18, landY: 8, spin: 1.4, delay: 400 },
-      { fromX: -8, fromY: -140, landX: -2, landY: 14, spin: 0.6, delay: 520 },
-      { fromX: -96, fromY: -40, landX: -26, landY: 18, spin: -1.8, delay: 640 },
-      { fromX: 98, fromY: -28, landX: 24, landY: 16, spin: 1.6, delay: 760 },
-    ];
-
-    const flyItem = (
-      anim: (typeof itemAnims)[0],
-      path: (typeof itemPaths)[0],
-      bounceKick: number
-    ) => {
-      anim.x.setValue(path.fromX);
-      anim.y.setValue(path.fromY);
-      anim.rotate.setValue(path.spin);
-      anim.scale.setValue(0.35);
-      return Animated.sequence([
-        Animated.delay(path.delay),
-        Animated.parallel([
-          Animated.timing(anim.opacity, { toValue: 1, duration: 80, useNativeDriver: true }),
-          Animated.timing(anim.x, {
-            toValue: path.landX,
-            duration: 420,
-            easing: Easing.out(Easing.cubic),
+    const rollTo = (x: number, duration: number, fromLeft: boolean) =>
+      Animated.parallel([
+        Animated.timing(cartX, {
+          toValue: x,
+          duration,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.sequence([
+          Animated.timing(cartTilt, {
+            toValue: fromLeft ? -0.45 : 0.45,
+            duration: duration * 0.4,
             useNativeDriver: true,
           }),
-          Animated.timing(anim.y, {
-            toValue: path.landY,
-            duration: 420,
-            easing: Easing.bounce,
+          Animated.timing(cartTilt, {
+            toValue: fromLeft ? 0.25 : -0.25,
+            duration: duration * 0.35,
             useNativeDriver: true,
           }),
-          Animated.timing(anim.rotate, {
+          Animated.timing(cartTilt, {
             toValue: 0,
-            duration: 420,
-            easing: Easing.out(Easing.cubic),
+            duration: duration * 0.25,
+            useNativeDriver: true,
+          }),
+        ]),
+      ]);
+
+    const catchDip = () =>
+      Animated.sequence([
+        Animated.timing(cartY, {
+          toValue: 10,
+          duration: 80,
+          useNativeDriver: true,
+        }),
+        Animated.parallel([
+          Animated.spring(cartY, {
+            toValue: 0,
+            friction: 4,
+            tension: 170,
             useNativeDriver: true,
           }),
           Animated.sequence([
-            Animated.timing(anim.scale, {
-              toValue: 1.25,
-              duration: 220,
-              easing: Easing.out(Easing.quad),
+            Animated.timing(cartScale, {
+              toValue: 1.07,
+              duration: 110,
               useNativeDriver: true,
             }),
-            Animated.timing(anim.scale, {
-              toValue: 0.85,
-              duration: 120,
-              useNativeDriver: true,
-            }),
-            Animated.spring(anim.scale, {
+            Animated.spring(cartScale, {
               toValue: 1,
-              friction: 4,
-              tension: 160,
+              friction: 5,
+              tension: 150,
+              useNativeDriver: true,
+            }),
+          ]),
+        ]),
+      ]);
+
+    /** Appear → soft hover → drop into basket → vanish. */
+    const productCatch = (index: number) => {
+      const anim = productAnims[index];
+      const meta = BOOT_CATCH_ITEMS[index];
+      const hoverMs = Math.max(80, meta.fallAt - meta.appearAt - 40);
+      return Animated.sequence([
+        Animated.delay(meta.appearAt),
+        Animated.parallel([
+          Animated.timing(anim.opacity, { toValue: 1, duration: 140, useNativeDriver: true }),
+          Animated.spring(anim.scale, {
+            toValue: 1,
+            friction: 5,
+            tension: 130,
+            useNativeDriver: true,
+          }),
+          Animated.timing(anim.y, {
+            toValue: -88,
+            duration: 180,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.parallel([
+          Animated.sequence([
+            Animated.timing(anim.wobble, {
+              toValue: 1,
+              duration: hoverMs / 2,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+            Animated.timing(anim.wobble, {
+              toValue: -0.6,
+              duration: hoverMs / 2,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+          ]),
+          Animated.sequence([
+            Animated.timing(anim.y, {
+              toValue: -96,
+              duration: hoverMs / 2,
+              easing: Easing.inOut(Easing.sin),
+              useNativeDriver: true,
+            }),
+            Animated.timing(anim.y, {
+              toValue: -86,
+              duration: hoverMs / 2,
+              easing: Easing.inOut(Easing.sin),
               useNativeDriver: true,
             }),
           ]),
         ]),
         Animated.parallel([
-          Animated.timing(anim.opacity, { toValue: 0, duration: 160, useNativeDriver: true }),
-          Animated.timing(anim.scale, { toValue: 0.3, duration: 160, useNativeDriver: true }),
           Animated.timing(anim.y, {
-            toValue: path.landY + 10,
-            duration: 160,
+            toValue: 14,
+            duration: 380,
+            easing: Easing.in(Easing.quad),
+            useNativeDriver: true,
+          }),
+          Animated.timing(anim.wobble, {
+            toValue: 0,
+            duration: 380,
             useNativeDriver: true,
           }),
         ]),
-        Animated.sequence([
-          Animated.timing(markBounce, {
-            toValue: bounceKick,
-            duration: 55,
+        Animated.parallel([
+          Animated.timing(anim.y, {
+            toValue: 28,
+            duration: 180,
+            easing: Easing.in(Easing.quad),
             useNativeDriver: true,
           }),
-          Animated.spring(markBounce, {
+          Animated.timing(anim.scale, {
+            toValue: 0.12,
+            duration: 180,
+            useNativeDriver: true,
+          }),
+          Animated.timing(anim.opacity, {
             toValue: 0,
-            friction: 3.2,
-            tension: 180,
+            duration: 160,
             useNativeDriver: true,
           }),
         ]),
       ]);
     };
 
-    const pulseRing = (
-      scale: Animated.Value,
-      opacity: Animated.Value,
-      delay: number,
-      peak: number
-    ) =>
-      Animated.sequence([
-        Animated.delay(delay),
-        Animated.parallel([
-          Animated.timing(opacity, { toValue: 0.7, duration: 120, useNativeDriver: true }),
-          Animated.timing(scale, {
-            toValue: peak,
-            duration: 780,
-            easing: Easing.out(Easing.cubic),
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.timing(opacity, { toValue: 0, duration: 260, useNativeDriver: true }),
-      ]);
-
-    const sparkBurst = Animated.sequence([
-      Animated.delay(980),
-      Animated.parallel(
-        sparkAnims.map((s, i) => {
-          const angle = (Math.PI * 2 * i) / sparkAnims.length;
-          const dist = 42 + (i % 2) * 18;
-          return Animated.sequence([
-            Animated.parallel([
-              Animated.timing(s.opacity, { toValue: 1, duration: 60, useNativeDriver: true }),
-              Animated.timing(s.scale, {
-                toValue: 1.2,
-                duration: 180,
-                easing: Easing.out(Easing.back(2)),
-                useNativeDriver: true,
-              }),
-              Animated.timing(s.x, {
-                toValue: Math.cos(angle) * dist,
-                duration: 420,
-                easing: Easing.out(Easing.cubic),
-                useNativeDriver: true,
-              }),
-              Animated.timing(s.y, {
-                toValue: Math.sin(angle) * dist,
-                duration: 420,
-                easing: Easing.out(Easing.cubic),
-                useNativeDriver: true,
-              }),
-            ]),
-            Animated.parallel([
-              Animated.timing(s.opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
-              Animated.timing(s.scale, { toValue: 0.2, duration: 220, useNativeDriver: true }),
-            ]),
-          ]);
-        })
-      ),
-    ]);
-
-    const markIn = Animated.parallel([
-      Animated.timing(markOpacity, { toValue: 1, duration: 160, useNativeDriver: true }),
-      Animated.spring(markScale, {
-        toValue: 1,
-        friction: 3.4,
-        tension: 95,
-        useNativeDriver: true,
-      }),
-      Animated.spring(markRotate, {
-        toValue: 0,
-        friction: 4,
-        tension: 90,
-        useNativeDriver: true,
-      }),
-      Animated.spring(markY, {
-        toValue: 0,
-        friction: 4.2,
-        tension: 100,
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.timing(glowOpacity, { toValue: 0.55, duration: 280, useNativeDriver: true }),
-        Animated.timing(glowOpacity, { toValue: 0.28, duration: 500, useNativeDriver: true }),
+    // Cart arrives under each lane just as the product finishes falling (~fallAt+380).
+    const cartStory = Animated.sequence([
+      Animated.parallel([
+        Animated.timing(cartOpacity, { toValue: 1, duration: 160, useNativeDriver: true }),
+        Animated.timing(shadowOpacity, { toValue: 0.4, duration: 200, useNativeDriver: true }),
+        Animated.spring(cartScale, {
+          toValue: 1,
+          friction: 5,
+          tension: 110,
+          useNativeDriver: true,
+        }),
+        Animated.timing(cartY, { toValue: 0, duration: 200, useNativeDriver: true }),
+        rollTo(BOOT_CATCH_ITEMS[0].lane, 420, true),
       ]),
-      Animated.timing(glowScale, {
-        toValue: 1.15,
-        duration: 700,
-        easing: Easing.out(Easing.cubic),
+      Animated.delay(340),
+      catchDip(),
+      Animated.delay(120),
+      rollTo(BOOT_CATCH_ITEMS[1].lane, 460, true),
+      Animated.delay(200),
+      catchDip(),
+      Animated.delay(120),
+      rollTo(BOOT_CATCH_ITEMS[2].lane, 440, false),
+      Animated.delay(200),
+      catchDip(),
+      Animated.delay(120),
+      rollTo(BOOT_CATCH_ITEMS[3].lane, 400, true),
+      Animated.delay(180),
+      catchDip(),
+      Animated.delay(60),
+      rollTo(0, 340, false),
+      Animated.spring(cartScale, {
+        toValue: 1.05,
+        friction: 4,
+        tension: 120,
         useNativeDriver: true,
       }),
-    ]);
-
-    const idleBob = Animated.sequence([
-      Animated.delay(1500),
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(markY, {
-            toValue: -5,
-            duration: 700,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-          Animated.timing(markY, {
-            toValue: 0,
-            duration: 700,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-        ])
-      ),
+      Animated.spring(cartScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 110,
+        useNativeDriver: true,
+      }),
     ]);
 
     const wordIn = Animated.sequence([
-      Animated.delay(1100),
+      Animated.delay(2900),
       Animated.parallel([
-        Animated.spring(wordScale, {
-          toValue: 1,
-          friction: 3.8,
-          tension: 120,
-          useNativeDriver: true,
-        }),
-        Animated.timing(wordOpacity, { toValue: 1, duration: 220, useNativeDriver: true }),
+        Animated.timing(wordOpacity, { toValue: 1, duration: 280, useNativeDriver: true }),
         Animated.timing(wordY, {
           toValue: 0,
-          duration: 380,
-          easing: Easing.out(Easing.back(1.8)),
+          duration: 340,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.spring(wordScale, {
+          toValue: 1,
+          friction: 6,
+          tension: 100,
           useNativeDriver: true,
         }),
       ]),
     ]);
 
     const tagIn = Animated.sequence([
-      Animated.delay(1320),
+      Animated.delay(3120),
       Animated.parallel([
-        Animated.spring(tagScale, {
-          toValue: 1,
-          friction: 4,
-          tension: 140,
-          useNativeDriver: true,
-        }),
-        Animated.spring(tagRotate, {
+        Animated.timing(tagOpacity, { toValue: 1, duration: 260, useNativeDriver: true }),
+        Animated.timing(tagY, {
           toValue: 0,
-          friction: 4,
-          tension: 120,
+          duration: 280,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.timing(tagOpacity, { toValue: 1, duration: 220, useNativeDriver: true }),
       ]),
     ]);
 
     Animated.parallel([
-      markIn,
-      pulseRing(ring1Scale, ring1Opacity, 60, 1.55),
-      pulseRing(ring2Scale, ring2Opacity, 220, 1.85),
-      flyItem(itemAnims[0], itemPaths[0], 1),
-      flyItem(itemAnims[1], itemPaths[1], -1),
-      flyItem(itemAnims[2], itemPaths[2], 0.8),
-      flyItem(itemAnims[3], itemPaths[3], -0.7),
-      flyItem(itemAnims[4], itemPaths[4], 1),
-      sparkBurst,
+      cartStory,
+      ...productAnims.map((_, i) => productCatch(i)),
       wordIn,
       tagIn,
-      idleBob,
     ]).start();
   }, [
-    glowScale,
-    glowOpacity,
-    markScale,
-    markOpacity,
-    markRotate,
-    markY,
-    markBounce,
-    ring1Scale,
-    ring1Opacity,
-    ring2Scale,
-    ring2Opacity,
-    itemAnims,
-    sparkAnims,
+    cartX,
+    cartY,
+    cartOpacity,
+    cartTilt,
+    cartScale,
+    shadowOpacity,
+    productAnims,
     wordOpacity,
     wordY,
     wordScale,
     tagOpacity,
-    tagScale,
-    tagRotate,
+    tagY,
   ]);
 
-  const markSpin = markRotate.interpolate({
-    inputRange: [-1, 0],
-    outputRange: ["-28deg", "0deg"],
-  });
-  const markNudge = markBounce.interpolate({
+  const cartSpin = cartTilt.interpolate({
     inputRange: [-1, 1],
-    outputRange: [-10, 10],
+    outputRange: ["-8deg", "8deg"],
   });
-  const tagTwist = tagRotate.interpolate({
-    inputRange: [-1, 0],
-    outputRange: ["-6deg", "0deg"],
-  });
-  const itemColors = ["#F59E0B", "#FBBF24", "#EA580C", "#34D399", "#60A5FA"] as const;
-  const itemShapes = [
-    styles.brandLoadingItemA,
-    styles.brandLoadingItemB,
-    styles.brandLoadingItemC,
-    styles.brandLoadingItemD,
-    styles.brandLoadingItemE,
-  ] as const;
-  const sparkColors = ["#F59E0B", "#FBBF24", "#FB923C", "#FDE68A", "#34D399", "#60A5FA"] as const;
 
   return (
     <View style={styles.brandLoading} accessibilityRole="progressbar" accessibilityLabel={message ?? "Loading"}>
@@ -553,35 +502,54 @@ export function BrandLoading({ message }: { message?: string } = {}) {
         <Animated.View
           pointerEvents="none"
           style={[
-            styles.brandLoadingGlow,
-            { opacity: glowOpacity, transform: [{ scale: glowScale }] },
+            styles.brandLoadingShadow,
+            {
+              opacity: shadowOpacity,
+              transform: [{ translateX: cartX }, { scaleX: cartScale }],
+            },
           ]}
         />
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.brandLoadingRing,
-            styles.brandLoadingRingOuter,
-            { opacity: ring2Opacity, transform: [{ scale: ring2Scale }] },
-          ]}
-        />
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.brandLoadingRing,
-            { opacity: ring1Opacity, transform: [{ scale: ring1Scale }] },
-          ]}
-        />
+        {productAnims.map((anim, i) => {
+          const wobbleX = anim.wobble.interpolate({
+            inputRange: [-1, 1],
+            outputRange: [-6, 6],
+          });
+          const wobbleRot = anim.wobble.interpolate({
+            inputRange: [-1, 1],
+            outputRange: ["-10deg", "10deg"],
+          });
+          return (
+            <Animated.Text
+              key={`catch-${BOOT_CATCH_ITEMS[i].emoji}`}
+              pointerEvents="none"
+              style={[
+                styles.brandLoadingProduct,
+                {
+                  opacity: anim.opacity,
+                  transform: [
+                    { translateX: BOOT_CATCH_ITEMS[i].lane },
+                    { translateX: wobbleX },
+                    { translateY: anim.y },
+                    { scale: anim.scale },
+                    { rotate: wobbleRot },
+                  ],
+                },
+              ]}
+            >
+              {BOOT_CATCH_ITEMS[i].emoji}
+            </Animated.Text>
+          );
+        })}
         <Animated.View
           style={[
             styles.brandLoadingMarkWrap,
             {
-              opacity: markOpacity,
+              opacity: cartOpacity,
               transform: [
-                { translateY: markY },
-                { translateX: markNudge },
-                { scale: markScale },
-                { rotate: markSpin },
+                { translateX: cartX },
+                { translateY: cartY },
+                { scale: cartScale },
+                { rotate: cartSpin },
               ],
             },
           ]}
@@ -593,46 +561,6 @@ export function BrandLoading({ message }: { message?: string } = {}) {
             accessibilityLabel={CUSTOMER_APP_NAME}
           />
         </Animated.View>
-        {itemAnims.map((anim, i) => {
-          const spin = anim.rotate.interpolate({
-            inputRange: [-2, 2],
-            outputRange: ["-360deg", "360deg"],
-          });
-          return (
-            <Animated.View
-              key={`item-${i}`}
-              pointerEvents="none"
-              style={[
-                styles.brandLoadingItem,
-                itemShapes[i],
-                {
-                  backgroundColor: itemColors[i],
-                  opacity: anim.opacity,
-                  transform: [
-                    { translateX: anim.x },
-                    { translateY: anim.y },
-                    { scale: anim.scale },
-                    { rotate: spin },
-                  ],
-                },
-              ]}
-            />
-          );
-        })}
-        {sparkAnims.map((s, i) => (
-          <Animated.View
-            key={`spark-${i}`}
-            pointerEvents="none"
-            style={[
-              styles.brandLoadingSpark,
-              {
-                backgroundColor: sparkColors[i],
-                opacity: s.opacity,
-                transform: [{ translateX: s.x }, { translateY: s.y }, { scale: s.scale }],
-              },
-            ]}
-          />
-        ))}
       </View>
       <Animated.View
         style={{
@@ -650,7 +578,7 @@ export function BrandLoading({ message }: { message?: string } = {}) {
       <Animated.View
         style={{
           opacity: tagOpacity,
-          transform: [{ scale: tagScale }, { rotate: tagTwist }],
+          transform: [{ translateY: tagY }],
           alignItems: "center",
           gap: 6,
         }}
@@ -1524,80 +1452,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   brandLoadingStage: {
-    width: 180,
-    height: 180,
+    width: 280,
+    height: 200,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
     overflow: "visible",
   },
-  brandLoadingGlow: {
+  brandLoadingShadow: {
     position: "absolute",
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    backgroundColor: "rgba(245,158,11,0.28)",
-  },
-  brandLoadingRing: {
-    position: "absolute",
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    borderWidth: 3,
-    borderColor: colors.primary,
-  },
-  brandLoadingRingOuter: {
-    borderColor: "#FB923C",
-    borderWidth: 2,
+    bottom: 28,
+    width: 72,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: "rgba(15,23,42,0.18)",
   },
   brandLoadingMarkWrap: {
-    width: 104,
-    height: 104,
-    borderRadius: 26,
+    width: 96,
+    height: 96,
+    borderRadius: 24,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
     ...shadows.card,
   },
   brandLoadingMark: {
-    width: 84,
-    height: 84,
+    width: 78,
+    height: 78,
   },
-  brandLoadingItem: {
+  brandLoadingProduct: {
     position: "absolute",
-    borderWidth: 2,
-    borderColor: "#FFFFFF",
-  },
-  brandLoadingItemA: {
-    width: 18,
-    height: 18,
-    borderRadius: 6,
-  },
-  brandLoadingItemB: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-  },
-  brandLoadingItemC: {
-    width: 14,
-    height: 20,
-    borderRadius: 5,
-  },
-  brandLoadingItemD: {
-    width: 20,
-    height: 12,
-    borderRadius: 6,
-  },
-  brandLoadingItemE: {
-    width: 14,
-    height: 14,
-    borderRadius: 4,
-  },
-  brandLoadingSpark: {
-    position: "absolute",
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    fontSize: 36,
+    lineHeight: 42,
+    textAlign: "center",
+    zIndex: 2,
   },
   brandLoadingWordmark: {
     width: 196,
