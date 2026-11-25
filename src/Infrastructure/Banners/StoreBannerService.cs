@@ -142,16 +142,46 @@ public sealed class StoreBannerService : IStoreBannerService
     public async Task<IReadOnlyList<StoreBannerDto>> ListActiveForCustomersAsync(
         CancellationToken cancellationToken = default)
     {
+        // Lean projection for the customer home carousel — skip full Product includes.
         var rows = await _db.StoreBanners.AsNoTracking()
-            .Include(b => b.Store)
-            .Include(b => b.Products)
-                .ThenInclude(p => p.Product)
             .Where(b => b.IsActive && b.Store.IsActive)
             .OrderBy(b => b.SortOrder)
             .ThenByDescending(b => b.CreatedAtUtc)
-            .Take(30)
+            .Take(10)
+            .Select(b => new
+            {
+                b.Id,
+                b.StoreId,
+                StoreName = b.Store.Name,
+                b.ImageUrl,
+                b.Title,
+                b.SortOrder,
+                b.IsActive,
+                b.CreatedAtUtc,
+                ProductIds = b.Products
+                    .OrderBy(p => p.SortOrder)
+                    .Select(p => p.ProductId)
+            })
             .ToListAsync(cancellationToken);
-        return rows.Select(ToDto).ToList();
+
+        return rows.Select(b =>
+        {
+            var productIds = b.ProductIds.ToList();
+            var linked = productIds
+                .Select(id => new StoreBannerProductDto(id, string.Empty))
+                .ToList();
+            return new StoreBannerDto(
+                b.Id,
+                b.StoreId,
+                b.StoreName ?? string.Empty,
+                b.ImageUrl,
+                b.Title,
+                productIds,
+                linked,
+                b.SortOrder,
+                b.IsActive,
+                b.CreatedAtUtc);
+        }).ToList();
     }
 
     private async Task<IReadOnlyList<Guid>> ValidateProductIdsAsync(

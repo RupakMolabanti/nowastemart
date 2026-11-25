@@ -689,14 +689,17 @@ function AppRoot() {
     void refreshSavedState();
     // Prefetch profile so Account opens instantly instead of waiting on /api/auth/me.
     void loadProfile();
-    // Asking for notification permission also registers the device for order push updates.
-    void registerForPushNotifications(authedFetch)
-      .then((token) => {
-        if (token) setPushRegistered(true);
-      })
-      .catch(() => {
-        // Permission may be denied — the in-app order alert still shows.
-      });
+    // Defer push permission so home posters aren't fighting for bandwidth right after login.
+    const pushTimer = setTimeout(() => {
+      void registerForPushNotifications(authedFetch)
+        .then((token) => {
+          if (token) setPushRegistered(true);
+        })
+        .catch(() => {
+          // Permission may be denied — the in-app order alert still shows.
+        });
+    }, 2500);
+    return () => clearTimeout(pushTimer);
   }, [accessToken]);
 
   useEffect(() => {
@@ -881,10 +884,14 @@ function AppRoot() {
       setSearchSuggestions([]);
       setSelectedCategory(null);
       setSearchItems([]);
-      void loadHome(1, false);
+      // Posters first — largest above-the-fold paint after login.
       void loadHomeBanners();
-      void loadDeals(1, false);
-      void loadCategories();
+      void loadHome(1, false);
+      const deferSecondary = setTimeout(() => {
+        void loadDeals(1, false);
+        void loadCategories();
+      }, 400);
+      return () => clearTimeout(deferSecondary);
     }
     if (screen === "deals") void loadDeals(1, false);
     if (screen === "imperfectSale") void loadImperfectSale(1, false);
@@ -1615,36 +1622,39 @@ function AppRoot() {
       if (!res.ok) return;
       const body = await res.json().catch(() => []);
       const rows = Array.isArray(body) ? body : [];
-      setHomeBanners(
-        rows
-          .map((raw: unknown) => {
-            const linked =
-              pick<{ productId?: string; ProductId?: string }[]>(raw, "linkedProducts", "LinkedProducts") ?? [];
-            const idsFromLinked = linked
-              .map((p) => String(p.productId ?? p.ProductId ?? ""))
-              .filter(Boolean);
-            const idsRaw = pick<unknown[]>(raw, "productIds", "ProductIds") ?? [];
-            const idsFromArray = idsRaw.map((x) => String(x)).filter(Boolean);
-            const legacy = str(raw, "productId", "ProductId");
-            const productIds =
-              idsFromLinked.length > 0
-                ? idsFromLinked
-                : idsFromArray.length > 0
-                  ? idsFromArray
-                  : legacy
-                    ? [legacy]
-                    : [];
-            return {
-              bannerId: str(raw, "bannerId", "BannerId"),
-              storeId: str(raw, "storeId", "StoreId"),
-              storeName: str(raw, "storeName", "StoreName"),
-              imageUrl: str(raw, "imageUrl", "ImageUrl"),
-              title: str(raw, "title", "Title") || undefined,
-              productIds,
-            };
-          })
-          .filter((b: PromoBannerItem) => Boolean(b.bannerId && b.imageUrl))
-      );
+      const parsed = rows
+        .map((raw: unknown) => {
+          const linked =
+            pick<{ productId?: string; ProductId?: string }[]>(raw, "linkedProducts", "LinkedProducts") ?? [];
+          const idsFromLinked = linked
+            .map((p) => String(p.productId ?? p.ProductId ?? ""))
+            .filter(Boolean);
+          const idsRaw = pick<unknown[]>(raw, "productIds", "ProductIds") ?? [];
+          const idsFromArray = idsRaw.map((x) => String(x)).filter(Boolean);
+          const legacy = str(raw, "productId", "ProductId");
+          const productIds =
+            idsFromLinked.length > 0
+              ? idsFromLinked
+              : idsFromArray.length > 0
+                ? idsFromArray
+                : legacy
+                  ? [legacy]
+                  : [];
+          return {
+            bannerId: str(raw, "bannerId", "BannerId"),
+            storeId: str(raw, "storeId", "StoreId"),
+            storeName: str(raw, "storeName", "StoreName"),
+            imageUrl: str(raw, "imageUrl", "ImageUrl"),
+            title: str(raw, "title", "Title") || undefined,
+            productIds,
+          };
+        })
+        .filter((b: PromoBannerItem) => Boolean(b.bannerId && b.imageUrl));
+      setHomeBanners(parsed);
+      // Prefetch poster bytes immediately so the carousel doesn't wait cold.
+      for (const url of parsed.map((b) => b.imageUrl).filter(Boolean).slice(0, 3)) {
+        void ExpoImage.prefetch(url, "memory-disk").catch(() => undefined);
+      }
     } catch {
       /* non-blocking */
     } finally {

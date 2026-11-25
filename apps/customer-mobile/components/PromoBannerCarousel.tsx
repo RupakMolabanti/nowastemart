@@ -32,7 +32,7 @@ const GAP = 12;
 const POSTER_ASPECT = 2 / 3; // width / height
 const MAX_POSTER_HEIGHT = 520;
 /** If the CDN never fires onLoad/onError, stop showing a blank gray block. */
-const IMAGE_LOAD_TIMEOUT_MS = 10000;
+const IMAGE_LOAD_TIMEOUT_MS = 5000;
 
 export function PromoBannerCarousel({
   banners,
@@ -74,6 +74,14 @@ export function PromoBannerCarousel({
     }, 4200);
     return () => clearInterval(timer);
   }, [visible.length, cardWidth]);
+
+  // Warm the first posters as soon as URLs arrive so login→home feels less blank.
+  useEffect(() => {
+    const urls = visible.map((b) => b.imageUrl).filter(Boolean).slice(0, 3);
+    for (const url of urls) {
+      void Image.prefetch(url, "memory-disk").catch(() => undefined);
+    }
+  }, [visible.map((b) => b.bannerId).join("|")]);
 
   // Time out stuck image loads so the hero never stays blank gray forever.
   useEffect(() => {
@@ -152,11 +160,12 @@ export function PromoBannerCarousel({
                     ) : null}
                     <Image
                       source={{ uri: banner.imageUrl }}
-                      style={[styles.image, !loaded && styles.imageHidden]}
+                      style={styles.image}
                       contentFit="contain"
                       cachePolicy="memory-disk"
                       recyclingKey={banner.imageUrl}
-                      transition={180}
+                      priority={banner.bannerId === visible[0]?.bannerId ? "high" : "normal"}
+                      transition={120}
                       onLoad={() => setLoadedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
                       onError={() => setFailedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
                     />
@@ -213,9 +222,6 @@ const styles = StyleSheet.create({
   image: {
     width: "100%",
     height: "100%",
-  },
-  imageHidden: {
-    opacity: 0,
   },
   fallback: {
     flex: 1,
