@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Auth.Models;
@@ -26,6 +27,7 @@ public sealed class AuthService : IAuthService
     private readonly IEmailSender _emailSender;
     private readonly IConfiguration _configuration;
     private readonly OidcJwksCache _oidcJwks;
+    private readonly ILogger<AuthService> _logger;
     private readonly string _passwordResetBaseUrl;
     private readonly string _registrationBaseUrl;
     private readonly IValidator<RequestRegistrationInviteRequest> _inviteValidator;
@@ -42,6 +44,7 @@ public sealed class AuthService : IAuthService
         IEmailSender emailSender,
         IConfiguration configuration,
         OidcJwksCache oidcJwks,
+        ILogger<AuthService> logger,
         IValidator<RequestRegistrationInviteRequest> inviteValidator,
         IValidator<CompleteRegistrationRequest> completeRegistrationValidator,
         IValidator<RegisterRequest> registerValidator,
@@ -54,6 +57,7 @@ public sealed class AuthService : IAuthService
         _passwordHasher = passwordHasher;
         _emailSender = emailSender;
         _oidcJwks = oidcJwks;
+        _logger = logger;
         _configuration = configuration;
         _passwordResetBaseUrl = configuration["Auth:PasswordResetBaseUrl"] ?? "http://localhost:3000/reset-password";
         _registrationBaseUrl = configuration["Auth:RegistrationBaseUrl"] ?? "http://localhost:3000/register/complete";
@@ -111,10 +115,13 @@ public sealed class AuthService : IAuthService
 
         try
         {
-            await _emailSender.SendAsync(email, $"Complete your {appName} registration", body, cancellationToken);
+            var sent = await _emailSender.SendAsync(email, $"Complete your {appName} registration", body, cancellationToken);
+            if (!sent)
+                _logger.LogWarning("Registration invite email was not sent for {Email}.", email);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Registration invite email failed for {Email}.", email);
             // Do not leak SMTP errors. Response remains generic.
         }
     }
@@ -209,11 +216,14 @@ public sealed class AuthService : IAuthService
 
         try
         {
-            await _emailSender.SendAsync(email, "Your InfiCart verification code", body, cancellationToken);
+            var sent = await _emailSender.SendAsync(email, "Your InfiCart verification code", body, cancellationToken);
+            if (!sent)
+                _logger.LogWarning("Registration OTP email was not sent for {Email}.", email);
         }
-        catch
+        catch (Exception ex)
         {
-            // Do not leak SMTP errors. Response remains generic.
+            // Do not leak SMTP errors to the client. Response remains generic.
+            _logger.LogError(ex, "Registration OTP email failed for {Email}.", email);
         }
     }
 
@@ -700,11 +710,14 @@ public sealed class AuthService : IAuthService
 
         try
         {
-            await _emailSender.SendAsync(user.Email, "Reset your password", body, cancellationToken);
+            var sent = await _emailSender.SendAsync(user.Email, "Reset your password", body, cancellationToken);
+            if (!sent)
+                _logger.LogWarning("Password reset email was not sent for {Email}.", user.Email);
         }
-        catch
+        catch (Exception ex)
         {
             // Do not leak SMTP errors to caller. Forgot password remains generic.
+            _logger.LogError(ex, "Password reset email failed for {Email}.", user.Email);
         }
     }
 

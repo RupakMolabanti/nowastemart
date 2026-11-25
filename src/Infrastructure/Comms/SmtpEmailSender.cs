@@ -1,6 +1,8 @@
-using System.Net;
-using System.Net.Mail;
+using MailKit.Net.Smtp;
+using MailKit.Security;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MimeKit;
 using Supermarket.Application.Comms.Interfaces;
 
 namespace Supermarket.Infrastructure.Comms;
@@ -8,38 +10,55 @@ namespace Supermarket.Infrastructure.Comms;
 public sealed class SmtpEmailSender : IEmailSender
 {
     private readonly SmtpOptions _options;
+    private readonly ILogger<SmtpEmailSender> _logger;
 
-    public SmtpEmailSender(IOptions<SmtpOptions> options)
+    public SmtpEmailSender(IOptions<SmtpOptions> options, ILogger<SmtpEmailSender> logger)
     {
         _options = options.Value;
+        _logger = logger;
     }
 
     public async Task<bool> SendAsync(string to, string subject, string body, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_options.Host) || string.IsNullOrWhiteSpace(_options.FromEmail))
+        {
+            _logger.LogWarning("SMTP is not configured (Host/FromEmail missing); email to {To} was skipped.", to);
             return false;
+        }
 
-        using var client = new SmtpClient(_options.Host, _options.Port)
+        if (string.IsNullOrWhiteSpace(_options.Username) || string.IsNullOrWhiteSpace(_options.Password))
         {
-            EnableSsl = _options.EnableSsl,
-            Credentials = string.IsNullOrWhiteSpace(_options.Username)
-                ? CredentialCache.DefaultNetworkCredentials
-                : new NetworkCredential(_options.Username, _options.Password)
-        };
+            _logger.LogWarning("SMTP credentials are missing; email to {To} was skipped.", to);
+            return false;
+        }
 
-        using var msg = new MailMessage
-        {
-            From = new MailAddress(_options.FromEmail, _options.FromName),
-            Subject = subject,
-            Body = body,
-            IsBodyHtml = false
-        };
-        msg.To.Add(to);
-
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(
+            string.IsNullOrWhiteSpace(_options.FromName) ? _options.FromEmail : _options.FromName,
+            _options.FromEmail));
+        message.To.Add(MailboxAddress.Parse(to));
         if (!string.IsNullOrWhiteSpace(_options.ReplyToEmail))
-            msg.ReplyToList.Add(new MailAddress(_options.ReplyToEmail));
+            message.ReplyTo.Add(MailboxAddress.Parse(_options.ReplyToEmail));
+        message.Subject = subject;
+        message.Body = new TextPart("plain") { Text = body };
 
-        await client.SendMailAsync(msg, cancellationToken);
-        return true;
+        try
+        {
+            using var client = new SmtpClient();
+            // Gmail and most providers need STARTTLS on 587; SecureSocketOptions.Auto picks the right mode.
+            var secure = _options.EnableSsl
+                ? (_options.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls)
+                : SecureSocketOptions.Auto;
+            await client.ConnectAsync(_options.Host, _options.Port, secure, cancellationToken);
+            await client.AuthenticateAsync(_options.Username, _options.Password, cancellationToken);
+            await client.SendAsync(message, cancellationToken);
+            await client.DisconnectAsync(true, cancellationToken);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "SMTP send failed for {To} subject {Subject}", to, subject);
+            return false;
+        }
     }
 }
