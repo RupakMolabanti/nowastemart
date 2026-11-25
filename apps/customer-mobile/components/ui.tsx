@@ -15,6 +15,10 @@ import { Ionicons } from "@expo/vector-icons";
 import {formatAud } from "../lib/currency";
 import { toCustomerProductName } from "../lib/displayName";
 import { displayImageUrl } from "../lib/images";
+import {
+  getImageRecoveryGeneration,
+  subscribeImageRecovery,
+} from "../lib/imageRecovery";
 import { formatDiscountPercent } from "../lib/format";
 import { calculatePlatformFee } from "../lib/platformFee";
 import {
@@ -319,10 +323,25 @@ export function ProductImage({
   const preferred = displayImageUrl(uri, size >= 180 ? "detail" : "card");
   const [src, setSrc] = useState(preferred);
   const [failed, setFailed] = useState(false);
+  const [retries, setRetries] = useState(0);
+  const [reloadToken, setReloadToken] = useState(0);
+
   useEffect(() => {
     setSrc(preferred);
     setFailed(false);
+    setRetries(0);
   }, [preferred]);
+
+  // After memory pressure / returning to foreground, retry blanked images.
+  useEffect(() => {
+    return subscribeImageRecovery(() => {
+      if (!uri) return;
+      setFailed(false);
+      setRetries(0);
+      setSrc(preferred || uri);
+      setReloadToken((n) => n + 1);
+    });
+  }, [uri, preferred]);
 
   const frame = fill
     ? { width: "100%" as const, height: "100%" as const }
@@ -368,15 +387,25 @@ export function ProductImage({
   return (
     <View style={{ ...frame, borderRadius: radii.sm, overflow: "hidden", backgroundColor: colors.bgMuted }}>
       <Image
+        key={`${src}-${reloadToken}-${getImageRecoveryGeneration()}`}
         source={{ uri: src }}
         style={{ width: "100%", height: "100%", borderRadius: radii.sm }}
         contentFit="cover"
         priority={priority}
         cachePolicy="memory-disk"
+        recyclingKey={uri}
         transition={0}
         onError={() => {
-          if (uri && src !== uri) setSrc(uri);
-          else setFailed(true);
+          if (uri && src !== uri) {
+            setSrc(uri);
+            return;
+          }
+          if (retries < 2) {
+            setRetries((n) => n + 1);
+            setReloadToken((n) => n + 1);
+            return;
+          }
+          setFailed(true);
         }}
       />
     </View>

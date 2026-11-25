@@ -104,12 +104,12 @@ export function OfferFeed({
   }
 
   const cards = offers.map((offer, index) => {
-    // Keep only a window of photos decoded. Holding every full-size photo crashed iOS after a few minutes,
-    // and the disk cache then crashed the next launch.
-    const row = Math.floor(Math.max(0, scrollY) / 260);
-    const windowStart = Math.max(0, row * 2 - 4);
-    const showImage =
-      Platform.OS !== "ios" || !grid || index < 8 || (index >= windowStart && index < windowStart + 16);
+    // Prefer priority over stripping URLs. Clearing imageUrl mid-scroll left blank cards
+    // that often stayed blank until app restart after cache pressure.
+    const row = Math.floor(Math.max(0, scrollY) / 300);
+    const windowStart = Math.max(0, row * 2 - 8);
+    const inWindow =
+      Platform.OS !== "ios" || !grid || index < 12 || (index >= windowStart && index < windowStart + 32);
     return (
     <View key={`${offer.productId}-${offer.storeId}`} style={grid ? styles.gridItem : styles.railItem}>
       <OfferCard
@@ -123,8 +123,8 @@ export function OfferFeed({
         isDamaged={offer.isDamaged}
         barcode={offer.barcode}
         sku={offer.sku}
-        imageUrl={showImage ? offer.imageUrl : undefined}
-        imagePriority={index < 6 ? "high" : "low"}
+        imageUrl={offer.imageUrl}
+        imagePriority={index < 6 ? "high" : inWindow ? "normal" : "low"}
         cartQty={cartQtyForProduct(offer.productId)}
         watching={isWatching(offer.productId)}
         compact={compact || grid}
