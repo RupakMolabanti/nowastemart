@@ -2448,7 +2448,14 @@ function AppRoot() {
         return;
       }
       if (seq === cartMutationSeqRef.current) {
-        applyCartBody(body);
+        const next = applyCartBody(body);
+        if (screen === "shoppingList" && next.storeId) {
+          void loadFulfillmentOptions(next.storeId, {
+            lat: deliveryLat,
+            lng: deliveryLng,
+            preserveSelection: true,
+          });
+        }
       }
     } catch (err) {
       if (seq === cartMutationSeqRef.current && snapshot) {
@@ -2487,6 +2494,13 @@ function AppRoot() {
       if (seq === cartMutationSeqRef.current) {
         const next = applyCartBody(body);
         if (next.items.length === 0) setNotice("Your list is empty.");
+        else if (screen === "shoppingList" && next.storeId) {
+          void loadFulfillmentOptions(next.storeId, {
+            lat: deliveryLat,
+            lng: deliveryLng,
+            preserveSelection: true,
+          });
+        }
       }
     } catch (err) {
       if (seq === cartMutationSeqRef.current && snapshot) {
@@ -2837,17 +2851,20 @@ function AppRoot() {
     }
   }
 
+  const fulfillmentReqSeqRef = useRef(0);
+
   async function loadFulfillmentOptions(
     storeId: string,
     opts?: { lat?: number | null; lng?: number | null; preserveSelection?: boolean }
   ) {
+    const reqSeq = ++fulfillmentReqSeqRef.current;
     const params = new URLSearchParams({ storeId });
     if (opts?.lat != null && opts?.lng != null) {
       params.set("lat", String(opts.lat));
       params.set("lng", String(opts.lng));
     }
     const res = await authedFetch(`/api/customer/fulfillment-options?${params.toString()}`, { method: "GET" });
-    if (!res.ok) return;
+    if (!res.ok || reqSeq !== fulfillmentReqSeqRef.current) return;
     const body = await res.json().catch(() => ({}));
     const optionsRaw = pick<unknown[]>(body, "options", "Options") ?? [];
     // Courier (type 2) is hidden until partner delivery is implemented.
