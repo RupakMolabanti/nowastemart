@@ -29,6 +29,12 @@ function withAndroidBackCallback(config) {
       importAnchor,
       importAnchor + "\nimport androidx.activity.OnBackPressedCallback"
     );
+    const classAnchor = src.match(/class\s+MainActivity\s*:\s*ReactActivity\(\)\s*\{/);
+    if (!classAnchor) throw new Error("MainActivity class declaration not found");
+    src = src.replace(
+      classAnchor[0],
+      classAnchor[0] + "\n  private var backCallback: OnBackPressedCallback? = null"
+    );
     const anchor = ["super.onCreate(null)", "super.onCreate(savedInstanceState)"].find((item) =>
       src.includes(item)
     );
@@ -36,14 +42,48 @@ function withAndroidBackCallback(config) {
     src = src.replace(
       anchor,
       anchor + `
-    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+    val callback = object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
         isEnabled = false
-        this@MainActivity.onBackPressed()
-        isEnabled = true
+        try {
+          this@MainActivity.onBackPressed()
+        } finally {
+          isEnabled = true
+        }
       }
-    })`
+    }
+    backCallback = callback
+    onBackPressedDispatcher.addCallback(this, callback)`
     );
+    // React Native's invokeDefaultOnBackPressed() runs asynchronously after JS returns false.
+    // Disable our dispatcher callback while delegating to super so it exits instead of looping back into JS.
+    if (src.includes("super.invokeDefaultOnBackPressed()")) {
+      src = src.replace(
+        "super.invokeDefaultOnBackPressed()",
+        `backCallback?.isEnabled = false
+    try {
+      super.invokeDefaultOnBackPressed()
+    } finally {
+      backCallback?.isEnabled = true
+    }`
+      );
+    } else {
+      const lastBrace = src.lastIndexOf("}");
+      if (lastBrace < 0) throw new Error("MainActivity closing brace not found");
+      src =
+        src.slice(0, lastBrace) +
+        `
+  override fun invokeDefaultOnBackPressed() {
+    backCallback?.isEnabled = false
+    try {
+      super.invokeDefaultOnBackPressed()
+    } finally {
+      backCallback?.isEnabled = true
+    }
+  }
+` +
+        src.slice(lastBrace);
+    }
     config.modResults.contents = src;
     return config;
   });

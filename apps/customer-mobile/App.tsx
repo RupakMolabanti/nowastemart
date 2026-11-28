@@ -3526,6 +3526,8 @@ function AppRoot() {
     return () => window.removeEventListener("popstate", onPopState);
   }, [applyStack]);
 
+  const exitPromptOpenRef = useRef(false);
+
   useEffect(() => {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -3535,9 +3537,40 @@ function AppRoot() {
       }
       const prev = navStackRef.current;
       const top = prev[prev.length - 1];
-      // Visually on home/auth: drop buried tab history, then let the OS exit/minimize.
-      // Stops N home-backs from later yanking other tabs back to home.
-      if (top === "home" || top === "login" || top === "register" || top === "forgot") {
+      if (top === "home") {
+        if (prev.length > 1) applyStack(["home"]);
+        if (exitPromptOpenRef.current) return true;
+        exitPromptOpenRef.current = true;
+        Alert.alert(
+          "Exit app?",
+          "Do you want to exit Inficart?",
+          [
+            {
+              text: "No",
+              style: "cancel",
+              onPress: () => {
+                exitPromptOpenRef.current = false;
+              },
+            },
+            {
+              text: "Yes",
+              style: "destructive",
+              onPress: () => {
+                exitPromptOpenRef.current = false;
+                BackHandler.exitApp();
+              },
+            },
+          ],
+          {
+            cancelable: true,
+            onDismiss: () => {
+              exitPromptOpenRef.current = false;
+            },
+          }
+        );
+        return true;
+      }
+      if (top === "login" || top === "register" || top === "forgot") {
         if (prev.length > 1) applyStack([top]);
         return false;
       }
