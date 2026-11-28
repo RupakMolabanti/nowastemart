@@ -1,6 +1,5 @@
 import React from "react";
-import { Platform, View, StyleSheet } from "react-native";
-import { useFeedScrollY } from "../lib/feedScroll";
+import { View, StyleSheet } from "react-native";
 import { EmptyState, OfferCard } from "./ui";
 import { colors, radii, spacing } from "../theme";
 
@@ -87,7 +86,6 @@ export function OfferFeed({
   onToggleWatch,
   onOpenStore,
 }: OfferFeedProps) {
-  const scrollY = useFeedScrollY();
   if (offers.length === 0 && loading) {
     return grid ? <ProductSkeletonGrid /> : <ProductSkeletonGrid count={2} />;
   }
@@ -103,13 +101,9 @@ export function OfferFeed({
     );
   }
 
+  // Priority must not depend on scroll position: re-rendering the grid while scrolling made
+  // expo-image on iOS restart every photo load, so photos blanked out mid-scroll.
   const cards = offers.map((offer, index) => {
-    // Prefer priority over stripping URLs. Clearing imageUrl mid-scroll left blank cards
-    // that often stayed blank until app restart after cache pressure.
-    const row = Math.floor(Math.max(0, scrollY) / 300);
-    const windowStart = Math.max(0, row * 2 - 8);
-    const inWindow =
-      Platform.OS !== "ios" || !grid || index < 12 || (index >= windowStart && index < windowStart + 32);
     return (
     <View key={`${offer.productId}-${offer.storeId}`} style={grid ? styles.gridItem : styles.railItem}>
       <OfferCard
@@ -124,7 +118,7 @@ export function OfferFeed({
         barcode={offer.barcode}
         sku={offer.sku}
         imageUrl={offer.imageUrl}
-        imagePriority={index < 6 ? "high" : inWindow ? "normal" : "low"}
+        imagePriority={index < 6 ? "high" : "normal"}
         cartQty={cartQtyForProduct(offer.productId)}
         watching={isWatching(offer.productId)}
         compact={compact || grid}

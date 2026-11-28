@@ -401,18 +401,6 @@ function AppRoot() {
       hideSub.remove();
     };
   }, []);
-  useEffect(() => {
-    if (Platform.OS !== "ios") return;
-    const sub = AppState.addEventListener("memoryWarning", () => {
-      void ExpoImage.clearMemoryCache()
-        .catch(() => undefined)
-        .finally(() => {
-          // Ask product images to reload instead of staying on failed placeholders.
-          void import("./lib/imageRecovery").then((m) => m.bumpImageRecovery());
-        });
-    });
-    return () => sub.remove();
-  }, []);
   const feedScroll = useFeedScrollApi();
   const [navStack, setNavStack] = useState<Screen[]>(["login"]);
   const screen = navStack[navStack.length - 1] ?? "login";

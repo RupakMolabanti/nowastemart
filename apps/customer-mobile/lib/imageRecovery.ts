@@ -1,4 +1,4 @@
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 
 type Listener = () => void;
 
@@ -13,12 +13,6 @@ function ensureAppStateHook() {
     if (state !== "active") return;
     bumpImageRecovery();
   });
-  if (Platform.OS === "ios") {
-    AppState.addEventListener("memoryWarning", () => {
-      // Memory clear can make decoded bitmaps vanish; ask mounted images to retry.
-      setTimeout(() => bumpImageRecovery(), 250);
-    });
-  }
 }
 
 /** Bump so ProductImage retries instead of staying on a permanent failed placeholder. */

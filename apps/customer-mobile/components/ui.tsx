@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Linking,
   Modal,
@@ -16,10 +16,7 @@ import { Ionicons } from "@expo/vector-icons";
 import {formatAud } from "../lib/currency";
 import { toCustomerProductName } from "../lib/displayName";
 import { displayImageUrl } from "../lib/images";
-import {
-  getImageRecoveryGeneration,
-  subscribeImageRecovery,
-} from "../lib/imageRecovery";
+import { subscribeImageRecovery } from "../lib/imageRecovery";
 import { formatDiscountPercent } from "../lib/format";
 import { calculatePlatformFee } from "../lib/platformFee";
 import {
@@ -314,7 +311,9 @@ export function PaginationBar({
   );
 }
 
-export function ProductImage({
+// expo-image on iOS cancels and restarts the load whenever any native prop changes, and a fresh
+// `source` object counts as a change. Memoize so list re-renders do not keep blanking photos.
+export const ProductImage = memo(function ProductImage({
   uri,
   size = 72,
   fill = false,
@@ -342,16 +341,18 @@ export function ProductImage({
     setRetries(0);
   }, [preferred]);
 
-  // After memory pressure / returning to foreground, retry blanked images.
+  // Returning to the foreground retries photos that gave up; loaded photos are left alone.
   useEffect(() => {
+    if (!uri || !failed) return;
     return subscribeImageRecovery(() => {
-      if (!uri) return;
       setFailed(false);
       setRetries(0);
       setSrc(preferred || uri);
       setReloadToken((n) => n + 1);
     });
-  }, [uri, preferred]);
+  }, [uri, preferred, failed]);
+
+  const source = useMemo(() => ({ uri: src }), [src]);
 
   const frame = fill
     ? { width: "100%" as const, height: "100%" as const }
@@ -397,8 +398,8 @@ export function ProductImage({
   return (
     <View style={{ ...frame, borderRadius: radii.sm, overflow: "hidden", backgroundColor: colors.bgMuted }}>
       <Image
-        key={`${src}-${reloadToken}-${getImageRecoveryGeneration()}`}
-        source={{ uri: src }}
+        key={`${src}-${reloadToken}`}
+        source={source}
         style={{ width: "100%", height: "100%", borderRadius: radii.sm }}
         contentFit="cover"
         priority={priority}
@@ -420,7 +421,7 @@ export function ProductImage({
       />
     </View>
   );
-}
+});
 
 export function ProductCodeRow({ barcode: _barcode, sku: _sku }: { barcode?: string; sku?: string }) {
   // EAN / SKU are not shown in the customer app.
