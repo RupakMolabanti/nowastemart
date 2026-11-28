@@ -163,9 +163,8 @@ export function PromoBannerCarousel({
                       style={styles.image}
                       contentFit="contain"
                       cachePolicy="memory-disk"
-                      recyclingKey={banner.imageUrl}
                       priority={banner.bannerId === visible[0]?.bannerId ? "high" : "normal"}
-                      transition={120}
+                      transition={0}
                       onLoad={() => setLoadedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
                       onError={() => setFailedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
                     />

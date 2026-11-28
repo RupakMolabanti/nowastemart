@@ -398,13 +398,12 @@ export const ProductImage = memo(function ProductImage({
   return (
     <View style={{ ...frame, borderRadius: radii.sm, overflow: "hidden", backgroundColor: colors.bgMuted }}>
       <Image
-        key={`${src}-${reloadToken}`}
+        key={reloadToken}
         source={source}
-        style={{ width: "100%", height: "100%", borderRadius: radii.sm }}
+        style={{ width: "100%", height: "100%" }}
         contentFit="cover"
         priority={priority}
         cachePolicy="memory-disk"
-        recyclingKey={uri}
         transition={0}
         onError={() => {
           if (uri && src !== uri) {
@@ -517,6 +516,7 @@ export function OfferCard({
     return (
       <Pressable
         onPress={onDetails}
+        unstable_pressDelay={90}
         style={({ pressed }) => [styles.shopCard, outOfStock && styles.offerCardOos, pressed && { opacity: 0.92 }]}
       >
         <View style={styles.shopImageWrap}>
