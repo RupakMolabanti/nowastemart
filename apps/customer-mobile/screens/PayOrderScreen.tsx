@@ -24,7 +24,15 @@ export function PayOrderScreen({
 }: PayOrderScreenProps) {
   const [clientSecret, setClientSecret] = useState("");
   const [publishableKey, setPublishableKey] = useState("");
-  const [amountDue, setAmountDue] = useState(order.amountDue > 0 ? order.amountDue : order.totalAmount);
+  const [amountDue, setAmountDue] = useState(
+    order.serviceFeeOnline
+      ? order.onlinePaymentAmount > 0
+        ? order.onlinePaymentAmount
+        : order.platformFeeAmount
+      : order.amountDue > 0
+        ? order.amountDue
+        : order.totalAmount
+  );
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +102,12 @@ export function PayOrderScreen({
       <Text style={{ ...typography.caption, color: colors.textSoft }}>{order.storeName}</Text>
       <Text style={{ ...typography.caption, color: colors.muted, marginTop: 2 }}>{fulfillment}</Text>
       <Text style={{ ...typography.display, marginTop: spacing.sm }}>{amountLabel}</Text>
+      {order.serviceFeeOnline ? (
+        <Text style={{ ...typography.body, marginTop: spacing.xs }}>
+          Service fee, paid by card now.
+          {order.amountDue > 0 ? ` You pay ${formatAud(order.amountDue)} in cash on delivery.` : ""}
+        </Text>
+      ) : null}
       {order.walletAmountApplied > 0 ? (
         <Text style={{ ...typography.body, color: colors.success, marginTop: spacing.xs }}>
           {formatAud(order.walletAmountApplied)} substituted from your wallet

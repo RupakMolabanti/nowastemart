@@ -54,7 +54,9 @@ export function ScheduleConfirmScreen({
             ? "Payment received. The store has your order and will prepare it."
             : order.fulfillmentType === 0
               ? "Pay online now to confirm click & collect. Your list is sent to the supermarket only after payment succeeds."
-              : "Pay online now to confirm your order. The store is notified after payment succeeds."
+              : order.serviceFeeOnline
+                ? "Pay the service fee by card now to confirm your order. You pay the rest in cash on delivery. The store is notified after the fee is paid."
+                : "Pay online now to confirm your order. The store is notified after payment succeeds."
           : order.fulfillmentType !== 0
             ? "The store has been notified and will prepare your delivery."
             : "Payment received. The store has your click & collect list — show this Inficart order at the counter so your app price is applied."}
@@ -66,10 +68,12 @@ export function ScheduleConfirmScreen({
       <Text style={typography.body}>
         Status: {order.statusLabel} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} ·{" "}
         {PAYMENT_LABELS[order.paymentMethod] ?? "Payment"} ·{" "}
-        {order.walletAmountApplied > 0
-          ? `${formatAud(order.amountDue)} due (${formatAud(order.walletAmountApplied)} wallet substituted from ${formatAud(order.totalAmount)})`
-          : formatAud(order.totalAmount)}
-        {order.walletAmountApplied <= 0 && (order.deliveryFee > 0 || order.platformFeeAmount > 0)
+        {order.serviceFeeOnline
+          ? `${formatAud(order.amountDue)} cash on delivery + ${formatAud(order.platformFeeAmount)} service fee paid by card${order.walletAmountApplied > 0 ? ` (${formatAud(order.walletAmountApplied)} wallet substituted)` : ""}`
+          : order.walletAmountApplied > 0
+            ? `${formatAud(order.amountDue)} due (${formatAud(order.walletAmountApplied)} wallet substituted from ${formatAud(order.totalAmount)})`
+            : formatAud(order.totalAmount)}
+        {!order.serviceFeeOnline && order.walletAmountApplied <= 0 && (order.deliveryFee > 0 || order.platformFeeAmount > 0)
           ? ` (incl.${order.deliveryFee > 0 ? ` ${formatAud(order.deliveryFee)} delivery` : ""}${order.platformFeeAmount > 0 ? ` ${formatAud(order.platformFeeAmount)} service fee` : ""})`
           : ""}
       </Text>
@@ -101,7 +105,9 @@ export function ScheduleConfirmScreen({
                 "Cancel order?",
                 order.paymentRequired && order.paymentStatus !== 2
                   ? "This unpaid order will be cancelled. The store was not notified yet."
-                  : "The store will be notified. What you already paid, except the app service fee, is added as store credit for this shop.",
+                  : order.serviceFeeOnline
+                    ? "The store will be notified. The app service fee you paid by card is not refunded."
+                    : "The store will be notified. What you already paid, except the app service fee, is added as store credit for this shop.",
                 "Cancel order",
                 "Keep order"
               ).then((ok) => {

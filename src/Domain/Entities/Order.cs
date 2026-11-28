@@ -66,6 +66,44 @@ public sealed class Order : AuditableEntity
     public string? StripeCheckoutSessionId { get; set; }
     public string? StripePaymentIntentId { get; set; }
 
+    /// <summary>
+    /// Cash on delivery only: the app service fee is charged online at checkout and the rest is paid in cash.
+    /// While unpaid the order stays hidden from the store (PaymentStatus Pending).
+    /// </summary>
+    public bool ServiceFeeOnline { get; set; }
+
+    /// <summary>When the online service fee payment succeeded. The fee is never refunded.</summary>
+    public DateTime? ServiceFeePaidAtUtc { get; set; }
+
+    /// <summary>Order needs a successful online payment (full card order, or the COD service fee).</summary>
+    public bool UsesOnlinePayment => PaymentMethod == PaymentMethod.OnlineCard || ServiceFeeOnline;
+
+    /// <summary>True once the required online payment (card order, or COD service fee) has succeeded.</summary>
+    public bool OnlinePaymentSettled => ServiceFeeOnline
+        ? ServiceFeePaidAtUtc is not null
+        : PaymentStatus == PaymentStatus.Paid;
+
+    /// <summary>
+    /// Records a successful online payment. A card order becomes Paid.
+    /// A COD order stays NotRequired because the goods and delivery are still paid in cash.
+    /// </summary>
+    public void MarkOnlinePaymentReceived(DateTime nowUtc)
+    {
+        if (ServiceFeeOnline)
+        {
+            ServiceFeePaidAtUtc ??= nowUtc;
+            PaymentStatus = PaymentStatus.NotRequired;
+            return;
+        }
+
+        PaymentStatus = PaymentStatus.Paid;
+    }
+
+    /// <summary>Amount the customer pays by card for this order.</summary>
+    public decimal OnlineChargeAmount => ServiceFeeOnline
+        ? PlatformFeeAmount
+        : WalletAmountApplied > 0 || AmountDue > 0 ? AmountDue : TotalAmount;
+
     public ICollection<OrderItem> Items { get; set; } = [];
     public ICollection<OrderStatusHistory> StatusHistory { get; set; } = [];
 }

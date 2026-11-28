@@ -477,6 +477,7 @@ internal sealed class TestApplicationDbContext : DbContext, IApplicationDbContex
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
     public DbSet<CustomerDeviceToken> CustomerDeviceTokens => Set<CustomerDeviceToken>();
     public DbSet<StockWatch> StockWatches => Set<StockWatch>();
+    public DbSet<EmailVerificationOtp> EmailVerificationOtps => Set<EmailVerificationOtp>();
     public DbSet<StoreEnquiry> StoreEnquiries => Set<StoreEnquiry>();
     public DbSet<OwnerJoinLead> OwnerJoinLeads => Set<OwnerJoinLead>();
     public DbSet<StoreSubscription> StoreSubscriptions => Set<StoreSubscription>();

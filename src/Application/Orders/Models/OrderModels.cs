@@ -23,7 +23,9 @@ public sealed record PlaceOrderRequest(
     bool UseWalletCredit = false,
     DeliveryPreference? DeliveryPreference = null,
     string? DeliveryPreferenceNote = null,
-    bool AllowBrandSubstitution = false);
+    bool AllowBrandSubstitution = false,
+    // Cash on delivery: charge the app service fee by card now; goods and delivery are paid in cash.
+    bool PayServiceFeeOnline = false);
 
 public sealed record CustomerOrderItemDto(
     Guid ProductId,
@@ -62,7 +64,9 @@ public sealed record CustomerOrderDto(
     bool RefundedToWallet,
     decimal UnavailableCreditAmount,
     ReturnRequestStatus? ReturnRequestStatus,
-    string? ReturnRequestReason);
+    string? ReturnRequestReason,
+    bool ServiceFeeOnline = false,
+    decimal OnlinePaymentAmount = 0m);
 
 public sealed record FulfillmentOptionDto(
     FulfillmentType Type,

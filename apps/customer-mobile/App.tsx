@@ -803,7 +803,7 @@ function AppRoot() {
           let orders = (Array.isArray(body) ? body : []).map(normalizeOrder);
           const pendingOnline = orders.filter(
             (order) =>
-              order.paymentMethod === 2 &&
+              (order.paymentMethod === 2 || order.serviceFeeOnline) &&
               order.paymentRequired &&
               order.statusLabel !== "Cancelled"
           );
@@ -2997,6 +2997,8 @@ function AppRoot() {
           fulfillmentType,
           // Click & collect is online payment only.
           paymentMethod: fulfillmentType === 0 ? 2 : paymentMethod,
+          // Cash on delivery: the service fee is charged by card now, the rest is paid in cash.
+          payServiceFeeOnline: fulfillmentType !== 0 && paymentMethod === 1,
           plannedPickupAtUtc,
           deliveryAddress:
             fulfillmentType === 0
@@ -3057,8 +3059,11 @@ function AppRoot() {
     paymentMethod: number;
     paymentStatus: number;
     paymentRequired?: boolean;
+    serviceFeeOnline?: boolean;
   }) {
-    const pendingOnline = order.paymentMethod === 2 && (order.paymentStatus === 1 || order.paymentRequired === true);
+    const pendingOnline =
+      (order.paymentMethod === 2 || order.serviceFeeOnline === true) &&
+      (order.paymentStatus === 1 || order.paymentRequired === true);
     if (!pendingOnline) return refreshOrder(authedFetch, order.orderId);
     try {
       return await confirmOrderPayment(authedFetch, order.orderId);
@@ -3082,7 +3087,11 @@ function AppRoot() {
       : await confirmOrderPayment(authedFetch, orderId).catch(() => refreshOrder(authedFetch, orderId));
     let normalized = normalizeOrder(refreshed);
     if (!opts?.cancelled) {
-      for (let attempt = 0; attempt < 5 && normalized.paymentMethod === 2 && normalized.paymentStatus === 1; attempt++) {
+      for (
+        let attempt = 0;
+        attempt < 5 && (normalized.paymentMethod === 2 || normalized.serviceFeeOnline) && normalized.paymentStatus === 1;
+        attempt++
+      ) {
         await new Promise((resolve) => setTimeout(resolve, 400));
         refreshed = await confirmOrderPayment(authedFetch, orderId).catch(() => refreshOrder(authedFetch, orderId));
         normalized = normalizeOrder(refreshed);
@@ -3099,7 +3108,7 @@ function AppRoot() {
     } else if (opts?.cancelled) {
       setNotice("Payment cancelled. Your order is saved — you can pay anytime from My orders.");
       setError(null);
-    } else if (normalized.paymentMethod === 2 && normalized.paymentStatus === 1) {
+    } else if ((normalized.paymentMethod === 2 || normalized.serviceFeeOnline) && normalized.paymentStatus === 1) {
       setError("Payment is still confirming. Open My orders in a moment.");
     }
     return normalized;

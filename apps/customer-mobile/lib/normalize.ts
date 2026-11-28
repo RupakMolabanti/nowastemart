@@ -324,6 +324,10 @@ export type NormalizedOrder = {
   deliveryPreferenceNote?: string;
   unavailableCreditAmount: number;
   paymentRequired: boolean;
+  /** Cash on delivery: the service fee is paid by card; the rest is paid in cash. */
+  serviceFeeOnline: boolean;
+  /** Amount to pay by card now (the service fee for cash on delivery orders). */
+  onlinePaymentAmount: number;
   canCancel: boolean;
   deliveryAddress?: {
     line1: string;
@@ -431,6 +435,8 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     deliveryPreferenceNote: str(raw, "deliveryPreferenceNote", "DeliveryPreferenceNote") || undefined,
     unavailableCreditAmount: num(raw, "unavailableCreditAmount", "UnavailableCreditAmount"),
     paymentRequired: Boolean(pick(raw, "paymentRequired", "PaymentRequired")),
+    serviceFeeOnline: Boolean(pick(raw, "serviceFeeOnline", "ServiceFeeOnline")),
+    onlinePaymentAmount: num(raw, "onlinePaymentAmount", "OnlinePaymentAmount"),
     canCancel: canCancelOrder(status),
     deliveryAddress: addressRaw
       ? {

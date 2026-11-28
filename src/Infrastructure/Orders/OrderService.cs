@@ -267,6 +267,11 @@ public sealed class OrderService : IOrderService
         var total = merchandiseAndDelivery + platformFee;
         var now = DateTime.UtcNow;
 
+        // Cash on delivery: the service fee is charged by card up front, goods and delivery are paid in cash.
+        var serviceFeeOnline = request.PaymentMethod == PaymentMethod.CashOnDelivery
+            && request.PayServiceFeeOnline
+            && platformFee > 0m;
+
         var order = new Order
         {
             CustomerId = customerId,
@@ -280,7 +285,8 @@ public sealed class OrderService : IOrderService
             PlatformFeeAmount = platformFee,
             TotalAmount = total,
             WalletAmountApplied = 0m,
-            AmountDue = total,
+            AmountDue = serviceFeeOnline ? total - platformFee : total,
+            ServiceFeeOnline = serviceFeeOnline,
             PlacedAtUtc = now,
             PlannedPickupAtUtc = request.FulfillmentType == FulfillmentType.StorePickup
                 ? request.PlannedPickupAtUtc!.Value.ToUniversalTime()
@@ -337,23 +343,25 @@ public sealed class OrderService : IOrderService
         // Track the order before debiting so wallet ledger OrderId FK resolves on SaveChanges.
         _db.Orders.Add(order);
 
-        if (request.UseWalletCredit && total > 0)
+        // The online service fee is always paid by card, so wallet credit only covers goods and delivery.
+        var walletEligible = serviceFeeOnline ? total - platformFee : total;
+        if (request.UseWalletCredit && walletEligible > 0)
         {
             var applied = await _wallet.DebitAsync(
                 customerId,
                 store.Id,
-                total,
+                walletEligible,
                 $"Applied to order at {store.Name}",
                 order.Id,
                 cancellationToken);
             order.WalletAmountApplied = applied;
-            order.AmountDue = Math.Round(total - applied, 2, MidpointRounding.AwayFromZero);
+            order.AmountDue = Math.Round(walletEligible - applied, 2, MidpointRounding.AwayFromZero);
         }
 
         var paymentStatus = request.PaymentMethod switch
         {
             PaymentMethod.PayInStore => PaymentStatus.NotRequired,
-            PaymentMethod.CashOnDelivery => PaymentStatus.NotRequired,
+            PaymentMethod.CashOnDelivery => serviceFeeOnline ? PaymentStatus.Pending : PaymentStatus.NotRequired,
             PaymentMethod.OnlineCard => order.AmountDue < 0.50m ? PaymentStatus.Paid : PaymentStatus.Pending,
             _ => PaymentStatus.NotRequired
         };
@@ -391,7 +399,7 @@ public sealed class OrderService : IOrderService
         if (order is null || order.Store is null || order.Customer is null)
             return;
 
-        if (order.PaymentStatus != PaymentStatus.Paid)
+        if (!order.OnlinePaymentSettled)
             return;
 
         var alreadyNotified = await _db.OrderStatusHistories.AsNoTracking()
@@ -431,7 +439,7 @@ public sealed class OrderService : IOrderService
         var query = _db.Orders
             .Include(o => o.Items)
             .Where(o => o.CustomerId == _currentUser.UserId
-                && o.PaymentMethod == PaymentMethod.OnlineCard
+                && (o.PaymentMethod == PaymentMethod.OnlineCard || o.ServiceFeeOnline)
                 && (o.PaymentStatus == PaymentStatus.Pending || o.PaymentStatus == PaymentStatus.Failed)
                 && o.Status != OrderStatus.Cancelled
                 && o.Status != OrderStatus.Delivered);
@@ -454,8 +462,13 @@ public sealed class OrderService : IOrderService
                     cancellationToken);
                 if (stripeStatus == "succeeded")
                 {
-                    order.PaymentStatus = PaymentStatus.Paid;
-                    AppendStatusHistory(order, order.Status, "Online payment received via Stripe Payment Sheet");
+                    order.MarkOnlinePaymentReceived(DateTime.UtcNow);
+                    AppendStatusHistory(
+                        order,
+                        order.Status,
+                        order.ServiceFeeOnline
+                            ? "Service fee received via Stripe Payment Sheet"
+                            : "Online payment received via Stripe Payment Sheet");
                     settled.Add(order);
                     continue;
                 }
@@ -524,7 +537,7 @@ public sealed class OrderService : IOrderService
             .Where(o => o.CustomerId == customerId
                 && o.StoreId == storeId
                 && o.Id != keepOrderId
-                && o.PaymentMethod == PaymentMethod.OnlineCard
+                && (o.PaymentMethod == PaymentMethod.OnlineCard || o.ServiceFeeOnline)
                 && (o.PaymentStatus == PaymentStatus.Pending || o.PaymentStatus == PaymentStatus.Failed)
                 && o.Status != OrderStatus.Cancelled)
             .ToListAsync(cancellationToken);
@@ -590,9 +603,10 @@ public sealed class OrderService : IOrderService
             .Include(o => o.Items).ThenInclude(i => i.Product)
             .Include(o => o.Store)
             .Where(o => o.CustomerId == _currentUser.UserId)
-            .Where(o => o.PaymentMethod != PaymentMethod.OnlineCard
+            .Where(o => (o.PaymentMethod != PaymentMethod.OnlineCard && !o.ServiceFeeOnline)
                 || o.PaymentStatus == PaymentStatus.Paid
-                || o.PaymentStatus == PaymentStatus.Refunded)
+                || o.PaymentStatus == PaymentStatus.Refunded
+                || (o.ServiceFeeOnline && o.ServiceFeePaidAtUtc != null))
             .OrderByDescending(o => o.PlacedAtUtc)
             .Take(50)
             .ToListAsync(cancellationToken);
@@ -675,9 +689,10 @@ public sealed class OrderService : IOrderService
             .Include(o => o.Store)
             .Where(o => o.StoreId == storeId)
             // Unpaid online orders stay with the customer until Stripe confirms payment.
-            .Where(o => o.PaymentMethod != PaymentMethod.OnlineCard
+            .Where(o => (o.PaymentMethod != PaymentMethod.OnlineCard && !o.ServiceFeeOnline)
                 || o.PaymentStatus == PaymentStatus.Paid
-                || o.PaymentStatus == PaymentStatus.Refunded);
+                || o.PaymentStatus == PaymentStatus.Refunded
+                || (o.ServiceFeeOnline && o.ServiceFeePaidAtUtc != null));
 
         if (fulfillmentType.HasValue)
             query = query.Where(o => o.FulfillmentType == fulfillmentType.Value);
@@ -715,8 +730,8 @@ public sealed class OrderService : IOrderService
         ValidateStatusTransition(order, request.Status);
 
         if (request.Status == OrderStatus.Processing &&
-            order.PaymentMethod == PaymentMethod.OnlineCard &&
-            order.PaymentStatus != PaymentStatus.Paid)
+            order.UsesOnlinePayment &&
+            !order.OnlinePaymentSettled)
         {
             throw new InvalidOperationException("Cannot prepare order until online payment is received.");
         }
@@ -807,7 +822,7 @@ public sealed class OrderService : IOrderService
             throw new InvalidOperationException("This order is already on the way or ready — contact the store to cancel.");
 
         var beforeArrival = order.Status is not OrderStatus.Arrived;
-        var unpaidOnline = order.PaymentMethod == PaymentMethod.OnlineCard
+        var unpaidOnline = order.UsesOnlinePayment
             && order.PaymentStatus is PaymentStatus.Pending or PaymentStatus.Failed;
 
         // Unpaid: put the exact wallet debit back. Paid: refund goods+delivery (fee excluded).
@@ -970,7 +985,8 @@ public sealed class OrderService : IOrderService
             throw new InvalidOperationException("This return request was already reviewed.");
 
         var order = row.Order;
-        var refundAmount = order.TotalAmount;
+        // The app service fee is never refunded once paid.
+        var refundAmount = StoreCredit.ExcludingServiceFee(order.TotalAmount, order.PlatformFeeAmount, order.TotalAmount);
         if (refundAmount <= 0)
             throw new InvalidOperationException("Nothing to refund on this order.");
 
@@ -998,12 +1014,14 @@ public sealed class OrderService : IOrderService
         }
         else
         {
-            if (order.WalletAmountApplied > 0)
+            var walletRestore = StoreCredit.ExcludingServiceFee(
+                order.TotalAmount, order.PlatformFeeAmount, order.WalletAmountApplied);
+            if (walletRestore > 0)
             {
                 await _wallet.CreditAsync(
                     order.CustomerId,
                     order.StoreId,
-                    order.WalletAmountApplied,
+                    walletRestore,
                     $"Wallet restored on bank-refund return ({order.Store.Name})",
                     order.Id,
                     cancellationToken);
@@ -1122,7 +1140,8 @@ public sealed class OrderService : IOrderService
             order.PaymentStatus = PaymentStatus.Paid;
         }
         else if (order.PaymentMethod == PaymentMethod.CashOnDelivery &&
-                 order.Status == OrderStatus.Delivered)
+                 order.Status == OrderStatus.Delivered &&
+                 (!order.ServiceFeeOnline || order.OnlinePaymentSettled))
         {
             order.PaymentStatus = PaymentStatus.Paid;
         }
@@ -1378,8 +1397,8 @@ public sealed class OrderService : IOrderService
             {string.Join(Environment.NewLine, itemLines)}
 
             Merchandise + delivery: A${order.TotalAmount - order.PlatformFeeAmount:0.00}
-            App service fee: A${order.PlatformFeeAmount:0.00}
-            Total: A${order.TotalAmount:0.00}
+            App service fee: A${order.PlatformFeeAmount:0.00}{(order.ServiceFeeOnline ? " (already paid online by the customer)" : "")}
+            Total: A${order.TotalAmount:0.00}{(order.ServiceFeeOnline ? $"{Environment.NewLine}Collect in cash on delivery: A${order.AmountDue:0.00}" : "")}
             {(string.IsNullOrWhiteSpace(customerContact) ? "" : $"{Environment.NewLine}Contact: {customerContact}")}
             {(string.IsNullOrWhiteSpace(order.CustomerNotes) ? "" : $"{Environment.NewLine}Note: {order.CustomerNotes}")}
             {(order.AllowBrandSubstitution ? $"{Environment.NewLine}Substitutions: OK to use another brand if unavailable" : $"{Environment.NewLine}Substitutions: Stick to the ordered brand")}
@@ -1527,7 +1546,9 @@ public sealed class OrderService : IOrderService
             order.RefundedToWallet,
             order.UnavailableCreditAmount,
             returnRequestStatus,
-            returnRequestReason);
+            returnRequestReason,
+            order.ServiceFeeOnline,
+            order.ServiceFeeOnline && !order.OnlinePaymentSettled ? order.PlatformFeeAmount : 0m);
     }
 
     private static OwnerReturnRequestDto ToOwnerReturnDto(OrderReturnRequest row)

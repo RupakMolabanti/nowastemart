@@ -507,7 +507,13 @@ export function CartScreen({
             itemCount={cart!.items.reduce((sum, item) => sum + item.quantity, 0)}
             walletBalance={walletBalance}
             useWalletCredit={useWalletCredit}
+            serviceFeeOnline={fulfillmentType !== 0 && paymentMethod === 1}
           />
+          {fulfillmentType !== 0 && paymentMethod === 1 ? (
+            <Text style={typography.body}>
+              Cash on delivery: you pay the service fee by card now to confirm the order, and the rest in cash at the door.
+            </Text>
+          ) : null}
           <ButtonRow>
             <PrimaryButton
               label="Place order"

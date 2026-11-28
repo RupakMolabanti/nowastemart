@@ -446,6 +446,7 @@ export function OrderDetailsScreen({
         }
         itemCount={order.items.reduce((sum, item) => sum + item.quantity, 0)}
         walletAmountApplied={order.walletAmountApplied}
+        serviceFeeOnline={order.serviceFeeOnline}
       />
       {order.refundedToWallet ? <Text style={typography.body}>Refund credited to your wallet.</Text> : null}
       {order.paymentRequired ? (

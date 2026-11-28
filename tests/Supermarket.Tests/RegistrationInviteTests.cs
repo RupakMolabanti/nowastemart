@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Supermarket.Application.Auth.Models;
 using Supermarket.Application.Auth.Validation;
@@ -106,6 +107,13 @@ public sealed class RegistrationInviteTests
             new PasswordHasherAdapter(),
             email,
             config,
+            new OidcJwksCache(
+                new Microsoft.Extensions.DependencyInjection.ServiceCollection()
+                    .AddHttpClient().BuildServiceProvider()
+                    .GetRequiredService<IHttpClientFactory>(),
+                new Microsoft.Extensions.Caching.Memory.MemoryCache(
+                    new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions())),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthService>.Instance,
             new RequestRegistrationInviteRequestValidator(),
             new CompleteRegistrationRequestValidator(),
             new RegisterRequestValidator(),

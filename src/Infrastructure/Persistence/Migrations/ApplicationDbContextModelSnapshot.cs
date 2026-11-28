@@ -474,6 +474,12 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RefundedToWallet")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ServiceFeeOnline")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ServiceFeePaidAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 

@@ -66,15 +66,13 @@ public sealed class StripePaymentService : IPaymentService
             .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == customerId, cancellationToken)
             ?? throw new InvalidOperationException("Order not found.");
 
-        if (order.PaymentMethod != Domain.Enums.PaymentMethod.OnlineCard)
+        if (!order.UsesOnlinePayment)
             throw new InvalidOperationException("This order does not require online payment.");
 
-        if (order.PaymentStatus == PaymentStatus.Paid)
+        if (order.OnlinePaymentSettled)
             throw new InvalidOperationException("This order is already paid.");
 
-        var chargeAmount = order.WalletAmountApplied > 0 || order.AmountDue > 0
-            ? order.AmountDue
-            : order.TotalAmount;
+        var chargeAmount = order.OnlineChargeAmount;
 
         if (chargeAmount < 0.50m)
             throw new InvalidOperationException(
@@ -88,7 +86,8 @@ public sealed class StripePaymentService : IPaymentService
         StripeConfiguration.ApiKey = _options.SecretKey;
 
         var amountCents = (long)Math.Round(chargeAmount * 100m, MidpointRounding.AwayFromZero);
-        var feeCents = ApplicationFeeCents(order.PlatformFeeAmount, amountCents);
+        // COD service fee is charged to the platform in full (no transfer to the store).
+        var feeCents = order.ServiceFeeOnline ? 0 : ApplicationFeeCents(order.PlatformFeeAmount, amountCents);
         var sessionOptions = new SessionCreateOptions
         {
             Mode = "payment",
@@ -115,7 +114,9 @@ public sealed class StripePaymentService : IPaymentService
                         UnitAmount = amountCents,
                         ProductData = new SessionLineItemPriceDataProductDataOptions
                         {
-                            Name = $"NoWasteMart order · {order.Store.Name}",
+                            Name = order.ServiceFeeOnline
+                                ? $"NoWasteMart service fee · {order.Store.Name}"
+                                : $"NoWasteMart order · {order.Store.Name}",
                             Description = $"Order {order.Id.ToString("N")[..8].ToUpperInvariant()}",
                         },
                     },
@@ -123,7 +124,8 @@ public sealed class StripePaymentService : IPaymentService
             ],
         };
 
-        ApplyDestinationCharge(sessionOptions, order.Store, feeCents);
+        if (!order.ServiceFeeOnline)
+            ApplyDestinationCharge(sessionOptions, order.Store, feeCents);
 
         var sessionService = new SessionService();
         var session = await sessionService.CreateAsync(sessionOptions, cancellationToken: cancellationToken);
@@ -152,15 +154,13 @@ public sealed class StripePaymentService : IPaymentService
             .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == customerId, cancellationToken)
             ?? throw new InvalidOperationException("Order not found.");
 
-        if (order.PaymentMethod != Domain.Enums.PaymentMethod.OnlineCard)
+        if (!order.UsesOnlinePayment)
             throw new InvalidOperationException("This order does not require online payment.");
 
-        if (order.PaymentStatus == PaymentStatus.Paid)
+        if (order.OnlinePaymentSettled)
             throw new InvalidOperationException("This order is already paid.");
 
-        var chargeAmount = order.WalletAmountApplied > 0 || order.AmountDue > 0
-            ? order.AmountDue
-            : order.TotalAmount;
+        var chargeAmount = order.OnlineChargeAmount;
 
         if (chargeAmount < 0.50m)
             throw new InvalidOperationException(
@@ -170,7 +170,8 @@ public sealed class StripePaymentService : IPaymentService
 
         StripeConfiguration.ApiKey = _options.SecretKey;
         var amountCents = (long)Math.Round(chargeAmount * 100m, MidpointRounding.AwayFromZero);
-        var feeCents = ApplicationFeeCents(order.PlatformFeeAmount, amountCents);
+        // COD service fee is charged to the platform in full (no transfer to the store).
+        var feeCents = order.ServiceFeeOnline ? 0 : ApplicationFeeCents(order.PlatformFeeAmount, amountCents);
         var intentService = new PaymentIntentService();
 
         var email = await _db.Users.AsNoTracking()
@@ -184,7 +185,7 @@ public sealed class StripePaymentService : IPaymentService
             ["store_id"] = order.StoreId.ToString(),
         };
 
-        var connectDestination = ReadyConnectAccountId(order.Store);
+        var connectDestination = order.ServiceFeeOnline ? null : ReadyConnectAccountId(order.Store);
 
         // Reuse an open PaymentIntent when amount still matches and Connect destination is unchanged.
         if (!string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
@@ -240,10 +241,13 @@ public sealed class StripePaymentService : IPaymentService
             // Leaving every automatic method on makes the payment page wait on each option.
             PaymentMethodTypes = ["card"],
             ReceiptEmail = string.IsNullOrWhiteSpace(email) ? null : email,
-            Description = $"NoWasteMart order · {order.Store.Name}",
+            Description = order.ServiceFeeOnline
+                ? $"NoWasteMart service fee · {order.Store.Name}"
+                : $"NoWasteMart order · {order.Store.Name}",
             Metadata = metadata,
         };
-        ApplyDestinationCharge(intentOptions, order.Store, feeCents);
+        if (!order.ServiceFeeOnline)
+            ApplyDestinationCharge(intentOptions, order.Store, feeCents);
 
         var intent = await intentService.CreateAsync(intentOptions, cancellationToken: cancellationToken);
 
@@ -272,7 +276,8 @@ public sealed class StripePaymentService : IPaymentService
             .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == customerId, cancellationToken)
             ?? throw new InvalidOperationException("Order not found.");
 
-        if (order.PaymentMethod == Domain.Enums.PaymentMethod.OnlineCard
+        if (order.UsesOnlinePayment
+            && !order.OnlinePaymentSettled
             && order.PaymentStatus != PaymentStatus.Paid
             && order.PaymentStatus != PaymentStatus.Refunded
             && !string.IsNullOrWhiteSpace(order.StripePaymentIntentId))
@@ -297,7 +302,7 @@ public sealed class StripePaymentService : IPaymentService
             }
         }
 
-        if (order.PaymentStatus == PaymentStatus.Paid)
+        if (order.OnlinePaymentSettled)
             await _orders.NotifyStoreOfPaidOrderAsync(order.Id, cancellationToken);
 
         return await _orders.GetMyOrderAsync(orderId, cancellationToken);
@@ -440,17 +445,19 @@ public sealed class StripePaymentService : IPaymentService
             return;
         }
 
-        if (order.PaymentStatus == PaymentStatus.Paid)
+        if (order.OnlinePaymentSettled)
             return;
 
-        order.PaymentStatus = PaymentStatus.Paid;
+        order.MarkOnlinePaymentReceived(DateTime.UtcNow);
         order.StripeCheckoutSessionId = session.Id;
         order.StripePaymentIntentId = session.PaymentIntentId;
         _db.OrderStatusHistories.Add(new Domain.Entities.OrderStatusHistory
         {
             OrderId = order.Id,
             Status = order.Status,
-            Notes = "Online payment received via Stripe",
+            Notes = order.ServiceFeeOnline
+                ? "Service fee received via Stripe"
+                : "Online payment received via Stripe",
         });
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -480,16 +487,18 @@ public sealed class StripePaymentService : IPaymentService
             return;
         }
 
-        if (order.PaymentStatus == PaymentStatus.Paid)
+        if (order.OnlinePaymentSettled)
             return;
 
-        order.PaymentStatus = PaymentStatus.Paid;
+        order.MarkOnlinePaymentReceived(DateTime.UtcNow);
         order.StripePaymentIntentId = intent.Id;
         _db.OrderStatusHistories.Add(new Domain.Entities.OrderStatusHistory
         {
             OrderId = order.Id,
             Status = order.Status,
-            Notes = "Online payment received via Stripe Payment Sheet",
+            Notes = order.ServiceFeeOnline
+                ? "Service fee received via Stripe Payment Sheet"
+                : "Online payment received via Stripe Payment Sheet",
         });
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -530,7 +539,7 @@ public sealed class StripePaymentService : IPaymentService
             return;
 
         var order = await FindOrderForPaymentIntentAsync(intent, cancellationToken);
-        if (order is null || order.PaymentStatus == PaymentStatus.Paid)
+        if (order is null || order.OnlinePaymentSettled || order.PaymentStatus == PaymentStatus.Paid)
             return;
 
         order.PaymentStatus = PaymentStatus.Failed;
