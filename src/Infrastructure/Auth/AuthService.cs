@@ -214,17 +214,23 @@ public sealed class AuthService : IAuthService
             $"Your InfiCart verification code is {code}.\n\n" +
             "It expires in 10 minutes. If you did not try to create an account, you can ignore this email.";
 
-        try
+        // SMTP can take longer than the app's request timeout on a cold API; if the client
+        // disconnects, a request-bound send is cancelled and the code never arrives.
+        var emailSender = _emailSender;
+        var logger = _logger;
+        _ = Task.Run(async () =>
         {
-            var sent = await _emailSender.SendAsync(email, "Your InfiCart verification code", body, cancellationToken);
-            if (!sent)
-                _logger.LogWarning("Registration OTP email was not sent for {Email}.", email);
-        }
-        catch (Exception ex)
-        {
-            // Do not leak SMTP errors to the client. Response remains generic.
-            _logger.LogError(ex, "Registration OTP email failed for {Email}.", email);
-        }
+            try
+            {
+                var sent = await emailSender.SendAsync(email, "Your InfiCart verification code", body, CancellationToken.None);
+                if (!sent)
+                    logger.LogWarning("Registration OTP email was not sent for {Email}.", email);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Registration OTP email failed for {Email}.", email);
+            }
+        });
     }
 
     public async Task<AuthResponse> RegisterCustomerAsync(
