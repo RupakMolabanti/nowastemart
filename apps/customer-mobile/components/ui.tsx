@@ -456,7 +456,7 @@ function toShopTitle(name: string) {
   return toCustomerProductName(name);
 }
 
-export function OfferCard({
+export const OfferCard = memo(function OfferCard({
   name,
   storeName,
   discountPercent,
@@ -687,7 +687,22 @@ export function OfferCard({
       ) : null}
     </View>
   );
-}
+}, (prev, next) =>
+  prev.name === next.name &&
+  prev.storeName === next.storeName &&
+  prev.discountPercent === next.discountPercent &&
+  prev.originalPrice === next.originalPrice &&
+  prev.discountedPrice === next.discountedPrice &&
+  prev.quantity === next.quantity &&
+  prev.expiryLabel === next.expiryLabel &&
+  prev.isDamaged === next.isDamaged &&
+  prev.imageUrl === next.imageUrl &&
+  prev.imagePriority === next.imagePriority &&
+  prev.cartQty === next.cartQty &&
+  prev.watching === next.watching &&
+  prev.compact === next.compact &&
+  Boolean(prev.onOpenStore) === Boolean(next.onOpenStore)
+);
 
 export function CategoryChip({
   label,

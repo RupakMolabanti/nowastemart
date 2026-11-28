@@ -107,7 +107,7 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
 }
 
 const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com";
-const PAGE_SIZE = 40;
+const PAGE_SIZE = 24;
 const ORDER_POLL_MS = 15000;
 const STRIPE_MERCHANT_ID = "merchant.com.nowastemart.customer";
 const ACCOUNT_PROFILE_CACHE_KEY = "inficart.accountProfile";
@@ -1068,17 +1068,18 @@ function AppRoot() {
 
   async function refreshSavedState() {
     try {
-      await loadStockWatches();
-
-      const storeId = (await AsyncStorage.getItem("cartStoreId")) ?? cartStoreId;
-      const cartPath = storeId
-        ? `/api/customer/cart?storeId=${storeId}`
-        : `/api/customer/cart`;
-      const seq = cartMutationSeqRef.current;
-      const cartRes = await authedFetch(cartPath, { method: "GET" });
-      if (cartRes.ok && seq === cartMutationSeqRef.current) {
-        applyCartBody(await cartRes.json().catch(() => ({})));
-      }
+      const loadCartNow = async () => {
+        const storeId = (await AsyncStorage.getItem("cartStoreId")) ?? cartStoreId;
+        const cartPath = storeId
+          ? `/api/customer/cart?storeId=${storeId}`
+          : `/api/customer/cart`;
+        const seq = cartMutationSeqRef.current;
+        const cartRes = await authedFetch(cartPath, { method: "GET" });
+        if (cartRes.ok && seq === cartMutationSeqRef.current) {
+          applyCartBody(await cartRes.json().catch(() => ({})));
+        }
+      };
+      await Promise.all([loadStockWatches(), loadCartNow()]);
     } catch {
       // Non-blocking — offer cards still update after each add action.
     }
@@ -2511,9 +2512,11 @@ function AppRoot() {
       if (seq === cartMutationSeqRef.current) {
         applyCartBody(body, storeId);
       }
-      await loadFulfillmentOptions(storeId);
-      await loadAddresses();
-      await loadWallet(storeId);
+      await Promise.all([
+        loadFulfillmentOptions(storeId),
+        loadAddresses(),
+        loadWallet(storeId),
+      ]);
     } catch (err) {
       if (!(cart && cart.items.length > 0)) setError(describeCaughtError(err));
     } finally {
@@ -3677,12 +3680,20 @@ function AppRoot() {
       onDetails: (productId, storeId) => void loadProduct(productId, storeId),
       onAddCart: (productId, storeId, storeName) => void addToCart(productId, 1, storeId, storeName),
       onIncrease: (productId, maxQuantity) => {
-        const qty = cartQtyByProduct.get(stockWatchId(productId)) ?? 0;
+        const key = stockWatchId(productId);
+        const qty = (cartRef.current?.items ?? [])
+          .filter((i) => stockWatchId(i.productId) === key)
+          .reduce((sum, i) => sum + i.quantity, 0);
         if (qty >= maxQuantity) return;
         void updateCartQuantity(productId, qty + 1);
       },
-      onDecrease: (productId) =>
-        void updateCartQuantity(productId, (cartQtyByProduct.get(stockWatchId(productId)) ?? 1) - 1),
+      onDecrease: (productId) => {
+        const key = stockWatchId(productId);
+        const qty = (cartRef.current?.items ?? [])
+          .filter((i) => stockWatchId(i.productId) === key)
+          .reduce((sum, i) => sum + i.quantity, 0);
+        void updateCartQuantity(productId, (qty || 1) - 1);
+      },
       onRemove: (productId) => void removeFromCart(productId),
       onToggleWatch: (productId) =>
         void (stockWatchProductIds.has(stockWatchId(productId))
