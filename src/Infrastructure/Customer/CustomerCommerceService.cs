@@ -82,10 +82,16 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             _db.Carts.Add(cart);
         }
 
-        var existingItem = await _db.CartItems
-            .FirstOrDefaultAsync(i => i.CartId == cart.Id && i.ProductId == productId, cancellationToken);
+        var existingItems = await _db.CartItems
+            .Where(i => i.CartId == cart.Id && i.ProductId == productId)
+            .ToListAsync(cancellationToken);
 
-        if (existingItem is null)
+        var currentQty = existingItems.Sum(i => i.Quantity);
+        var newQty = currentQty + quantity;
+        if (available < newQty)
+            throw new InvalidOperationException("Not enough stock.");
+
+        if (existingItems.Count == 0)
         {
             _db.CartItems.Add(new CartItem
             {
@@ -96,7 +102,10 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         }
         else
         {
-            existingItem.Quantity += quantity;
+            var primary = existingItems[0];
+            primary.Quantity = newQty;
+            for (var idx = 1; idx < existingItems.Count; idx++)
+                _db.CartItems.Remove(existingItems[idx]);
         }
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -126,8 +135,8 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         if (cart is null)
             throw new InvalidOperationException("Active cart not found.");
 
-        var item = cart.Items.FirstOrDefault(i => i.ProductId == productId);
-        if (item is null)
+        var matchingItems = cart.Items.Where(i => i.ProductId == productId).ToList();
+        if (matchingItems.Count == 0)
             throw new InvalidOperationException("Cart item not found.");
 
         var available = await _db.Inventory
@@ -137,7 +146,9 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         if (available < quantity)
             throw new InvalidOperationException("Not enough stock.");
 
-        item.Quantity = quantity;
+        matchingItems[0].Quantity = quantity;
+        for (var idx = 1; idx < matchingItems.Count; idx++)
+            _db.CartItems.Remove(matchingItems[idx]);
         await _db.SaveChangesAsync(cancellationToken);
 
         return await GetActiveCartAsync(product.StoreId, cancellationToken, recoverUnpaidOrders: false)
@@ -161,11 +172,12 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         if (cart is null)
             throw new InvalidOperationException("Active cart not found.");
 
-        var item = cart.Items.FirstOrDefault(i => i.ProductId == productId);
-        if (item is null)
+        var matchingItems = cart.Items.Where(i => i.ProductId == productId).ToList();
+        if (matchingItems.Count == 0)
             throw new InvalidOperationException("Cart item not found.");
 
-        _db.CartItems.Remove(item);
+        foreach (var item in matchingItems)
+            _db.CartItems.Remove(item);
         await _db.SaveChangesAsync(cancellationToken);
 
         return await GetActiveCartAsync(product.StoreId, cancellationToken, recoverUnpaidOrders: false)
@@ -229,18 +241,19 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             .ToDictionary(g => g.Key, g => (decimal?)g.Min(x => x.Price));
 
         var items = cart.Items
-            .Select(i =>
+            .GroupBy(i => i.ProductId)
+            .Select(g =>
             {
-                products.TryGetValue(i.ProductId, out var product);
-                discountedByProduct.TryGetValue(i.ProductId, out var discounted);
+                products.TryGetValue(g.Key, out var product);
+                discountedByProduct.TryGetValue(g.Key, out var discounted);
                 return new CartItemDto(
-                    i.ProductId,
+                    g.Key,
                     ProductDisplayNameCleaner.ForCustomer(product?.DisplayName, product?.Name) is { Length: > 0 } n ? n : "Product",
                     product?.Barcode,
                     product?.Sku,
                     product?.UnitPrice ?? 0m,
                     discounted,
-                    i.Quantity,
+                    g.Sum(x => x.Quantity),
                     product?.ImageUrl);
             })
             .ToList();

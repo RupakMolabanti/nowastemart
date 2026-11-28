@@ -487,6 +487,8 @@ public sealed class OrderService : IOrderService
 
             foreach (var line in group.First().Items.GroupBy(i => i.ProductId))
             {
+                if (cart.Items.Any(i => i.ProductId == line.Key))
+                    continue;
                 cart.Items.Add(new CartItem
                 {
                     ProductId = line.Key,

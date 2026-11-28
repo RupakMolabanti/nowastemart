@@ -936,9 +936,17 @@ function AppRoot() {
     setEditingProfile(false);
   }, [accessToken, screen]);
 
+  const cartRef = useRef<CartState | null>(null);
+  cartRef.current = cart;
+  const cartMutationSeqRef = useRef(0);
+  const inFlightAddProductsRef = useRef<Set<string>>(new Set());
+
   const cartQtyByProduct = useMemo(() => {
     const map = new Map<string, number>();
-    for (const item of cart?.items ?? []) map.set(item.productId, item.quantity);
+    for (const item of cart?.items ?? []) {
+      const key = item.productId.trim().toLowerCase();
+      map.set(key, (map.get(key) ?? 0) + item.quantity);
+    }
     return map;
   }, [cart]);
 
@@ -1046,6 +1054,7 @@ function AppRoot() {
       items,
       subtotal: apiSubtotal > 0 ? apiSubtotal : computedSubtotal,
     };
+    cartRef.current = next;
     setCart(next);
     if (next.storeId) {
       setCartStoreId(next.storeId);
@@ -1065,8 +1074,9 @@ function AppRoot() {
       const cartPath = storeId
         ? `/api/customer/cart?storeId=${storeId}`
         : `/api/customer/cart`;
+      const seq = cartMutationSeqRef.current;
       const cartRes = await authedFetch(cartPath, { method: "GET" });
-      if (cartRes.ok) {
+      if (cartRes.ok && seq === cartMutationSeqRef.current) {
         applyCartBody(await cartRes.json().catch(() => ({})));
       }
     } catch {
@@ -2245,6 +2255,8 @@ function AppRoot() {
 
   async function addToCart(productId: string, quantity = 1, storeId?: string, storeName?: string) {
     if (!requireSignIn("add items to your cart")) return;
+    const productKey = stockWatchId(productId);
+    if (inFlightAddProductsRef.current.has(productKey)) return;
 
     const knownQty =
       (productDetails && stockWatchId(productDetails.productId) === stockWatchId(productId)
@@ -2265,12 +2277,13 @@ function AppRoot() {
       return;
     }
 
-    const hasCartItems = Boolean(cart && cart.items.length > 0);
+    const currentCart = cartRef.current;
+    const hasCartItems = Boolean(currentCart && currentCart.items.length > 0);
     const switchingStore =
       hasCartItems && Boolean(cartStoreId) && Boolean(storeId) && cartStoreId !== storeId;
 
     if (switchingStore) {
-      const fromName = cart?.storeName?.trim() || "your current store";
+      const fromName = currentCart?.storeName?.trim() || "your current store";
       const toName = storeName?.trim() || "this store";
       const confirmed = await new Promise<boolean>((resolve) => {
         Alert.alert(
@@ -2285,22 +2298,28 @@ function AppRoot() {
       if (!confirmed) return;
     }
 
+    if (inFlightAddProductsRef.current.has(productKey)) return;
+    inFlightAddProductsRef.current.add(productKey);
+    const seq = ++cartMutationSeqRef.current;
+
     setError(null);
 
     // Optimistic UI — show qty immediately; reconcile when the API returns.
-    const snapshot = cart;
+    const snapshot = cartRef.current;
     const offer =
       [...homeItems, ...dealItems, ...imperfectSaleItems, ...searchItems, ...storeCatalogItems].find(
-        (o) => stockWatchId(o.productId) === stockWatchId(productId) && (!storeId || o.storeId === storeId)
+        (o) => stockWatchId(o.productId) === productKey && (!storeId || o.storeId === storeId)
       ) ??
-      (productDetails && stockWatchId(productDetails.productId) === stockWatchId(productId)
+      (productDetails && stockWatchId(productDetails.productId) === productKey
         ? productDetails.offers.find((o) => !storeId || o.storeId === storeId)
         : undefined);
     const targetStoreId = storeId || cartStoreId || offer?.storeId || "";
-    const targetStoreName = storeName || cart?.storeName || offer?.storeName || "";
+    const targetStoreName = storeName || snapshot?.storeName || offer?.storeName || "";
     const prevItems =
-      cart && cart.storeId && targetStoreId && cart.storeId !== targetStoreId ? [] : [...(cart?.items ?? [])];
-    const existingIdx = prevItems.findIndex((i) => stockWatchId(i.productId) === stockWatchId(productId));
+      snapshot && snapshot.storeId && targetStoreId && snapshot.storeId !== targetStoreId
+        ? []
+        : [...(snapshot?.items ?? [])];
+    const existingIdx = prevItems.findIndex((i) => stockWatchId(i.productId) === productKey);
     const nextItems = [...prevItems];
     if (existingIdx >= 0) {
       const cur = nextItems[existingIdx];
@@ -2325,12 +2344,13 @@ function AppRoot() {
       return sum + unit * item.quantity;
     }, 0);
     const optimistic: CartState = {
-      cartId: cart?.cartId || "",
+      cartId: snapshot?.cartId || "",
       storeId: targetStoreId,
       storeName: targetStoreName,
       items: nextItems,
       subtotal: optimisticSubtotal,
     };
+    cartRef.current = optimistic;
     setCart(optimistic);
     if (targetStoreId) setCartStoreId(targetStoreId);
 
@@ -2341,9 +2361,12 @@ function AppRoot() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setCart(snapshot ?? null);
-        if (snapshot?.storeId) setCartStoreId(snapshot.storeId);
-        else setCartStoreId("");
+        if (seq === cartMutationSeqRef.current) {
+          cartRef.current = snapshot ?? null;
+          setCart(snapshot ?? null);
+          if (snapshot?.storeId) setCartStoreId(snapshot.storeId);
+          else setCartStoreId("");
+        }
         if (res.status === 403) {
           setError("Shopping list requires a customer account. Register or sign in as a customer (not store owner).");
           return;
@@ -2360,29 +2383,39 @@ function AppRoot() {
         setError(message || `Add to cart failed (${res.status})`);
         return;
       }
-      applyCartBody(body, storeId, storeName);
+      if (seq === cartMutationSeqRef.current) {
+        applyCartBody(body, storeId, storeName);
+      }
       setNotice(switchingStore ? `Switched cart to ${storeName || "new store"}` : "Added to your list");
     } catch (err) {
-      setCart(snapshot ?? null);
-      if (snapshot?.storeId) setCartStoreId(snapshot.storeId);
-      else setCartStoreId("");
+      if (seq === cartMutationSeqRef.current) {
+        cartRef.current = snapshot ?? null;
+        setCart(snapshot ?? null);
+        if (snapshot?.storeId) setCartStoreId(snapshot.storeId);
+        else setCartStoreId("");
+      }
       setError(describeCaughtError(err));
+    } finally {
+      inFlightAddProductsRef.current.delete(productKey);
     }
   }
 
   async function updateCartQuantity(productId: string, quantity: number) {
     if (quantity <= 0) return removeFromCart(productId);
     setError(null);
-    const snapshot = cart;
-    if (cart) {
-      const nextItems = cart.items.map((i) =>
+    const seq = ++cartMutationSeqRef.current;
+    const snapshot = cartRef.current;
+    if (snapshot) {
+      const nextItems = snapshot.items.map((i) =>
         stockWatchId(i.productId) === stockWatchId(productId) ? { ...i, quantity } : i
       );
       const subtotal = nextItems.reduce((sum, item) => {
         const unit = item.discountedUnitPrice && item.discountedUnitPrice > 0 ? item.discountedUnitPrice : item.unitPrice;
         return sum + unit * item.quantity;
       }, 0);
-      setCart({ ...cart, items: nextItems, subtotal });
+      const optimistic = { ...snapshot, items: nextItems, subtotal };
+      cartRef.current = optimistic;
+      setCart(optimistic);
     }
     try {
       const res = await authedFetch(`/api/customer/cart/items`, {
@@ -2391,40 +2424,59 @@ function AppRoot() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (snapshot) setCart(snapshot);
+        if (seq === cartMutationSeqRef.current && snapshot) {
+          cartRef.current = snapshot;
+          setCart(snapshot);
+        }
         setError(body?.message ?? `Update failed (${res.status})`);
         return;
       }
-      applyCartBody(body);
+      if (seq === cartMutationSeqRef.current) {
+        applyCartBody(body);
+      }
     } catch (err) {
-      if (snapshot) setCart(snapshot);
+      if (seq === cartMutationSeqRef.current && snapshot) {
+        cartRef.current = snapshot;
+        setCart(snapshot);
+      }
       setError(describeCaughtError(err));
     }
   }
 
   async function removeFromCart(productId: string) {
     setError(null);
-    const snapshot = cart;
-    if (cart) {
-      const nextItems = cart.items.filter((i) => stockWatchId(i.productId) !== stockWatchId(productId));
+    const seq = ++cartMutationSeqRef.current;
+    const snapshot = cartRef.current;
+    if (snapshot) {
+      const nextItems = snapshot.items.filter((i) => stockWatchId(i.productId) !== stockWatchId(productId));
       const subtotal = nextItems.reduce((sum, item) => {
         const unit = item.discountedUnitPrice && item.discountedUnitPrice > 0 ? item.discountedUnitPrice : item.unitPrice;
         return sum + unit * item.quantity;
       }, 0);
-      setCart({ ...cart, items: nextItems, subtotal });
+      const optimistic = { ...snapshot, items: nextItems, subtotal };
+      cartRef.current = optimistic;
+      setCart(optimistic);
     }
     try {
       const res = await authedFetch(`/api/customer/cart/items/${productId}`, { method: "DELETE" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (snapshot) setCart(snapshot);
+        if (seq === cartMutationSeqRef.current && snapshot) {
+          cartRef.current = snapshot;
+          setCart(snapshot);
+        }
         setError(body?.message ?? `Remove failed (${res.status})`);
         return;
       }
-      const next = applyCartBody(body);
-      if (next.items.length === 0) setNotice("Your list is empty.");
+      if (seq === cartMutationSeqRef.current) {
+        const next = applyCartBody(body);
+        if (next.items.length === 0) setNotice("Your list is empty.");
+      }
     } catch (err) {
-      if (snapshot) setCart(snapshot);
+      if (seq === cartMutationSeqRef.current && snapshot) {
+        cartRef.current = snapshot;
+        setCart(snapshot);
+      }
       setError(describeCaughtError(err));
     }
   }
@@ -2445,17 +2497,20 @@ function AppRoot() {
     if (storeId !== cartStoreId) setCartStoreId(storeId);
 
     setLoading(true);
+    const seq = cartMutationSeqRef.current;
     try {
       const res = await authedFetch(`/api/customer/cart?storeId=${storeId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         // Keep the in-memory / cached cart visible if the refresh fails.
-        if (!(cart && cart.items.length > 0)) {
+        if (!(cartRef.current && cartRef.current.items.length > 0)) {
           setError(res.status === 404 ? null : `Shopping list load failed (${res.status})`);
         }
         return;
       }
-      applyCartBody(body, storeId);
+      if (seq === cartMutationSeqRef.current) {
+        applyCartBody(body, storeId);
+      }
       await loadFulfillmentOptions(storeId);
       await loadAddresses();
       await loadWallet(storeId);
@@ -3617,17 +3672,17 @@ function AppRoot() {
 
   const offerHandlers = useMemo<OfferFeedHandlers>(
     () => ({
-      cartQtyForProduct: (productId) => cartQtyByProduct.get(productId) ?? 0,
+      cartQtyForProduct: (productId) => cartQtyByProduct.get(stockWatchId(productId)) ?? 0,
       isWatching: (productId) => stockWatchProductIds.has(stockWatchId(productId)),
       onDetails: (productId, storeId) => void loadProduct(productId, storeId),
       onAddCart: (productId, storeId, storeName) => void addToCart(productId, 1, storeId, storeName),
       onIncrease: (productId, maxQuantity) => {
-        const qty = cartQtyByProduct.get(productId) ?? 0;
+        const qty = cartQtyByProduct.get(stockWatchId(productId)) ?? 0;
         if (qty >= maxQuantity) return;
         void updateCartQuantity(productId, qty + 1);
       },
       onDecrease: (productId) =>
-        void updateCartQuantity(productId, (cartQtyByProduct.get(productId) ?? 1) - 1),
+        void updateCartQuantity(productId, (cartQtyByProduct.get(stockWatchId(productId)) ?? 1) - 1),
       onRemove: (productId) => void removeFromCart(productId),
       onToggleWatch: (productId) =>
         void (stockWatchProductIds.has(stockWatchId(productId))
@@ -3678,7 +3733,7 @@ function AppRoot() {
     productStoreSummaries.length === 0 ||
     availableAtSelectedStore <= 0 ||
     (bestOffer?.availableQuantity ?? 0) <= 0;
-  const productCartQty = selectedProductId ? cartQtyByProduct.get(selectedProductId) ?? 0 : 0;
+  const productCartQty = selectedProductId ? cartQtyByProduct.get(stockWatchId(selectedProductId)) ?? 0 : 0;
   const productStoreName =
     bestOffer?.storeName ||
     productStoreSummaries.find((s) => s.storeId === selectedProductStoreId)?.storeName ||
