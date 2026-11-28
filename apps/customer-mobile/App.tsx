@@ -1935,7 +1935,7 @@ function AppRoot() {
     const next = selectedCategory === category ? null : category;
     setSearchMode("products");
     setSelectedCategory(next);
-    setScreen("search");
+    setScreen("search", { forcePush: true });
     if (next) {
       setSearch("");
       await runSearch(1, false, "", next);
@@ -1954,7 +1954,7 @@ function AppRoot() {
     setSelectedCategory(name);
     setSearchItems([]);
     setLoading(true);
-    setScreen("search");
+    setScreen("search", { forcePush: true });
     void runSearch(1, false, "", name);
   }
 
@@ -3470,7 +3470,7 @@ function AppRoot() {
 
   function submitCatalogSearch() {
     setSearchSuggestions([]);
-    setScreen("search");
+    setScreen("search", { forcePush: true });
     if (searchMode === "stores") {
       const q = storeSearch.trim();
       if (!q) {
@@ -4090,7 +4090,7 @@ function AppRoot() {
                   setSelectedCategory(null);
                   setSearch("");
                   setSearchItems([]);
-                  setScreen("home");
+                  goBack();
                 }}
               />
             ) : null}
