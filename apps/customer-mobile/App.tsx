@@ -2259,17 +2259,26 @@ function AppRoot() {
     const productKey = stockWatchId(productId);
     if (inFlightAddProductsRef.current.has(productKey)) return;
 
+    const matchingDetailOffers =
+      productDetails && stockWatchId(productDetails.productId) === productKey
+        ? productDetails.offers.filter((o) => !storeId || o.storeId === storeId)
+        : [];
+    const matchingListOffers = [
+      ...homeItems,
+      ...dealItems,
+      ...imperfectSaleItems,
+      ...searchItems,
+      ...storeCatalogItems,
+    ].filter((o) => stockWatchId(o.productId) === productKey && (!storeId || o.storeId === storeId));
+    const knownOffers = matchingDetailOffers.length > 0 ? matchingDetailOffers : matchingListOffers;
     const knownQty =
-      (productDetails && stockWatchId(productDetails.productId) === stockWatchId(productId)
-        ? productDetails.offers
-            .filter((o) => !storeId || o.storeId === storeId)
-            .reduce((sum, o) => sum + Math.max(0, o.availableQuantity), 0)
-        : undefined) ??
-      [...homeItems, ...dealItems, ...imperfectSaleItems, ...searchItems, ...storeCatalogItems]
-        .filter((o) => stockWatchId(o.productId) === stockWatchId(productId))
-        .reduce((sum, o) => sum + Math.max(0, o.availableQuantity), 0);
+      knownOffers.length > 0
+        ? knownOffers.reduce((sum, o) => sum + Math.max(0, o.availableQuantity), 0)
+        : null;
 
-    if (knownQty <= 0) {
+    // Only block locally when we actually have a loaded offer record saying 0 left;
+    // never treat a missing/unloaded local list entry as out of stock.
+    if (knownQty !== null && knownQty <= 0) {
       markProductUnavailableLocally(productId);
       Alert.alert("Out of stock", "This item is unavailable. Want an alert when it’s back?", [
         { text: "Not now", style: "cancel" },
@@ -2373,7 +2382,13 @@ function AppRoot() {
           return;
         }
         const message = String(body?.message ?? body?.title ?? "");
-        if (/not enough stock|out of stock/i.test(message)) {
+        const alreadyInCartQty = (snapshot?.items ?? [])
+          .filter((i) => stockWatchId(i.productId) === productKey)
+          .reduce((sum, i) => sum + i.quantity, 0);
+        const trulyOutOfStock =
+          /out of stock/i.test(message) ||
+          (alreadyInCartQty <= 0 && /not enough stock/i.test(message));
+        if (trulyOutOfStock) {
           markProductUnavailableLocally(productId);
           Alert.alert("Out of stock", "This item is unavailable. Want an alert when it’s back?", [
             { text: "Not now", style: "cancel" },
@@ -3673,35 +3688,55 @@ function AppRoot() {
     productDetails?.offers.find((o) => o.availableQuantity > 0) ??
     productDetails?.offers[0];
 
+  const latestOfferActionsRef = useRef({
+    loadProduct,
+    addToCart,
+    updateCartQuantity,
+    removeFromCart,
+    watchStock,
+    unwatchStock,
+    openStoreDetails,
+  });
+  latestOfferActionsRef.current = {
+    loadProduct,
+    addToCart,
+    updateCartQuantity,
+    removeFromCart,
+    watchStock,
+    unwatchStock,
+    openStoreDetails,
+  };
+
   const offerHandlers = useMemo<OfferFeedHandlers>(
     () => ({
       cartQtyForProduct: (productId) => cartQtyByProduct.get(stockWatchId(productId)) ?? 0,
       isWatching: (productId) => stockWatchProductIds.has(stockWatchId(productId)),
-      onDetails: (productId, storeId) => void loadProduct(productId, storeId),
-      onAddCart: (productId, storeId, storeName) => void addToCart(productId, 1, storeId, storeName),
+      onDetails: (productId, storeId) => void latestOfferActionsRef.current.loadProduct(productId, storeId),
+      onAddCart: (productId, storeId, storeName) =>
+        void latestOfferActionsRef.current.addToCart(productId, 1, storeId, storeName),
       onIncrease: (productId, maxQuantity) => {
         const key = stockWatchId(productId);
         const qty = (cartRef.current?.items ?? [])
           .filter((i) => stockWatchId(i.productId) === key)
           .reduce((sum, i) => sum + i.quantity, 0);
         if (qty >= maxQuantity) return;
-        void updateCartQuantity(productId, qty + 1);
+        void latestOfferActionsRef.current.updateCartQuantity(productId, qty + 1);
       },
       onDecrease: (productId) => {
         const key = stockWatchId(productId);
         const qty = (cartRef.current?.items ?? [])
           .filter((i) => stockWatchId(i.productId) === key)
           .reduce((sum, i) => sum + i.quantity, 0);
-        void updateCartQuantity(productId, (qty || 1) - 1);
+        void latestOfferActionsRef.current.updateCartQuantity(productId, (qty || 1) - 1);
       },
-      onRemove: (productId) => void removeFromCart(productId),
+      onRemove: (productId) => void latestOfferActionsRef.current.removeFromCart(productId),
       onToggleWatch: (productId) =>
         void (stockWatchProductIds.has(stockWatchId(productId))
-          ? unwatchStock(productId)
-          : watchStock(productId)),
-      onOpenStore: (storeId) => void openStoreDetails(storeId),
+          ? latestOfferActionsRef.current.unwatchStock(productId)
+          : latestOfferActionsRef.current.watchStock(productId)),
+      onOpenStore: (storeId) => void latestOfferActionsRef.current.openStoreDetails(storeId),
     }),
-    [cartQtyByProduct, stockWatchProductIds, cart, cartStoreId]
+    [cartQtyByProduct, stockWatchProductIds]
   );
 
   function loadMoreList(_page?: number) {

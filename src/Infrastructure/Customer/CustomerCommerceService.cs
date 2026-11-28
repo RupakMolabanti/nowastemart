@@ -64,8 +64,10 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             .Where(i => i.ProductId == productId)
             .SumAsync(i => i.Quantity - i.ReservedQuantity, cancellationToken);
 
+        if (available <= 0)
+            throw new InvalidOperationException("This item is out of stock.");
         if (available < quantity)
-            throw new InvalidOperationException("Not enough stock.");
+            throw new InvalidOperationException($"Only {available} available in stock.");
 
         var cart = await _db.Carts
             .FirstOrDefaultAsync(c => c.CustomerId == customerId && c.StoreId == storeId && c.IsActive, cancellationToken);
@@ -89,7 +91,7 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
         var currentQty = existingItems.Sum(i => i.Quantity);
         var newQty = currentQty + quantity;
         if (available < newQty)
-            throw new InvalidOperationException("Not enough stock.");
+            throw new InvalidOperationException($"Only {available} available in stock.");
 
         if (existingItems.Count == 0)
         {
@@ -143,8 +145,10 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
             .Where(i => i.ProductId == productId)
             .SumAsync(i => i.Quantity - i.ReservedQuantity, cancellationToken);
 
+        if (available <= 0)
+            throw new InvalidOperationException("This item is out of stock.");
         if (available < quantity)
-            throw new InvalidOperationException("Not enough stock.");
+            throw new InvalidOperationException($"Only {available} available in stock.");
 
         matchingItems[0].Quantity = quantity;
         for (var idx = 1; idx < matchingItems.Count; idx++)
