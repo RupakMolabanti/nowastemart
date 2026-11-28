@@ -180,19 +180,68 @@ public sealed class AuthService : IAuthService
         return await IssueTokensAsync(user, null, cancellationToken);
     }
 
-    public async Task RequestRegistrationOtpAsync(
+    private const string RegisterOtpPurpose = "CustomerRegister";
+    private const string AddPasswordOtpPurpose = "CustomerAddPassword";
+    private const string AlreadyRegisteredMessage =
+        "An account with this email already exists. Sign in instead, or use Forgot password.";
+
+    public async Task<RequestRegistrationOtpResult> RequestRegistrationOtpAsync(
         RequestRegistrationOtpRequest request,
         CancellationToken cancellationToken = default)
     {
         var email = (request.Email ?? string.Empty).Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(email) || email.Length > 256 || !email.Contains('@'))
-            return;
+            throw new InvalidOperationException("Enter a valid email address.");
 
-        var alreadyRegistered = await _db.Users.AnyAsync(u => u.Email == email, cancellationToken);
-        if (alreadyRegistered)
-            return;
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+        if (user is not null)
+        {
+            if (!CanAddPasswordToSocialAccount(user))
+                return new RequestRegistrationOtpResult(RegistrationOtpStatus.AlreadyRegistered, AlreadyRegisteredMessage);
 
-        const string purpose = "CustomerRegister";
+            var provider = SocialProviderName(user);
+            var linkCode = await CreateEmailOtpAsync(email, AddPasswordOtpPurpose, cancellationToken);
+            SendEmailInBackground(
+                email,
+                "Set up a password for your InfiCart account",
+                $"You already have an InfiCart account registered using {provider} sign-in.\n\n" +
+                $"If you want to set up a password login as well as {provider} sign-in, enter this code in the app: {linkCode}\n\n" +
+                $"It expires in 10 minutes. This adds a password to your existing account; your details stay the same and {provider} sign-in keeps working.\n\n" +
+                "If you did not request this, you can ignore this email.",
+                "Add-password OTP");
+
+            return new RequestRegistrationOtpResult(
+                RegistrationOtpStatus.AddPassword,
+                $"You already have an account with {provider} sign-in. We emailed you a code to add a password login to that same account.",
+                provider);
+        }
+
+        var code = await CreateEmailOtpAsync(email, RegisterOtpPurpose, cancellationToken);
+        SendEmailInBackground(
+            email,
+            "Your InfiCart verification code",
+            $"Your InfiCart verification code is {code}.\n\n" +
+            "It expires in 10 minutes. If you did not try to create an account, you can ignore this email.",
+            "Registration OTP");
+
+        return new RequestRegistrationOtpResult(
+            RegistrationOtpStatus.Sent,
+            "We sent a verification code to your email.");
+    }
+
+    private static bool CanAddPasswordToSocialAccount(User user)
+        => user.IsActive
+           && user.Role == UserRole.Customer
+           && (string.IsNullOrEmpty(user.PasswordHash)
+               || user.PasswordHash.StartsWith(ExternalLoginPasswordMarker, StringComparison.Ordinal));
+
+    private static string SocialProviderName(User user)
+        => !string.IsNullOrWhiteSpace(user.GoogleSubject) ? "Google"
+            : !string.IsNullOrWhiteSpace(user.AppleSubject) ? "Apple"
+            : "Google or Apple";
+
+    private async Task<string> CreateEmailOtpAsync(string email, string purpose, CancellationToken cancellationToken)
+    {
         var existing = await _db.EmailVerificationOtps
             .Where(o => o.Email == email && o.Purpose == purpose && o.UsedAtUtc == null && o.ExpiresAtUtc > DateTime.UtcNow)
             .ToListAsync(cancellationToken);
@@ -200,20 +249,19 @@ public sealed class AuthService : IAuthService
             old.UsedAtUtc = DateTime.UtcNow;
 
         var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
-        var codeHash = _jwt.HashRefreshToken(code);
         _db.EmailVerificationOtps.Add(new EmailVerificationOtp
         {
             Email = email,
             Purpose = purpose,
-            CodeHash = codeHash,
+            CodeHash = _jwt.HashRefreshToken(code),
             ExpiresAtUtc = DateTime.UtcNow.AddMinutes(10),
         });
         await _db.SaveChangesAsync(cancellationToken);
+        return code;
+    }
 
-        var body =
-            $"Your InfiCart verification code is {code}.\n\n" +
-            "It expires in 10 minutes. If you did not try to create an account, you can ignore this email.";
-
+    private void SendEmailInBackground(string to, string subject, string body, string label)
+    {
         // SMTP can take longer than the app's request timeout on a cold API; if the client
         // disconnects, a request-bound send is cancelled and the code never arrives.
         var emailSender = _emailSender;
@@ -222,13 +270,13 @@ public sealed class AuthService : IAuthService
         {
             try
             {
-                var sent = await emailSender.SendAsync(email, "Your InfiCart verification code", body, CancellationToken.None);
+                var sent = await emailSender.SendAsync(to, subject, body, CancellationToken.None);
                 if (!sent)
-                    logger.LogWarning("Registration OTP email was not sent for {Email}.", email);
+                    logger.LogWarning("{Label} email was not sent for {Email}.", label, to);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Registration OTP email failed for {Email}.", email);
+                logger.LogError(ex, "{Label} email failed for {Email}.", label, to);
             }
         });
     }
@@ -237,14 +285,28 @@ public sealed class AuthService : IAuthService
         RegisterRequest request,
         CancellationToken cancellationToken = default)
     {
+        var email = (request.Email ?? string.Empty).Trim().ToLowerInvariant();
+        var existingUser = string.IsNullOrWhiteSpace(email)
+            ? null
+            : await _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+
+        if (existingUser is not null)
+        {
+            if (!CanAddPasswordToSocialAccount(existingUser))
+                throw new InvalidOperationException(AlreadyRegisteredMessage);
+
+            // Same account as Google/Apple sign-in: only the password is added; name and phone are kept.
+            await _registerValidator.ValidateAndThrowAsync(
+                request with { FullName = existingUser.FullName, PhoneNumber = null },
+                cancellationToken);
+            await ConsumeRegistrationOtpAsync(email, request.Otp!, AddPasswordOtpPurpose, cancellationToken);
+
+            existingUser.PasswordHash = _passwordHasher.HashPassword(request.Password);
+            return await IssueTokensAsync(existingUser, null, cancellationToken);
+        }
+
         await _registerValidator.ValidateAndThrowAsync(request, cancellationToken);
-
-        var email = request.Email.Trim().ToLowerInvariant();
-        var exists = await _db.Users.AnyAsync(u => u.Email == email, cancellationToken);
-        if (exists)
-            throw new InvalidOperationException("Email is already registered.");
-
-        await ConsumeRegistrationOtpAsync(email, request.Otp!, cancellationToken);
+        await ConsumeRegistrationOtpAsync(email, request.Otp!, RegisterOtpPurpose, cancellationToken);
 
         var user = new User
         {
@@ -264,9 +326,9 @@ public sealed class AuthService : IAuthService
     private async Task ConsumeRegistrationOtpAsync(
         string email,
         string otp,
+        string purpose,
         CancellationToken cancellationToken)
     {
-        const string purpose = "CustomerRegister";
         var code = (otp ?? string.Empty).Trim();
         var codeHash = _jwt.HashRefreshToken(code);
 

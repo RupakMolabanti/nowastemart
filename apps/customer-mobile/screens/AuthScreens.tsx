@@ -54,6 +54,9 @@ type AuthScreenProps = {
   phoneNumber: string;
   otp: string;
   registrationOtpSent: boolean;
+  /** Email already belongs to a Google/Apple account: the code adds a password to it, details are kept. */
+  registrationAddPassword?: boolean;
+  registrationLinkProvider?: string;
   loading: boolean;
   error?: string | null;
   onEmailChange: (value: string) => void;
@@ -209,6 +212,8 @@ export function AuthScreen({
   phoneNumber,
   otp,
   registrationOtpSent,
+  registrationAddPassword = false,
+  registrationLinkProvider = "Google",
   loading,
   onEmailChange,
   onPasswordChange,
@@ -226,6 +231,7 @@ export function AuthScreen({
 }: AuthScreenProps) {
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [legalHint, setLegalHint] = useState<string | null>(null);
+  const addingPassword = screen === "register" && registrationOtpSent && registrationAddPassword;
 
   useEffect(() => {
     if (screen !== "register") {
@@ -251,10 +257,12 @@ export function AuthScreen({
         <SectionTitle>{authTitle(screen)}</SectionTitle>
         {screen === "register" ? (
           <Text style={typography.body}>
-            Create your customer account. Password needs 8+ characters with upper, lower, and a number.
+            {addingPassword
+              ? `This email already has an account with ${registrationLinkProvider} sign-in. Choose a password to add email sign-in to the same account. Your name and phone stay as they are.`
+              : "Create your customer account. Password needs 8+ characters with upper, lower, and a number."}
           </Text>
         ) : null}
-        {screen === "register" ? (
+        {screen === "register" && !addingPassword ? (
           <PremiumInput value={fullName} onChangeText={onFullNameChange} placeholder="Full name" autoCapitalize="words" />
         ) : null}
         <PremiumInput
@@ -264,7 +272,7 @@ export function AuthScreen({
           keyboardType="email-address"
           autoCapitalize="none"
         />
-        {screen === "register" ? (
+        {screen === "register" && !addingPassword ? (
           <PremiumInput
             value={phoneNumber}
             onChangeText={onPhoneChange}
@@ -273,7 +281,12 @@ export function AuthScreen({
           />
         ) : null}
         {screen !== "forgot" ? (
-          <PremiumInput value={password} onChangeText={onPasswordChange} placeholder="Password" secureTextEntry />
+          <PremiumInput
+            value={password}
+            onChangeText={onPasswordChange}
+            placeholder={addingPassword ? "New password" : "Password"}
+            secureTextEntry
+          />
         ) : null}
         {screen === "register" && registrationOtpSent ? (
           <View style={{ gap: 8 }}>
@@ -359,14 +372,18 @@ export function AuthScreen({
                   ? "Signing in..."
                   : screen === "register"
                     ? registrationOtpSent
-                      ? "Creating account..."
+                      ? addingPassword
+                        ? "Adding password..."
+                        : "Creating account..."
                       : "Sending code..."
                     : "Sending..."
                 : screen === "login"
                   ? "Sign in"
                   : screen === "register"
                     ? registrationOtpSent
-                      ? "Verify and create account"
+                      ? addingPassword
+                        ? "Verify and add password"
+                        : "Verify and create account"
                       : "Send verification code"
                     : "Send reset link"
             }

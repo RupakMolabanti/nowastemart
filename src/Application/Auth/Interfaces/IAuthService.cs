@@ -7,7 +7,7 @@ public interface IAuthService
     Task RequestRegistrationInviteAsync(RequestRegistrationInviteRequest request, CancellationToken cancellationToken = default);
     Task<RegistrationInvitePreview?> GetRegistrationInvitePreviewAsync(string token, CancellationToken cancellationToken = default);
     Task<AuthResponse> CompleteRegistrationAsync(CompleteRegistrationRequest request, CancellationToken cancellationToken = default);
-    Task RequestRegistrationOtpAsync(RequestRegistrationOtpRequest request, CancellationToken cancellationToken = default);
+    Task<RequestRegistrationOtpResult> RequestRegistrationOtpAsync(RequestRegistrationOtpRequest request, CancellationToken cancellationToken = default);
     Task<AuthResponse> RegisterCustomerAsync(RegisterRequest request, CancellationToken cancellationToken = default);
 
     Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default);

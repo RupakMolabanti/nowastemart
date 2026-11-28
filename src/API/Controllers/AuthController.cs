@@ -21,8 +21,9 @@ public sealed class AuthController : ControllerBase
         [FromBody] RequestRegistrationOtpRequest request,
         CancellationToken cancellationToken)
     {
-        await _authService.RequestRegistrationOtpAsync(request, cancellationToken);
-        return Ok(new { message = "If this email can be registered, a verification code has been sent." });
+        var result = await _authService.RequestRegistrationOtpAsync(request, cancellationToken);
+        var payload = new { status = result.Status, message = result.Message, provider = result.Provider };
+        return result.Status == RegistrationOtpStatus.AlreadyRegistered ? Conflict(payload) : Ok(payload);
     }
 
     [AllowAnonymous]

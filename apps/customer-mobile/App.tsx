@@ -503,6 +503,8 @@ function AppRoot() {
   const [phoneNumber, setPhoneNumber] = useState("");
   const [registrationOtp, setRegistrationOtp] = useState("");
   const [registrationOtpSent, setRegistrationOtpSent] = useState(false);
+  const [registrationAddPassword, setRegistrationAddPassword] = useState(false);
+  const [registrationLinkProvider, setRegistrationLinkProvider] = useState("Google");
   const [search, setSearch] = useState("");
   const [searchMode, setSearchMode] = useState<CatalogSearchMode>("products");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -1476,7 +1478,7 @@ function AppRoot() {
     setError(null);
     setNotice(null);
     try {
-      if (!fullName.trim()) {
+      if (!registrationAddPassword && !fullName.trim()) {
         setError("Enter your full name.");
         return;
       }
@@ -1500,7 +1502,9 @@ function AppRoot() {
       }
       setRegistrationOtp("");
       setRegistrationOtpSent(true);
-      setNotice(body?.message ?? "If this email can be registered, a verification code has been sent.");
+      setRegistrationAddPassword(body?.status === "AddPassword");
+      setRegistrationLinkProvider(typeof body?.provider === "string" && body.provider ? body.provider : "Google");
+      setNotice(body?.message ?? "We sent a verification code to your email.");
     } catch (err) {
       setError(describeCaughtError(err));
     } finally {
@@ -1518,7 +1522,7 @@ function AppRoot() {
     setError(null);
     setNotice(null);
     try {
-      if (!fullName.trim()) {
+      if (!registrationAddPassword && !fullName.trim()) {
         setError("Enter your full name.");
         return;
       }
@@ -1536,8 +1540,8 @@ function AppRoot() {
         body: JSON.stringify({
           email: email.trim(),
           password,
-          fullName: fullName.trim(),
-          phoneNumber: phoneNumber.trim() || null,
+          fullName: registrationAddPassword ? "" : fullName.trim(),
+          phoneNumber: registrationAddPassword ? null : phoneNumber.trim() || null,
           otp: registrationOtp.trim(),
           role: "Customer",
         }),
@@ -1547,12 +1551,18 @@ function AppRoot() {
         setError(body?.message ?? body?.title ?? `Sign up failed (${res.status})`);
         return;
       }
+      const addedPassword = registrationAddPassword;
       await saveTokens(body as AuthResponse);
       setPassword("");
       setRegistrationOtp("");
       setRegistrationOtpSent(false);
+      setRegistrationAddPassword(false);
       setScreen("home");
-      setNotice("Account created. Welcome to Inficart.");
+      setNotice(
+        addedPassword
+          ? `Password added to your account. You can now sign in with email and password, or keep using ${registrationLinkProvider}.`
+          : "Account created. Welcome to Inficart."
+      );
       void refreshSavedState();
     } catch (err) {
       setError(describeCaughtError(err));
@@ -3773,12 +3783,15 @@ function AppRoot() {
             phoneNumber={phoneNumber}
             otp={registrationOtp}
             registrationOtpSent={registrationOtpSent}
+            registrationAddPassword={registrationAddPassword}
+            registrationLinkProvider={registrationLinkProvider}
             loading={loading}
             error={error}
             onEmailChange={(value) => {
               setEmail(value);
               if (registrationOtpSent) {
                 setRegistrationOtpSent(false);
+                setRegistrationAddPassword(false);
                 setRegistrationOtp("");
               }
             }}
@@ -3793,6 +3806,7 @@ function AppRoot() {
             onSwitchScreen={(next) => {
               setRegistrationOtp("");
               setRegistrationOtpSent(false);
+              setRegistrationAddPassword(false);
               setScreen(next);
             }}
             onGoogleIdToken={(idToken) => void loginWithGoogle(idToken)}
