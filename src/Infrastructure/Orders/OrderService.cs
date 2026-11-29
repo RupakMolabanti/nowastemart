@@ -811,6 +811,7 @@ public sealed class OrderService : IOrderService
         var order = await _db.Orders
             .Include(o => o.Items)
                 .ThenInclude(i => i.Product)
+            .Include(o => o.Customer)
             .Include(o => o.Store)
             .FirstOrDefaultAsync(o => o.Id == orderId && o.CustomerId == _currentUser.UserId, cancellationToken)
             ?? throw new InvalidOperationException("Order not found.");
@@ -873,7 +874,15 @@ public sealed class OrderService : IOrderService
         order.Status = OrderStatus.Cancelled;
         AppendStatusHistory(order, OrderStatus.Cancelled, notes);
 
+        (string Email, string Subject, string Body)? ownerCancelEmail = null;
+        if (!unpaidOnline)
+            ownerCancelEmail = await QueueOwnerCancellationNotificationAsync(order, creditAmount, cancellationToken);
+
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (ownerCancelEmail is { } mail)
+            SendOwnerEmailInBackground(order.StoreId, order.Id, mail.Email, mail.Subject, mail.Body, "Order cancellation");
+
         await NotifyCustomerStatusAsync(order, notes, cancellationToken);
         return ToCustomerDto(order, order.Store.Name);
     }
@@ -1444,6 +1453,113 @@ public sealed class OrderService : IOrderService
         {
             _logger.LogWarning(ex, "Order notification email failed for store {StoreId}", store.Id);
         }
+    }
+
+    private async Task<(string Email, string Subject, string Body)?> QueueOwnerCancellationNotificationAsync(
+        Order order,
+        decimal creditAmount,
+        CancellationToken cancellationToken)
+    {
+        var store = order.Store;
+        var customer = order.Customer;
+        var fulfillmentLabel = order.FulfillmentType switch
+        {
+            FulfillmentType.StorePickup => "Pickup",
+            FulfillmentType.StoreDelivery => "Store delivery",
+            FulfillmentType.ThirdPartyDelivery => "Third-party delivery",
+            _ => "Order"
+        };
+
+        var itemLines = order.Items
+            .GroupBy(i => i.Product?.Name ?? "Product")
+            .Select(g => $"• {g.Key} × {g.Sum(x => x.Quantity)}")
+            .ToList();
+
+        var customerName = string.IsNullOrWhiteSpace(customer?.FullName) ? "A customer" : customer.FullName;
+        var customerContact = string.Join(
+            " · ",
+            new[] { customer?.Email, customer?.PhoneNumber }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        var whenLine = order.FulfillmentType == FulfillmentType.StorePickup
+            ? $"Scheduled pickup: {FormatStoreTime(order.PlannedPickupAtUtc, store.TimeZoneId)}"
+            : $"Delivery ETA: {FormatStoreTime(order.DeliveryEtaUtc, store.TimeZoneId)}";
+
+        var shortId = order.Id.ToString("N")[..8].ToUpperInvariant();
+        var subject = $"Order cancelled by customer — {store.Name} (#{shortId})";
+
+        var creditLine = creditAmount > 0
+            ? $"Store credit issued to customer: A${creditAmount:0.00} (service fee excluded)"
+            : "Store credit issued: None";
+
+        var message = $"""
+            An order for {store.Name} has been cancelled by the customer. Please do not prepare or dispatch it.
+
+            Order: #{shortId}
+            Customer: {customerName}
+            Type: {fulfillmentLabel}
+            Payment: {order.PaymentMethod}
+            {whenLine}
+
+            Items:
+            {string.Join(Environment.NewLine, itemLines)}
+
+            Total: A${order.TotalAmount:0.00}
+            {creditLine}
+            {(string.IsNullOrWhiteSpace(customerContact) ? "" : $"{Environment.NewLine}Contact: {customerContact}")}
+
+            View orders in the owner site: https://manager.nowastemart.com
+            """.Trim();
+
+        _db.Notifications.Add(new Notification
+        {
+            UserId = store.OwnerId,
+            Title = subject,
+            Message = message,
+            Type = NotificationType.OrderUpdate,
+            IsRead = false,
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
+        var ownerEmail = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == store.OwnerId)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(ownerEmail))
+        {
+            _logger.LogWarning(
+                "Store {StoreId} has no owner email, so the cancellation email for order {OrderId} was not sent.",
+                store.Id,
+                order.Id);
+            return null;
+        }
+
+        return (ownerEmail, subject, message);
+    }
+
+    private void SendOwnerEmailInBackground(
+        Guid storeId,
+        Guid orderId,
+        string to,
+        string subject,
+        string body,
+        string label)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var sent = await _emailSender.SendAsync(to, subject, body, CancellationToken.None);
+                if (!sent)
+                    _logger.LogWarning("{Label} email was not sent for store {StoreId} (order {OrderId}). Mail is not configured.", label, storeId, orderId);
+                else
+                    _logger.LogInformation("{Label} email sent for store {StoreId} (order {OrderId}).", label, storeId, orderId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "{Label} email failed for store {StoreId} (order {OrderId}).", label, storeId, orderId);
+            }
+        });
     }
 
     private static string FormatStoreTime(DateTime? utc, string? timeZoneId)
