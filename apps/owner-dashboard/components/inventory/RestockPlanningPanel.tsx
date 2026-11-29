@@ -670,7 +670,7 @@ export function RestockPlanningPanel({ storeId }: RestockPlanningPanelProps) {
 
       {planLines.length > 0 ? (
         <div className="panel">
-          <h3>Order plan ({planLines.length})</h3>
+          <h3>Restocking plan ({planLines.length})</h3>
           <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>
             Compare suppliers for this full list before you place your order.
           </p>

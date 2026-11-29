@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getAccessToken, apiFetch } from "../../lib/api";
-import { EanScanPanel } from "../../components/inventory/EanScanPanel";
 import { BarcodeCatalogImportPanel } from "../../components/inventory/BarcodeCatalogImportPanel";
 import { StockCodeMappingPanel } from "../../components/inventory/StockCodeMappingPanel";
 import { PageHeader } from "../../components/layout/PageHeader";
@@ -23,7 +22,7 @@ type PendingItem = {
   Quantity?: number;
 };
 
-type InventoryTab = "pending" | "scan" | "import" | "mapping";
+type InventoryTab = "pending" | "import" | "mapping";
 
 export default function InventoryPage() {
   const [token, setToken] = useState<string | null>(null);
@@ -129,7 +128,7 @@ export default function InventoryPage() {
     <section>
       <PageHeader
         title="Inventory"
-        subtitle="Pending expiry, scan receive, imports, and stock-code mapping. App deals are set under Deals."
+        subtitle="Pending expiry, barcode imports, and stock-code mapping. App deals are set under Deals."
       />
 
       <div className="toolbar">
@@ -150,7 +149,6 @@ export default function InventoryPage() {
         {(
           [
             ["pending", `Pending (${pending.length})`],
-            ["scan", "Scan receive"],
             ["import", "Barcode import"],
             ["mapping", "Stock codes"],
           ] as const
@@ -247,16 +245,6 @@ export default function InventoryPage() {
             </div>
           )}
         </div>
-      ) : null}
-
-      {tab === "scan" ? (
-        <EanScanPanel
-          storeId={storeId}
-          onReceived={(message) => {
-            setResult(message);
-            refreshPending();
-          }}
-        />
       ) : null}
 
       {tab === "import" ? (

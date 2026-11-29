@@ -24,6 +24,11 @@ import {
   Banknote,
   ArrowUpRight,
   RotateCcw,
+  FileText,
+  Globe,
+  Settings,
+  ChevronRight,
+  ChevronDown,
 } from "lucide-react";
 import { SubscriptionGate } from "../billing/SubscriptionGate";
 import { AccountMenu } from "./AccountMenu";
@@ -44,53 +49,62 @@ type NavItem = {
   fullOnly?: boolean;
 };
 
-type NavGroup = {
-  id: string;
-  label: string;
-  items: NavItem[];
-};
+type NavEntry =
+  | ({ kind: "link" } & NavItem)
+  | {
+      kind: "group";
+      id: string;
+      label: string;
+      icon: NavIcon;
+      items: NavItem[];
+    };
 
-const NAV_GROUPS: NavGroup[] = [
+const NAV_ENTRIES: NavEntry[] = [
+  { kind: "link", href: "/", label: "Overview", icon: LayoutDashboard },
+  { kind: "link", href: "/analytics", label: "Analytics", icon: BarChart3, fullOnly: true },
   {
-    id: "today",
-    label: "Today",
+    kind: "group",
+    id: "orders",
+    label: "Orders",
+    icon: ShoppingBag,
     items: [
-      { href: "/", label: "Overview", icon: LayoutDashboard },
-      { href: "/orders", label: "Orders", icon: ShoppingBag },
+      { href: "/orders", label: "Orders received", icon: ShoppingBag },
       { href: "/returns", label: "Returns", icon: RotateCcw },
       { href: "/store-credits", label: "Store credits", icon: CreditCard },
-      { href: "/alerts", label: "Alerts", icon: Bell, fullOnly: true },
-      { href: "/todos", label: "To-do", icon: CheckSquare, fullOnly: true },
     ],
   },
+  { kind: "link", href: "/invoice-scanning", label: "Invoice scanning", icon: FileText },
+  { kind: "link", href: "/campaigns", label: "Promotions", icon: Megaphone, fullOnly: true },
   {
-    id: "catalog",
-    label: "Catalog",
-    items: [
-      { href: "/products", label: "Products", icon: Package },
-      { href: "/inventory", label: "Inventory", icon: Boxes },
-      { href: "/restock-planning", label: "Order plan", icon: ClipboardList, fullOnly: true },
-    ],
-  },
-  {
-    id: "sell",
-    label: "Sell",
+    kind: "group",
+    id: "online-store",
+    label: "Online store",
+    icon: Globe,
     items: [
       { href: "/banners", label: "Banners", icon: Image },
       { href: "/deals", label: "Deals", icon: Percent },
-      { href: "/campaigns", label: "Promotions", icon: Megaphone, fullOnly: true },
       { href: "/clearance", label: "Imperfect Sale", icon: Tag, fullOnly: true },
       { href: "/enquiries", label: "Inquiries", icon: MessageSquare },
     ],
   },
   {
-    id: "insights",
-    label: "Insights",
-    items: [{ href: "/analytics", label: "Analytics", icon: BarChart3, fullOnly: true }],
+    kind: "group",
+    id: "store-operations",
+    label: "Store operations",
+    icon: Boxes,
+    items: [
+      { href: "/products", label: "Products", icon: Package },
+      { href: "/inventory", label: "Inventory", icon: Boxes },
+      { href: "/todos", label: "To-do", icon: CheckSquare, fullOnly: true },
+      { href: "/alerts", label: "Alerts", icon: Bell, fullOnly: true },
+    ],
   },
+  { kind: "link", href: "/restock-planning", label: "Restocking plan", icon: ClipboardList, fullOnly: true },
   {
-    id: "store",
-    label: "Store",
+    kind: "group",
+    id: "store-settings",
+    label: "Store settings",
+    icon: Settings,
     items: [
       { href: "/store/setup", label: "My Store", icon: Store },
       { href: "/payouts", label: "Payouts", icon: Banknote },
@@ -101,7 +115,7 @@ const NAV_GROUPS: NavGroup[] = [
 ];
 
 const AUTH_PREFIXES = ["/login", "/register", "/forgot-password", "/reset-password"];
-const NAV_COLLAPSE_KEY = "nowastemart:manager-nav-collapsed";
+const NAV_EXPANDED_KEY = "nowastemart:manager-nav-expanded-v2";
 
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -112,10 +126,10 @@ function isAuthRoute(pathname: string) {
   return AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-function loadCollapsedGroups(): Record<string, boolean> {
+function loadExpandedGroups(): Record<string, boolean> {
   if (typeof window === "undefined") return {};
   try {
-    const raw = localStorage.getItem(NAV_COLLAPSE_KEY);
+    const raw = localStorage.getItem(NAV_EXPANDED_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, boolean>;
     return parsed && typeof parsed === "object" ? parsed : {};
@@ -137,15 +151,21 @@ type BillingStatus = {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [plan, setPlan] = useState<StorePlanKind>("None");
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
-    setCollapsed(loadCollapsedGroups());
+    setExpanded(loadExpandedGroups());
   }, []);
 
   useEffect(() => {
     setNavOpen(false);
+    const activeGroup = NAV_ENTRIES.find(
+      (entry) => entry.kind === "group" && entry.items.some((item) => isActive(pathname, item.href))
+    );
+    if (activeGroup && activeGroup.kind === "group") {
+      setExpanded((prev) => (prev[activeGroup.id] ? prev : { ...prev, [activeGroup.id]: true }));
+    }
   }, [pathname]);
 
   useEffect(() => {
@@ -203,20 +223,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const hideFullOnly = plan === "Presence";
 
-  const groups = useMemo(
-    () =>
-      NAV_GROUPS.map((group) => ({
-        ...group,
-        items: group.items.filter((item) => !(hideFullOnly && item.fullOnly)),
-      })).filter((group) => group.items.length > 0),
-    [hideFullOnly]
-  );
+  const entries = useMemo(() => {
+    const out: NavEntry[] = [];
+    for (const entry of NAV_ENTRIES) {
+      if (entry.kind === "link") {
+        if (!(hideFullOnly && entry.fullOnly)) out.push(entry);
+      } else {
+        const items = entry.items.filter((item) => !(hideFullOnly && item.fullOnly));
+        if (items.length > 0) out.push({ ...entry, items });
+      }
+    }
+    return out;
+  }, [hideFullOnly]);
 
   function toggleGroup(id: string) {
-    setCollapsed((prev) => {
+    setExpanded((prev) => {
       const next = { ...prev, [id]: !prev[id] };
       try {
-        localStorage.setItem(NAV_COLLAPSE_KEY, JSON.stringify(next));
+        localStorage.setItem(NAV_EXPANDED_KEY, JSON.stringify(next));
       } catch {
         /* ignore */
       }
@@ -238,34 +262,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <StoreLogo />
       </div>
       <nav className="nav-main" aria-label="Manager">
-        {groups.map((group) => {
-          const isCollapsed = Boolean(collapsed[group.id]);
-          const hasActive = group.items.some((item) => isActive(pathname, item.href));
+        {entries.map((entry) => {
+          if (entry.kind === "link") {
+            const Icon = entry.icon;
+            return (
+              <Link
+                key={entry.href}
+                href={entry.href}
+                className={`nav-link nav-link-text nav-link-top${isActive(pathname, entry.href) ? " active" : ""}`}
+                onClick={() => setNavOpen(false)}
+              >
+                <Icon className="nav-icon" aria-hidden size={16} strokeWidth={1.75} />
+                <span>{entry.label}</span>
+              </Link>
+            );
+          }
+
+          const GroupIcon = entry.icon;
+          const isExpanded = Boolean(expanded[entry.id]);
+          const hasActive = entry.items.some((item) => isActive(pathname, item.href));
           return (
-            <div key={group.id} className="nav-group">
+            <div key={entry.id} className="nav-group">
               <button
                 type="button"
-                className={`nav-group-toggle${hasActive ? " has-active" : ""}`}
-                aria-expanded={!isCollapsed}
-                onClick={() => toggleGroup(group.id)}
+                className={`nav-group-toggle nav-group-toggle-row${hasActive ? " has-active" : ""}`}
+                aria-expanded={isExpanded}
+                onClick={() => toggleGroup(entry.id)}
               >
-                <span>{group.label}</span>
+                <span className="nav-group-title">
+                  <GroupIcon className="nav-icon" aria-hidden size={16} strokeWidth={1.75} />
+                  <span>{entry.label}</span>
+                </span>
                 <span className="nav-group-chevron" aria-hidden>
-                  {isCollapsed ? "+" : "−"}
+                  {isExpanded ? <ChevronDown size={14} strokeWidth={2} /> : <ChevronRight size={14} strokeWidth={2} />}
                 </span>
               </button>
-              {!isCollapsed ? (
-                <div className="nav-group-items">
-                  {group.items.map((item) => {
+              {isExpanded ? (
+                <div className="nav-group-items nav-group-items-nested">
+                  {entry.items.map((item) => {
                     const Icon = item.icon;
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
-                        className={`nav-link nav-link-text${isActive(pathname, item.href) ? " active" : ""}`}
+                        className={`nav-link nav-link-text nav-link-child${isActive(pathname, item.href) ? " active" : ""}`}
                         onClick={() => setNavOpen(false)}
                       >
-                        <Icon className="nav-icon" aria-hidden size={16} strokeWidth={1.75} />
+                        <Icon className="nav-icon" aria-hidden size={15} strokeWidth={1.75} />
                         <span>{item.label}</span>
                       </Link>
                     );
@@ -276,7 +319,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           );
         })}
         {hideFullOnly ? (
-          <Link href="/billing" className="nav-link nav-link-text" onClick={() => setNavOpen(false)}>
+          <Link href="/billing" className="nav-link nav-link-text nav-link-top" onClick={() => setNavOpen(false)}>
             <ArrowUpRight className="nav-icon" aria-hidden size={16} strokeWidth={1.75} />
             <span>Upgrade</span>
           </Link>

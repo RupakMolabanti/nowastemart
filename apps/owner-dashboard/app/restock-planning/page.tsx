@@ -32,7 +32,7 @@ export default function RestockPlanningPage() {
   if (!token) {
     return (
       <section>
-        <PageHeader title="Order plan" subtitle="Sign in to plan restock orders." />
+        <PageHeader title="Restocking plan" subtitle="Sign in to plan restock orders." />
         <Link className="btn" href="/login">
           Go to Login
         </Link>
@@ -41,10 +41,10 @@ export default function RestockPlanningPage() {
   }
 
   return (
-    <RequireFullManager feature="Order plan">
+    <RequireFullManager feature="Restocking plan">
       <section>
         <PageHeader
-          title="Order plan"
+          title="Restocking plan"
           subtitle="Build a restock list and compare supplier totals before you buy."
         />
 
