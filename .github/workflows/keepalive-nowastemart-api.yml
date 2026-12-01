@@ -1,33 +1,53 @@
-# Ping the shop API so Basic App Service stays warm between Always On probes.
+# Keep the shop API warm. GitHub cron can drift, so we ping often and warm the
+# real shopper paths (not only /api/health, which skips the database on purpose).
 name: Keep API awake
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    # Every 2 minutes. GitHub may delay jobs; denser schedule recovers faster after drift.
+    - cron: "*/2 * * * *"
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     continue-on-error: true
+    timeout-minutes: 3
     steps:
-      - name: Hit health and warm auth
+      - name: Warm health, config, catalogue, and auth
         run: |
           set -euo pipefail
-          for i in 1 2 3 4 5; do
-            if curl -fsS --max-time 40 "https://api.nowastemart.com/api/health"; then
-              echo
+          BASE="https://api.nowastemart.com"
+
+          warm() {
+            local label="$1"
+            local method="$2"
+            local url="$3"
+            local extra=(${@:4})
+            local start end ms code
+            start=$(date +%s%3N)
+            code=$(curl -sS -o /tmp/keepalive-body.txt -w "%{http_code}" --max-time 45 \
+              -X "$method" "$url" "${extra[@]}" || echo "000")
+            end=$(date +%s%3N)
+            ms=$((end - start))
+            echo "$label HTTP $code ${ms}ms"
+          }
+
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 45 "$BASE/api/health" >/dev/null; then
               echo "OK health attempt $i"
-              # Warm the login path (expects 401) so password verify + EF are JIT'd.
-              code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 40 \
-                -X POST "https://api.nowastemart.com/api/auth/login" \
+              warm "payments/config" GET "$BASE/api/payments/config"
+              # Anonymous catalogue path used on app open — warms EF + query plans.
+              warm "customer/home" GET "$BASE/api/customer/home?page=1&pageSize=1"
+              warm "customer/categories" GET "$BASE/api/customer/categories"
+              # Expect 401; still JIT's auth + EF user lookup.
+              warm "auth/login" POST "$BASE/api/auth/login" \
                 -H "Content-Type: application/json" \
-                -d '{"email":"keepalive@nowastemart.invalid","password":"keepalive-warm"}' || true)
-              echo "login warm HTTP $code"
+                -d '{"email":"keepalive@nowastemart.invalid","password":"keepalive-warm"}'
               exit 0
             fi
             echo "Attempt $i failed; retrying..."
-            sleep 8
+            sleep 5
           done
           echo "API health check failed after retries"
           exit 1

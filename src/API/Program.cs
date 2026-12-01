@@ -31,6 +31,7 @@ var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOption
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<WooCommerceSyncJobs>();
+builder.Services.AddHostedService<Supermarket.API.Warmup.ApiWarmupHostedService>();
 
 var hangfireConnection = PostgresConnectionStringNormalizer.LimitPool(
     PostgresConnectionStringNormalizer.Normalize(
