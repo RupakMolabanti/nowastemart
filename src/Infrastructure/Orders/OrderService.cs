@@ -597,7 +597,8 @@ public sealed class OrderService : IOrderService
     {
         EnsureCustomer();
 
-        await ReturnUnpaidOnlineOrdersToCartAsync(null, cancellationToken);
+        // Do not run unpaid→cart Stripe cleanup here — it blocked the Orders tab for seconds.
+        // Cart open already calls ReturnUnpaidOnlineOrdersToCartAsync.
 
         var orders = await _db.Orders.AsNoTracking()
             .Include(o => o.Items).ThenInclude(i => i.Product)

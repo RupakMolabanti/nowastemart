@@ -2161,7 +2161,6 @@ function AppRoot() {
   }
 
   async function openStoreDetails(storeId: string) {
-    setLoading(true);
     setError(null);
     setStoreTab("products");
     setStoreCatalogProductIds([]);
@@ -2169,6 +2168,16 @@ function AppRoot() {
     setStoreCatalogItems([]);
     setStoreCatalogQuery("");
     setStoreSelectedCategory(null);
+    setStoreCatalogStoreId(storeId);
+    // Show the store shell immediately (poster / store taps used to wait on the API).
+    if (!selectedStore || selectedStore.storeId !== storeId) {
+      setSelectedStore({
+        storeId,
+        name: storeCatalogStoreName || "Store",
+      });
+    }
+    setScreen("storeDetails");
+    setLoading(true);
     try {
       const res = await authedFetch(`/api/customer/stores/${storeId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
@@ -2180,7 +2189,6 @@ function AppRoot() {
       setSelectedStore(store);
       setStoreCatalogStoreId(store.storeId);
       setStoreCatalogStoreName(store.name || "Store");
-      setScreen("storeDetails");
       await loadStoreCatalog(store.storeId, [], 1, false, "", null);
     } finally {
       setLoading(false);
@@ -2192,21 +2200,55 @@ function AppRoot() {
       setError("This product link is invalid.");
       return false;
     }
-    setLoading(true);
     setError(null);
     setSelectedProductId(productId);
     setSelectedProductStoreId(storeId ?? "");
+    // Prefer an already-visible feed card so poster/product taps open instantly.
+    const seed =
+      [
+        ...homeItems,
+        ...dealItems,
+        ...imperfectSaleItems,
+        ...searchItems,
+        ...storeCatalogItems,
+        ...(productDetails?.offers ?? []),
+      ].find(
+        (o) =>
+          o.productId === productId && (!storeId || o.storeId === storeId)
+      ) ?? null;
+    if (seed) {
+      setProductDetails({
+        productId: seed.productId,
+        productName: seed.productName,
+        category: "",
+        unitPrice: seed.originalPrice,
+        imageUrl: seed.imageUrl,
+        barcode: seed.barcode,
+        sku: seed.sku,
+        offers: [seed],
+      });
+      if (seed.storeId) {
+        setSelectedProductStoreId(seed.storeId);
+        setStoreCatalogStoreId(seed.storeId);
+        if (seed.storeName) setStoreCatalogStoreName(seed.storeName);
+      }
+    } else {
+      setProductDetails(null);
+    }
+    if (screen !== "product") setProductReturnScreen(screen);
+    setScreen("product");
+    setLoading(true);
     try {
       const res = await authedFetch(`/api/customer/products/${encodeURIComponent(productId)}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setProductDetails(null);
+        if (!seed) setProductDetails(null);
         setError(
           res.status === 404
             ? "This product is no longer available."
             : describeHttpError(res.status, `Product load failed (${res.status})`)
         );
-        return false;
+        return Boolean(seed);
       }
       const offersRaw = pick<unknown[]>(body, "offers", "Offers") ?? [];
       const offers = offersRaw.map(normalizeOffer);
@@ -2235,13 +2277,11 @@ function AppRoot() {
         nutritionSummary: str(body, "nutritionSummary", "NutritionSummary") || undefined,
         offers,
       });
-      if (screen !== "product") setProductReturnScreen(screen);
-      setScreen("product");
       return true;
     } catch (err) {
       reportCrash(err, { screen: "product" });
       setError(describeCaughtError(err));
-      return false;
+      return Boolean(seed);
     } finally {
       setLoading(false);
     }
@@ -3187,8 +3227,10 @@ function AppRoot() {
 
   async function loadMyOrders() {
     if (!requireSignIn("view your orders")) return;
-    setLoading(true);
+    // Open the tab immediately — waiting on the API made Orders feel broken on slow/cold starts.
+    setScreen("pickupVisits");
     setError(null);
+    setLoading(true);
     try {
       const res = await authedFetch(`/api/customer/orders`, { method: "GET" });
       const body = await res.json().catch(() => []);
@@ -3197,7 +3239,6 @@ function AppRoot() {
         return;
       }
       setMyOrders((Array.isArray(body) ? body : []).map(normalizeOrder));
-      setScreen("pickupVisits");
     } catch (err) {
       setError(describeCaughtError(err));
     } finally {
@@ -3206,6 +3247,15 @@ function AppRoot() {
   }
 
   async function openOrderDetails(orderId: string, opts?: { openReturn?: boolean }) {
+    const cached =
+      (lastOrder?.orderId === orderId ? lastOrder : null) ||
+      myOrders.find((o) => o.orderId === orderId) ||
+      null;
+    if (cached) {
+      setLastOrder(cached);
+      setOpenReturnOnDetails(Boolean(opts?.openReturn) && cached.canRequestReturn);
+      setScreen("orderDetails");
+    }
     setLoading(true);
     setError(null);
     try {
@@ -3213,7 +3263,7 @@ function AppRoot() {
       const order = normalizeOrder(body);
       setLastOrder(order);
       setOpenReturnOnDetails(Boolean(opts?.openReturn) && order.canRequestReturn);
-      setScreen("orderDetails");
+      if (!cached) setScreen("orderDetails");
     } catch (err) {
       setError(describeCaughtError(err));
     } finally {
