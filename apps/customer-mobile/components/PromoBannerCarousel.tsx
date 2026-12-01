@@ -4,6 +4,7 @@ import {
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -135,7 +136,7 @@ export function PromoBannerCarousel({
         onMomentumScrollEnd={onMomentumEnd}
         contentContainerStyle={{ gap: GAP, paddingRight: Math.max(0, track - cardWidth) }}
       >
-        {visible.map((banner) => {
+        {visible.map((banner, bannerIndex) => {
           const caption = banner.storeName?.trim() || "";
           const title = banner.title?.trim() ? toCustomerProductName(banner.title.trim()) : "";
           const failed = failedIds[banner.bannerId];
@@ -144,11 +145,12 @@ export function PromoBannerCarousel({
             <Pressable
               key={banner.bannerId}
               onPress={() => onPressBanner?.(banner)}
+              unstable_pressDelay={Platform.OS === "android" ? 180 : 0}
               style={[styles.card, { width: cardWidth }]}
               accessibilityRole="button"
               accessibilityLabel={banner.title || banner.storeName || "Promo banner"}
             >
-              <View style={[styles.imageFrame, { height: cardHeight }]}>
+              <View style={[styles.imageFrame, { height: cardHeight }]} collapsable={false}>
                 {failed ? (
                   <View style={styles.fallback}>
                     <Image source={CUSTOMER_BRAND_LOGO} style={styles.fallbackLogo} contentFit="contain" />
@@ -163,10 +165,11 @@ export function PromoBannerCarousel({
                       style={styles.image}
                       contentFit="contain"
                       cachePolicy="memory-disk"
-                      priority={banner.bannerId === visible[0]?.bannerId ? "high" : "normal"}
+                      // Stable by list index — do not tie to the carousel scroll position.
+                      priority={bannerIndex < 2 ? "high" : "normal"}
                       transition={0}
-                      onLoad={() => setLoadedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
-                      onError={() => setFailedIds((prev) => ({ ...prev, [banner.bannerId]: true }))}
+                      onLoad={() => setLoadedIds((prev) => (prev[banner.bannerId] ? prev : { ...prev, [banner.bannerId]: true }))}
+                      onError={() => setFailedIds((prev) => (prev[banner.bannerId] ? prev : { ...prev, [banner.bannerId]: true }))}
                     />
                   </>
                 )}

@@ -2,6 +2,7 @@ import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Linking,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -311,8 +312,8 @@ export function PaginationBar({
   );
 }
 
-// expo-image on iOS cancels and restarts the load whenever any native prop changes, and a fresh
-// `source` object counts as a change. Memoize so list re-renders do not keep blanking photos.
+// expo-image restarts loads when native props change (iOS) or when the native view remounts
+// (Android Glide). Keep source/priority stable and never remount on retry.
 export const ProductImage = memo(function ProductImage({
   uri,
   size = 72,
@@ -332,13 +333,12 @@ export const ProductImage = memo(function ProductImage({
   const preferred = displayImageUrl(uri, size >= 180 ? "detail" : "card");
   const [src, setSrc] = useState(preferred);
   const [failed, setFailed] = useState(false);
-  const [retries, setRetries] = useState(0);
-  const [reloadToken, setReloadToken] = useState(0);
+  // Freeze priority after first paint so Android Glide does not reload mid-scroll.
+  const [lockedPriority] = useState(priority);
 
   useEffect(() => {
     setSrc(preferred);
     setFailed(false);
-    setRetries(0);
   }, [preferred]);
 
   // Returning to the foreground retries photos that gave up; loaded photos are left alone.
@@ -346,19 +346,17 @@ export const ProductImage = memo(function ProductImage({
     if (!uri || !failed) return;
     return subscribeImageRecovery(() => {
       setFailed(false);
-      setRetries(0);
       setSrc(preferred || uri);
-      setReloadToken((n) => n + 1);
     });
   }, [uri, preferred, failed]);
 
-  const source = useMemo(() => ({ uri: src }), [src]);
+  const source = useMemo(() => (src ? { uri: src } : null), [src]);
 
   const frame = fill
     ? { width: "100%" as const, height: "100%" as const }
     : { width: size, height: size };
 
-  if (!uri || failed) {
+  if (!uri || failed || !source) {
     return (
       <View
         style={{
@@ -373,6 +371,7 @@ export const ProductImage = memo(function ProductImage({
           gap: 4,
         }}
         accessibilityLabel={label || category || "Product image placeholder"}
+        collapsable={false}
       >
         <Image
           source={CUSTOMER_BRAND_LOGO}
@@ -396,23 +395,23 @@ export const ProductImage = memo(function ProductImage({
     );
   }
   return (
-    <View style={{ ...frame, borderRadius: radii.sm, overflow: "hidden", backgroundColor: colors.bgMuted }}>
+    <View
+      style={{ ...frame, borderRadius: radii.sm, overflow: "hidden", backgroundColor: colors.bgMuted }}
+      collapsable={false}
+    >
       <Image
-        key={reloadToken}
         source={source}
         style={{ width: "100%", height: "100%" }}
         contentFit="cover"
-        priority={priority}
+        // Android: changing priority mid-life rebinds Glide and flashes the photo.
+        priority={Platform.OS === "android" ? lockedPriority : priority}
         cachePolicy="memory-disk"
         transition={0}
         onError={() => {
+          // Prefer the original URL once, then show the placeholder. Do not remount —
+          // remounting blanks the Android Glide view and looks like flicker.
           if (uri && src !== uri) {
             setSrc(uri);
-            return;
-          }
-          if (retries < 2) {
-            setRetries((n) => n + 1);
-            setReloadToken((n) => n + 1);
             return;
           }
           setFailed(true);
@@ -516,8 +515,14 @@ export const OfferCard = memo(function OfferCard({
     return (
       <Pressable
         onPress={onDetails}
-        unstable_pressDelay={90}
-        style={({ pressed }) => [styles.shopCard, outOfStock && styles.offerCardOos, pressed && { opacity: 0.92 }]}
+        // Android treats the start of a scroll as a press; opacity feedback then flashes every card.
+        unstable_pressDelay={Platform.OS === "android" ? 180 : 90}
+        android_ripple={Platform.OS === "android" ? { color: "rgba(0,0,0,0.06)", borderless: false } : undefined}
+        style={({ pressed }) => [
+          styles.shopCard,
+          outOfStock && styles.offerCardOos,
+          Platform.OS !== "android" && pressed ? { opacity: 0.92 } : null,
+        ]}
       >
         <View style={styles.shopImageWrap}>
           {imageUrl ? (

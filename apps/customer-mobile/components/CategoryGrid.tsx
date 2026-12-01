@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, Text, View, StyleSheet } from "react-native";
+import { Platform, Pressable, Text, View, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { iconForCategory, shortCategoryLabel, toneForCategory } from "../lib/categoryIcons";
@@ -27,16 +27,18 @@ export function CategoryTile({
     <Pressable
       style={styles.tile}
       onPress={onPress}
+      unstable_pressDelay={Platform.OS === "android" ? 180 : 0}
       accessibilityRole="button"
       accessibilityLabel={category.name}
     >
       {photo ? (
-        <View style={styles.photoCard}>
+        <View style={styles.photoCard} collapsable={false}>
           {!loaded ? <SkeletonBlock style={StyleSheet.absoluteFillObject} radius={999} /> : null}
           <Image
             source={photo}
-            style={[styles.photo, !loaded && styles.photoHidden]}
+            style={styles.photo}
             contentFit="cover"
+            cachePolicy="memory-disk"
             transition={0}
             onLoad={() => setLoaded(true)}
           />
@@ -116,9 +118,6 @@ const styles = StyleSheet.create({
   photo: {
     width: "100%",
     height: "100%",
-  },
-  photoHidden: {
-    opacity: 0,
   },
   iconHalo: {
     width: 52,
