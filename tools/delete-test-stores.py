@@ -38,7 +38,8 @@ def main() -> int:
     password = p.get("password")
     port = p.get("port") or "5432"
     conninfo = (
-        f"host={host} port={port} dbname={db} user={user} password={password} sslmode=require"
+        f"host={host} port={port} dbname={db} user={user} password={password} "
+        "sslmode=require connect_timeout=60"
     )
 
     extra_ids = [
