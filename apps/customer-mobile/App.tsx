@@ -18,7 +18,6 @@ import {
   BrandLoading,
   ErrorDialog,
   HelpSupport,
-  StatusBanner,
 } from "./components/ui";
 import {
   AccountScreen,
@@ -649,7 +648,6 @@ function AppRoot() {
   const loadingMoreRef = useRef(false);
   const [pushRegistered, setPushRegistered] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [orderAlert, setOrderAlert] = useState<string | null>(null);
   // Success toasts were noisy; keep a no-op so call sites stay simple. Errors still use setError.
   const setNotice = (_message?: string | null) => {};
   /** One shared refresh so parallel 401s don't hammer /auth/refresh and trip rate limits. */
@@ -720,7 +718,7 @@ function AppRoot() {
           if (token) setPushRegistered(true);
         })
         .catch(() => {
-          // Permission may be denied — the in-app order alert still shows.
+          // Permission may be denied — order updates then won't reach this device as push.
         });
     }, 2500);
     return () => {
@@ -745,45 +743,6 @@ function AppRoot() {
     });
     return () => sub.remove();
   }, [accessToken]);
-
-  useEffect(() => {
-    if (!accessToken) return;
-    let cancelled = false;
-
-    async function pullOrderAlerts() {
-      try {
-        const res = await authedFetch("/api/notifications?type=OrderUpdate&unreadOnly=true&limit=5");
-        if (!res.ok || cancelled) return;
-        const rows = (await res.json().catch(() => [])) as Array<Record<string, unknown>>;
-        if (!Array.isArray(rows) || rows.length === 0) return;
-        const latest = rows[0];
-        const title = String(latest.title ?? latest.Title ?? "Order update");
-        const message = String(latest.message ?? latest.Message ?? "").trim();
-        if (!cancelled) setOrderAlert(message ? `${title}. ${message}` : title);
-        await authedFetch("/api/notifications/read-all?type=OrderUpdate", { method: "POST" }).catch(() => undefined);
-      } catch {
-        // Order alerts are best-effort.
-      }
-    }
-
-    void pullOrderAlerts();
-    const id = setInterval(() => void pullOrderAlerts(), 20000);
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") void pullOrderAlerts();
-    });
-    return () => {
-      cancelled = true;
-      clearInterval(id);
-      sub.remove();
-    };
-  }, [accessToken]);
-
-  // Order status banners used to stay forever until tapped — auto-clear after a short read time.
-  useEffect(() => {
-    if (!orderAlert) return;
-    const timer = setTimeout(() => setOrderAlert(null), 5500);
-    return () => clearTimeout(timer);
-  }, [orderAlert]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -3944,11 +3903,6 @@ function AppRoot() {
         onSearchStores={searchStoresForScan}
       />
       <ErrorDialog message={error} onClose={() => setError(null)} />
-      {orderAlert ? (
-        <Pressable onPress={() => setOrderAlert(null)} style={{ paddingHorizontal: 16, paddingTop: 8 }}>
-          <StatusBanner type="success" message={orderAlert} />
-        </Pressable>
-      ) : null}
 
       {showAppTopBar ? (
         <AppTopBar
