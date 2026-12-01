@@ -96,7 +96,7 @@ def main() -> int:
                 'DELETE FROM "Carts" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "WishlistItems" WHERE "ProductId" IN (SELECT "Id" FROM "Products" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
                 'DELETE FROM "StockWatches" WHERE "ProductId" IN (SELECT "Id" FROM "Products" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
-                'DELETE FROM "StoreBannerProducts" WHERE "StoreBannerId" IN (SELECT "Id" FROM "StoreBanners" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
+                'DELETE FROM "StoreBannerProducts" WHERE "BannerId" IN (SELECT "Id" FROM "StoreBanners" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
                 'DELETE FROM "StoreBanners" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "StoreEnquiries" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "OwnerTasks" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
