@@ -3689,10 +3689,13 @@ function AppRoot() {
   }, [applyStack]);
 
   const exitPromptOpenRef = useRef(false);
+  const exitingAppRef = useRef(false);
 
   useEffect(() => {
     if (Platform.OS === "web") return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      // Yes → exitApp() re-enters this handler on Android; let the native finish through.
+      if (exitingAppRef.current) return false;
       if (scannerOpenRef.current) {
         goBackRef.current();
         return true;
@@ -3718,6 +3721,7 @@ function AppRoot() {
               text: "Yes",
               style: "destructive",
               onPress: () => {
+                exitingAppRef.current = true;
                 exitPromptOpenRef.current = false;
                 BackHandler.exitApp();
               },
@@ -3726,7 +3730,7 @@ function AppRoot() {
           {
             cancelable: true,
             onDismiss: () => {
-              exitPromptOpenRef.current = false;
+              if (!exitingAppRef.current) exitPromptOpenRef.current = false;
             },
           }
         );
