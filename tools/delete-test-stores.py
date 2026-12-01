@@ -15,7 +15,7 @@ PROTECTED_NAMES = {"ashok bombay"}
 
 
 def parse_cs(raw: str) -> dict[str, str]:
-    parts: dict[str, str] = {}
+    parts = {}
     for chunk in raw.split(";"):
         chunk = chunk.strip()
         if not chunk or "=" not in chunk:
@@ -32,15 +32,19 @@ def main() -> int:
         return 1
 
     p = parse_cs(raw)
+    # Match tools/list-stores.py connection construction exactly.
     host = p.get("host") or p.get("server")
+    port = p.get("port") or "5432"
     db = p.get("database") or p.get("initial catalog")
     user = p.get("username") or p.get("user id") or p.get("userid")
-    password = p.get("password")
-    port = p.get("port") or "5432"
+    password = p["password"]
     conninfo = (
-        f"host={host} port={port} dbname={db} user={user} password={password} "
-        "sslmode=require connect_timeout=60"
+        f"host={host} port={port} "
+        f"dbname={db} "
+        f"user={user} "
+        f"password={password} sslmode=require"
     )
+    print(f"Connecting host={host} port={port} db={db} user={user}")
 
     extra_ids = [
         x.strip()
@@ -49,7 +53,7 @@ def main() -> int:
     ]
 
     with psycopg.connect(conninfo) as conn:
-        conn.execute("SET statement_timeout = '0'")
+        conn.execute("SET statement_timeout = 0")
         with conn.cursor() as cur:
             cur.execute(
                 """

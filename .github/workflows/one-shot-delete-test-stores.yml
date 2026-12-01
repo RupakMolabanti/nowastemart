@@ -17,27 +17,6 @@ jobs:
           client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_61CD3138E33A4700A631EC5B89E0448F }}
           tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
           subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
-      - name: Allow runner IP on Postgres firewall
-        id: fw
-        continue-on-error: true
-        run: |
-          set -euo pipefail
-          IP=$(curl -fsSL https://api.ipify.org)
-          echo "::add-mask::$IP"
-          RG=$(az postgres flexible-server list --query "[?name=='nwm-postgres-prod'].resourceGroup | [0]" -o tsv)
-          if [ -z "$RG" ]; then
-            echo "Could not find flexible server nwm-postgres-prod; skipping firewall open"
-            exit 0
-          fi
-          RULE="gha$(date +%s)"
-          echo "resource_group=$RG" >> "$GITHUB_OUTPUT"
-          echo "rule_name=$RULE" >> "$GITHUB_OUTPUT"
-          az postgres flexible-server firewall-rule create \
-            --resource-group "$RG" \
-            --name nwm-postgres-prod \
-            --rule-name "$RULE" \
-            --start-ip-address "$IP" \
-            --end-ip-address "$IP"
       - name: Resolve connection string
         run: |
           set -euo pipefail
@@ -48,6 +27,42 @@ jobs:
           fi
           echo "::add-mask::$CS"
           echo "ConnectionStrings__DefaultConnection=$CS" >> "$GITHUB_ENV"
+      - name: Allow runner IP on Postgres firewall
+        id: fw
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          IP=$(curl -fsSL https://api.ipify.org)
+          echo "::add-mask::$IP"
+          echo "Runner public IP (masked)"
+          # Prefer exact server; fall back to first flexible server in subscription.
+          mapfile -t SERVERS < <(az postgres flexible-server list --query "[].{name:name,rg:resourceGroup}" -o tsv)
+          echo "Flexible servers found: ${#SERVERS[@]}"
+          printf '%s\n' "${SERVERS[@]}"
+          NAME=""
+          RG=""
+          while IFS=$'\t' read -r n r; do
+            if [ "$n" = "nwm-postgres-prod" ] || [ -z "$NAME" ]; then
+              NAME="$n"
+              RG="$r"
+            fi
+          done < <(az postgres flexible-server list --query "[].{name:name,rg:resourceGroup}" -o tsv)
+          if [ -z "$NAME" ] || [ -z "$RG" ]; then
+            echo "No flexible servers visible to this identity; skipping firewall open"
+            exit 0
+          fi
+          RULE="gha$(date +%s)"
+          echo "Opening firewall on $NAME ($RG) for runner"
+          echo "resource_group=$RG" >> "$GITHUB_OUTPUT"
+          echo "server_name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "rule_name=$RULE" >> "$GITHUB_OUTPUT"
+          az postgres flexible-server firewall-rule create \
+            --resource-group "$RG" \
+            --name "$NAME" \
+            --rule-name "$RULE" \
+            --start-ip-address "$IP" \
+            --end-ip-address "$IP"
+          sleep 8
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -56,8 +71,9 @@ jobs:
           STORE_IDS: 360f5e4e-7d91-48e9-ae01-a98026cb9677,e65f47d0-37f2-405a-9849-3324936ea18d
         run: |
           pip install "psycopg[binary]==3.2.9"
-          sleep 5
+          python tools/list-stores.py
           python tools/delete-test-stores.py
+          python tools/list-stores.py
       - name: Remove runner firewall rule
         if: always() && steps.fw.outputs.rule_name != ''
         continue-on-error: true
@@ -65,6 +81,6 @@ jobs:
           set -euo pipefail
           az postgres flexible-server firewall-rule delete \
             --resource-group "${{ steps.fw.outputs.resource_group }}" \
-            --name nwm-postgres-prod \
+            --name "${{ steps.fw.outputs.server_name }}" \
             --rule-name "${{ steps.fw.outputs.rule_name }}" \
             --yes
