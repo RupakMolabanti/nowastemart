@@ -778,6 +778,13 @@ function AppRoot() {
     };
   }, [accessToken]);
 
+  // Order status banners used to stay forever until tapped — auto-clear after a short read time.
+  useEffect(() => {
+    if (!orderAlert) return;
+    const timer = setTimeout(() => setOrderAlert(null), 5500);
+    return () => clearTimeout(timer);
+  }, [orderAlert]);
+
   useEffect(() => {
     if (!accessToken) return;
     if (
