@@ -1,0 +1,38 @@
+name: One-shot hard-delete Test Stores
+
+on:
+  workflow_dispatch:
+
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_61CD3138E33A4700A631EC5B89E0448F }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
+      - name: Resolve connection string
+        run: |
+          set -euo pipefail
+          RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
+          CS=$(az webapp config appsettings list -n nowastemart-api -g "$RG" --query "[?name=='ConnectionStrings__DefaultConnection'].value | [0]" -o tsv)
+          if [ -z "$CS" ]; then
+            CS=$(az webapp config connection-string list -n nowastemart-api -g "$RG" --query "[0].connectionString" -o tsv)
+          fi
+          echo "::add-mask::$CS"
+          echo "ConnectionStrings__DefaultConnection=$CS" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Hard-delete Test Store rows
+        env:
+          STORE_IDS: 360f5e4e-7d91-48e9-ae01-a98026cb9677,e65f47d0-37f2-405a-9849-3324936ea18d
+        run: |
+          pip install "psycopg[binary]==3.2.9"
+          python tools/delete-test-stores.py
