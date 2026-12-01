@@ -52,7 +52,7 @@ import { toCustomerProductName } from "./lib/displayName";
 import { CUSTOMER_APP_TAGLINE } from "./lib/brand";
 import { APP_ONLY_OFFERS_NOTICE } from "./lib/copy";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
-import { describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
+import { DEFAULT_FETCH_TIMEOUT_MS, describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
 import { getLocationFix, geocodeDeliveryAddress, reverseGeocodeCoords, openAppSettings } from "./lib/location";
 import {
   clearRecentSearches,
@@ -1022,7 +1022,7 @@ function AppRoot() {
     path: string,
     init: RequestInit = {},
     retry = true,
-    timeoutMs = 20000
+    timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
   ): Promise<Response> {
     const incoming = (init.headers as Record<string, string>) ?? {};
     const headers: Record<string, string> = { ...incoming };
