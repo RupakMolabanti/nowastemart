@@ -206,7 +206,10 @@ export function normalizeStore(raw: unknown): NormalizedStore {
     postalCode: str(raw, "postalCode", "PostalCode") || undefined,
     phoneNumber: str(raw, "phoneNumber", "PhoneNumber") || undefined,
     description: str(raw, "description", "Description") || undefined,
-    distanceKm: num(raw, "distanceKm", "DistanceKm") || undefined,
+    distanceKm: (() => {
+      const n = num(raw, "distanceKm", "DistanceKm");
+      return Number.isFinite(n) && n > 0 ? n : undefined;
+    })(),
     deliveryRadiusKm: num(raw, "deliveryRadiusKm", "DeliveryRadiusKm") || undefined,
     pickupEnabled: Boolean(pick(raw, "pickupEnabled", "PickupEnabled") ?? true),
     storeDeliveryEnabled: Boolean(pick(raw, "storeDeliveryEnabled", "StoreDeliveryEnabled")),

@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { formatFixed } from "../lib/currency";
 import { colors, radii, typography } from "../theme";
 import type { NormalizedStore } from "../lib/normalize";
 
@@ -165,8 +166,8 @@ export function ScanStorePickerModal({
                     <Text style={typography.caption}>{store.subtitle}</Text>
                   ) : null}
                 </View>
-                {store.distanceKm != null ? (
-                  <Text style={styles.distance}>{store.distanceKm.toFixed(1)} km</Text>
+                {formatFixed(store.distanceKm, 1) ? (
+                  <Text style={styles.distance}>{formatFixed(store.distanceKm, 1)} km</Text>
                 ) : null}
               </Pressable>
             ))}

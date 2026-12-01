@@ -14,7 +14,7 @@ import {
 } from "../components/ui";
 import { DateField, TimeField } from "../components/DateTimeFields";
 import { confirmAction } from "../lib/confirm";
-import { formatAud } from "../lib/currency";
+import { formatAud, formatFixed } from "../lib/currency";
 import {
   FULFILLMENT_LABELS,
   PAYMENT_LABELS,
@@ -366,9 +366,9 @@ export function CartScreen({
                   <Text style={typography.body}>
                     Enter the home address where items should be delivered. We check the store radius against that address, not where your phone is now.
                   </Text>
-                  {deliveryLat != null ? (
+                  {formatFixed(deliveryLat, 5) && formatFixed(deliveryLng, 5) ? (
                     <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
-                      Delivery pin: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
+                      Delivery pin: {formatFixed(deliveryLat, 5)}, {formatFixed(deliveryLng, 5)}
                     </Text>
                   ) : (
                     <Text style={{ ...typography.caption, color: colors.muted }}>
@@ -408,16 +408,16 @@ export function CartScreen({
                     {[deliveryLine1, deliveryLine2, deliveryCity, deliveryPostal].filter(Boolean).join(", ")}
                     {deliveryPhone ? ` · ${deliveryPhone}` : ""}
                   </Text>
-                  {deliveryLat == null ? (
+                  {formatFixed(deliveryLat, 5) && formatFixed(deliveryLng, 5) ? (
+                    <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
+                      Delivery pin: {formatFixed(deliveryLat, 5)}, {formatFixed(deliveryLng, 5)}
+                    </Text>
+                  ) : (
                     <SecondaryButton
                       label={locatingDelivery ? "Getting location…" : "Locate this address"}
                       onPress={onLocateDeliveryAddress}
                       disabled={locatingDelivery}
                     />
-                  ) : (
-                    <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
-                      Delivery pin: {deliveryLat.toFixed(5)}, {deliveryLng!.toFixed(5)}
-                    </Text>
                   )}
                 </>
               )}

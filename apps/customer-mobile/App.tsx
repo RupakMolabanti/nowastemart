@@ -101,6 +101,19 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
       <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#FFFFFF" }}>
         <Text style={{ fontSize: 18, fontWeight: "700", color: "#0F172A" }}>InfiCart couldn't open</Text>
         <Text style={{ marginTop: 8, fontSize: 14, lineHeight: 21, color: "#334155" }}>{this.state.message}</Text>
+        <Pressable
+          onPress={() => this.setState({ message: null })}
+          style={{
+            marginTop: 20,
+            alignSelf: "flex-start",
+            backgroundColor: "#0B3A5B",
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: 8,
+          }}
+        >
+          <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>Try again</Text>
+        </Pressable>
       </View>
     );
   }

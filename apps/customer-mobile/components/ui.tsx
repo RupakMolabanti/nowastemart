@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
-import {formatAud } from "../lib/currency";
+import { formatAud, formatFixed } from "../lib/currency";
 import { toCustomerProductName } from "../lib/displayName";
 import { displayImageUrl } from "../lib/images";
 import { subscribeImageRecovery } from "../lib/imageRecovery";
@@ -1032,8 +1032,8 @@ export function StoreCard({
         {[address, city].filter(Boolean).join(", ") || "Address not listed"}
       </Text>
       {todayHours ? <Text style={typography.caption}>Today: {todayHours}</Text> : null}
-      {distanceKm != null ? (
-        <Text style={typography.caption}>{distanceKm.toFixed(1)} km away</Text>
+      {formatFixed(distanceKm, 1) ? (
+        <Text style={typography.caption}>{formatFixed(distanceKm, 1)} km away</Text>
       ) : null}
       {onBrowse ? <SecondaryButton label="Search this area" onPress={onBrowse} compact /> : null}
       {onPress ? <Text style={[typography.caption, { marginTop: 4 }]}>View details →</Text> : null}

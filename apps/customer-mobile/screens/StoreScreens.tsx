@@ -12,6 +12,7 @@ import { type SearchSuggestion } from "../components/layout";
 import type { NormalizedStore } from "../lib/normalize";
 import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
 import { APP_ONLY_OFFERS_NOTICE, PRODUCT_NAME_VARIANCE_NOTICE } from "../lib/copy";
+import { formatFixed } from "../lib/currency";
 import { colors, radii, spacing, typography } from "../theme";
 
 export type StoreTab = "products" | "deals" | "details";
@@ -91,8 +92,8 @@ export function StoreDetailsScreen({
           {store.openStatus ? (
             <Text style={[styles.storeHeroStatus, { color: openColor }]}>{store.openStatus}</Text>
           ) : null}
-          {store.distanceKm != null ? (
-            <Text style={styles.storeHeroMeta}>{store.distanceKm.toFixed(1)} km away</Text>
+          {formatFixed(store.distanceKm, 1) ? (
+            <Text style={styles.storeHeroMeta}>{formatFixed(store.distanceKm, 1)} km away</Text>
           ) : null}
         </View>
       </View>
@@ -244,8 +245,8 @@ export function StoreDetailsScreen({
           </Text>
           {store.phoneNumber ? <Text style={typography.caption}>Phone: {store.phoneNumber}</Text> : null}
           {store.todayHours ? <Text style={typography.caption}>Today: {store.todayHours}</Text> : null}
-          {store.distanceKm != null ? (
-            <Text style={typography.caption}>{store.distanceKm.toFixed(1)} km away</Text>
+          {formatFixed(store.distanceKm, 1) ? (
+            <Text style={typography.caption}>{formatFixed(store.distanceKm, 1)} km away</Text>
           ) : null}
           <Text style={typography.caption}>
             Pickup {store.pickupEnabled ? "available" : "unavailable"}
