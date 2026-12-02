@@ -25,7 +25,7 @@ const config = {
     name: "Inficart",
     slug: "inficart",
     owner: "nowastemart",
-    version: "1.0.4",
+    version: "1.0.5",
     orientation: "portrait",
     userInterfaceStyle: "light",
     icon: "./assets/icon.png",
@@ -37,7 +37,7 @@ const config = {
     },
     android: {
       package: "com.nowastemart.customer",
-      versionCode: 24,
+      versionCode: 25,
       blockedPermissions: [
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
@@ -68,7 +68,7 @@ const config = {
     },
     ios: {
       bundleIdentifier: "com.nowastemart.customer",
-      buildNumber: "24",
+      buildNumber: "25",
       supportsTablet: false,
       usesAppleSignIn: true,
       infoPlist: {
