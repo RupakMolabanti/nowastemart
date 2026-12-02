@@ -61,6 +61,7 @@ using Supermarket.Infrastructure.Profile;
 using Supermarket.Infrastructure.Storage;
 using Supermarket.Infrastructure.Stores;
 using Supermarket.Infrastructure.Suppliers;
+using Supermarket.Infrastructure.Warmup;
 using Supermarket.Infrastructure.WooCommerce;
 
 namespace Supermarket.Infrastructure;
@@ -227,9 +228,11 @@ public static class DependencyInjection
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IOwnerProductCatalogService, OwnerProductCatalogService>();
         services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
+        services.AddScoped<IApiWarmupService, ApiWarmupService>();
         services.AddScoped<ICustomerCommerceService, CustomerCommerceService>();
         services.AddScoped<ICustomerAddressService, CustomerAddressService>();
         services.AddScoped<IStockWatchService, StockWatchService>();
+        services.AddScoped<IImperfectSaleWatchService, ImperfectSaleWatchService>();
         services.AddScoped<IStoreEnquiryService, StoreEnquiryService>();
         services.AddScoped<IOwnerJoinLeadService, OwnerJoinLeadService>();
         services.AddScoped<IOrderService, OrderService>();

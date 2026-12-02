@@ -46,6 +46,7 @@ import {
   loadCachedCartStoreId,
   persistCartSnapshot,
 } from "./lib/cartCache";
+import { loadHomeFeedCache, saveHomeFeedCache } from "./lib/homeFeedCache";
 import { mergeAllCategories } from "./lib/categoryIcons";
 import { toCustomerProductName } from "./lib/displayName";
 import { CUSTOMER_APP_TAGLINE } from "./lib/brand";
@@ -77,6 +78,7 @@ import {
   type NormalizedOffer,
   type NormalizedStore,
 } from "./lib/normalize";
+import { formatFixed } from "./lib/currency";
 import { phoneValidationMessage } from "./lib/phone";
 import { pickupOutsideStoreHours } from "./lib/storeHours";
 import { ensureNotificationPermission, hasRegisteredPushToken, registerForPushNotifications } from "./lib/push";
@@ -564,6 +566,7 @@ function AppRoot() {
   const [cartStoreId, setCartStoreId] = useState("");
   const [cart, setCart] = useState<CartState | null>(null);
   const [stockWatchProductIds, setStockWatchProductIds] = useState<Set<string>>(new Set());
+  const [watchingImperfectSale, setWatchingImperfectSale] = useState(false);
   const [myEnquiries, setMyEnquiries] = useState<
     {
       enquiryId: string;
@@ -661,10 +664,11 @@ function AppRoot() {
       try {
         const token = await AsyncStorage.getItem("accessToken");
         const refresh = await AsyncStorage.getItem("refreshToken");
-        const [savedStoreId, cachedCart, cachedProfile] = await Promise.all([
+        const [savedStoreId, cachedCart, cachedProfile, cachedHome] = await Promise.all([
           loadCachedCartStoreId(),
           loadCachedCart(),
           loadCachedAccountProfile(),
+          loadHomeFeedCache(),
         ]);
         // Drop photos cached by the build that crashed after a few minutes.
         try {
@@ -693,6 +697,29 @@ function AppRoot() {
           setProfilePhone(cachedProfile.phoneNumber ?? "");
           setProfileEmail(isPlaceholderAppleEmail(cachedProfile.email) ? "" : cachedProfile.email);
           setProfileStatus("ready");
+        }
+        // Paint Home instantly from disk; network refresh still runs when the screen mounts.
+        if (cachedHome) {
+          if (cachedHome.homeItems.length > 0) {
+            setHomeItems(cachedHome.homeItems);
+            setHomePage(cachedHome.homePage);
+            setHomeHasMore(cachedHome.homeHasMore);
+          }
+          if (cachedHome.banners.length > 0) setHomeBanners(cachedHome.banners);
+          if (cachedHome.categories.length > 0) setCategories(cachedHome.categories);
+          if (cachedHome.dealItems.length > 0) {
+            setDealItems(cachedHome.dealItems);
+            setDealPage(cachedHome.dealPage);
+            setDealHasMore(cachedHome.dealHasMore);
+          }
+          for (const url of [
+            ...cachedHome.banners.map((b) => b.imageUrl),
+            ...cachedHome.homeItems.map((o) => displayImageUrl(o.imageUrl, "card") ?? ""),
+          ]
+            .filter(Boolean)
+            .slice(0, 8)) {
+            void ExpoImage.prefetch(url, "memory-disk").catch(() => undefined);
+          }
         }
         // Guests can browse the catalogue; sign-in is only required for account actions.
         setScreen("home");
@@ -887,7 +914,10 @@ function AppRoot() {
       return () => clearTimeout(deferSecondary);
     }
     if (screen === "deals") void loadDeals(1, false);
-    if (screen === "imperfectSale") void loadImperfectSale(1, false);
+    if (screen === "imperfectSale") {
+      void loadImperfectSale(1, false);
+      if (accessToken) void loadImperfectSaleWatch();
+    }
     if (screen === "search" || screen === "categories") void loadCategories();
   }, [screen, accessToken]);
 
@@ -1058,7 +1088,7 @@ function AppRoot() {
           applyCartBody(await cartRes.json().catch(() => ({})));
         }
       };
-      await Promise.all([loadStockWatches(), loadCartNow()]);
+      await Promise.all([loadStockWatches(), loadImperfectSaleWatch(), loadCartNow()]);
     } catch {
       // Non-blocking — offer cards still update after each add action.
     }
@@ -1080,6 +1110,57 @@ function AppRoot() {
       setStockWatchProductIds(ids);
     } catch {
       // Non-blocking.
+    }
+  }
+
+  async function loadImperfectSaleWatch() {
+    try {
+      const res = await authedFetch(`/api/customer/imperfect-sale-watch`, { method: "GET" });
+      if (!res.ok) return;
+      const body = await res.json().catch(() => ({}));
+      setWatchingImperfectSale(Boolean(pick(body, "watching", "Watching")));
+    } catch {
+      // Non-blocking.
+    }
+  }
+
+  async function watchImperfectSale() {
+    if (!requireSignIn("get imperfect-sale alerts")) return;
+    setError(null);
+    setWatchingImperfectSale(true);
+    try {
+      const res = await authedFetch(`/api/customer/imperfect-sale-watch`, { method: "POST" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setWatchingImperfectSale(false);
+        setError(body?.message ?? body?.title ?? `Could not set alert (${res.status})`);
+        return;
+      }
+      setWatchingImperfectSale(Boolean(pick(body, "watching", "Watching") ?? true));
+      void ensureStockWatchPush();
+      setNotice("We'll notify you when imperfect-sale items are added.");
+    } catch (err) {
+      setWatchingImperfectSale(false);
+      setError(describeCaughtError(err));
+    }
+  }
+
+  async function unwatchImperfectSale() {
+    const previous = watchingImperfectSale;
+    setError(null);
+    setWatchingImperfectSale(false);
+    try {
+      const res = await authedFetch(`/api/customer/imperfect-sale-watch`, { method: "DELETE" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setWatchingImperfectSale(previous);
+        setError(body?.message ?? body?.title ?? `Could not remove alert (${res.status})`);
+        return;
+      }
+      setWatchingImperfectSale(Boolean(pick(body, "watching", "Watching")));
+    } catch (err) {
+      setWatchingImperfectSale(previous);
+      setError(describeCaughtError(err));
     }
   }
 
@@ -1628,7 +1709,8 @@ function AppRoot() {
   }
 
   async function loadHomeBanners() {
-    setBannersLoading(true);
+    const quiet = homeBanners.length > 0;
+    if (!quiet) setBannersLoading(true);
     try {
       const res = await authedFetch(`/api/customer/banners`, { method: "GET" });
       if (!res.ok) return;
@@ -1663,6 +1745,7 @@ function AppRoot() {
         })
         .filter((b: PromoBannerItem) => Boolean(b.bannerId && b.imageUrl));
       setHomeBanners(parsed);
+      void saveHomeFeedCache({ banners: parsed });
       // Prefetch poster bytes immediately so the carousel doesn't wait cold.
       for (const url of parsed.map((b) => b.imageUrl).filter(Boolean).slice(0, 3)) {
         void ExpoImage.prefetch(url, "memory-disk").catch(() => undefined);
@@ -1675,13 +1758,14 @@ function AppRoot() {
   }
 
   async function loadHome(page = 1, append = false) {
-    if (!append) setLoading(true);
+    const quiet = !append && page === 1 && homeItems.length > 0;
+    if (!append && !quiet) setLoading(true);
     setError(null);
     try {
       const res = await authedFetch(`/api/customer/home?page=${page}&pageSize=${PAGE_SIZE}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(`Home load failed (${res.status})`);
+        if (!quiet) setError(`Home load failed (${res.status})`);
         return;
       }
       const parsed = parsePagedOffers(body, append ? homeItems : []);
@@ -1689,6 +1773,11 @@ function AppRoot() {
       setHomePage(parsed.page || page);
       setHomeHasMore(parsed.hasNext);
       if (!append) {
+        void saveHomeFeedCache({
+          homeItems: parsed.items,
+          homePage: parsed.page || page,
+          homeHasMore: parsed.hasNext,
+        });
         const urls = parsed.items
           .map((o) => displayImageUrl(o.imageUrl, "card"))
           .filter((u): u is string => Boolean(u))
@@ -1703,7 +1792,8 @@ function AppRoot() {
   }
 
   async function loadDeals(page = 1, append = false) {
-    if (!append) setDealsLoading(true);
+    const quiet = !append && page === 1 && dealItems.length > 0;
+    if (!append && !quiet) setDealsLoading(true);
     try {
       const res = await authedFetch(`/api/customer/deals?page=${page}&pageSize=${PAGE_SIZE}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
@@ -1712,6 +1802,13 @@ function AppRoot() {
       setDealItems(parsed.items);
       setDealPage(parsed.page || page);
       setDealHasMore(parsed.hasNext);
+      if (!append) {
+        void saveHomeFeedCache({
+          dealItems: parsed.items,
+          dealPage: parsed.page || page,
+          dealHasMore: parsed.hasNext,
+        });
+      }
     } catch {
       /* non-blocking */
     } finally {
@@ -1848,6 +1945,7 @@ function AppRoot() {
         offerCount: num(row, "offerCount", "OfferCount"),
       })).filter((c) => c.name);
       setCategories(rows);
+      void saveHomeFeedCache({ categories: rows });
     } catch {
       // Non-blocking.
     }
@@ -1938,14 +2036,31 @@ function AppRoot() {
     void runSearch(1, false, "", name);
   }
 
-  async function loadNearbyStores() {
-    setLoading(true);
-    setError(null);
+  function seedStoreSuggestions(stores: NormalizedStore[]) {
+    setSearchSuggestions(
+      stores.slice(0, 8).map((s) => ({
+        id: s.storeId,
+        label: s.name,
+        subtitle: [s.city, formatFixed(s.distanceKm, 1) ? `${formatFixed(s.distanceKm, 1)} km` : null]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+        kind: "store" as const,
+      }))
+    );
+  }
+
+  async function loadNearbyStores(opts?: { quiet?: boolean; seedSuggestions?: boolean }) {
+    const quiet = opts?.quiet ?? false;
+    const seedSuggestions = opts?.seedSuggestions ?? false;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       // Indoors GPS is often ±300–1000 m — don't reject the fix for nearby store discovery.
       const fix = await getLocationFix({ highAccuracy: false, maxAccuracyMeters: null });
       if (!fix.ok) {
-        if (fix.reason === "permission_denied" || fix.reason === "services_disabled") {
+        if (!quiet && (fix.reason === "permission_denied" || fix.reason === "services_disabled")) {
           if (Platform.OS === "web") setError(fix.message);
           else {
             Alert.alert("Location needed", fix.message, [
@@ -1953,14 +2068,16 @@ function AppRoot() {
               { text: "Open Settings", onPress: () => void openAppSettings() },
             ]);
           }
-        } else {
+        } else if (!quiet && fix.reason) {
           setError(fix.message);
         }
         // Fall back to the full store list so the shopper is never stuck.
         const allRes = await authedFetch(`/api/customer/stores?q=`, { method: "GET" });
         if (allRes.ok) {
           const allBody = await allRes.json().catch(() => []);
-          setNearbyStores((Array.isArray(allBody) ? allBody : []).map(normalizeStore));
+          const stores = (Array.isArray(allBody) ? allBody : []).map(normalizeStore);
+          setNearbyStores(stores);
+          if (seedSuggestions) seedStoreSuggestions(stores);
         }
         return;
       }
@@ -1971,7 +2088,7 @@ function AppRoot() {
       );
       const body = await res.json().catch(() => []);
       if (!res.ok) {
-        setError(describeHttpError(res.status, `Could not load stores (${res.status})`));
+        if (!quiet) setError(describeHttpError(res.status, `Could not load stores (${res.status})`));
         return;
       }
       let stores = (Array.isArray(body) ? body : []).map(normalizeStore);
@@ -1981,15 +2098,16 @@ function AppRoot() {
           const allBody = await allRes.json().catch(() => []);
           stores = (Array.isArray(allBody) ? allBody : []).map(normalizeStore);
         }
-        if (stores.length === 0) {
+        if (stores.length === 0 && !quiet) {
           setError("No stores found yet. Search by suburb or store name.");
         }
       }
       setNearbyStores(stores);
+      if (seedSuggestions) seedStoreSuggestions(stores);
     } catch (err) {
-      setError(describeCaughtError(err));
+      if (!quiet) setError(describeCaughtError(err));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }
 
@@ -2083,7 +2201,16 @@ function AppRoot() {
     if (screen === "search") {
       const term = searchMode === "stores" ? storeSearch : search;
       if (term.trim().length < 1) {
-        setSearchSuggestions([]);
+        if (searchMode === "stores") {
+          if (nearbyStores.length > 0) {
+            seedStoreSuggestions(nearbyStores);
+            return;
+          }
+          setSearchSuggestions([]);
+          void loadNearbyStores({ quiet: true, seedSuggestions: true });
+        } else {
+          setSearchSuggestions([]);
+        }
         return;
       }
       const t = setTimeout(() => {
@@ -2103,7 +2230,9 @@ function AppRoot() {
       return () => clearTimeout(t);
     }
     setSearchSuggestions([]);
-  }, [search, storeSearch, searchMode, screen, storeCatalogQuery, selectedStore?.storeId, fetchSuggestions]);
+    // nearbyStores: re-seed empty store-search suggestions once stores load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, storeSearch, searchMode, screen, storeCatalogQuery, selectedStore?.storeId, nearbyStores, fetchSuggestions]);
 
   function onSelectSuggestion(item: SearchSuggestion) {
     setSearchSuggestions([]);
@@ -3171,9 +3300,24 @@ function AppRoot() {
   }
 
   async function loadSpending(query: { period: string; from?: string; to?: string }) {
-    if (query.period === "custom" && (!query.from || !query.to)) {
-      setSpentSummary(null);
-      return;
+    if (query.period === "custom") {
+      const from = (query.from ?? "").trim();
+      const to = (query.to ?? "").trim();
+      if (!from || !to || from > to) {
+        setSpentSummary(null);
+        return;
+      }
+      const today = (() => {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+      })();
+      if (from > today || to > today) {
+        setSpentSummary(null);
+        return;
+      }
     }
     const params = new URLSearchParams({ period: query.period });
     if (query.from) params.set("from", query.from);
@@ -3549,6 +3693,7 @@ function AppRoot() {
       if (!q) {
         setError(null);
         setStoreSearchResults([]);
+        void loadNearbyStores({ quiet: false, seedSuggestions: true });
         return;
       }
       void searchStores(q);
@@ -4140,6 +4285,10 @@ function AppRoot() {
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
                 onSelectCategory={(name) => openCategory(name)}
+                watchingImperfectSale={watchingImperfectSale}
+                onToggleImperfectSaleWatch={() =>
+                  void (watchingImperfectSale ? unwatchImperfectSale() : watchImperfectSale())
+                }
               />
             ) : null}
 
@@ -4160,6 +4309,10 @@ function AppRoot() {
                 onModeChange={(mode) => {
                   setSearchMode(mode);
                   setSearchSuggestions([]);
+                  if (mode === "stores") {
+                    if (nearbyStores.length > 0) seedStoreSuggestions(nearbyStores);
+                    void loadNearbyStores({ quiet: true, seedSuggestions: true });
+                  }
                 }}
                 onSearchChange={setSearch}
                 onStoreSearchChange={setStoreSearch}

@@ -131,6 +131,7 @@ public sealed class OwnerExpiryManagementTests
             new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
+            new FakeImperfectSaleWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
 
         var expiry = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5));
@@ -477,6 +478,7 @@ internal sealed class TestApplicationDbContext : DbContext, IApplicationDbContex
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
     public DbSet<CustomerDeviceToken> CustomerDeviceTokens => Set<CustomerDeviceToken>();
     public DbSet<StockWatch> StockWatches => Set<StockWatch>();
+    public DbSet<ImperfectSaleWatch> ImperfectSaleWatches => Set<ImperfectSaleWatch>();
     public DbSet<EmailVerificationOtp> EmailVerificationOtps => Set<EmailVerificationOtp>();
     public DbSet<StoreEnquiry> StoreEnquiries => Set<StoreEnquiry>();
     public DbSet<OwnerJoinLead> OwnerJoinLeads => Set<OwnerJoinLead>();

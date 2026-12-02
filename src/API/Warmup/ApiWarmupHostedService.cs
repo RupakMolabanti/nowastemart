@@ -1,16 +1,15 @@
-using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Common.Interfaces;
 
 namespace Supermarket.API.Warmup;
 
 /// <summary>
-/// Keeps EF + the Postgres pool warm while the App Service process is alive.
-/// Azure Always On / /api/health only prove liveness and intentionally skip the database.
+/// Keeps EF + shopper catalogue paths warm while the App Service process is alive.
+/// Azure Always On should hit /api/warmup (not /api/health) so the pool stays hot after recycles.
 /// </summary>
 public sealed class ApiWarmupHostedService : BackgroundService
 {
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(20);
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(60);
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ApiWarmupHostedService> _logger;
 
@@ -38,12 +37,17 @@ public sealed class ApiWarmupHostedService : BackgroundService
             try
             {
                 using var scope = _scopeFactory.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
-                // Cheap touch: one store id. Keeps the pool and model warm without loading catalogues.
-                _ = await db.Stores.AsNoTracking()
-                    .Select(s => s.Id)
-                    .Take(1)
-                    .CountAsync(stoppingToken);
+                var warmup = scope.ServiceProvider.GetRequiredService<IApiWarmupService>();
+                var result = await warmup.WarmAsync(stoppingToken);
+                if (!result.Ok)
+                {
+                    _logger.LogDebug(
+                        "Background API warmup degraded db={DbMs}ms home={HomeMs}ms categories={CategoriesMs}ms error={Error}",
+                        result.DbMs,
+                        result.HomeMs,
+                        result.CategoriesMs,
+                        result.Error);
+                }
             }
             catch (OperationCanceledException)
             {

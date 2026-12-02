@@ -124,6 +124,7 @@ public sealed class ShelfVacancyAlertTests
             new FakeProductImageAutoFillService(),
             email,
             new FakeStockWatchService(),
+            new FakeImperfectSaleWatchService(),
             NullLogger<InventoryService>.Instance);
 
         var created = await service.CreateShelfVacancyAlertsAsync();
@@ -183,6 +184,7 @@ public sealed class ShelfVacancyAlertTests
             new FakeProductImageAutoFillService(),
             email,
             new FakeStockWatchService(),
+            new FakeImperfectSaleWatchService(),
             NullLogger<InventoryService>.Instance);
 
         Assert.Equal(1, await service.CreateShelfVacancyAlertsAsync());

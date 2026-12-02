@@ -24,6 +24,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
     public DbSet<CustomerDeviceToken> CustomerDeviceTokens => Set<CustomerDeviceToken>();
     public DbSet<StockWatch> StockWatches => Set<StockWatch>();
+    public DbSet<ImperfectSaleWatch> ImperfectSaleWatches => Set<ImperfectSaleWatch>();
     public DbSet<StoreEnquiry> StoreEnquiries => Set<StoreEnquiry>();
     public DbSet<OwnerJoinLead> OwnerJoinLeads => Set<OwnerJoinLead>();
     public DbSet<StoreSubscription> StoreSubscriptions => Set<StoreSubscription>();

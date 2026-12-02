@@ -50,6 +50,7 @@ public sealed class SlowMovingStockTests
             new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
+            new FakeImperfectSaleWatchService(),
             NullLogger<InventoryService>.Instance);
 
         var report = await service.GetSlowMovingReportAsync(store.Id, 14);
@@ -106,6 +107,7 @@ public sealed class SlowMovingStockTests
             new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
+            new FakeImperfectSaleWatchService(),
             NullLogger<InventoryService>.Instance);
         var report = await service.GetSlowMovingReportAsync(store.Id, 14);
 

@@ -1,0 +1,94 @@
+name: One-shot backfill image variants
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (1) or write variants (0)"
+        required: true
+        default: "1"
+      limit:
+        description: "Max distinct image URLs to process"
+        required: true
+        default: "500"
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_61CD3138E33A4700A631EC5B89E0448F }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_927BD8C6253E4671875BB138F0BA7572 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_1966E13A6FE34B1D8758EAFBF71D4163 }}
+      - name: Allow runner IP on Postgres firewall
+        id: fw
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          IP=$(curl -fsSL https://api.ipify.org)
+          echo "::add-mask::$IP"
+          mapfile -t _ < <(az postgres flexible-server list --query "[].{name:name,rg:resourceGroup}" -o tsv || true)
+          NAME=""
+          RG=""
+          while IFS=$'\t' read -r n r; do
+            if [ "$n" = "nwm-postgres-prod" ] || [ -z "$NAME" ]; then
+              NAME="$n"
+              RG="$r"
+            fi
+          done < <(az postgres flexible-server list --query "[].{name:name,rg:resourceGroup}" -o tsv || true)
+          if [ -z "$NAME" ] || [ -z "$RG" ]; then
+            echo "No flexible servers visible; skipping firewall open"
+            exit 0
+          fi
+          RULE="gha$(date +%s)"
+          echo "resource_group=$RG" >> "$GITHUB_OUTPUT"
+          echo "server_name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "rule_name=$RULE" >> "$GITHUB_OUTPUT"
+          az postgres flexible-server firewall-rule create \
+            --resource-group "$RG" \
+            --name "$NAME" \
+            --rule-name "$RULE" \
+            --start-ip-address "$IP" \
+            --end-ip-address "$IP"
+          sleep 8
+      - name: Resolve connection strings
+        run: |
+          set -euo pipefail
+          RG=$(az webapp list --query "[?name=='nowastemart-api'].resourceGroup | [0]" -o tsv)
+          CS=$(az webapp config appsettings list -n nowastemart-api -g "$RG" --query "[?name=='ConnectionStrings__DefaultConnection'].value | [0]" -o tsv)
+          AZ=$(az webapp config appsettings list -n nowastemart-api -g "$RG" --query "[?name=='AzureStorage__ConnectionString'].value | [0]" -o tsv)
+          CONT=$(az webapp config appsettings list -n nowastemart-api -g "$RG" --query "[?name=='AzureStorage__ProductImagesContainer'].value | [0]" -o tsv)
+          echo "::add-mask::$CS"
+          echo "::add-mask::$AZ"
+          echo "ConnectionStrings__DefaultConnection=$CS" >> "$GITHUB_ENV"
+          echo "AzureStorage__ConnectionString=$AZ" >> "$GITHUB_ENV"
+          if [ -n "$CONT" ]; then
+            echo "AzureStorage__ProductImagesContainer=$CONT" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Backfill variants
+        env:
+          DRY_RUN: ${{ github.event.inputs.dry_run }}
+          LIMIT: ${{ github.event.inputs.limit }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          pip install "psycopg[binary]==3.2.9" "azure-storage-blob==12.24.0" "Pillow==11.1.0"
+          python tools/backfill-image-variants.py
+      - name: Remove runner firewall rule
+        if: always() && steps.fw.outputs.rule_name != ''
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          az postgres flexible-server firewall-rule delete \
+            --resource-group "${{ steps.fw.outputs.resource_group }}" \
+            --name "${{ steps.fw.outputs.server_name }}" \
+            --rule-name "${{ steps.fw.outputs.rule_name }}" \
+            --yes

@@ -21,6 +21,8 @@ public sealed class StoreSubscriptionGateMiddleware
         new("/hangfire"),
         new("/swagger"),
         new("/health"),
+        new("/api/health"),
+        new("/api/warmup"),
     ];
 
     /// <summary>Paths that require Full Manager (not just Presence).</summary>

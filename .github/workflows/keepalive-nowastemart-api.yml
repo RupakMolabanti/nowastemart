@@ -1,11 +1,10 @@
-# Keep the shop API warm. GitHub cron can drift, so we ping often and warm the
-# real shopper paths (not only /api/health, which skips the database on purpose).
+# Backup keep-alive. Primary warmth is Azure Always On → /api/warmup plus in-process ApiWarmupHostedService.
+# GitHub cron drifts, so this runs sparsely as a safety net only.
 name: Keep API awake
 
 on:
   schedule:
-    # Every 2 minutes. GitHub may delay jobs; denser schedule recovers faster after drift.
-    - cron: "*/2 * * * *"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 jobs:
@@ -14,7 +13,7 @@ jobs:
     continue-on-error: true
     timeout-minutes: 3
     steps:
-      - name: Warm health, config, catalogue, and auth
+      - name: Warm health, warmup, catalogue, and auth
         run: |
           set -euo pipefail
           BASE="https://api.nowastemart.com"
@@ -36,11 +35,10 @@ jobs:
           for i in 1 2 3 4 5 6; do
             if curl -fsS --max-time 45 "$BASE/api/health" >/dev/null; then
               echo "OK health attempt $i"
+              warm "warmup" GET "$BASE/api/warmup"
               warm "payments/config" GET "$BASE/api/payments/config"
-              # Anonymous catalogue path used on app open — warms EF + query plans.
               warm "customer/home" GET "$BASE/api/customer/home?page=1&pageSize=1"
               warm "customer/categories" GET "$BASE/api/customer/categories"
-              # Expect 401; still JIT's auth + EF user lookup.
               warm "auth/login" POST "$BASE/api/auth/login" \
                 -H "Content-Type: application/json" \
                 -d '{"email":"keepalive@nowastemart.invalid","password":"keepalive-warm"}'

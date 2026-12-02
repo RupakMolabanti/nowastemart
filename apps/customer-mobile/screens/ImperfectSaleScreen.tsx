@@ -13,6 +13,8 @@ type ImperfectSaleScreenProps = {
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
   onSelectCategory?: (category: string) => void;
+  watchingImperfectSale?: boolean;
+  onToggleImperfectSaleWatch?: () => void;
 };
 
 export function ImperfectSaleScreen({
@@ -23,6 +25,8 @@ export function ImperfectSaleScreen({
   onPageChange,
   offerHandlers,
   onSelectCategory,
+  watchingImperfectSale = false,
+  onToggleImperfectSaleWatch,
 }: ImperfectSaleScreenProps) {
   return (
     <View style={styles.wrap}>
@@ -30,19 +34,41 @@ export function ImperfectSaleScreen({
       <Text style={styles.sub}>Clearance and short-dated — same quality, lower price.</Text>
       <Text style={styles.note}>{APP_ONLY_OFFERS_NOTICE}</Text>
       <ProductFilters offers={offers} loading={loading} onSelectCategory={onSelectCategory}>
-        {(filtered) => (
-          <OfferFeed
-            offers={filtered}
-            grid
-            loading={loading}
-            page={page}
-            hasMore={hasMore}
-            onPageChange={onPageChange}
-            emptyTitle="Nothing on clearance"
-            emptyMessage="No imperfect-sale items match these filters."
-            {...offerHandlers}
-          />
-        )}
+        {(filtered) => {
+          const filtersShrunk = offers.length > 0 && filtered.length === 0;
+          const showNotify = !loading && offers.length === 0 && !!onToggleImperfectSaleWatch;
+          return (
+            <OfferFeed
+              offers={filtered}
+              grid
+              loading={loading}
+              page={page}
+              hasMore={hasMore}
+              onPageChange={onPageChange}
+              emptyTitle={filtersShrunk ? "No matches" : "Nothing on clearance"}
+              emptyMessage={
+                filtersShrunk
+                  ? "No imperfect-sale items match these filters."
+                  : showNotify
+                    ? watchingImperfectSale
+                      ? "You’re on the list. We’ll notify you when imperfect-sale items are added."
+                      : "No imperfect-sale items right now. Tap Notify me and we’ll alert you when stores add some."
+                    : "No imperfect-sale items match these filters."
+              }
+              emptyActionLabel={
+                filtersShrunk
+                  ? undefined
+                  : showNotify
+                    ? watchingImperfectSale
+                      ? "Watching — tap to stop"
+                      : "Notify me"
+                    : undefined
+              }
+              onEmptyAction={filtersShrunk ? undefined : showNotify ? onToggleImperfectSaleWatch : undefined}
+              {...offerHandlers}
+            />
+          );
+        }}
       </ProductFilters>
     </View>
   );

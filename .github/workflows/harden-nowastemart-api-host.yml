@@ -31,7 +31,7 @@ jobs:
             --generic-configurations '{"healthCheckPath":"/api/health","autoHealEnabled":false,"http20Enabled":true}'
 
           az webapp config appsettings set -n "$NAME" -g "$RG" --settings \
-            WEBSITE_WARMUP_PATH=/api/health \
+            WEBSITE_WARMUP_PATH=/api/warmup \
             WEBSITE_ADD_SITENAME_BINDINGS_IN_APPHOST_CONFIG=1 \
             --output none
 

@@ -150,6 +150,7 @@ internal static class InventoryServiceTestFactory
             new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
+            new FakeImperfectSaleWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
     }
 }

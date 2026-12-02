@@ -261,6 +261,29 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.ToTable("EmailVerificationOtps", (string)null);
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.ImperfectSaleWatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId")
+                        .IsUnique();
+
+                    b.ToTable("ImperfectSaleWatches", (string)null);
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.InventoryItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2033,6 +2056,17 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Navigation("Customer");
 
                     b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.ImperfectSaleWatch", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.User", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.InventoryItem", b =>

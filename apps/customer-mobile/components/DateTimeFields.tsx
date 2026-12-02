@@ -32,9 +32,13 @@ function toTimeValue(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-/** Android date dialogs treat minimumDate's clock time as part of the bound — use local midnight. */
+/** Android date dialogs treat bound clock times as part of the limit — use local midnight / end of day. */
 function startOfLocalDay(d: Date = new Date()): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+}
+
+function endOfLocalDay(d: Date = new Date()): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
 }
 
 const webStyle: Record<string, string | number> = {
@@ -59,10 +63,25 @@ type DateFieldProps = {
   value: string;
   onChange: (yyyyMmDd: string) => void;
   minimumDate?: Date;
+  maximumDate?: Date;
   label?: string;
 };
 
-export function DateField({ value, onChange, minimumDate, label }: DateFieldProps) {
+function clampDateValue(value: string, minimumDate?: Date, maximumDate?: Date): string {
+  const parsed = parseDateOnly(value);
+  let next = parsed;
+  if (minimumDate) {
+    const min = startOfLocalDay(minimumDate);
+    if (next < min) next = min;
+  }
+  if (maximumDate) {
+    const max = startOfLocalDay(maximumDate);
+    if (next > max) next = max;
+  }
+  return toDateValue(next);
+}
+
+export function DateField({ value, onChange, minimumDate, maximumDate, label }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   const selected = useMemo(() => parseDateOnly(value || toDateValue(new Date())), [value]);
   const minDate = useMemo(
@@ -70,15 +89,24 @@ export function DateField({ value, onChange, minimumDate, label }: DateFieldProp
     // Compare calendar day only so parent `new Date()` each render does not thrash the dialog.
     [minimumDate ? toDateValue(minimumDate) : ""]
   );
+  const maxDate = useMemo(
+    () => (maximumDate ? endOfLocalDay(maximumDate) : undefined),
+    [maximumDate ? toDateValue(maximumDate) : ""]
+  );
+
+  function commitDate(date: Date) {
+    onChange(clampDateValue(toDateValue(date), minimumDate, maximumDate));
+  }
 
   function openAndroidDate() {
     DateTimePickerAndroid.open({
       value: selected,
       mode: "date",
       minimumDate: minDate,
+      maximumDate: maxDate,
       onChange: (event: DateTimePickerEvent, date?: Date) => {
         if (event.type !== "set" || !date) return;
-        onChange(toDateValue(date));
+        commitDate(date);
       },
     });
   }
@@ -91,8 +119,9 @@ export function DateField({ value, onChange, minimumDate, label }: DateFieldProp
           type: "date",
           value: value || "",
           min: minDate ? toDateValue(minDate) : undefined,
+          max: maxDate ? toDateValue(maxDate) : undefined,
           onChange: (e: { target: { value: string } }) => {
-            if (e.target.value) onChange(e.target.value);
+            if (e.target.value) onChange(clampDateValue(e.target.value, minimumDate, maximumDate));
           },
           style: webStyle,
           "aria-label": label ?? "Date",
@@ -127,8 +156,9 @@ export function DateField({ value, onChange, minimumDate, label }: DateFieldProp
             mode="date"
             display="spinner"
             minimumDate={minDate}
+            maximumDate={maxDate}
             onChange={(_, date) => {
-              if (date) onChange(toDateValue(date));
+              if (date) commitDate(date);
             }}
           />
           <Pressable style={styles.doneBtn} onPress={() => setOpen(false)}>

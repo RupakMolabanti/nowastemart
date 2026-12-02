@@ -71,9 +71,10 @@ export function SearchScreen({
   onSelectCategory,
   onClearCategory,
 }: SearchScreenProps) {
-  const stores = storeSearchResults.length > 0 ? storeSearchResults : nearbyStores;
-  const browsingCategory = Boolean(activeCategory && activeCategory.trim());
   const hasQuery = Boolean((searchMode === "products" ? search : storeSearch).trim());
+  const showingSearchHits = hasQuery && storeSearchResults.length > 0;
+  const stores = showingSearchHits ? storeSearchResults : nearbyStores;
+  const browsingCategory = Boolean(activeCategory && activeCategory.trim());
   const showProductResults = searchOffers.length > 0 || loading || browsingCategory || hasQuery;
 
   return (
@@ -161,22 +162,44 @@ export function SearchScreen({
       ) : (
         <>
           {stores.length > 0 ? (
-            stores.map((store) => (
-              <StoreCard
-                key={store.storeId}
-                name={store.name}
-                city={store.city}
-                address={store.addressLine1}
-                distanceKm={store.distanceKm}
-                openStatus={store.openStatus}
-                todayHours={store.todayHours}
-                onPress={() => onOpenStore(store.storeId)}
+            <View style={styles.storeList}>
+              <FeedHeader
+                label={showingSearchHits ? "Results" : "Suggested"}
+                title={
+                  showingSearchHits
+                    ? `Stores matching "${storeSearch.trim()}"`
+                    : "Stores near you"
+                }
               />
-            ))
+              {stores.map((store) => (
+                <StoreCard
+                  key={store.storeId}
+                  name={store.name}
+                  city={store.city}
+                  address={store.addressLine1}
+                  distanceKm={store.distanceKm}
+                  openStatus={store.openStatus}
+                  todayHours={store.todayHours}
+                  onPress={() => onOpenStore(store.storeId)}
+                />
+              ))}
+            </View>
           ) : (
             <EmptyState
-              title={hasQuery ? "No stores found" : "Find stores"}
-              hint={hasQuery ? `No stores match "${storeSearch.trim()}".` : "Search by suburb or store name."}
+              title={
+                loading
+                  ? "Finding stores"
+                  : hasQuery && storeSearchResults.length === 0
+                    ? "No stores found"
+                    : "Find stores"
+              }
+              hint={
+                loading
+                  ? "Loading nearby stores…"
+                  : hasQuery && storeSearchResults.length === 0
+                    ? `No stores match "${storeSearch.trim()}".`
+                    : "Search by suburb or store name — suggestions appear as stores load."
+              }
             />
           )}
         </>
@@ -187,6 +210,7 @@ export function SearchScreen({
 
 const styles = StyleSheet.create({
   idle: { gap: spacing.md },
+  storeList: { gap: spacing.sm },
   recentWrap: { gap: 10 },
   recentHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   recentTitle: { fontSize: 14, fontWeight: "700", color: colors.text },

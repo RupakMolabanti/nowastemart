@@ -63,6 +63,11 @@ function parseDay(value: string): Date | null {
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
 }
 
+function todayDate(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
 function periodBounds(period: SpendPeriod, from: string, to: string): { start: Date | null; end: Date | null } {
   const now = new Date();
   if (period === "7d") return { start: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000), end: null };
@@ -72,11 +77,9 @@ function periodBounds(period: SpendPeriod, from: string, to: string): { start: D
   if (period === "custom") {
     const start = parseDay(from);
     const endDay = parseDay(to);
-    if (!start || !endDay) return { start: null, end: null };
-    const first = start <= endDay ? start : endDay;
-    const last = start <= endDay ? endDay : start;
-    const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
-    return { start: first, end };
+    if (!start || !endDay || start > endDay) return { start: null, end: null };
+    const end = new Date(endDay.getFullYear(), endDay.getMonth(), endDay.getDate() + 1);
+    return { start, end };
   }
   return { start: null, end: null };
 }
@@ -150,6 +153,10 @@ export function PickupVisitsScreen({
   const localSpentCount = visibleOrders.filter(countsAsSpent).length;
   const shownSpent = spentTotal ?? spent;
   const shownCount = spentOrderCount ?? localSpentCount;
+  const today = todayDate();
+  const fromDay = parseDay(customFrom);
+  const toDay = parseDay(customTo);
+  const fromMax = toDay && toDay < today ? toDay : today;
 
   return (
     <Card>
@@ -177,17 +184,30 @@ export function PickupVisitsScreen({
           <DateField
             label="From"
             value={customFrom}
+            maximumDate={fromMax}
             onChange={(value) => {
-              setCustomFrom(value);
-              if (value && customTo) onPeriodChange?.({ period: "custom", from: value, to: customTo });
+              const todayValue = toDateValue(today);
+              let nextFrom = value > todayValue ? todayValue : value;
+              let nextTo = customTo;
+              if (nextTo && nextFrom > nextTo) nextTo = nextFrom;
+              setCustomFrom(nextFrom);
+              if (nextTo !== customTo) setCustomTo(nextTo);
+              if (nextFrom && nextTo) onPeriodChange?.({ period: "custom", from: nextFrom, to: nextTo });
             }}
           />
           <DateField
             label="To"
             value={customTo}
+            minimumDate={fromDay ?? undefined}
+            maximumDate={today}
             onChange={(value) => {
-              setCustomTo(value);
-              if (customFrom && value) onPeriodChange?.({ period: "custom", from: customFrom, to: value });
+              const todayValue = toDateValue(today);
+              let nextTo = value > todayValue ? todayValue : value;
+              let nextFrom = customFrom;
+              if (nextFrom && nextFrom > nextTo) nextFrom = nextTo;
+              setCustomTo(nextTo);
+              if (nextFrom !== customFrom) setCustomFrom(nextFrom);
+              if (nextFrom && nextTo) onPeriodChange?.({ period: "custom", from: nextFrom, to: nextTo });
             }}
           />
         </View>

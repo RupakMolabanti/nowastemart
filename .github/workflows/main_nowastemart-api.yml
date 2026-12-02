@@ -79,7 +79,7 @@ jobs:
             --generic-configurations '{"healthCheckPath":"/api/health","autoHealEnabled":false,"http20Enabled":true}' \
             || true
           az webapp config appsettings set --name nowastemart-api --resource-group "$RG" --settings \
-            WEBSITE_WARMUP_PATH=/api/health \
+            WEBSITE_WARMUP_PATH=/api/warmup \
             --output none || true
           az webapp config show --name nowastemart-api --resource-group "$RG" \
             --query "{alwaysOn:alwaysOn,healthCheckPath:healthCheckPath,autoHealEnabled:autoHealEnabled,use32BitWorkerProcess:use32BitWorkerProcess}" -o json || true

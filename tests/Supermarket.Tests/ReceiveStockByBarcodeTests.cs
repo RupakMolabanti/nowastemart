@@ -58,6 +58,7 @@ public sealed class ReceiveStockByBarcodeTests
             new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
+            new FakeImperfectSaleWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
 
         var expiry = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(45));
@@ -140,6 +141,7 @@ public sealed class ReceiveStockByBarcodeTests
             new FakeProductImageAutoFillService(),
             new FakeEmailSender(),
             new FakeStockWatchService(),
+            new FakeImperfectSaleWatchService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<InventoryService>.Instance);
 
         var expiry = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(45));

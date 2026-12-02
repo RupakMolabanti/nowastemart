@@ -34,6 +34,7 @@ public sealed class InventoryService : IInventoryService
     private readonly IProductImageAutoFillService _productImageAutoFill;
     private readonly IEmailSender _emailSender;
     private readonly IStockWatchService _stockWatches;
+    private readonly IImperfectSaleWatchService _imperfectSaleWatches;
     private readonly ILogger<InventoryService> _logger;
 
     public InventoryService(
@@ -49,6 +50,7 @@ public sealed class InventoryService : IInventoryService
         IProductImageAutoFillService productImageAutoFill,
         IEmailSender emailSender,
         IStockWatchService stockWatches,
+        IImperfectSaleWatchService imperfectSaleWatches,
         ILogger<InventoryService> logger)
     {
         _db = db;
@@ -63,6 +65,7 @@ public sealed class InventoryService : IInventoryService
         _productImageAutoFill = productImageAutoFill;
         _emailSender = emailSender;
         _stockWatches = stockWatches;
+        _imperfectSaleWatches = imperfectSaleWatches;
         _logger = logger;
     }
 
@@ -709,11 +712,24 @@ public sealed class InventoryService : IInventoryService
         if (item is null)
             throw new InvalidOperationException("Inventory item not found.");
 
+        var alreadyDamaged = item.IsDamaged;
         item.IsDamaged = true;
         item.DamageNotes = request.DamageNotes?.Trim();
         // Ignore any discount on this request — app deals are set only from the Deals tab.
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (!alreadyDamaged && item.Quantity > item.ReservedQuantity)
+        {
+            try
+            {
+                await _imperfectSaleWatches.NotifyImperfectSaleAvailableAsync(cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Imperfect-sale notify failed after marking inventory {InventoryItemId}", item.Id);
+            }
+        }
     }
 
     public async Task<SlowMovingReportResponse> GetSlowMovingReportAsync(Guid storeId, int lookbackDays = 14, CancellationToken cancellationToken = default)
@@ -1398,6 +1414,18 @@ public sealed class InventoryService : IInventoryService
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Back-in-stock notify failed for product {ProductId}", product.Id);
+            }
+
+            if (inventory.IsDamaged)
+            {
+                try
+                {
+                    await _imperfectSaleWatches.NotifyImperfectSaleAvailableAsync(cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Imperfect-sale notify failed for product {ProductId}", product.Id);
+                }
             }
         }
 

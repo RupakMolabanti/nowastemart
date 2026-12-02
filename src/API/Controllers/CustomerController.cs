@@ -35,6 +35,7 @@ public sealed class CustomerController : ControllerBase
     private readonly ICustomerCommerceService _commerce;
     private readonly ICustomerAddressService _addresses;
     private readonly IStockWatchService _stockWatches;
+    private readonly IImperfectSaleWatchService _imperfectSaleWatches;
     private readonly IStoreEnquiryService _enquiries;
     private readonly IOrderService _orders;
     private readonly IPaymentService _payments;
@@ -54,6 +55,7 @@ public sealed class CustomerController : ControllerBase
         ICustomerCommerceService commerce,
         ICustomerAddressService addresses,
         IStockWatchService stockWatches,
+        IImperfectSaleWatchService imperfectSaleWatches,
         IStoreEnquiryService enquiries,
         IOrderService orders,
         IPaymentService payments,
@@ -67,6 +69,7 @@ public sealed class CustomerController : ControllerBase
         _commerce = commerce;
         _addresses = addresses;
         _stockWatches = stockWatches;
+        _imperfectSaleWatches = imperfectSaleWatches;
         _enquiries = enquiries;
         _orders = orders;
         _payments = payments;
@@ -222,6 +225,21 @@ public sealed class CustomerController : ControllerBase
     [HttpGet("stock-watches")]
     public async Task<ActionResult<StockWatchListDto>> MyStockWatches(CancellationToken cancellationToken)
         => Ok(await _stockWatches.ListMineAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("imperfect-sale-watch")]
+    public async Task<ActionResult<ImperfectSaleWatchStatusDto>> GetImperfectSaleWatch(CancellationToken cancellationToken)
+        => Ok(await _imperfectSaleWatches.GetMineAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("imperfect-sale-watch")]
+    public async Task<ActionResult<ImperfectSaleWatchStatusDto>> WatchImperfectSale(CancellationToken cancellationToken)
+        => Ok(await _imperfectSaleWatches.WatchAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpDelete("imperfect-sale-watch")]
+    public async Task<ActionResult<ImperfectSaleWatchStatusDto>> UnwatchImperfectSale(CancellationToken cancellationToken)
+        => Ok(await _imperfectSaleWatches.UnwatchAsync(cancellationToken));
 
     [Authorize(Roles = "Customer")]
     [HttpPost("enquiries")]
@@ -471,7 +489,17 @@ public sealed class CustomerController : ControllerBase
             }
 
             if (fromDate > toDate)
-                (fromDate, toDate) = (toDate, fromDate);
+            {
+                error = "From date must be on or before To date.";
+                return false;
+            }
+
+            var todayLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, AustraliaEasternTime.Zone).Date;
+            if (fromDate.Date > todayLocal || toDate.Date > todayLocal)
+            {
+                error = "Dates cannot be in the future.";
+                return false;
+            }
 
             startUtc = LocalDateStartUtc(fromDate);
             endUtcExclusive = LocalDateStartUtc(toDate.AddDays(1));
