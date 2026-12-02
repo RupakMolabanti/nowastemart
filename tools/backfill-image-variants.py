@@ -98,7 +98,7 @@ def main() -> int:
                 FROM "Products" p
                 WHERE p."ImageUrl" IS NOT NULL
                   AND p."ImageUrl" <> ''
-                  AND p."ImageUrl" ILIKE '%.blob.core.windows.net/%'
+                  AND p."ImageUrl" ILIKE '%%.blob.core.windows.net/%%'
                 ORDER BY p."ImageUrl"
                 LIMIT %s
                 """,
