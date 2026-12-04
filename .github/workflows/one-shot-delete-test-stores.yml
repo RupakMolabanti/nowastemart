@@ -30,9 +30,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Hard-delete Test Store rows
-        env:
-          # Active empty Test Store + inactive Test Store with catalog leftovers
-          STORE_IDS: 360f5e4e-7d91-48e9-ae01-a98026cb9677,e65f47d0-37f2-405a-9849-3324936ea18d
         run: |
           pip install "psycopg[binary]==3.2.9"
           python tools/delete-test-stores.py

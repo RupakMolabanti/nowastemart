@@ -1,6 +1,6 @@
 """Hard-delete Test Store rows (and related data) from production Postgres.
 
-Never touches Ashok Bombay.
+Never touches Ashok Bombay. Matches by name 'test store' and optional STORE_IDS.
 """
 from __future__ import annotations
 
@@ -80,6 +80,15 @@ def main() -> int:
             ids = [str(r[0]) for r in rows]
             params = {"ids": ids}
 
+            # Hide from the app immediately even if hard-delete hits a blocker later.
+            cur.execute(
+                'UPDATE "Stores" SET "IsActive" = FALSE WHERE "Id" = ANY(%(ids)s::uuid[])',
+                params,
+            )
+            print(f"Deactivated {cur.rowcount} store(s)")
+            conn.commit()
+
+            # Explicit child deletes in dependency order (schema-accurate names).
             delete_steps = [
                 'DELETE FROM "OrderStatusHistory" WHERE "OrderId" IN (SELECT "Id" FROM "Orders" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
                 'DELETE FROM "OrderItems" WHERE "OrderId" IN (SELECT "Id" FROM "Orders" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
@@ -91,12 +100,14 @@ def main() -> int:
                 'DELETE FROM "Carts" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "WishlistItems" WHERE "ProductId" IN (SELECT "Id" FROM "Products" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
                 'DELETE FROM "StockWatches" WHERE "ProductId" IN (SELECT "Id" FROM "Products" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
-                'DELETE FROM "StoreBannerProducts" WHERE "StoreBannerId" IN (SELECT "Id" FROM "StoreBanners" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
+                'DELETE FROM "StoreBannerProducts" WHERE "BannerId" IN (SELECT "Id" FROM "StoreBanners" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
+                'DELETE FROM "StoreBannerProducts" WHERE "ProductId" IN (SELECT "Id" FROM "Products" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
                 'DELETE FROM "StoreBanners" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "StoreEnquiries" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "OwnerTasks" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "SaleEvents" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "PosSyncLogs" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
+                'DELETE FROM "PosApiCredentials" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "StockReceipts" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "PickupVisitItems" WHERE "PickupVisitId" IN (SELECT "Id" FROM "PickupVisits" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
                 'DELETE FROM "PickupVisits" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
@@ -105,7 +116,6 @@ def main() -> int:
                 'DELETE FROM "WooCommerceStoreConnections" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
                 'DELETE FROM "Inventory" WHERE "ProductId" IN (SELECT "Id" FROM "Products" WHERE "StoreId" = ANY(%(ids)s::uuid[]))',
                 'DELETE FROM "Products" WHERE "StoreId" = ANY(%(ids)s::uuid[])',
-                'DELETE FROM "Stores" WHERE "Id" = ANY(%(ids)s::uuid[])',
             ]
 
             for i, sql in enumerate(delete_steps):
@@ -113,23 +123,59 @@ def main() -> int:
                 cur.execute(f"SAVEPOINT {sp}")
                 try:
                     cur.execute(sql, params)
-                    tail = sql.split(" FROM ", 1)[1][:90]
-                    print(f"OK ({cur.rowcount}) {tail}")
+                    print(f"OK ({cur.rowcount}) {sql[:100]}")
                     cur.execute(f"RELEASE SAVEPOINT {sp}")
-                except errors.UndefinedTable as ex:
+                except (errors.UndefinedTable, errors.UndefinedColumn) as ex:
                     cur.execute(f"ROLLBACK TO SAVEPOINT {sp}")
-                    print(f"SKIP missing table: {ex}")
+                    print(f"SKIP: {ex}")
                 except Exception as ex:
                     cur.execute(f"ROLLBACK TO SAVEPOINT {sp}")
-                    print(f"ERR: {sql[:70]} -> {ex}", file=sys.stderr)
-                    conn.rollback()
-                    return 3
+                    print(f"WARN continue: {sql[:70]} -> {ex}")
 
+            # Any remaining tables that FK to Stores.Id (catch-all).
+            cur.execute(
+                """
+                SELECT DISTINCT
+                    quote_ident(tc.table_schema) || '.' || quote_ident(tc.table_name) AS tbl,
+                    quote_ident(kcu.column_name) AS col
+                FROM information_schema.table_constraints tc
+                JOIN information_schema.key_column_usage kcu
+                  ON tc.constraint_name = kcu.constraint_name
+                 AND tc.table_schema = kcu.table_schema
+                JOIN information_schema.constraint_column_usage ccu
+                  ON ccu.constraint_name = tc.constraint_name
+                 AND ccu.table_schema = tc.table_schema
+                WHERE tc.constraint_type = 'FOREIGN KEY'
+                  AND ccu.table_name = 'Stores'
+                  AND ccu.column_name = 'Id'
+                  AND tc.table_name <> 'Stores'
+                ORDER BY 1
+                """
+            )
+            fk_refs = cur.fetchall()
+            print(f"FK refs to Stores: {len(fk_refs)}")
+            for j, (tbl, col) in enumerate(fk_refs):
+                sp = f"fk_{j}"
+                sql = f"DELETE FROM {tbl} WHERE {col} = ANY(%(ids)s::uuid[])"
+                cur.execute(f"SAVEPOINT {sp}")
+                try:
+                    cur.execute(sql, params)
+                    print(f"OK FK ({cur.rowcount}) {tbl}.{col}")
+                    cur.execute(f"RELEASE SAVEPOINT {sp}")
+                except Exception as ex:
+                    cur.execute(f"ROLLBACK TO SAVEPOINT {sp}")
+                    print(f"WARN FK: {tbl}.{col} -> {ex}")
+
+            cur.execute(
+                'DELETE FROM "Stores" WHERE "Id" = ANY(%(ids)s::uuid[])',
+                params,
+            )
+            print(f"Deleted Stores rows: {cur.rowcount}")
             conn.commit()
 
             cur.execute(
                 """
-                SELECT s."Id", s."Name"
+                SELECT s."Id", s."Name", s."IsActive"
                 FROM "Stores" s
                 WHERE lower(trim(s."Name")) = 'test store'
                    OR s."Id" = ANY(%s::uuid[])
@@ -140,10 +186,17 @@ def main() -> int:
             if left:
                 print("WARNING: still present after delete:")
                 for r in left:
-                    print(f"  id={r[0]} name={r[1]!r}")
+                    print(f"  id={r[0]} name={r[1]!r} active={r[2]}")
                 return 4
 
             print("All matched Test Store rows removed.")
+
+            cur.execute(
+                'SELECT s."Id", s."Name", s."IsActive" FROM "Stores" s ORDER BY s."Name"'
+            )
+            print("Remaining stores:")
+            for r in cur.fetchall():
+                print(f"  id={r[0]} name={r[1]!r} active={r[2]}")
     return 0
 
 
