@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Keyboard, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { colors, radii, spacing, typography } from "../theme";
+import { colors, radii, spacing, typography, fonts } from "../theme";
 import { PrimaryButton, SecondaryButton } from "./ui";
 
 type BarcodeScannerModalProps = {
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   hint: {
     color: "#fff",
     fontSize: 16,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
     backgroundColor: "rgba(0,0,0,0.45)",
     paddingHorizontal: 16,
     paddingVertical: 8,
@@ -144,6 +144,6 @@ const styles = StyleSheet.create({
   },
   closeText: {
     color: colors.primary,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
 });

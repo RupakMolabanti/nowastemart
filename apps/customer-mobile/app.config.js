@@ -1,7 +1,14 @@
 /**
  * Expo config for Inficart customer app.
  * After `eas init`, set extra.eas.projectId (or let EAS write it).
+ *
+ * Android push requires Firebase Cloud Messaging:
+ * - Place google-services.json next to this file (or set GOOGLE_SERVICES_JSON), and
+ * - Upload an FCM V1 service-account key via `eas credentials -p android`.
  */
+
+const fs = require("fs");
+const path = require("path");
 
 const IS_EAS_BUILD = process.env.EAS_BUILD === "true";
 /** Hosted under https://nowastemart.com/app/ */
@@ -10,6 +17,13 @@ const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || "";
 const GOOGLE_ANDROID_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
   "538149771992-vsqome7lqm48bui2i3ahgkpufnkjoag6.apps.googleusercontent.com";
+
+const googleServicesCandidate =
+  process.env.GOOGLE_SERVICES_JSON ||
+  path.join(__dirname, "google-services.json");
+const googleServicesFile = fs.existsSync(googleServicesCandidate)
+  ? googleServicesCandidate
+  : undefined;
 
 function googleIosUrlScheme(clientId) {
   const suffix = ".apps.googleusercontent.com";
@@ -54,6 +68,7 @@ const config = {
         "ACCESS_FINE_LOCATION",
         "POST_NOTIFICATIONS",
       ],
+      ...(googleServicesFile ? { googleServicesFile } : {}),
       ...(googleAndroidScheme
         ? {
             intentFilters: [

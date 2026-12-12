@@ -147,4 +147,8 @@ Leave empty until listings are live (site shows Coming soon).
 
 - Public App Store / Play review screenshots polish
 - GitHub Actions EAS CI
-- Production push credential deep-dive beyond EAS prompts (APNs / FCM)
+- Production push credentials (required for real device notifications):
+  1. Firebase project → add Android app `com.nowastemart.customer` → download `google-services.json` into `apps/customer-mobile/`
+  2. `eas credentials -p android` → upload FCM V1 service-account key from Firebase
+  3. `eas credentials -p ios` → confirm APNs key is attached
+  4. Rebuild store/APK (OTA is not enough — native FCM must be in the binary)

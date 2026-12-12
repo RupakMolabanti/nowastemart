@@ -1,7 +1,7 @@
 import React from "react";
 import { Text, View, StyleSheet } from "react-native";
 import { CategoryGrid, type CategoryTileItem } from "../components/CategoryGrid";
-import { colors, spacing } from "../theme";
+import { colors, spacing, fonts } from "../theme";
 
 type CategoriesScreenProps = {
   categories: CategoryTileItem[];
@@ -20,6 +20,6 @@ export function CategoriesScreen({ categories, onOpenCategory }: CategoriesScree
 
 const styles = StyleSheet.create({
   root: { gap: spacing.md },
-  title: { fontSize: 20, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
+  title: { fontSize: 20, fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.2 },
   sub: { fontSize: 13, color: colors.muted, marginTop: -6 },
 });

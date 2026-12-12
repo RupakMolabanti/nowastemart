@@ -9,7 +9,7 @@ import {
   type FilterableOffer,
 } from "../lib/productFilters";
 import { ALL_CATEGORY_PARENTS } from "../lib/categoryIcons";
-import { colors, radii, spacing } from "../theme";
+import { colors, radii, spacing, fonts } from "../theme";
 
 const SORT_OPTIONS: { key: ProductSortBy; label: string }[] = [
   { key: "featured", label: "Featured" },
@@ -201,13 +201,13 @@ const styles = StyleSheet.create({
   filterBtnText: {
     color: colors.muted,
     fontSize: 13,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
   filterBtnTextActive: {
     color: colors.primaryMuted,
   },
   clearBtn: { paddingVertical: 6, paddingHorizontal: 4 },
-  clearText: { color: colors.primary, fontSize: 13, fontWeight: "700" },
+  clearText: { color: colors.primary, fontSize: 13, fontFamily: fonts.bold },
   panel: {
     gap: 8,
     padding: 12,
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     color: colors.text,
     fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
     marginTop: 4,
   },
   chipScroll: { minHeight: 40 },
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryDim,
     borderColor: colors.borderAccent,
   },
-  chipText: { color: colors.muted, fontSize: 12, fontWeight: "600" },
+  chipText: { color: colors.muted, fontSize: 12, fontFamily: fonts.semibold },
   chipTextActive: { color: colors.primaryMuted },
   priceRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   priceInput: {
@@ -251,5 +251,5 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 14,
   },
-  priceSep: { color: colors.muted, fontWeight: "700" },
+  priceSep: { color: colors.muted, fontFamily: fonts.bold },
 });

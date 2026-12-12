@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, radii, spacing } from "../theme";
+import { colors, radii, spacing, fonts } from "../theme";
 
 type ScrollingNoticeBannerProps = {
   text: string;
@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   text: {
     color: colors.warning,
     fontSize: 12,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
     letterSpacing: 0.1,
   },
 });

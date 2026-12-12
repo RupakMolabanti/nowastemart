@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, radii, spacing } from "../theme";
+import { colors, radii, spacing, fonts } from "../theme";
 
 /** In-memory session dismissals (works on native + web without sessionStorage). */
 const dismissedKeys = new Set<string>();
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     // ~7.5:1 on #FEF3C7 — WCAG AA body
     color: "#78350F",
     fontSize: 13,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
     lineHeight: 18,
   },
   close: { padding: 2, flexShrink: 0 },

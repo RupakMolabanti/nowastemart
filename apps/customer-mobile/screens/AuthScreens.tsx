@@ -14,7 +14,7 @@ import {
   SectionTitle,
 } from "../components/ui";
 import { LEGAL_PRIVACY_URL, LEGAL_TERMS_URL } from "../lib/brand";
-import { colors, radii, typography } from "../theme";
+import { colors, radii, typography, fonts } from "../theme";
 import type { AuthScreenName } from "./types";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -306,7 +306,7 @@ export function AuthScreen({
               accessibilityRole="button"
               accessibilityLabel="Resend verification code"
             >
-              <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>
+              <Text style={{ ...typography.body, color: colors.primary, fontFamily: fonts.semibold }}>
                 Resend code
               </Text>
             </Pressable>
@@ -338,20 +338,20 @@ export function AuthScreen({
                 }}
               >
                 {acceptedLegal ? (
-                  <Text style={{ color: colors.onPrimary, fontSize: 14, fontWeight: "800", lineHeight: 16 }}>✓</Text>
+                  <Text style={{ color: colors.onPrimary, fontSize: 14, fontFamily: fonts.bold, lineHeight: 16 }}>✓</Text>
                 ) : null}
               </View>
               <Text style={{ ...typography.body, flex: 1 }}>
                 I agree to the{" "}
                 <Text
-                  style={{ color: colors.primary, fontWeight: "700" }}
+                  style={{ color: colors.primary, fontFamily: fonts.bold }}
                   onPress={() => void Linking.openURL(LEGAL_PRIVACY_URL)}
                 >
                   Privacy Policy
                 </Text>{" "}
                 and{" "}
                 <Text
-                  style={{ color: colors.primary, fontWeight: "700" }}
+                  style={{ color: colors.primary, fontFamily: fonts.bold }}
                   onPress={() => void Linking.openURL(LEGAL_TERMS_URL)}
                 >
                   Terms of Use
@@ -400,11 +400,11 @@ export function AuthScreen({
         {screen === "login" ? (
           <View style={{ flexDirection: "row", justifyContent: "center", gap: 16, marginTop: 4 }}>
             <Pressable onPress={() => onSwitchScreen("register")} accessibilityRole="link" accessibilityLabel="Create account">
-              <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Create account</Text>
+              <Text style={{ ...typography.body, color: colors.primary, fontFamily: fonts.semibold }}>Create account</Text>
             </Pressable>
             <Text style={{ ...typography.body, color: colors.muted }}>·</Text>
             <Pressable onPress={() => onSwitchScreen("forgot")} accessibilityRole="link" accessibilityLabel="Forgot password">
-              <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Forgot password?</Text>
+              <Text style={{ ...typography.body, color: colors.primary, fontFamily: fonts.semibold }}>Forgot password?</Text>
             </Pressable>
           </View>
         ) : screen === "register" ? (
@@ -414,7 +414,7 @@ export function AuthScreen({
             accessibilityLabel="Sign in"
             style={{ alignSelf: "center", marginTop: 4 }}
           >
-            <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Already have an account? Sign in</Text>
+            <Text style={{ ...typography.body, color: colors.primary, fontFamily: fonts.semibold }}>Already have an account? Sign in</Text>
           </Pressable>
         ) : (
           <Pressable
@@ -423,7 +423,7 @@ export function AuthScreen({
             accessibilityLabel="Back to sign in"
             style={{ alignSelf: "center", marginTop: 4 }}
           >
-            <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Back to sign in</Text>
+            <Text style={{ ...typography.body, color: colors.primary, fontFamily: fonts.semibold }}>Back to sign in</Text>
           </Pressable>
         )}
         {screen !== "forgot" ? (
@@ -449,7 +449,7 @@ export function AuthScreen({
             accessibilityLabel="Continue browsing without signing in"
             style={{ alignSelf: "center", marginTop: 12 }}
           >
-            <Text style={{ ...typography.body, color: colors.muted, fontWeight: "600" }}>
+            <Text style={{ ...typography.body, color: colors.muted, fontFamily: fonts.semibold }}>
               Continue browsing without signing in
             </Text>
           </Pressable>
@@ -457,10 +457,10 @@ export function AuthScreen({
         {screen === "login" ? (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16, marginTop: 12, justifyContent: "center" }}>
             <Pressable onPress={() => void Linking.openURL(LEGAL_PRIVACY_URL)} accessibilityRole="link">
-              <Text style={{ ...typography.caption, color: colors.primary, fontWeight: "600" }}>Privacy</Text>
+              <Text style={{ ...typography.caption, color: colors.primary, fontFamily: fonts.semibold }}>Privacy</Text>
             </Pressable>
             <Pressable onPress={() => void Linking.openURL(LEGAL_TERMS_URL)} accessibilityRole="link">
-              <Text style={{ ...typography.caption, color: colors.primary, fontWeight: "600" }}>Terms</Text>
+              <Text style={{ ...typography.caption, color: colors.primary, fontFamily: fonts.semibold }}>Terms</Text>
             </Pressable>
           </View>
         ) : null}

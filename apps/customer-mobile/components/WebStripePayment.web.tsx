@@ -8,7 +8,7 @@ import {
   useStripe,
 } from "@stripe/react-stripe-js";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
-import { colors, radii, spacing, typography } from "../theme";
+import { colors, radii, spacing, typography, fonts } from "../theme";
 
 type WebStripePaymentProps = {
   publishableKey: string;
@@ -243,7 +243,7 @@ export function WebStripePayment({
             },
             ".Label": {
               color: colors.muted,
-              fontWeight: "600",
+              fontFamily: fonts.semibold,
             },
           },
         },
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   payBtnText: {
     ...typography.body,
     color: colors.onPrimary,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
   secureHint: {
     ...typography.caption,

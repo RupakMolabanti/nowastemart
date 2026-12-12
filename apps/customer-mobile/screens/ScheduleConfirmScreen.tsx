@@ -13,6 +13,7 @@ import { confirmAction } from "../lib/confirm";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { formatAud } from "../lib/currency";
 import {
+  formatDeliveryAddress,
   formatVisitWhen,
   FULFILLMENT_LABELS,
   PAYMENT_LABELS,
@@ -62,6 +63,15 @@ export function ScheduleConfirmScreen({
             : "Payment received. The store has your click & collect list — show this Inficart order at the counter so your app price is applied."}
       </Text>
       <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>{APP_ONLY_OFFERS_NOTICE}</Text>
+      {order.fulfillmentType !== 0 ? (
+        <>
+          <Text style={{ ...typography.label, marginTop: 12 }}>Delivering to</Text>
+          <Text style={{ ...typography.body, color: colors.text, marginTop: 4 }}>
+            {formatDeliveryAddress(order.deliveryAddress, { includePhone: true }) ||
+              "Delivery address was not returned for this order."}
+          </Text>
+        </>
+      ) : null}
       {!order.paymentRequired || order.paymentStatus === 2 ? (
         <OrderTracker status={order.status} fulfillmentType={order.fulfillmentType} />
       ) : null}

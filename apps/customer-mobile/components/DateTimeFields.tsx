@@ -4,7 +4,7 @@ import DateTimePicker, {
   DateTimePickerAndroid,
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
-import { colors, radii, spacing, typography } from "../theme";
+import { colors, radii, spacing, typography, fonts } from "../theme";
 
 function parseDateOnly(value: string): Date {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     minHeight: 48,
   },
-  nativeBtnText: { color: colors.text, fontSize: 16, fontWeight: "600" },
+  nativeBtnText: { color: colors.text, fontSize: 16, fontFamily: fonts.semibold },
   nativeHint: { color: colors.muted, fontSize: 13 },
   picker: { gap: 8 },
   doneBtn: {
@@ -272,5 +272,5 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 16,
   },
-  doneText: { color: colors.onPrimary, fontSize: 15, fontWeight: "700" },
+  doneText: { color: colors.onPrimary, fontSize: 15, fontFamily: fonts.bold },
 });

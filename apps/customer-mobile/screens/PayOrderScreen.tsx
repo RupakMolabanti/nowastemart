@@ -4,7 +4,7 @@ import { WebStripePayment } from "../components/WebStripePayment";
 import { Card, PrimaryButton, StatusBanner } from "../components/ui";
 import { formatAud } from "../lib/currency";
 import { createOrderPaymentSheet, presentNativePayment } from "../lib/stripeCheckout";
-import { FULFILLMENT_LABELS, type NormalizedOrder } from "../lib/normalize";
+import { FULFILLMENT_LABELS, formatDeliveryAddress, type NormalizedOrder } from "../lib/normalize";
 import { colors, spacing, typography } from "../theme";
 
 type PayOrderScreenProps = {
@@ -101,6 +101,15 @@ export function PayOrderScreen({
     <Card>
       <Text style={{ ...typography.caption, color: colors.textSoft }}>{order.storeName}</Text>
       <Text style={{ ...typography.caption, color: colors.muted, marginTop: 2 }}>{fulfillment}</Text>
+      {order.fulfillmentType !== 0 ? (
+        <View style={{ marginTop: spacing.sm }}>
+          <Text style={typography.label}>Delivering to</Text>
+          <Text style={{ ...typography.body, color: colors.text, marginTop: 4 }}>
+            {formatDeliveryAddress(order.deliveryAddress, { includePhone: true }) ||
+              "Delivery address unavailable."}
+          </Text>
+        </View>
+      ) : null}
       <Text style={{ ...typography.display, marginTop: spacing.sm }}>{amountLabel}</Text>
       {order.serviceFeeOnline ? (
         <Text style={{ ...typography.body, marginTop: spacing.xs }}>

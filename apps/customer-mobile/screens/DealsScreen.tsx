@@ -3,7 +3,7 @@ import { Pressable, Text, View, StyleSheet } from "react-native";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
 import { ProductFilters } from "../components/ProductFilters";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
-import { colors } from "../theme";
+import { colors, fonts } from "../theme";
 
 type DealsScreenProps = {
   offers: OfferFeedOffer[];
@@ -68,9 +68,9 @@ export function DealsScreen({
 
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
-  title: { fontSize: 20, fontWeight: "800", color: colors.text },
+  title: { fontSize: 20, fontFamily: fonts.bold, color: colors.text },
   sub: { fontSize: 13, color: colors.muted, marginBottom: 4 },
-  note: { fontSize: 12, color: "#475569", lineHeight: 17, marginBottom: 4, fontWeight: "500" },
+  note: { fontSize: 12, color: "#475569", lineHeight: 17, marginBottom: 4, fontFamily: fonts.medium },
   secondaryLink: { alignSelf: "center", paddingVertical: 8 },
-  secondaryLinkText: { fontSize: 13, fontWeight: "600", color: colors.clearance },
+  secondaryLinkText: { fontSize: 13, fontFamily: fonts.semibold, color: colors.clearance },
 });

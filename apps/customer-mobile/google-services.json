@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "271372760693",
+    "project_id": "inficart-ee32c",
+    "storage_bucket": "inficart-ee32c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:271372760693:android:086888023d037771c9ea3c",
+        "android_client_info": {
+          "package_name": "com.nowastemart.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDyAtzq39A5CDwgplpIrPdp63N4uHb0mmM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

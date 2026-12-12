@@ -10,7 +10,7 @@ import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../compo
 import { ProductFilters } from "../components/ProductFilters";
 import { EmptyState, StoreCard } from "../components/ui";
 import type { NormalizedStore } from "../lib/normalize";
-import { colors, radii, spacing } from "../theme";
+import { colors, radii, spacing, fonts } from "../theme";
 
 type SearchScreenProps = {
   searchMode: CatalogSearchMode;
@@ -213,8 +213,8 @@ const styles = StyleSheet.create({
   storeList: { gap: spacing.sm },
   recentWrap: { gap: 10 },
   recentHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  recentTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
-  recentClear: { fontSize: 13, fontWeight: "600", color: colors.clearance },
+  recentTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
+  recentClear: { fontSize: 13, fontFamily: fonts.semibold, color: colors.clearance },
   recentChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     backgroundColor: colors.bgInput,
@@ -224,5 +224,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  chipText: { fontSize: 13, fontWeight: "600", color: colors.textSoft },
+  chipText: { fontSize: 13, fontFamily: fonts.semibold, color: colors.textSoft },
 });

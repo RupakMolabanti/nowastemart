@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, View, StyleSheet } from "react-native";
-import { colors, spacing, typography } from "../theme";
+import { colors, spacing, typography, fonts } from "../theme";
 
 const PICKUP_STEPS = ["Order placed", "Store accepted", "Packing", "Ready to collect", "Collected"];
 const DELIVERY_STEPS = ["Order placed", "Store accepted", "Packing", "On the way", "Arrived", "Delivered"];
@@ -134,6 +134,6 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   labelCurrent: {
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
 });

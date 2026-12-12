@@ -1,4 +1,4 @@
-import { StyleSheet, Platform } from "react-native";
+import { StyleSheet, Platform, type TextStyle } from "react-native";
 
 /** Consumer app — B: slate + amber on white canvas. */
 export const colors = {
@@ -89,36 +89,66 @@ export const shadows = {
   },
 };
 
+/**
+ * Shared brand typeface (same on iOS + Android + web).
+ * Use the weight-specific family names — Android ignores fontWeight on custom fonts.
+ */
+export const fonts = {
+  regular: "DMSans_400Regular",
+  medium: "DMSans_500Medium",
+  semibold: "DMSans_600SemiBold",
+  bold: "DMSans_700Bold",
+} as const;
+
+export type AppFontWeight = keyof typeof fonts;
+
+/** Map numeric/CSS weights onto the loaded DM Sans faces. */
+export function fontForWeight(weight?: TextStyle["fontWeight"] | string | number): string {
+  const w = String(weight ?? "400");
+  if (w === "700" || w === "800" || w === "900" || w === "bold") return fonts.bold;
+  if (w === "600" || w === "semibold") return fonts.semibold;
+  if (w === "500" || w === "medium") return fonts.medium;
+  return fonts.regular;
+}
+
 export const typography = {
   display: {
+    fontFamily: fonts.bold,
     fontSize: 30,
-    fontWeight: "700" as const,
     letterSpacing: -0.5,
     color: colors.text,
   },
   title: {
+    fontFamily: fonts.bold,
     fontSize: 22,
-    fontWeight: "700" as const,
     color: colors.text,
   },
   section: {
+    fontFamily: fonts.semibold,
     fontSize: 17,
-    fontWeight: "600" as const,
     color: colors.text,
   },
   body: {
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    color: colors.textSoft,
+    lineHeight: 21,
+  },
+  bodyStrong: {
+    fontFamily: fonts.semibold,
     fontSize: 14,
     color: colors.textSoft,
     lineHeight: 21,
   },
   caption: {
+    fontFamily: fonts.regular,
     fontSize: 12,
     color: colors.muted,
     lineHeight: 17,
   },
   label: {
+    fontFamily: fonts.bold,
     fontSize: 10,
-    fontWeight: "700" as const,
     letterSpacing: 1.15,
     textTransform: "uppercase" as const,
     color: colors.primaryMuted,

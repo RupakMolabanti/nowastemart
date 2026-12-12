@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
-import { colors, radii, shadows, spacing, typography } from "../theme";
+import { colors, radii, shadows, spacing, typography, fonts } from "../theme";
 
 export function HomeLogoLink({ onPress }: { onPress: () => void }) {
   return (
@@ -259,7 +259,7 @@ const styles = StyleSheet.create({
   topBarTitle: {
     color: colors.onChrome,
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
   topBarSubtitle: {
     color: "rgba(255,255,255,0.8)",
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   topBarCartBadgeText: {
     color: "#fff",
     fontSize: 10,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
   },
   signOutBtn: {
     paddingHorizontal: 10,
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   signOutText: {
     color: colors.onChrome,
     fontSize: 12,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
   },
   authHero: {
     alignItems: "center",
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
   searchModeText: {
     color: colors.muted,
     fontSize: 13,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
   },
   searchModeTextActive: {
     color: colors.primaryMuted,
@@ -382,6 +382,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
+    fontFamily: fonts.regular,
   },
   scanBtn: {
     backgroundColor: colors.primary,
@@ -415,7 +416,7 @@ const styles = StyleSheet.create({
   suggestLabel: {
     color: colors.text,
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
   },
   suggestSub: {
     color: colors.muted,
@@ -427,7 +428,7 @@ const styles = StyleSheet.create({
   },
   feedTitle: {
     fontSize: 20,
-    fontWeight: "700",
+    fontFamily: fonts.bold,
     color: colors.text,
   },
   screenBody: {

@@ -18,6 +18,7 @@ import { formatAud, formatFixed } from "../lib/currency";
 import {
   FULFILLMENT_LABELS,
   PAYMENT_LABELS,
+  formatDeliveryAddress,
   type FulfillmentOption,
   type NormalizedAddress,
   type NormalizedCartItem,
@@ -25,7 +26,7 @@ import {
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { DELIVERY_PREFERENCE_OPTIONS } from "../lib/deliveryPrefs";
 import { pickupOutsideStoreHours, type StoreHoursDay } from "../lib/storeHours";
-import { colors, typography } from "../theme";
+import { colors, typography, fonts } from "../theme";
 
 type CartScreenProps = {
   cart: { storeName: string; items: NormalizedCartItem[]; subtotal: number } | null;
@@ -237,7 +238,7 @@ export function CartScreen({
                       gap: 4,
                     }}
                   >
-                    <Text style={{ ...typography.body, fontWeight: "700" }}>Delivery summary</Text>
+                    <Text style={{ ...typography.body, fontFamily: fonts.bold }}>Delivery summary</Text>
                     {fee ? (
                       <Text style={typography.body}>
                         Delivery fee: {fee}
@@ -404,12 +405,21 @@ export function CartScreen({
                 </>
               ) : (
                 <>
-                  <Text style={{ ...typography.body, color: colors.muted }}>
-                    {[deliveryLine1, deliveryLine2, deliveryCity, deliveryPostal].filter(Boolean).join(", ")}
-                    {deliveryPhone ? ` · ${deliveryPhone}` : ""}
+                  <Text style={{ ...typography.label, marginTop: 4 }}>Selected address</Text>
+                  <Text style={{ ...typography.body, color: colors.text, marginTop: 4 }}>
+                    {formatDeliveryAddress(
+                      {
+                        line1: deliveryLine1,
+                        line2: deliveryLine2,
+                        city: deliveryCity,
+                        postalCode: deliveryPostal,
+                        phone: deliveryPhone,
+                      },
+                      { includePhone: true }
+                    )}
                   </Text>
                   {formatFixed(deliveryLat, 5) && formatFixed(deliveryLng, 5) ? (
-                    <Text style={{ ...typography.body, fontSize: 13, color: colors.muted }}>
+                    <Text style={{ ...typography.body, fontSize: 13, color: colors.muted, marginTop: 4 }}>
                       Delivery pin: {formatFixed(deliveryLat, 5)}, {formatFixed(deliveryLng, 5)}
                     </Text>
                   ) : (
@@ -490,6 +500,23 @@ export function CartScreen({
               />
             </>
           ) : null}
+          {fulfillmentType !== 0 ? (
+            <View style={{ marginBottom: 10 }}>
+              <Text style={typography.label}>Delivering to</Text>
+              <Text style={{ ...typography.body, color: colors.text, marginTop: 4 }}>
+                {formatDeliveryAddress(
+                  {
+                    line1: deliveryLine1,
+                    line2: deliveryLine2,
+                    city: deliveryCity,
+                    postalCode: deliveryPostal,
+                    phone: deliveryPhone,
+                  },
+                  { includePhone: true }
+                ) || "Add a delivery address above before placing your order."}
+              </Text>
+            </View>
+          ) : null}
           <CartSummary
             subtotal={cart!.subtotal}
             deliveryFee={
@@ -502,7 +529,12 @@ export function CartScreen({
             addressSummary={
               fulfillmentType === 0
                 ? undefined
-                : [deliveryLine1, deliveryCity, deliveryPostal].filter(Boolean).join(", ") || undefined
+                : formatDeliveryAddress({
+                    line1: deliveryLine1,
+                    line2: deliveryLine2,
+                    city: deliveryCity,
+                    postalCode: deliveryPostal,
+                  }) || "No address selected"
             }
             itemCount={cart!.items.reduce((sum, item) => sum + item.quantity, 0)}
             walletBalance={walletBalance}
@@ -573,7 +605,7 @@ const payStyles = StyleSheet.create({
   optionLabel: {
     ...typography.body,
     color: colors.text,
-    fontWeight: "600",
+    fontFamily: fonts.semibold,
   },
   optionLabelSelected: {
     color: colors.text,

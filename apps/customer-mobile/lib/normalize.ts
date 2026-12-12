@@ -516,6 +516,31 @@ export type NormalizedAddress = {
   isDefault: boolean;
 };
 
+/** Single-line delivery destination for checkout / order screens. */
+export function formatDeliveryAddress(
+  address?: {
+    line1?: string | null;
+    line2?: string | null;
+    city?: string | null;
+    postalCode?: string | null;
+    phone?: string | null;
+  } | null,
+  opts?: { includePhone?: boolean }
+): string {
+  if (!address) return "";
+  const parts = [
+    address.line1?.trim(),
+    address.line2?.trim(),
+    [address.city?.trim(), address.postalCode?.trim()].filter(Boolean).join(" "),
+  ].filter(Boolean);
+  const base = parts.join(", ");
+  if (!base) return "";
+  if (opts?.includePhone && address.phone?.trim()) {
+    return `${base} · ${address.phone.trim()}`;
+  }
+  return base;
+}
+
 export function normalizeAddress(raw: unknown): NormalizedAddress {
   const lat = pick<number | string>(raw, "latitude", "Latitude");
   const lng = pick<number | string>(raw, "longitude", "Longitude");
