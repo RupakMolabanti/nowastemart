@@ -14,7 +14,7 @@ import { APP_ONLY_OFFERS_NOTICE, PRODUCT_NAME_VARIANCE_NOTICE } from "../lib/cop
 import { formatAud } from "../lib/currency";
 import { toCustomerProductName } from "../lib/displayName";
 import { formatDiscountPercent } from "../lib/format";
-import { colors, radii, spacing, typography } from "../theme";
+import { colors, radii, spacing, typography, fonts } from "../theme";
 import type { ProductStoreSummary } from "./types";
 
 type ProductScreenProps = {
@@ -88,7 +88,7 @@ export function ProductScreen({
         <SectionTitle>{displayName}</SectionTitle>
         <Text style={typography.caption}>{category}</Text>
         {storeName ? (
-          <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600", marginTop: 4 }}>
+          <Text style={{ ...typography.body, color: colors.primary, fontFamily: fonts.semibold, marginTop: 4 }}>
             At {storeName}
           </Text>
         ) : null}
@@ -103,7 +103,7 @@ export function ProductScreen({
               gap: 4,
             }}
           >
-            <Text style={{ color: colors.error, fontWeight: "700" }}>Out of stock</Text>
+            <Text style={{ color: colors.error, fontFamily: fonts.bold }}>Out of stock</Text>
             <Text style={typography.body}>
               This product is not available to add right now. Tap Notify me and we will alert you when it is back.
             </Text>
@@ -113,7 +113,7 @@ export function ProductScreen({
             style={{
               color: roundedOff > 0 ? colors.deal : colors.primary,
               fontSize: 28,
-              fontWeight: "700",
+              fontFamily: fonts.bold,
               marginTop: spacing.sm,
             }}
           >
@@ -125,11 +125,11 @@ export function ProductScreen({
               </Text>
             ) : null}
             {roundedOff > 0 ? (
-              <Text style={{ fontSize: 14, color: colors.deal, fontWeight: "700" }}> · {roundedOff}% OFF</Text>
+              <Text style={{ fontSize: 14, color: colors.deal, fontFamily: fonts.bold }}> · {roundedOff}% OFF</Text>
             ) : null}
           </Text>
         ) : (
-          <Text style={{ color: colors.primary, fontSize: 28, fontWeight: "700", marginTop: spacing.sm }}>
+          <Text style={{ color: colors.primary, fontSize: 28, fontFamily: fonts.bold, marginTop: spacing.sm }}>
             {formatAud(unitPrice)}
           </Text>
         )}
@@ -210,7 +210,7 @@ export function ProductScreen({
             }${store.quantity > 0 ? ` · ${store.quantity} left` : " · out of stock"}`;
             return (
               <View key={store.storeId} style={{ paddingVertical: 8, gap: 4 }}>
-                <Text style={{ ...typography.body, fontWeight: "700" }}>{store.storeName}</Text>
+                <Text style={{ ...typography.body, fontFamily: fonts.bold }}>{store.storeName}</Text>
                 <Text style={typography.caption}>{detail}</Text>
               </View>
             );

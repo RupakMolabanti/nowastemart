@@ -44,27 +44,32 @@ function withAndroidBackCallback(config) {
       anchor + `
     val callback = object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
+        // Hand off to ReactActivity so JS BackHandler can decide.
+        // Keep this callback disabled during the call so we do not recurse.
         isEnabled = false
         try {
           this@MainActivity.onBackPressed()
         } finally {
-          isEnabled = true
+          if (!isFinishing && !isDestroyed) {
+            isEnabled = true
+          }
         }
       }
     }
     backCallback = callback
     onBackPressedDispatcher.addCallback(this, callback)`
     );
-    // React Native's invokeDefaultOnBackPressed() runs asynchronously after JS returns false.
-    // Disable our dispatcher callback while delegating to super so it exits instead of looping back into JS.
+    // React Native's exitApp() / unhandled back calls invokeDefaultOnBackPressed().
+    // Calling super.onBackPressed() here re-enters the dispatcher and can bounce into
+    // JS again (Alert dismisses, app stays open). Finish the task instead.
     if (src.includes("super.invokeDefaultOnBackPressed()")) {
       src = src.replace(
         "super.invokeDefaultOnBackPressed()",
         `backCallback?.isEnabled = false
-    try {
-      super.invokeDefaultOnBackPressed()
-    } finally {
-      backCallback?.isEnabled = true
+    backCallback?.remove()
+    backCallback = null
+    if (!isFinishing) {
+      finishAndRemoveTask()
     }`
       );
     } else {
@@ -75,10 +80,10 @@ function withAndroidBackCallback(config) {
         `
   override fun invokeDefaultOnBackPressed() {
     backCallback?.isEnabled = false
-    try {
-      super.invokeDefaultOnBackPressed()
-    } finally {
-      backCallback?.isEnabled = true
+    backCallback?.remove()
+    backCallback = null
+    if (!isFinishing) {
+      finishAndRemoveTask()
     }
   }
 ` +

@@ -148,7 +148,16 @@ public sealed class CustomerPushService : ICustomerPushService
         var dead = new List<string>();
         for (var i = 0; i < tokens.Count && i < tickets.Count; i++)
         {
-            var error = tickets[i].Details?.Error;
+            var ticket = tickets[i];
+            var error = ticket.Details?.Error;
+            if (!string.Equals(ticket.Status, "ok", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogWarning(
+                    "Expo push ticket error for token ending …{TokenSuffix}: status={Status} error={Error}",
+                    tokens[i].Length > 12 ? tokens[i][^12..] : tokens[i],
+                    ticket.Status,
+                    error ?? "(none)");
+            }
             if (string.Equals(error, "DeviceNotRegistered", StringComparison.OrdinalIgnoreCase))
                 dead.Add(tokens[i]);
         }

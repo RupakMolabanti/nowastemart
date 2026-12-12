@@ -18,6 +18,7 @@ import { confirmAction } from "../lib/confirm";
 import { formatDeliveryPreference } from "../lib/deliveryPrefs";
 import { toCustomerProductName } from "../lib/displayName";
 import {
+  formatDeliveryAddress,
   formatVisitWhen,
   FULFILLMENT_LABELS,
   PAYMENT_LABELS,
@@ -409,13 +410,14 @@ export function OrderDetailsScreen({
         {order.plannedPickupAtUtc ? ` · Pickup ${formatVisitWhen(order.plannedPickupAtUtc)}` : ""}
         {order.deliveryEtaUtc ? ` · ETA ${formatVisitWhen(order.deliveryEtaUtc)}` : ""}
       </Text>
-      {order.deliveryAddress ? (
-        <Text style={typography.body}>
-          Deliver to {[order.deliveryAddress.line1, order.deliveryAddress.city, order.deliveryAddress.postalCode]
-            .filter(Boolean)
-            .join(", ")}
-          {order.deliveryAddress.phone ? ` · ${order.deliveryAddress.phone}` : ""}
-        </Text>
+      {order.fulfillmentType !== 0 ? (
+        <>
+          <Text style={typography.label}>Delivering to</Text>
+          <Text style={{ ...typography.body, color: colors.text }}>
+            {formatDeliveryAddress(order.deliveryAddress, { includePhone: true }) ||
+              "Delivery address unavailable."}
+          </Text>
+        </>
       ) : null}
       {order.customerNotes ? <Text style={typography.body}>Note: {order.customerNotes}</Text> : null}
       <Text style={typography.body}>
@@ -460,9 +462,9 @@ export function OrderDetailsScreen({
         fulfillmentLabel={FULFILLMENT_LABELS[order.fulfillmentType]}
         paymentLabel={PAYMENT_LABELS[order.paymentMethod]}
         addressSummary={
-          order.deliveryAddress
-            ? [order.deliveryAddress.line1, order.deliveryAddress.city].filter(Boolean).join(", ")
-            : undefined
+          order.fulfillmentType === 0
+            ? undefined
+            : formatDeliveryAddress(order.deliveryAddress) || undefined
         }
         itemCount={order.items.reduce((sum, item) => sum + item.quantity, 0)}
         walletAmountApplied={order.walletAmountApplied}

@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
+import { useFonts } from "expo-font";
 import * as Linking from "expo-linking";
 import { Image as ExpoImage } from "expo-image";
 import { displayImageUrl } from "./lib/images";
@@ -27,6 +28,7 @@ import {
   DealsScreen,
   EnquiryScreen,
   HomeScreen,
+  HomeSearchBar,
   ImperfectSaleScreen,
   OrderDetailsScreen,
   PayOrderScreen,
@@ -82,7 +84,7 @@ import { formatFixed } from "./lib/currency";
 import { phoneValidationMessage } from "./lib/phone";
 import { pickupOutsideStoreHours } from "./lib/storeHours";
 import { ensureNotificationPermission, hasRegisteredPushToken, registerForPushNotifications } from "./lib/push";
-import { colors, shared } from "./theme";
+import { colors, shared, fonts, spacing } from "./theme";
 import { preloadStripe } from "./lib/preloadStripe";
 import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
 
@@ -100,7 +102,7 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
     if (!this.state.message) return this.props.children;
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#FFFFFF" }}>
-        <Text style={{ fontSize: 18, fontWeight: "700", color: "#0F172A" }}>InfiCart couldn't open</Text>
+        <Text style={{ fontSize: 18, fontFamily: fonts.bold, color: "#0F172A" }}>InfiCart couldn't open</Text>
         <Text style={{ marginTop: 8, fontSize: 14, lineHeight: 21, color: "#334155" }}>{this.state.message}</Text>
         <Pressable
           onPress={() => this.setState({ message: null })}
@@ -113,7 +115,7 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
             borderRadius: 8,
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>Try again</Text>
+          <Text style={{ color: "#FFFFFF", fontFamily: fonts.semibold }}>Try again</Text>
         </Pressable>
       </View>
     );
@@ -154,6 +156,12 @@ async function clearCachedAccountProfile(): Promise<void> {
 }
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    DMSans_400Regular: require("@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf"),
+    DMSans_500Medium: require("@expo-google-fonts/dm-sans/500Medium/DMSans_500Medium.ttf"),
+    DMSans_600SemiBold: require("@expo-google-fonts/dm-sans/600SemiBold/DMSans_600SemiBold.ttf"),
+    DMSans_700Bold: require("@expo-google-fonts/dm-sans/700Bold/DMSans_700Bold.ttf"),
+  });
   const [publishableKey, setPublishableKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -176,7 +184,7 @@ export default function App() {
     };
   }, []);
 
-  if (publishableKey === null) {
+  if (!fontsLoaded || publishableKey === null) {
     return (
       <SafeAreaProvider>
         <View style={shared.phoneShellOuter}>
@@ -422,6 +430,10 @@ function AppRoot() {
   const navStackRef = useRef(navStack);
   const goBackRef = useRef<() => void>(() => {});
   const mainScrollRef = useRef<ScrollView>(null);
+  const scrollOffsetsRef = useRef<Partial<Record<Screen, number>>>({});
+  const prevScreenRef = useRef<Screen>(screen);
+  const pendingRestoreYRef = useRef<number | null>(null);
+  const skipListReloadRef = useRef(false);
   const edgeSwipe = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, gesture) =>
@@ -433,9 +445,37 @@ function AppRoot() {
   ).current;
   navStackRef.current = navStack;
 
-  // One shared ScrollView backs every tab. Reset to top on navigation so a deep
-  // Home/Deals scroll doesn't leave Account/Orders stuck showing only the footer.
+  // One shared ScrollView backs every tab. Reset to top on most navigations so a
+  // deep Home/Deals scroll doesn't leave Account/Orders stuck at the footer —
+  // but when leaving a product, restore the list position the shopper left.
   useEffect(() => {
+    const prev = prevScreenRef.current;
+    prevScreenRef.current = screen;
+
+    const restoreY = (y: number) => {
+      pendingRestoreYRef.current = y;
+      const apply = () => {
+        if (pendingRestoreYRef.current == null) return;
+        mainScrollRef.current?.scrollTo({ y: pendingRestoreYRef.current, animated: false });
+        feedScroll.publish(pendingRestoreYRef.current);
+      };
+      requestAnimationFrame(() => {
+        apply();
+        requestAnimationFrame(apply);
+      });
+      setTimeout(() => {
+        apply();
+        pendingRestoreYRef.current = null;
+      }, 350);
+    };
+
+    if (prev === "product" && screen !== "product") {
+      skipListReloadRef.current = true;
+      restoreY(scrollOffsetsRef.current[screen] ?? 0);
+      return;
+    }
+
+    pendingRestoreYRef.current = null;
     mainScrollRef.current?.scrollTo({ y: 0, animated: false });
     feedScroll.publish(0);
   }, [screen]);
@@ -527,6 +567,7 @@ function AppRoot() {
   const [bannersLoading, setBannersLoading] = useState(false);
   const [homePage, setHomePage] = useState(1);
   const [homeHasMore, setHomeHasMore] = useState(false);
+  const [homeShowAllProducts, setHomeShowAllProducts] = useState(false);
   const [dealItems, setDealItems] = useState<NormalizedOffer[]>([]);
   const [dealPage, setDealPage] = useState(1);
   const [dealHasMore, setDealHasMore] = useState(false);
@@ -650,6 +691,7 @@ function AppRoot() {
   const [loading, setLoading] = useState(false);
   const loadingMoreRef = useRef(false);
   const [pushRegistered, setPushRegistered] = useState(false);
+  const [pushSetupNeeded, setPushSetupNeeded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Success toasts were noisy; keep a no-op so call sites stay simple. Errors still use setError.
   const setNotice = (_message?: string | null) => {};
@@ -741,8 +783,13 @@ function AppRoot() {
     // Defer push permission so home posters aren't fighting for bandwidth right after login.
     const pushTimer = setTimeout(() => {
       void registerForPushNotifications(authedFetch)
-        .then((token) => {
-          if (token) setPushRegistered(true);
+        .then((result) => {
+          if (result.token) {
+            setPushRegistered(true);
+            setPushSetupNeeded(false);
+          } else if (result.permissionGranted && (result.reason === "fcm_missing" || result.reason === "token_failed")) {
+            setPushSetupNeeded(true);
+          }
         })
         .catch(() => {
           // Permission may be denied — order updates then won't reach this device as push.
@@ -757,14 +804,20 @@ function AppRoot() {
   useEffect(() => {
     if (!accessToken) {
       setPushRegistered(false);
+      setPushSetupNeeded(false);
       return;
     }
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
       // If the user allowed notifications in system Settings, register order push then.
       void registerForPushNotifications(authedFetch)
-        .then((token) => {
-          if (token) setPushRegistered(true);
+        .then((result) => {
+          if (result.token) {
+            setPushRegistered(true);
+            setPushSetupNeeded(false);
+          } else if (result.permissionGranted && (result.reason === "fcm_missing" || result.reason === "token_failed")) {
+            setPushSetupNeeded(true);
+          }
         })
         .catch(() => undefined);
     });
@@ -898,12 +951,19 @@ function AppRoot() {
   }, [accessToken]);
 
   useEffect(() => {
+    // Returning from a product must keep the already-loaded pages/filters so
+    // scroll restore lands on the same cards the shopper was looking at.
+    if (skipListReloadRef.current) {
+      skipListReloadRef.current = false;
+      return;
+    }
     if (screen === "home") {
       setSearch("");
       setStoreSearch("");
       setSearchSuggestions([]);
       setSelectedCategory(null);
       setSearchItems([]);
+      setHomeShowAllProducts(false);
       // Posters first — largest above-the-fold paint after login.
       void loadHomeBanners();
       void loadHome(1, false);
@@ -1177,8 +1237,13 @@ function AppRoot() {
       );
       return;
     }
-    const token = await registerForPushNotifications(authedFetch).catch(() => null);
-    if (token) setPushRegistered(true);
+    const result = await registerForPushNotifications(authedFetch).catch(() => null);
+    if (result?.token) {
+      setPushRegistered(true);
+      setPushSetupNeeded(false);
+    } else if (result?.permissionGranted && (result.reason === "fcm_missing" || result.reason === "token_failed")) {
+      setPushSetupNeeded(true);
+    }
   }
 
   async function watchStock(productId: string) {
@@ -3834,7 +3899,10 @@ function AppRoot() {
               onPress: () => {
                 exitingAppRef.current = true;
                 exitPromptOpenRef.current = false;
-                BackHandler.exitApp();
+                // Let the Alert finish dismissing, then ask native to leave the task.
+                setTimeout(() => {
+                  BackHandler.exitApp();
+                }, 60);
               },
             },
           ],
@@ -3945,6 +4013,8 @@ function AppRoot() {
 
   function loadMoreList(_page?: number) {
     if (loading || loadingMoreRef.current || !listHasMore) return;
+    // Home stays short until the shopper taps Show all.
+    if (screen === "home" && !homeShowAllProducts) return;
     const next = listPage + 1;
     loadingMoreRef.current = true;
     const done = () => {
@@ -3967,9 +4037,22 @@ function AppRoot() {
     };
   }) {
     const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+    const current = navStackRef.current[navStackRef.current.length - 1] ?? screen;
+    if (current !== "product") {
+      scrollOffsetsRef.current[current] = contentOffset.y;
+    }
     feedScroll.publish(contentOffset.y);
     if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 480) {
       loadMoreList();
+    }
+  }
+
+  function onFeedContentSizeChange(_width: number, height: number) {
+    const y = pendingRestoreYRef.current;
+    if (y == null) return;
+    if (height >= y + 80) {
+      mainScrollRef.current?.scrollTo({ y, animated: false });
+      feedScroll.publish(y);
     }
   }
 
@@ -4070,6 +4153,20 @@ function AppRoot() {
         />
       ) : null}
 
+      {screen === "home" ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, backgroundColor: colors.bg }}>
+          <HomeSearchBar
+            search={search}
+            onSubmitSearch={submitCatalogSearch}
+            onScan={() => {
+              Keyboard.dismiss();
+              setSearchMode("products");
+              setScannerOpen(true);
+            }}
+          />
+        </View>
+      ) : null}
+
       <FeedScrollProvider api={feedScroll}>
       <ScrollView
         ref={mainScrollRef}
@@ -4088,7 +4185,8 @@ function AppRoot() {
             : [shared.feedScroll, { paddingBottom: bottomClearance }]
         }
         onScroll={onFeedScroll}
-        scrollEventThrottle={200}
+        onContentSizeChange={onFeedContentSizeChange}
+        scrollEventThrottle={48}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
@@ -4201,6 +4299,7 @@ function AppRoot() {
                 onToggleSaveAsDefault={() => setSaveAddressAsDefault((v) => !v)}
                 onSaveAddress={() => void saveCurrentAddress()}
                 notificationsEnabled={pushRegistered || hasRegisteredPushToken()}
+                notificationsSetupNeeded={pushSetupNeeded && !(pushRegistered || hasRegisteredPushToken())}
                 onOpenInquiries={() => void loadEnquiriesScreen()}
                 onOpenNotificationSettings={() => void openAppSettings()}
                 onLogout={() => void logout()}
@@ -4219,6 +4318,8 @@ function AppRoot() {
                 loading={loading}
                 page={listPage}
                 hasMore={listHasMore}
+                showAllProducts={homeShowAllProducts}
+                hideSearch
                 onSearchChange={setSearch}
                 onSubmitSearch={submitCatalogSearch}
                 onScan={() => {
@@ -4234,6 +4335,7 @@ function AppRoot() {
                   void loadCategories();
                   setScreen("categories");
                 }}
+                onShowAllProducts={() => setHomeShowAllProducts(true)}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
               />

@@ -11,6 +11,13 @@ const PROJECT_ID =
 
 let registeredToken: string | null = null;
 
+export type PushRegistrationResult = {
+  token: string | null;
+  permissionGranted: boolean;
+  /** Why registration did not complete when permission was granted. */
+  reason?: "web" | "simulator" | "denied" | "fcm_missing" | "api_failed" | "token_failed";
+};
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -50,13 +57,19 @@ async function ensureAndroidOrderChannel() {
 
 export async function registerForPushNotifications(
   authedFetch: (path: string, init?: RequestInit) => Promise<Response>
-): Promise<string | null> {
-  if (Platform.OS === "web") return null;
-  if (!Device.isDevice) return null;
+): Promise<PushRegistrationResult> {
+  if (Platform.OS === "web") {
+    return { token: null, permissionGranted: false, reason: "web" };
+  }
+  if (!Device.isDevice) {
+    return { token: null, permissionGranted: false, reason: "simulator" };
+  }
 
   await ensureAndroidOrderChannel();
   const granted = await ensureNotificationPermission();
-  if (!granted) return null;
+  if (!granted) {
+    return { token: null, permissionGranted: false, reason: "denied" };
+  }
 
   let token: string | null = null;
   try {
@@ -64,13 +77,21 @@ export async function registerForPushNotifications(
     token = tokenResponse.data || null;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    // Android needs google-services.json + FCM in the store build. Fail quietly until that is set up.
-    if (/FirebaseApp is not initialized|fcm-credentials|Default FirebaseApp/i.test(message)) {
-      return null;
+    // Android needs google-services.json in the native build + an FCM key on the Expo project.
+    if (/FirebaseApp is not initialized|fcm-credentials|Default FirebaseApp|FCM|Firebase/i.test(message)) {
+      if (__DEV__) {
+        console.warn("[push] Expo token unavailable — FCM/Firebase not configured:", message);
+      }
+      return { token: null, permissionGranted: true, reason: "fcm_missing" };
     }
-    throw err;
+    if (__DEV__) {
+      console.warn("[push] getExpoPushTokenAsync failed:", message);
+    }
+    return { token: null, permissionGranted: true, reason: "token_failed" };
   }
-  if (!token) return null;
+  if (!token) {
+    return { token: null, permissionGranted: true, reason: "token_failed" };
+  }
 
   const res = await authedFetch(`/api/customer/push-token`, {
     method: "POST",
@@ -79,8 +100,13 @@ export async function registerForPushNotifications(
       platform: Platform.OS,
     }),
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    if (__DEV__) {
+      console.warn("[push] Failed to save push token:", res.status);
+    }
+    return { token: null, permissionGranted: true, reason: "api_failed" };
+  }
 
   registeredToken = token;
-  return token;
+  return { token, permissionGranted: true };
 }

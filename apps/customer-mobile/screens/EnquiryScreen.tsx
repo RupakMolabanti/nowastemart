@@ -11,7 +11,7 @@ import {
 } from "../components/ui";
 import { formatVisitWhen } from "../lib/normalize";
 import type { NormalizedStore } from "../lib/normalize";
-import { colors, typography } from "../theme";
+import { colors, typography, fonts } from "../theme";
 import type { CustomerEnquiry, EnquiryProductContext } from "./types";
 
 type EnquiryScreenProps = {
@@ -80,7 +80,7 @@ export function EnquiryScreen({
       )}
       {enquiryProduct ? (
         <View style={{ gap: 4, padding: 12, borderRadius: 10, backgroundColor: colors.primaryDim }}>
-          <Text style={{ color: colors.text, fontWeight: "700" }}>{enquiryProduct.productName}</Text>
+          <Text style={{ color: colors.text, fontFamily: fonts.bold }}>{enquiryProduct.productName}</Text>
           <Text style={typography.caption}>
             {[enquiryProduct.storeName, enquiryProduct.category]
               .filter(Boolean)
@@ -105,7 +105,7 @@ export function EnquiryScreen({
               {selectedStore ? (
                 <View style={{ gap: 8 }}>
                   <View style={{ padding: 12, borderRadius: 12, backgroundColor: colors.primaryDim }}>
-                    <Text style={{ color: colors.primary, fontWeight: "700" }}>{selectedStore.name}</Text>
+                    <Text style={{ color: colors.primary, fontFamily: fonts.bold }}>{selectedStore.name}</Text>
                     {selectedStore.city ? (
                       <Text style={typography.caption}>{selectedStore.city}</Text>
                     ) : null}
@@ -193,7 +193,7 @@ export function EnquiryScreen({
                     gap: 4,
                   }}
                 >
-                  <Text style={{ color: colors.primary, fontWeight: "700" }}>Store reply</Text>
+                  <Text style={{ color: colors.primary, fontFamily: fonts.bold }}>Store reply</Text>
                   <Text style={typography.body}>{item.ownerReply}</Text>
                 </View>
               ) : (

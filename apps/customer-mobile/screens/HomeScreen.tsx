@@ -8,11 +8,13 @@ import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../compo
 import { ProductFilters } from "../components/ProductFilters";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { mergeAllCategories } from "../lib/categoryIcons";
-import { colors, radii, spacing } from "../theme";
+import { colors, radii, spacing, fonts } from "../theme";
 
 export type HomeCategory = CategoryTileItem;
 
 const HOME_CATEGORY_PREVIEW = 8;
+/** Keep Home short — full catalogue only after Show all. */
+const HOME_PRODUCT_PREVIEW = 8;
 
 type HomeScreenProps = {
   search: string;
@@ -24,6 +26,8 @@ type HomeScreenProps = {
   loading: boolean;
   page: number;
   hasMore: boolean;
+  /** When false, Home shows a short product preview only. */
+  showAllProducts: boolean;
   onSearchChange: (text: string) => void;
   onSubmitSearch: () => void;
   onScan: () => void;
@@ -32,9 +36,37 @@ type HomeScreenProps = {
   onOpenImperfect: () => void;
   onOpenCategory: (name: string) => void;
   onViewAllCategories: () => void;
+  onShowAllProducts: () => void;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
+  /** When true, search is rendered outside the scroll view (sticky). */
+  hideSearch?: boolean;
 };
+
+/** Sticky home search — keep outside the main ScrollView. */
+export function HomeSearchBar({
+  search,
+  onSubmitSearch,
+  onScan,
+}: {
+  search: string;
+  onSubmitSearch: () => void;
+  onScan: () => void;
+}) {
+  return (
+    <View style={styles.searchRow}>
+      <Pressable style={styles.searchBox} onPress={onSubmitSearch} accessibilityRole="button" accessibilityLabel="Search">
+        <Ionicons name="search" size={18} color={colors.muted} />
+        <Text style={[styles.searchPlaceholder, search ? styles.searchValue : null]} numberOfLines={1}>
+          {search || 'Search "atta", milk, snacks...'}
+        </Text>
+      </Pressable>
+      <Pressable onPress={onScan} style={styles.scanBtn} accessibilityLabel="Scan barcode">
+        <Ionicons name="scan-outline" size={20} color={colors.onChrome} />
+      </Pressable>
+    </View>
+  );
+}
 
 export function HomeScreen({
   search,
@@ -46,6 +78,7 @@ export function HomeScreen({
   loading,
   page,
   hasMore,
+  showAllProducts,
   onSubmitSearch,
   onScan,
   onBannerPress,
@@ -53,8 +86,10 @@ export function HomeScreen({
   onOpenImperfect,
   onOpenCategory,
   onViewAllCategories,
+  onShowAllProducts,
   onPageChange,
   offerHandlers,
+  hideSearch = false,
 }: HomeScreenProps) {
   // Same canonical departments as View all — never show raw/legacy Product.Category strings.
   const preview = useMemo(() => {
@@ -65,19 +100,15 @@ export function HomeScreen({
     return merged.filter((c) => c.name !== "Other").slice(0, HOME_CATEGORY_PREVIEW);
   }, [categories]);
 
+  const productPreview = showAllProducts ? offers : offers.slice(0, HOME_PRODUCT_PREVIEW);
+  const canShowAllProducts =
+    !showAllProducts && (offers.length > HOME_PRODUCT_PREVIEW || hasMore);
+
   return (
     <View style={styles.root}>
-      <View style={styles.searchRow}>
-        <Pressable style={styles.searchBox} onPress={onSubmitSearch}>
-          <Ionicons name="search" size={18} color={colors.muted} />
-          <Text style={[styles.searchPlaceholder, search ? styles.searchValue : null]} numberOfLines={1}>
-            {search || 'Search "atta", milk, snacks...'}
-          </Text>
-        </Pressable>
-        <Pressable onPress={onScan} style={styles.scanBtn} accessibilityLabel="Scan barcode">
-          <Ionicons name="scan-outline" size={20} color={colors.onChrome} />
-        </Pressable>
-      </View>
+      {hideSearch ? null : (
+        <HomeSearchBar search={search} onSubmitSearch={onSubmitSearch} onScan={onScan} />
+      )}
 
       <DismissibleNotice text={APP_ONLY_OFFERS_NOTICE} storageKey="home-app-only" />
 
@@ -148,22 +179,40 @@ export function HomeScreen({
       ) : null}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>All products</Text>
-        <ProductFilters key="home-filters" offers={offers} loading={loading} onSelectCategory={onOpenCategory}>
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>{showAllProducts ? "All products" : "Products"}</Text>
+          {canShowAllProducts ? (
+            <Pressable onPress={onShowAllProducts} hitSlop={8}>
+              <Text style={styles.seeAll}>Show all</Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <ProductFilters
+          key={showAllProducts ? "home-filters-all" : "home-filters-preview"}
+          offers={productPreview}
+          loading={loading}
+          onSelectCategory={onOpenCategory}
+        >
           {(filtered) => (
             <OfferFeed
               offers={filtered}
               grid
               loading={loading}
               page={page}
-              hasMore={hasMore}
-              onPageChange={onPageChange}
+              hasMore={showAllProducts ? hasMore : false}
+              onPageChange={showAllProducts ? onPageChange : undefined}
               emptyTitle="No products yet"
               emptyMessage="No products match these filters."
               {...offerHandlers}
             />
           )}
         </ProductFilters>
+        {canShowAllProducts ? (
+          <Pressable style={styles.viewAllBtn} onPress={onShowAllProducts}>
+            <Text style={styles.viewAllBtnText}>Show all products</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.clearance} />
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -171,7 +220,13 @@ export function HomeScreen({
 
 const styles = StyleSheet.create({
   root: { gap: spacing.md },
-  searchRow: { flexDirection: "row", gap: 10, alignItems: "center" },
+  searchRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+    backgroundColor: colors.bg,
+    paddingBottom: spacing.sm,
+  },
   searchBox: {
     flex: 1,
     flexDirection: "row",
@@ -182,8 +237,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
   },
-  searchPlaceholder: { flex: 1, color: colors.muted, fontSize: 14, fontWeight: "500" },
-  searchValue: { color: colors.text, fontWeight: "600" },
+  searchPlaceholder: { flex: 1, color: colors.muted, fontSize: 14, fontFamily: fonts.medium },
+  searchValue: { color: colors.text, fontFamily: fonts.semibold },
   scanBtn: {
     backgroundColor: colors.chrome,
     borderRadius: radii.pill,
@@ -217,12 +272,12 @@ const styles = StyleSheet.create({
   quickIconDeal: { backgroundColor: colors.dealDim },
   quickIconImperfect: { backgroundColor: colors.clearanceDim },
   quickCopy: { flex: 1, gap: 1 },
-  quickTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
-  quickSub: { fontSize: 12, color: colors.muted, fontWeight: "500" },
+  quickTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
+  quickSub: { fontSize: 12, color: colors.muted, fontFamily: fonts.medium },
   section: { gap: 12 },
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
-  seeAll: { color: colors.clearance, fontWeight: "600", fontSize: 13 },
+  sectionTitle: { fontSize: 18, fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.2 },
+  seeAll: { color: colors.clearance, fontFamily: fonts.semibold, fontSize: 13 },
   viewAllBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -234,6 +289,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.bgInput,
   },
-  viewAllBtnText: { fontSize: 13, fontWeight: "700", color: colors.clearance },
+  viewAllBtnText: { fontSize: 13, fontFamily: fonts.bold, color: colors.clearance },
   rail: { paddingRight: 8 },
 });

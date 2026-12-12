@@ -67,6 +67,8 @@ type AccountScreenProps = {
   onToggleSaveAsDefault: () => void;
   onSaveAddress: () => void;
   notificationsEnabled: boolean;
+  /** Permission granted but device could not register for Expo/FCM push yet. */
+  notificationsSetupNeeded?: boolean;
   onOpenInquiries: () => void;
   onOpenNotificationSettings?: () => void;
   onLogout: () => void;
@@ -116,6 +118,7 @@ export function AccountScreen({
   onToggleSaveAsDefault,
   onSaveAddress,
   notificationsEnabled,
+  notificationsSetupNeeded = false,
   onOpenInquiries,
   onOpenNotificationSettings,
   onLogout,
@@ -301,7 +304,9 @@ export function AccountScreen({
           <Text style={typography.body}>
             {notificationsEnabled
               ? "Order notifications are on. You’ll get updates when your order status changes."
-              : "Order notifications turn on when you allow notifications for InfiCart."}
+              : notificationsSetupNeeded
+                ? "Notifications are allowed on this phone, but order push is not connected yet. A store build with Firebase Cloud Messaging is required."
+                : "Order notifications turn on when you allow notifications for InfiCart."}
           </Text>
           {!notificationsEnabled && onOpenNotificationSettings ? (
             <SecondaryButton label="Open notification settings" onPress={onOpenNotificationSettings} />
