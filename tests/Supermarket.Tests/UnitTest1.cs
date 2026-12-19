@@ -418,6 +418,37 @@ internal sealed class FakeStripePaymentLookup : Supermarket.Application.Payments
         => Task.FromResult<string?>(null);
 }
 
+internal sealed class FakeDoorDashDriveService : Supermarket.Application.Delivery.Interfaces.IDoorDashDriveService
+{
+    public bool IsConfigured => false;
+
+    public Task<Supermarket.Application.Delivery.Interfaces.DoorDashQuoteResult> QuoteAsync(
+        Store store,
+        string externalDeliveryId,
+        Supermarket.Application.Delivery.Interfaces.DoorDashDropoffHint dropoff,
+        decimal orderValueAud,
+        string? dropoffGivenName,
+        string? dropoffInstructions,
+        bool contactless,
+        CancellationToken cancellationToken = default)
+        => throw new InvalidOperationException("DoorDash delivery is not configured.");
+
+    public Task<Supermarket.Application.Delivery.Interfaces.DoorDashQuoteResult> BookAsync(
+        Order order,
+        Store store,
+        User customer,
+        CancellationToken cancellationToken = default)
+        => throw new InvalidOperationException("DoorDash delivery is not configured.");
+
+    public Task CancelAsync(Order order, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
+    public bool IsWebhookAuthorized(string? authorizationHeader) => true;
+
+    public Task ApplyWebhookAsync(string json, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+}
+
 internal static class CustomerCommerceTestFactory
 {
     public static OrderService CreateOrderService(TestApplicationDbContext db, User customer)
@@ -430,6 +461,7 @@ internal static class CustomerCommerceTestFactory
             new FakeCustomerPushService(),
             new FakeCustomerWalletService(),
             new FakeStripePaymentLookup(),
+            new FakeDoorDashDriveService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<OrderService>.Instance);
     }
 

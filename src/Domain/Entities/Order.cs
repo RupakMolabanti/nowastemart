@@ -62,6 +62,8 @@ public sealed class Order : AuditableEntity
     public string? ThirdPartyProvider { get; set; }
     public string? ThirdPartyQuoteId { get; set; }
     public string? ThirdPartyTrackingId { get; set; }
+    public string? ThirdPartyTrackingUrl { get; set; }
+    public string? ThirdPartySupportReference { get; set; }
 
     public string? StripeCheckoutSessionId { get; set; }
     public string? StripePaymentIntentId { get; set; }

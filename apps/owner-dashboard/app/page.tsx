@@ -103,7 +103,7 @@ type OrderRow = {
 };
 
 const PREVIEW_LIMIT = 5;
-const FULFILLMENT = ["Pickup", "Store delivery", "Courier"];
+const FULFILLMENT = ["Pickup", "Store delivery", "DoorDash"];
 
 function setRangeDays(days: number) {
   const to = new Date();

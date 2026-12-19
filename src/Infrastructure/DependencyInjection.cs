@@ -41,10 +41,12 @@ using Supermarket.Infrastructure.Comms;
 using Supermarket.Infrastructure.Customer;
 using Supermarket.Infrastructure.Enquiries;
 using Supermarket.Infrastructure.Leads;
+using Supermarket.Application.Delivery.Interfaces;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Application.Payments.Interfaces;
 using Supermarket.Domain.Enums;
+using Supermarket.Infrastructure.Delivery;
 using Supermarket.Infrastructure.Orders;
 using Supermarket.Infrastructure.Payments;
 using Supermarket.Infrastructure.PickupVisits;
@@ -235,6 +237,23 @@ public static class DependencyInjection
         services.AddScoped<IImperfectSaleWatchService, ImperfectSaleWatchService>();
         services.AddScoped<IStoreEnquiryService, StoreEnquiryService>();
         services.AddScoped<IOwnerJoinLeadService, OwnerJoinLeadService>();
+        services.Configure<DoorDashOptions>(o =>
+        {
+            var d = configuration.GetSection(DoorDashOptions.SectionName);
+            o.Enabled = bool.TryParse(d["Enabled"], out var enabled) && enabled;
+            o.Environment = d["Environment"] ?? "sandbox";
+            o.DeveloperId = d["DeveloperId"] ?? string.Empty;
+            o.KeyId = d["KeyId"] ?? string.Empty;
+            o.SigningSecret = d["SigningSecret"] ?? string.Empty;
+            o.WebhookUsername = d["WebhookUsername"] ?? string.Empty;
+            o.WebhookPassword = d["WebhookPassword"] ?? string.Empty;
+        });
+        services.AddHttpClient<DoorDashDriveClient>(client =>
+        {
+            client.BaseAddress = new Uri("https://openapi.doordash.com/");
+            client.Timeout = TimeSpan.FromSeconds(20);
+        });
+        services.AddScoped<IDoorDashDriveService, DoorDashDriveService>();
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<ICustomerWalletService, CustomerWalletService>();
         services.AddScoped<IStoreBannerService, StoreBannerService>();

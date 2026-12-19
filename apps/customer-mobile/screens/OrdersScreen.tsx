@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Image, Platform, Text, TextInput, View } from "react-native";
+import { Alert, Image, Linking, Platform, Text, TextInput, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { OrderTracker } from "../components/OrderTracker";
 import {
@@ -429,6 +429,21 @@ export function OrderDetailsScreen({
         <Text style={typography.body}>
           Delivery: {formatDeliveryPreference(order.deliveryPreference, order.deliveryPreferenceNote)}
         </Text>
+      ) : null}
+      {order.fulfillmentType === 2 ? (
+        <>
+          <Text style={typography.body}>
+            {order.thirdPartySupportReference
+              ? `DoorDash support ID: ${order.thirdPartySupportReference}`
+              : "A DoorDash driver is requested after the store packs your order."}
+          </Text>
+          {order.thirdPartyTrackingUrl ? (
+            <SecondaryButton
+              label="Track DoorDash driver"
+              onPress={() => void Linking.openURL(order.thirdPartyTrackingUrl!)}
+            />
+          ) : null}
+        </>
       ) : null}
       {order.unavailableCreditAmount > 0 ? (
         <Text style={typography.body}>

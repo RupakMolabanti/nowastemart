@@ -124,10 +124,8 @@ public sealed class StoresController : ControllerBase
             return NotFound();
 
         store.PickupEnabled = request.PickupEnabled;
-        // Offering delivery enables store-run delivery only. Courier is deferred.
-        var offerDelivery = request.StoreDeliveryEnabled || request.ThirdPartyDeliveryEnabled;
-        store.StoreDeliveryEnabled = offerDelivery;
-        store.ThirdPartyDeliveryEnabled = false;
+        store.StoreDeliveryEnabled = request.StoreDeliveryEnabled;
+        store.ThirdPartyDeliveryEnabled = request.ThirdPartyDeliveryEnabled;
         store.DeliveryRadiusKm = request.DeliveryRadiusKm;
         store.StoreDeliveryFee = Math.Max(0m, request.StoreDeliveryFee);
         store.StoreDeliveryMinOrder = Math.Max(0m, request.StoreDeliveryMinOrder);
@@ -147,7 +145,7 @@ public sealed class StoresController : ControllerBase
             .ToList();
         try
         {
-            DeliveryFeeTiers.Validate(store.StoreDeliveryMinOrder, tierDtos, offerDelivery);
+            DeliveryFeeTiers.Validate(store.StoreDeliveryMinOrder, tierDtos, request.StoreDeliveryEnabled);
         }
         catch (InvalidOperationException ex)
         {

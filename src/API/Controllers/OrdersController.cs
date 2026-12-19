@@ -28,7 +28,16 @@ public sealed class OrdersController : ControllerBase
         Guid orderId,
         [FromBody] UpdateOrderStatusRequest request,
         CancellationToken cancellationToken)
-        => Ok(await _orders.UpdateStatusAsync(orderId, request, cancellationToken));
+    {
+        try
+        {
+            return Ok(await _orders.UpdateStatusAsync(orderId, request, cancellationToken));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
 
     [HttpPost("{orderId:guid}/payment")]
     public async Task<IActionResult> MarkPayment(

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Delivery.Interfaces;
 using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Orders;
 using Supermarket.Application.Orders.Interfaces;
@@ -28,6 +29,7 @@ public sealed class OrderService : IOrderService
     private readonly ICustomerPushService _customerPush;
     private readonly ICustomerWalletService _wallet;
     private readonly IStripePaymentLookup _stripePayments;
+    private readonly IDoorDashDriveService _doorDash;
     private readonly ILogger<OrderService> _logger;
 
     public OrderService(
@@ -38,6 +40,7 @@ public sealed class OrderService : IOrderService
         ICustomerPushService customerPush,
         ICustomerWalletService wallet,
         IStripePaymentLookup stripePayments,
+        IDoorDashDriveService doorDash,
         ILogger<OrderService> logger)
     {
         _db = db;
@@ -47,6 +50,7 @@ public sealed class OrderService : IOrderService
         _customerPush = customerPush;
         _wallet = wallet;
         _stripePayments = stripePayments;
+        _doorDash = doorDash;
         _logger = logger;
     }
 
@@ -54,7 +58,8 @@ public sealed class OrderService : IOrderService
         Guid storeId,
         double? deliveryLatitude = null,
         double? deliveryLongitude = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DoorDashDropoffHint? dropoff = null)
     {
         EnsureCustomer();
 
@@ -127,7 +132,55 @@ public sealed class OrderService : IOrderService
                 DeliveryPromise.Label(DateTime.UtcNow, store.TimeZoneId, store.DeliveryByLocalTime)));
         }
 
-        // Courier / third-party delivery is intentionally not offered until partner booking is ready.
+        if (_doorDash.IsConfigured && store.ThirdPartyDeliveryEnabled)
+        {
+            var blockReason = expiryCheck.BlockReason ?? distanceBlock;
+            if (cart.Items.Count == 0)
+                blockReason = "Add products to your list first.";
+            if (blockReason is null &&
+                (dropoff is null ||
+                 string.IsNullOrWhiteSpace(dropoff.Line1) ||
+                 string.IsNullOrWhiteSpace(dropoff.City) ||
+                 string.IsNullOrWhiteSpace(dropoff.PostalCode)))
+            {
+                blockReason = "Enter a delivery address to see DoorDash pricing.";
+            }
+
+            decimal? courierFee = null;
+            if (blockReason is null && dropoff is not null)
+            {
+                try
+                {
+                    var quoteLines = cart.Items.Count > 0
+                        ? await BuildOrderLinesAsync(cart, cancellationToken)
+                        : [];
+                    var orderValue = quoteLines.Sum(l => l.DiscountedUnitPrice * l.Quantity);
+                    var quote = await _doorDash.QuoteAsync(
+                        store,
+                        $"quote-{Guid.NewGuid():N}",
+                        dropoff,
+                        orderValue,
+                        null,
+                        null,
+                        false,
+                        cancellationToken);
+                    courierFee = quote.FeeAud;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    blockReason = ex.Message;
+                }
+            }
+
+            options.Add(new FulfillmentOptionDto(
+                FulfillmentType.ThirdPartyDelivery,
+                blockReason is null && cart.Items.Count > 0 && courierFee is not null,
+                blockReason,
+                courierFee,
+                store.ThirdPartyDeliveryEtaHours,
+                [PaymentMethod.OnlineCard],
+                "DoorDash"));
+        }
 
         var (_, _, todayHours) = StoreHoursEvaluator.Evaluate(store.OpeningHoursJson, store.TimeZoneId);
         var weeklyHours = StoreHoursEvaluator.GetWeeklyHours(store.OpeningHoursJson)
@@ -251,14 +304,40 @@ public sealed class OrderService : IOrderService
                 $"Minimum order for store delivery is {store.StoreDeliveryMinOrder:C}.");
         }
 
+        DoorDashQuoteResult? doorDashQuote = null;
+        if (request.FulfillmentType == FulfillmentType.ThirdPartyDelivery)
+        {
+            if (!_doorDash.IsConfigured || !store.ThirdPartyDeliveryEnabled)
+                throw new InvalidOperationException("DoorDash delivery is not available at this store.");
+
+            var dropoff = new DoorDashDropoffHint(
+                request.DeliveryAddress!.Line1,
+                request.DeliveryAddress.Line2,
+                request.DeliveryAddress.City,
+                request.DeliveryAddress.PostalCode,
+                request.DeliveryAddress.Phone ?? customer.PhoneNumber,
+                request.DeliveryAddress.Latitude,
+                request.DeliveryAddress.Longitude);
+            doorDashQuote = await _doorDash.QuoteAsync(
+                store,
+                $"quote-{Guid.NewGuid():N}",
+                dropoff,
+                discountedTotal,
+                customer.FullName,
+                request.DeliveryPreferenceNote,
+                request.DeliveryPreference == DeliveryPreference.LeaveAtDoor,
+                cancellationToken);
+        }
+
         var deliveryFee = request.FulfillmentType switch
         {
-            FulfillmentType.StoreDelivery or FulfillmentType.ThirdPartyDelivery
+            FulfillmentType.StoreDelivery
                 => DeliveryFeeTiers.ResolveFromStoreJson(
                     discountedTotal,
                     store.StoreDeliveryMinOrder,
                     store.DeliveryFeeTiersJson,
                     store.StoreDeliveryFee),
+            FulfillmentType.ThirdPartyDelivery => doorDashQuote!.FeeAud,
             _ => 0m
         };
 
@@ -304,7 +383,11 @@ public sealed class OrderService : IOrderService
                     ? null
                     : request.DeliveryPreferenceNote.Trim()
                 : null,
-            ThirdPartyProvider = request.FulfillmentType == FulfillmentType.ThirdPartyDelivery ? "manual" : null
+            ThirdPartyProvider = request.FulfillmentType == FulfillmentType.ThirdPartyDelivery ? "doordash" : null,
+            ThirdPartyQuoteId = doorDashQuote?.ExternalDeliveryId,
+            ThirdPartyTrackingUrl = doorDashQuote?.TrackingUrl,
+            ThirdPartySupportReference = doorDashQuote?.SupportReference,
+            ThirdPartyTrackingId = doorDashQuote?.SupportReference
         };
 
         if (request.DeliveryAddress is not null)
@@ -737,6 +820,15 @@ public sealed class OrderService : IOrderService
             throw new InvalidOperationException("Cannot prepare order until online payment is received.");
         }
 
+        if (request.Status == OrderStatus.Processing &&
+            order.FulfillmentType == FulfillmentType.ThirdPartyDelivery)
+        {
+            await _doorDash.BookAsync(order, order.Store, order.Customer, cancellationToken);
+        }
+
+        if (request.Status == OrderStatus.Cancelled)
+            await _doorDash.CancelAsync(order, cancellationToken);
+
         order.Status = request.Status;
         var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         AppendStatusHistory(order, request.Status, notes);
@@ -782,6 +874,8 @@ public sealed class OrderService : IOrderService
             $"Store credit — order could not be fulfilled ({order.Store.Name})",
             order.Id,
             cancellationToken);
+
+        await _doorDash.CancelAsync(order, cancellationToken);
 
         order.UnavailableCreditAmount = creditAmount;
         order.RefundedToWallet = true;
@@ -870,6 +964,8 @@ public sealed class OrderService : IOrderService
         {
             creditNote = "Cancelled by customer";
         }
+
+        await _doorDash.CancelAsync(order, cancellationToken);
 
         var notes = creditNote;
         order.Status = OrderStatus.Cancelled;
@@ -1203,20 +1299,20 @@ public sealed class OrderService : IOrderService
             ?? new Cart { StoreId = storeId, Items = [] };
     }
 
-    private static void ValidateFulfillmentEnabled(Store store, FulfillmentType type)
+    private void ValidateFulfillmentEnabled(Store store, FulfillmentType type)
     {
         var enabled = type switch
         {
             FulfillmentType.StorePickup => store.PickupEnabled,
             FulfillmentType.StoreDelivery => store.StoreDeliveryEnabled,
-            FulfillmentType.ThirdPartyDelivery => false,
+            FulfillmentType.ThirdPartyDelivery => _doorDash.IsConfigured && store.ThirdPartyDeliveryEnabled,
             _ => false
         };
 
         if (!enabled)
             throw new InvalidOperationException(
                 type == FulfillmentType.ThirdPartyDelivery
-                    ? "Courier delivery is not available yet."
+                    ? "DoorDash delivery is not available at this store."
                     : $"{type} is not available at this store.");
     }
 
@@ -1232,10 +1328,8 @@ public sealed class OrderService : IOrderService
                     throw new InvalidOperationException("Click and collect orders require online payment.");
                 break;
             case FulfillmentType.ThirdPartyDelivery:
-                if (payment == PaymentMethod.PayInStore)
-                    throw new InvalidOperationException("Courier delivery cannot use pay in store.");
-                if (payment == PaymentMethod.CashOnDelivery && !store.AllowCashOnDelivery)
-                    throw new InvalidOperationException("Cash on delivery is not available at this store.");
+                if (payment != PaymentMethod.OnlineCard)
+                    throw new InvalidOperationException("DoorDash delivery requires online payment.");
                 break;
             case FulfillmentType.StoreDelivery:
                 if (payment == PaymentMethod.PayInStore)
@@ -1665,7 +1759,10 @@ public sealed class OrderService : IOrderService
             returnRequestStatus,
             returnRequestReason,
             order.ServiceFeeOnline,
-            order.ServiceFeeOnline && !order.OnlinePaymentSettled ? order.PlatformFeeAmount : 0m);
+            order.ServiceFeeOnline && !order.OnlinePaymentSettled ? order.PlatformFeeAmount : 0m,
+            order.ThirdPartyProvider,
+            order.ThirdPartyTrackingUrl,
+            order.ThirdPartySupportReference ?? order.ThirdPartyTrackingId);
     }
 
     private static OwnerReturnRequestDto ToOwnerReturnDto(OrderReturnRequest row)
@@ -1723,7 +1820,10 @@ public sealed class OrderService : IOrderService
             order.Customer?.Email,
             order.Customer?.PhoneNumber,
             order.PayInStoreReceivedAtUtc,
-            customerDto.Items);
+            customerDto.Items,
+            customerDto.ThirdPartyProvider,
+            customerDto.ThirdPartyTrackingUrl,
+            customerDto.ThirdPartySupportReference);
     }
 
     private static double HaversineKm(double lat1, double lon1, double lat2, double lon2)

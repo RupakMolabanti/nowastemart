@@ -339,6 +339,9 @@ export type NormalizedOrder = {
     postalCode: string;
     phone?: string;
   };
+  thirdPartyProvider?: string;
+  thirdPartyTrackingUrl?: string;
+  thirdPartySupportReference?: string;
   items: {
     productId: string;
     productName: string;
@@ -450,6 +453,9 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
           phone: str(addressRaw, "phone", "Phone") || undefined,
         }
       : undefined,
+    thirdPartyProvider: str(raw, "thirdPartyProvider", "ThirdPartyProvider") || undefined,
+    thirdPartyTrackingUrl: str(raw, "thirdPartyTrackingUrl", "ThirdPartyTrackingUrl") || undefined,
+    thirdPartySupportReference: str(raw, "thirdPartySupportReference", "ThirdPartySupportReference") || undefined,
     items: aggregateOrderItems(
       itemsRaw.map((item) => ({
         productId: str(item, "productId", "ProductId"),
@@ -561,7 +567,7 @@ export function normalizeAddress(raw: unknown): NormalizedAddress {
 export const FULFILLMENT_LABELS: Record<number, string> = {
   0: "Collect in store",
   1: "Store delivery",
-  2: "Courier delivery",
+  2: "DoorDash delivery",
 };
 
 export const PAYMENT_LABELS: Record<number, string> = {

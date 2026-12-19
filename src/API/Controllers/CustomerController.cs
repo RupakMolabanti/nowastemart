@@ -7,6 +7,7 @@ using Supermarket.Application.Customer.Models;
 using Supermarket.Application.Enquiries.Interfaces;
 using Supermarket.Application.Enquiries.Models;
 using Supermarket.Application.Notifications.Interfaces;
+using Supermarket.Application.Delivery.Interfaces;
 using Supermarket.Application.Orders.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Application.Payments.Interfaces;
@@ -288,8 +289,18 @@ public sealed class CustomerController : ControllerBase
         [FromQuery] Guid storeId,
         [FromQuery] double? lat = null,
         [FromQuery] double? lng = null,
+        [FromQuery] string? line1 = null,
+        [FromQuery] string? line2 = null,
+        [FromQuery] string? city = null,
+        [FromQuery] string? postalCode = null,
+        [FromQuery] string? phone = null,
         CancellationToken cancellationToken = default)
-        => Ok(await _orders.GetFulfillmentOptionsAsync(storeId, lat, lng, cancellationToken));
+        => Ok(await _orders.GetFulfillmentOptionsAsync(
+            storeId,
+            lat,
+            lng,
+            cancellationToken,
+            new DoorDashDropoffHint(line1, line2, city, postalCode, phone, lat, lng)));
 
     [Authorize(Roles = "Customer")]
     [HttpGet("addresses")]

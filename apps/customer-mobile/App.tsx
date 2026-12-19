@@ -989,7 +989,20 @@ function AppRoot() {
       lng: deliveryLng,
       preserveSelection: true,
     });
-  }, [accessToken, cartStoreId, screen, deliveryLat, deliveryLng, fulfillmentType]);
+  }, [
+    accessToken,
+    cartStoreId,
+    screen,
+    deliveryLat,
+    deliveryLng,
+    deliveryLine1,
+    deliveryLine2,
+    deliveryCity,
+    deliveryPostal,
+    deliveryPhone,
+    profilePhone,
+    fulfillmentType,
+  ]);
 
   useEffect(() => {
     if (!accessToken || !cartStoreId || screen !== "shoppingList") return;
@@ -3072,22 +3085,29 @@ function AppRoot() {
   ) {
     const reqSeq = ++fulfillmentReqSeqRef.current;
     const params = new URLSearchParams({ storeId });
-    if (opts?.lat != null && opts?.lng != null) {
-      params.set("lat", String(opts.lat));
-      params.set("lng", String(opts.lng));
+    const lat = opts?.lat ?? deliveryLat;
+    const lng = opts?.lng ?? deliveryLng;
+    if (lat != null && lng != null) {
+      params.set("lat", String(lat));
+      params.set("lng", String(lng));
     }
+    if (deliveryLine1.trim()) params.set("line1", deliveryLine1.trim());
+    if (deliveryLine2.trim()) params.set("line2", deliveryLine2.trim());
+    if (deliveryCity.trim()) params.set("city", deliveryCity.trim());
+    if (deliveryPostal.trim()) params.set("postalCode", deliveryPostal.trim());
+    const phone = deliveryPhone.trim() || profilePhone.trim();
+    if (phone) params.set("phone", phone);
     const res = await authedFetch(`/api/customer/fulfillment-options?${params.toString()}`, { method: "GET" });
     if (!res.ok || reqSeq !== fulfillmentReqSeqRef.current) return;
     const body = await res.json().catch(() => ({}));
     const optionsRaw = pick<unknown[]>(body, "options", "Options") ?? [];
-    // Courier (type 2) is hidden until partner delivery is implemented.
-    const options = optionsRaw.map(normalizeFulfillmentOption).filter((o) => o.type !== 2);
+    const options = optionsRaw.map(normalizeFulfillmentOption);
     setFulfillmentOptions(options);
     setStorePickupHours(normalizePickupHoursDays(body));
     setStoreTodayHours(str(body, "todayHours", "TodayHours") || null);
     const desc = str(body, "deliveryDescription", "DeliveryDescription");
     setDeliveryDescription(desc || null);
-    if (!opts?.preserveSelection || fulfillmentType === 2) {
+    if (!opts?.preserveSelection) {
       const firstAvailable = options.find((o) => o.available);
       if (firstAvailable) {
         setFulfillmentType(firstAvailable.type);

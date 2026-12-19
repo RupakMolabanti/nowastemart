@@ -221,7 +221,7 @@ function deliveryPrefOf(order: OrderRow): number | undefined {
   return enumNum(raw, DELIVERY_PREF_NAMES);
 }
 
-const FULFILLMENT = ["Pickup", "Store delivery", "Courier"];
+const FULFILLMENT = ["Pickup", "Store delivery", "DoorDash"];
 
 const PICKUP_STEPS: [string, string][] = [
   ["Confirmed", "Store accepted"],
@@ -459,7 +459,9 @@ export default function OrdersPage() {
       const body = {
         pickupEnabled: pick(settings as Record<string, unknown>, "pickupEnabled", "PickupEnabled") ?? true,
         storeDeliveryEnabled: offerDelivery,
-        thirdPartyDeliveryEnabled: false,
+        thirdPartyDeliveryEnabled: Boolean(
+          pick(settings as Record<string, unknown>, "thirdPartyDeliveryEnabled", "ThirdPartyDeliveryEnabled")
+        ),
         deliveryRadiusKm: pick(settings as Record<string, unknown>, "deliveryRadiusKm", "DeliveryRadiusKm") ?? 8,
         storeDeliveryFee: tiers[0]?.fee ?? 0,
         storeDeliveryMinOrder: pick(settings as Record<string, unknown>, "storeDeliveryMinOrder", "StoreDeliveryMinOrder") ?? 0,
@@ -468,7 +470,8 @@ export default function OrdersPage() {
           fee: t.fee,
         })),
         storeDeliveryEtaHours: pick(settings as Record<string, unknown>, "storeDeliveryEtaHours", "StoreDeliveryEtaHours") ?? 2,
-        thirdPartyDeliveryEtaHours: 1,
+        thirdPartyDeliveryEtaHours:
+          pick(settings as Record<string, unknown>, "thirdPartyDeliveryEtaHours", "ThirdPartyDeliveryEtaHours") ?? 1,
         allowCashOnDelivery: pick(settings as Record<string, unknown>, "allowCashOnDelivery", "AllowCashOnDelivery") ?? true,
         minExpiryBufferHoursForDelivery: 0,
         storeDeliveryDescription:
@@ -685,7 +688,8 @@ export default function OrdersPage() {
             <div className="panel" style={{ marginBottom: 12 }}>
               <h3>Delivery &amp; pickup</h3>
               <p className="muted" style={{ margin: "0 0 10px", fontSize: 13 }}>
-                Offer pickup and store delivery. Courier delivery will be added later.
+                Offer pickup, store delivery, and DoorDash. DoorDash needs the store street address and phone number.
+                Mark a DoorDash order as Packing to request a driver.
               </p>
               <form onSubmit={(e) => void saveSettings(e)} style={{ display: "grid", gap: 8, maxWidth: 520 }}>
                 <label>
@@ -704,7 +708,6 @@ export default function OrdersPage() {
                       setSettings({
                         ...settings,
                         storeDeliveryEnabled: e.target.checked,
-                        thirdPartyDeliveryEnabled: false,
                       });
                     }}
                   />{" "}
@@ -888,6 +891,38 @@ export default function OrdersPage() {
                     </label>
                   </div>
                 )}
+                <label style={{ fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(
+                      pick(settings as Record<string, unknown>, "thirdPartyDeliveryEnabled", "ThirdPartyDeliveryEnabled")
+                    )}
+                    onChange={(e) => setSettings({ ...settings, thirdPartyDeliveryEnabled: e.target.checked })}
+                  />{" "}
+                  Offer DoorDash delivery to customers
+                </label>
+                {Boolean(
+                  pick(settings as Record<string, unknown>, "thirdPartyDeliveryEnabled", "ThirdPartyDeliveryEnabled")
+                ) && (
+                  <div className="ops-inset">
+                    <label>
+                      Typical DoorDash delivery time (hours)
+                      <input
+                        className="input"
+                        type="number"
+                        min={1}
+                        value={
+                          pick(settings as Record<string, unknown>, "thirdPartyDeliveryEtaHours", "ThirdPartyDeliveryEtaHours") ??
+                          1
+                        }
+                        onChange={(e) => setSettings({ ...settings, thirdPartyDeliveryEtaHours: Number(e.target.value) })}
+                      />
+                    </label>
+                    <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                      Customers pay the DoorDash fee at checkout. A driver is requested when you mark the order as Packing.
+                    </p>
+                  </div>
+                )}
                 <button type="submit" className="btn" disabled={loading}>
                   Save delivery settings
                 </button>
@@ -996,6 +1031,25 @@ export default function OrdersPage() {
                           </p>
                         );
                       })()}
+                      {ft === 2 ? (
+                        <p className="muted" style={{ margin: "4px 0 0", fontSize: 12 }}>
+                          {pick<string>(order as Record<string, unknown>, "thirdPartySupportReference", "ThirdPartySupportReference")
+                            ? `DoorDash support ID: ${pick<string>(order as Record<string, unknown>, "thirdPartySupportReference", "ThirdPartySupportReference")}`
+                            : "DoorDash driver is requested when this order is marked Packing."}
+                          {pick<string>(order as Record<string, unknown>, "thirdPartyTrackingUrl", "ThirdPartyTrackingUrl") ? (
+                            <>
+                              {" · "}
+                              <a
+                                href={pick<string>(order as Record<string, unknown>, "thirdPartyTrackingUrl", "ThirdPartyTrackingUrl")}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                Track driver
+                              </a>
+                            </>
+                          ) : null}
+                        </p>
+                      ) : null}
                       </div>
                     </div>
                     <div className="ops-row-actions">

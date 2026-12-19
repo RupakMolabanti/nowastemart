@@ -66,7 +66,10 @@ public sealed record CustomerOrderDto(
     ReturnRequestStatus? ReturnRequestStatus,
     string? ReturnRequestReason,
     bool ServiceFeeOnline = false,
-    decimal OnlinePaymentAmount = 0m);
+    decimal OnlinePaymentAmount = 0m,
+    string? ThirdPartyProvider = null,
+    string? ThirdPartyTrackingUrl = null,
+    string? ThirdPartySupportReference = null);
 
 public sealed record FulfillmentOptionDto(
     FulfillmentType Type,
@@ -156,4 +159,7 @@ public sealed record OwnerOrderDto(
     string? CustomerEmail,
     string? CustomerPhone,
     DateTime? PayInStoreReceivedAtUtc,
-    IReadOnlyList<CustomerOrderItemDto> Items);
+    IReadOnlyList<CustomerOrderItemDto> Items,
+    string? ThirdPartyProvider = null,
+    string? ThirdPartyTrackingUrl = null,
+    string? ThirdPartySupportReference = null);

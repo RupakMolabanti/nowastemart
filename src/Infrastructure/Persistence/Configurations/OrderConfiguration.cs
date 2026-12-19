@@ -35,6 +35,8 @@ public sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(x => x.ThirdPartyProvider).HasMaxLength(64);
         builder.Property(x => x.ThirdPartyQuoteId).HasMaxLength(128);
         builder.Property(x => x.ThirdPartyTrackingId).HasMaxLength(128);
+        builder.Property(x => x.ThirdPartyTrackingUrl).HasMaxLength(500);
+        builder.Property(x => x.ThirdPartySupportReference).HasMaxLength(64);
         builder.Property(x => x.StripeCheckoutSessionId).HasMaxLength(128);
         builder.Property(x => x.StripePaymentIntentId).HasMaxLength(128);
         builder.Property(x => x.DeliveryLatitude).HasPrecision(10, 7);

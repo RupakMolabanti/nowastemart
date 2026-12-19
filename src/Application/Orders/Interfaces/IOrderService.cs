@@ -1,3 +1,4 @@
+using Supermarket.Application.Delivery.Interfaces;
 using Supermarket.Application.Orders.Models;
 using Supermarket.Domain.Enums;
 
@@ -9,7 +10,8 @@ public interface IOrderService
         Guid storeId,
         double? deliveryLatitude = null,
         double? deliveryLongitude = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        DoorDashDropoffHint? dropoff = null);
 
     Task<CustomerOrderDto> PlaceOrderAsync(
         PlaceOrderRequest request,
