@@ -86,6 +86,7 @@ import { pickupOutsideStoreHours } from "./lib/storeHours";
 import { ensureNotificationPermission, hasRegisteredPushToken, registerForPushNotifications } from "./lib/push";
 import { colors, shared, fonts, spacing } from "./theme";
 import { preloadStripe } from "./lib/preloadStripe";
+import { confirmAction } from "./lib/confirm";
 import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
 
 installGlobalErrorHandlers();
@@ -1603,6 +1604,11 @@ function AppRoot() {
 
   function requireSignIn(actionLabel = "continue"): boolean {
     if (accessToken) return true;
+    if (Platform.OS === "web") {
+      setError(null);
+      setScreen("login");
+      return false;
+    }
     Alert.alert("Sign in required", `Sign in to ${actionLabel}. You can browse products without an account.`, [
       { text: "Not now", style: "cancel" },
       { text: "Sign in", onPress: () => setScreen("login") },
@@ -2521,16 +2527,12 @@ function AppRoot() {
     if (switchingStore) {
       const fromName = currentCart?.storeName?.trim() || "your current store";
       const toName = storeName?.trim() || "this store";
-      const confirmed = await new Promise<boolean>((resolve) => {
-        Alert.alert(
-          "Different store",
-          `Your list has items from ${fromName}. You can only checkout one store at a time.\n\nSwitch to ${toName}? Your list for ${fromName} stays saved.\n\n${APP_ONLY_OFFERS_NOTICE}`,
-          [
-            { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
-            { text: "Switch store", onPress: () => resolve(true) },
-          ]
-        );
-      });
+      const confirmed = await confirmAction(
+        "Different store",
+        `Your list has items from ${fromName}. You can only checkout one store at a time.\n\nSwitch to ${toName}? Your list for ${fromName} stays saved.\n\n${APP_ONLY_OFFERS_NOTICE}`,
+        "Switch store",
+        "Cancel"
+      );
       if (!confirmed) return;
     }
 
