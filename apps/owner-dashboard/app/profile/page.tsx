@@ -61,6 +61,7 @@ function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T
 export default function ProfilePage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState("");
   const [hasStore, setHasStore] = useState(false);
@@ -105,11 +106,19 @@ export default function ProfilePage() {
 
   async function loadProfile() {
     setLoading(true);
+    setLoadError(false);
     setStatus("");
     try {
       const res = await apiFetch("/api/profile");
       if (!res.ok) {
-        setStatus(`Could not load profile (${res.status}).`);
+        const data = await res.json().catch(() => ({}));
+        const detail = data?.title ?? data?.message;
+        setStatus(
+          detail
+            ? `Could not load profile: ${detail}`
+            : `Could not load profile (${res.status}).`
+        );
+        setLoadError(true);
         return;
       }
 
@@ -293,6 +302,31 @@ export default function ProfilePage() {
     return (
       <section>
         <PageHeader title="Profile" subtitle="Loading your details…" />
+      </section>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <section>
+        <PageHeader
+          title="Profile"
+          subtitle="Personal details, store info, and appearance."
+          actions={
+            <button className="btn-secondary" type="button" onClick={logout}>
+              Log out
+            </button>
+          }
+        />
+        <div className="panel">
+          <p className="error" style={{ marginTop: 0 }}>
+            {status || "Could not load profile."}
+          </p>
+          <button className="btn" type="button" onClick={() => void loadProfile()}>
+            Try again
+          </button>
+        </div>
+        <HelpSupport />
       </section>
     );
   }
