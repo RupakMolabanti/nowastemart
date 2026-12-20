@@ -294,13 +294,15 @@ public sealed class CustomerController : ControllerBase
         [FromQuery] string? city = null,
         [FromQuery] string? postalCode = null,
         [FromQuery] string? phone = null,
+        [FromQuery] bool quoteDoorDash = true,
         CancellationToken cancellationToken = default)
         => Ok(await _orders.GetFulfillmentOptionsAsync(
             storeId,
             lat,
             lng,
             cancellationToken,
-            new DoorDashDropoffHint(line1, line2, city, postalCode, phone, lat, lng)));
+            new DoorDashDropoffHint(line1, line2, city, postalCode, phone, lat, lng),
+            quoteDoorDash));
 
     [Authorize(Roles = "Customer")]
     [HttpGet("addresses")]

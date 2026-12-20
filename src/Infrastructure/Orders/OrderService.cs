@@ -59,7 +59,8 @@ public sealed class OrderService : IOrderService
         double? deliveryLatitude = null,
         double? deliveryLongitude = null,
         CancellationToken cancellationToken = default,
-        DoorDashDropoffHint? dropoff = null)
+        DoorDashDropoffHint? dropoff = null,
+        bool quoteDoorDash = true)
     {
         EnsureCustomer();
 
@@ -80,6 +81,15 @@ public sealed class OrderService : IOrderService
         }
 
         var options = new List<FulfillmentOptionDto>();
+        decimal? cachedOrderValue = null;
+
+        async Task<decimal> CartOrderValueAsync()
+        {
+            cachedOrderValue ??= cart.Items.Count > 0
+                ? await GetCartOrderValueAsync(cart, cancellationToken)
+                : 0m;
+            return cachedOrderValue.Value;
+        }
 
         if (store.PickupEnabled)
         {
@@ -102,12 +112,7 @@ public sealed class OrderService : IOrderService
             if (store.AllowCashOnDelivery)
                 payments.Add(PaymentMethod.CashOnDelivery);
 
-            var discountedTotal = 0m;
-            if (cart.Items.Count > 0)
-            {
-                var quoteLines = await BuildOrderLinesAsync(cart, cancellationToken);
-                discountedTotal = quoteLines.Sum(l => l.DiscountedUnitPrice * l.Quantity);
-            }
+            var discountedTotal = await CartOrderValueAsync();
 
             if (blockReason is null
                 && cart.Items.Count > 0
@@ -147,14 +152,17 @@ public sealed class OrderService : IOrderService
             }
 
             decimal? courierFee = null;
-            if (blockReason is null && dropoff is not null)
+            if (blockReason is null && dropoff is not null && !quoteDoorDash)
+            {
+                blockReason = "Getting DoorDash price…";
+            }
+            else if (blockReason is null && dropoff is not null)
             {
                 try
                 {
-                    var quoteLines = cart.Items.Count > 0
-                        ? await BuildOrderLinesAsync(cart, cancellationToken)
-                        : [];
-                    var orderValue = quoteLines.Sum(l => l.DiscountedUnitPrice * l.Quantity);
+                    var orderValue = await CartOrderValueAsync();
+                    using var quoteCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    quoteCts.CancelAfter(TimeSpan.FromSeconds(12));
                     var quote = await _doorDash.QuoteAsync(
                         store,
                         $"quote-{Guid.NewGuid():N}",
@@ -163,8 +171,12 @@ public sealed class OrderService : IOrderService
                         null,
                         null,
                         false,
-                        cancellationToken);
+                        quoteCts.Token);
                     courierFee = quote.FeeAud;
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    blockReason = "DoorDash pricing is taking too long. Try again.";
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -1385,6 +1397,12 @@ public sealed class OrderService : IOrderService
         DateOnly? ExpiryDate,
         string? DamageNotes,
         string ProductName);
+
+    private async Task<decimal> GetCartOrderValueAsync(Cart cart, CancellationToken cancellationToken)
+    {
+        var quoteLines = await BuildOrderLinesAsync(cart, cancellationToken);
+        return quoteLines.Sum(l => l.DiscountedUnitPrice * l.Quantity);
+    }
 
     private async Task<List<OrderLineBuild>> BuildOrderLinesAsync(
         Cart cart,

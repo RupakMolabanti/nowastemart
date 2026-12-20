@@ -663,6 +663,7 @@ function AppRoot() {
   const [deliveryPreference, setDeliveryPreference] = useState(1);
   const [deliveryPreferenceNote, setDeliveryPreferenceNote] = useState("");
   const [fulfillmentOptions, setFulfillmentOptions] = useState<FulfillmentOption[]>([]);
+  const [fulfillmentLoadError, setFulfillmentLoadError] = useState<string | null>(null);
   const [storePickupHours, setStorePickupHours] = useState<
     NonNullable<NormalizedStore["weeklyHours"]>
   >([]);
@@ -984,11 +985,14 @@ function AppRoot() {
 
   useEffect(() => {
     if (!accessToken || !cartStoreId || screen !== "shoppingList") return;
-    void loadFulfillmentOptions(cartStoreId, {
-      lat: deliveryLat,
-      lng: deliveryLng,
-      preserveSelection: true,
-    });
+    const handle = setTimeout(() => {
+      void loadFulfillmentOptions(cartStoreId, {
+        lat: deliveryLat,
+        lng: deliveryLng,
+        preserveSelection: true,
+      });
+    }, 350);
+    return () => clearTimeout(handle);
   }, [
     accessToken,
     cartStoreId,
@@ -1001,7 +1005,6 @@ function AppRoot() {
     deliveryPostal,
     deliveryPhone,
     profilePhone,
-    fulfillmentType,
   ]);
 
   useEffect(() => {
@@ -2899,9 +2902,8 @@ function AppRoot() {
         null;
       if (preferred && !deliveryLine1.trim()) {
         applyAddressToForm(preferred);
-        return preferred;
       }
-      return null;
+      return preferred;
     } catch {
       // Non-blocking — inline address entry still works.
       return null;
@@ -3092,13 +3094,13 @@ function AppRoot() {
   }
 
   const fulfillmentReqSeqRef = useRef(0);
+  const fulfillmentInflightKeyRef = useRef<string | null>(null);
 
-  async function loadFulfillmentOptions(
+  function fulfillmentQuery(
     storeId: string,
     opts?: {
       lat?: number | null;
       lng?: number | null;
-      preserveSelection?: boolean;
       line1?: string;
       line2?: string;
       city?: string;
@@ -3106,7 +3108,6 @@ function AppRoot() {
       phone?: string;
     }
   ) {
-    const reqSeq = ++fulfillmentReqSeqRef.current;
     const params = new URLSearchParams({ storeId });
     const lat = opts?.lat ?? deliveryLat;
     const lng = opts?.lng ?? deliveryLng;
@@ -3124,9 +3125,10 @@ function AppRoot() {
     if (postalCode) params.set("postalCode", postalCode);
     const phone = (opts?.phone ?? deliveryPhone).trim() || profilePhone.trim();
     if (phone) params.set("phone", phone);
-    const res = await authedFetch(`/api/customer/fulfillment-options?${params.toString()}`, { method: "GET" });
-    if (!res.ok || reqSeq !== fulfillmentReqSeqRef.current) return;
-    const body = await res.json().catch(() => ({}));
+    return { params, line1, city, postalCode, phone };
+  }
+
+  function applyFulfillmentBody(body: unknown, preserveSelection?: boolean) {
     const optionsRaw = pick<unknown[]>(body, "options", "Options") ?? [];
     const options = optionsRaw.map(normalizeFulfillmentOption);
     setFulfillmentOptions(options);
@@ -3134,12 +3136,87 @@ function AppRoot() {
     setStoreTodayHours(str(body, "todayHours", "TodayHours") || null);
     const desc = str(body, "deliveryDescription", "DeliveryDescription");
     setDeliveryDescription(desc || null);
-    if (!opts?.preserveSelection) {
+    setFulfillmentLoadError(null);
+    if (!preserveSelection) {
       const firstAvailable = options.find((o) => o.available);
       if (firstAvailable) {
         setFulfillmentType(firstAvailable.type);
         setPaymentMethod(firstAvailable.allowedPaymentMethods[0] ?? 0);
       }
+    }
+    return options;
+  }
+
+  async function loadFulfillmentOptions(
+    storeId: string,
+    opts?: {
+      lat?: number | null;
+      lng?: number | null;
+      preserveSelection?: boolean;
+      line1?: string;
+      line2?: string;
+      city?: string;
+      postalCode?: string;
+      phone?: string;
+    }
+  ) {
+    const query = fulfillmentQuery(storeId, opts);
+    const inflightKey = query.params.toString();
+    if (fulfillmentInflightKeyRef.current === inflightKey) return;
+    const reqSeq = ++fulfillmentReqSeqRef.current;
+    fulfillmentInflightKeyRef.current = inflightKey;
+    setFulfillmentLoadError(null);
+    try {
+      const previewParams = new URLSearchParams(query.params);
+      previewParams.set("quoteDoorDash", "false");
+      const preview = await authedFetch(`/api/customer/fulfillment-options?${previewParams.toString()}`, {
+        method: "GET",
+      });
+      if (reqSeq !== fulfillmentReqSeqRef.current) return;
+      if (!preview.ok) {
+        setFulfillmentLoadError(`Could not load delivery options (${preview.status}).`);
+        return;
+      }
+      const previewBody = await preview.json().catch(() => ({}));
+      const previewOptions = applyFulfillmentBody(previewBody, opts?.preserveSelection);
+      const doorDash = previewOptions.find((option) => option.type === 2);
+      const addressReady = Boolean(query.line1 && query.city && query.postalCode);
+      if (!doorDash || !addressReady) return;
+
+      const quoteParams = new URLSearchParams(query.params);
+      quoteParams.set("quoteDoorDash", "true");
+      const quoted = await authedFetch(
+        `/api/customer/fulfillment-options?${quoteParams.toString()}`,
+        { method: "GET" },
+        true,
+        20000
+      );
+      if (reqSeq !== fulfillmentReqSeqRef.current) return;
+      if (!quoted.ok) {
+        setFulfillmentOptions((current) =>
+          current.map((option) =>
+            option.type === 2
+              ? { ...option, available: false, blockReason: "DoorDash pricing is taking too long. Try again." }
+              : option
+          )
+        );
+        return;
+      }
+      const quoteBody = await quoted.json().catch(() => ({}));
+      applyFulfillmentBody(quoteBody, true);
+    } catch (err) {
+      if (reqSeq !== fulfillmentReqSeqRef.current) return;
+      const message = describeCaughtError(err);
+      setFulfillmentLoadError(message);
+      setFulfillmentOptions((current) =>
+        current.map((option) =>
+          option.type === 2 && !option.available
+            ? { ...option, blockReason: "DoorDash pricing is taking too long. Try again." }
+            : option
+        )
+      );
+    } finally {
+      if (fulfillmentInflightKeyRef.current === inflightKey) fulfillmentInflightKeyRef.current = null;
     }
   }
 
@@ -4596,6 +4673,15 @@ function AppRoot() {
                 walletBalance={walletBalance}
                 useWalletCredit={useWalletCredit}
                 loading={loading}
+                fulfillmentLoadError={fulfillmentLoadError}
+                onRetryFulfillment={() => {
+                  if (!cartStoreId) return;
+                  void loadFulfillmentOptions(cartStoreId, {
+                    lat: deliveryLat,
+                    lng: deliveryLng,
+                    preserveSelection: true,
+                  });
+                }}
                 onFulfillmentChange={(type, pm) => {
                   setFulfillmentType(type);
                   setPaymentMethod(pm);

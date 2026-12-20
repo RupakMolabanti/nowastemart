@@ -56,8 +56,11 @@ type CartScreenProps = {
   deliveryDescription: string | null;
   deliveryPreference: number;
   deliveryPreferenceNote: string;
-  walletBalance: number;  useWalletCredit: boolean;
+  walletBalance: number;
+  useWalletCredit: boolean;
   loading: boolean;
+  fulfillmentLoadError?: string | null;
+  onRetryFulfillment?: () => void;
   onFulfillmentChange: (type: number, paymentMethod: number) => void;
   onPickupDateChange: (value: string) => void;
   onPickupTimeChange: (value: string) => void;
@@ -126,6 +129,8 @@ export function CartScreen({
   walletBalance,
   useWalletCredit,
   loading,
+  fulfillmentLoadError,
+  onRetryFulfillment,
   onFulfillmentChange,
   onPickupDateChange,
   onPickupTimeChange,
@@ -265,6 +270,13 @@ export function CartScreen({
                 ) : null;
               })()}
             </>
+          ) : fulfillmentLoadError ? (
+            <View style={{ gap: 10 }}>
+              <EmptyState title="Delivery options did not load" hint={fulfillmentLoadError} />
+              {onRetryFulfillment ? (
+                <SecondaryButton label="Try again" onPress={onRetryFulfillment} />
+              ) : null}
+            </View>
           ) : (
             <EmptyState title="Loading options" hint="Fulfillment options will appear shortly." />
           )}

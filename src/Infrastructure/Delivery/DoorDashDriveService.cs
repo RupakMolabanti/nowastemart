@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ public sealed class DoorDashDriveService : IDoorDashDriveService
 {
     public const string ProviderName = "doordash";
     private const string BusinessId = "inficart";
+    private static readonly ConcurrentDictionary<string, byte> RegisteredStores = new(StringComparer.Ordinal);
 
     private readonly DoorDashDriveClient _client;
     private readonly DoorDashOptions _options;
@@ -273,6 +275,10 @@ public sealed class DoorDashDriveService : IDoorDashDriveService
         (string Address, string Phone) pickup,
         CancellationToken cancellationToken)
     {
+        var cacheKey = $"{store.Id:N}|{pickup.Phone}|{pickup.Address}";
+        if (RegisteredStores.ContainsKey(cacheKey))
+            return;
+
         await _client.EnsureBusinessAndStoreAsync(
             BusinessId,
             "InfiCart",
@@ -281,6 +287,7 @@ public sealed class DoorDashDriveService : IDoorDashDriveService
             pickup.Phone,
             pickup.Address,
             cancellationToken);
+        RegisteredStores[cacheKey] = 0;
     }
 
     private object BuildPayload(
