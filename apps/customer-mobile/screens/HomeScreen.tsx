@@ -8,7 +8,8 @@ import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../compo
 import { ProductFilters } from "../components/ProductFilters";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { mergeAllCategories } from "../lib/categoryIcons";
-import { colors, radii, spacing, fonts } from "../theme";
+import { HomeLogoLink } from "../components/layout";
+import { colors, radii, spacing } from "../theme";
 
 export type HomeCategory = CategoryTileItem;
 
@@ -48,13 +49,16 @@ export function HomeSearchBar({
   search,
   onSubmitSearch,
   onScan,
+  onHome,
 }: {
   search: string;
   onSubmitSearch: () => void;
   onScan: () => void;
+  onHome?: () => void;
 }) {
   return (
     <View style={styles.searchRow}>
+      {onHome ? <HomeLogoLink onPress={onHome} inline /> : null}
       <Pressable style={styles.searchBox} onPress={onSubmitSearch} accessibilityRole="button" accessibilityLabel="Search">
         <Ionicons name="search" size={18} color={colors.muted} />
         <Text style={[styles.searchPlaceholder, search ? styles.searchValue : null]} numberOfLines={1}>
@@ -237,8 +241,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 13,
   },
-  searchPlaceholder: { flex: 1, color: colors.muted, fontSize: 14, fontFamily: fonts.medium },
-  searchValue: { color: colors.text, fontFamily: fonts.semibold },
+  searchPlaceholder: { flex: 1, color: colors.muted, fontSize: 14, fontWeight: "500" },
+  searchValue: { color: colors.text, fontWeight: "600" },
   scanBtn: {
     backgroundColor: colors.chrome,
     borderRadius: radii.pill,
@@ -272,12 +276,12 @@ const styles = StyleSheet.create({
   quickIconDeal: { backgroundColor: colors.dealDim },
   quickIconImperfect: { backgroundColor: colors.clearanceDim },
   quickCopy: { flex: 1, gap: 1 },
-  quickTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
-  quickSub: { fontSize: 12, color: colors.muted, fontFamily: fonts.medium },
+  quickTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
+  quickSub: { fontSize: 12, color: colors.muted, fontWeight: "500" },
   section: { gap: 12 },
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  sectionTitle: { fontSize: 18, fontFamily: fonts.bold, color: colors.text, letterSpacing: -0.2 },
-  seeAll: { color: colors.clearance, fontFamily: fonts.semibold, fontSize: 13 },
+  sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
+  seeAll: { color: colors.clearance, fontWeight: "600", fontSize: 13 },
   viewAllBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -289,6 +293,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.bgInput,
   },
-  viewAllBtnText: { fontSize: 13, fontFamily: fonts.bold, color: colors.clearance },
+  viewAllBtnText: { fontSize: 13, fontWeight: "700", color: colors.clearance },
   rail: { paddingRight: 8 },
 });

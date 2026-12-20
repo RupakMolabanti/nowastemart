@@ -60,24 +60,11 @@ function withAndroidBackCallback(config) {
     onBackPressedDispatcher.addCallback(this, callback)`
     );
     // React Native's exitApp() / unhandled back calls invokeDefaultOnBackPressed().
-    // Calling super.onBackPressed() here re-enters the dispatcher and can bounce into
-    // JS again (Alert dismisses, app stays open). Finish the task instead.
-    if (src.includes("super.invokeDefaultOnBackPressed()")) {
-      src = src.replace(
-        "super.invokeDefaultOnBackPressed()",
-        `backCallback?.isEnabled = false
-    backCallback?.remove()
-    backCallback = null
-    if (!isFinishing) {
-      finishAndRemoveTask()
-    }`
-      );
-    } else {
-      const lastBrace = src.lastIndexOf("}");
-      if (lastBrace < 0) throw new Error("MainActivity closing brace not found");
-      src =
-        src.slice(0, lastBrace) +
-        `
+    // Expo's MainActivity keeps a second super.invokeDefaultOnBackPressed() for Android 12+,
+    // and String.replace only rewrites the first one. That path re-enters the dispatcher,
+    // JS consumes the back press, the Alert closes, and the app stays open.
+    // Replace the whole method so every Android version finishes the task.
+    const exitMethod = `
   override fun invokeDefaultOnBackPressed() {
     backCallback?.isEnabled = false
     backCallback?.remove()
@@ -86,8 +73,20 @@ function withAndroidBackCallback(config) {
       finishAndRemoveTask()
     }
   }
-` +
-        src.slice(lastBrace);
+`;
+    if (/override fun invokeDefaultOnBackPressed\(\)/.test(src)) {
+      const replaced = src.replace(
+        /override fun invokeDefaultOnBackPressed\(\) \{[\s\S]*?\n  \}/,
+        exitMethod.trim()
+      );
+      if (replaced === src || replaced.includes("super.invokeDefaultOnBackPressed()")) {
+        throw new Error("Could not replace MainActivity.invokeDefaultOnBackPressed");
+      }
+      src = replaced;
+    } else {
+      const lastBrace = src.lastIndexOf("}");
+      if (lastBrace < 0) throw new Error("MainActivity closing brace not found");
+      src = src.slice(0, lastBrace) + exitMethod + src.slice(lastBrace);
     }
     config.modResults.contents = src;
     return config;

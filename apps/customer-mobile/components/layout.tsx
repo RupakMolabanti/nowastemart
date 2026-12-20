@@ -4,19 +4,30 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import { CUSTOMER_APP_NAME, CUSTOMER_APP_TAGLINE, CUSTOMER_BRAND_LOGO, CUSTOMER_BRAND_WORDMARK } from "../lib/brand";
-import { colors, radii, shadows, spacing, typography, fonts } from "../theme";
+import { colors, radii, shadows, spacing, typography } from "../theme";
 
-export function HomeLogoLink({ onPress }: { onPress: () => void }) {
+export function HomeLogoLink({ onPress, inline = false }: { onPress: () => void; inline?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="InfiCart home"
       hitSlop={8}
-      style={styles.homeLogoLink}
+      style={[styles.homeLogoLink, inline ? styles.homeLogoInline : null]}
     >
       <Image source={CUSTOMER_BRAND_LOGO} style={styles.topBarMarkImage} contentFit="contain" />
     </Pressable>
+  );
+}
+
+export function TabBrandHeader({ title, onHome }: { title: string; onHome: () => void }) {
+  return (
+    <View style={styles.tabBrandHeader}>
+      <HomeLogoLink onPress={onHome} inline />
+      <Text style={styles.tabBrandTitle} numberOfLines={1}>
+        {title}
+      </Text>
+    </View>
   );
 }
 
@@ -248,6 +259,22 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  homeLogoInline: {
+    alignSelf: "center",
+    marginBottom: 0,
+  },
+  tabBrandHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 44,
+  },
+  tabBrandTitle: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: "700",
+  },
   topBarMarkImage: {
     width: 36,
     height: 36,
@@ -259,7 +286,7 @@ const styles = StyleSheet.create({
   topBarTitle: {
     color: colors.onChrome,
     fontSize: 18,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   topBarSubtitle: {
     color: "rgba(255,255,255,0.8)",
@@ -297,7 +324,7 @@ const styles = StyleSheet.create({
   topBarCartBadgeText: {
     color: "#fff",
     fontSize: 10,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   signOutBtn: {
     paddingHorizontal: 10,
@@ -308,7 +335,7 @@ const styles = StyleSheet.create({
   signOutText: {
     color: colors.onChrome,
     fontSize: 12,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
   authHero: {
     alignItems: "center",
@@ -362,7 +389,7 @@ const styles = StyleSheet.create({
   searchModeText: {
     color: colors.muted,
     fontSize: 13,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
   searchModeTextActive: {
     color: colors.primaryMuted,
@@ -382,7 +409,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    fontFamily: fonts.regular,
+    fontWeight: "400",
   },
   scanBtn: {
     backgroundColor: colors.primary,
@@ -416,7 +443,7 @@ const styles = StyleSheet.create({
   suggestLabel: {
     color: colors.text,
     fontSize: 14,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
   suggestSub: {
     color: colors.muted,
@@ -428,7 +455,7 @@ const styles = StyleSheet.create({
   },
   feedTitle: {
     fontSize: 20,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     color: colors.text,
   },
   screenBody: {

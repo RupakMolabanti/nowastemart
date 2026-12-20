@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { iconForCategory, shortCategoryLabel, toneForCategory } from "../lib/categoryIcons";
 import { imageForCategory } from "../lib/categoryImages";
 import { SkeletonBlock } from "./Skeleton";
-import { colors, fonts } from "../theme";
+import { colors } from "../theme";
 
 export type CategoryTileItem = { name: string; offerCount: number; label?: string };
 
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   label: {
     marginTop: 8,
     fontSize: 12,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
     color: colors.text,
     textAlign: "center",
     lineHeight: 15,

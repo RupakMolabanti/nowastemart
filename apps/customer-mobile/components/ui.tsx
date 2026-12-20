@@ -29,7 +29,7 @@ import {
   LEGAL_TERMS_URL,
   SUPPORT_EMAIL,
 } from "../lib/brand";
-import { colors, radii, shadows, spacing, typography, fonts } from "../theme";
+import { colors, radii, shadows, spacing, typography } from "../theme";
 import { SkeletonBlock } from "./Skeleton";
 
 /** Tinted page wash; auth adds soft amber orbs on top. */
@@ -85,14 +85,14 @@ export function HelpSupport() {
           accessibilityRole="link"
           accessibilityLabel="Privacy Policy"
         >
-          <Text style={{ ...typography.body, color: colors.primary, fontFamily: fonts.semibold }}>Privacy Policy</Text>
+          <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Privacy Policy</Text>
         </Pressable>
         <Pressable
           onPress={() => void Linking.openURL(LEGAL_TERMS_URL)}
           accessibilityRole="link"
           accessibilityLabel="Terms of Use"
         >
-          <Text style={{ ...typography.body, color: colors.primary, fontFamily: fonts.semibold }}>Terms of Use</Text>
+          <Text style={{ ...typography.body, color: colors.primary, fontWeight: "600" }}>Terms of Use</Text>
         </Pressable>
       </View>
     </Card>
@@ -383,7 +383,7 @@ export const ProductImage = memo(function ProductImage({
             numberOfLines={2}
             style={{
               fontSize: Math.max(10, Math.round((fill ? 96 : size) * 0.08)),
-              fontFamily: fonts.semibold,
+              fontWeight: "600",
               color: colors.muted,
               textAlign: "center",
             }}
@@ -1033,7 +1033,7 @@ export function StoreCard({
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}>
         <Text style={[styles.lineItemName, { flex: 1 }]}>{name}</Text>
         {openStatus ? (
-          <Text style={[typography.caption, { color: open ? "#15803D" : closed ? colors.error : colors.muted, fontFamily: fonts.bold }]}>
+          <Text style={[typography.caption, { color: open ? "#15803D" : closed ? colors.error : colors.muted, fontWeight: "700" }]}>
             {openStatus}
           </Text>
         ) : null}
@@ -1196,7 +1196,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    fontFamily: fonts.regular,
+    fontWeight: "400",
   },
   btnPrimary: {
     backgroundColor: colors.primary,
@@ -1211,7 +1211,7 @@ const styles = StyleSheet.create({
   },
   btnPrimaryText: {
     color: colors.onPrimary,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     fontSize: 14,
     textAlign: "center",
   },
@@ -1228,7 +1228,7 @@ const styles = StyleSheet.create({
   },
   btnSecondaryText: {
     color: colors.textSoft,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
     fontSize: 14,
     textAlign: "center",
   },
@@ -1290,12 +1290,12 @@ const styles = StyleSheet.create({
   },
   pagerBtnText: {
     color: colors.text,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     fontSize: 13,
   },
   pagerLabel: {
     color: colors.textSoft,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     fontSize: 14,
     minWidth: 72,
     textAlign: "center",
@@ -1332,7 +1332,7 @@ const styles = StyleSheet.create({
   },
   errorOkText: {
     color: colors.onPrimary,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     fontSize: 15,
   },
   banner: {
@@ -1384,7 +1384,7 @@ const styles = StyleSheet.create({
   offerStore: {
     color: colors.muted,
     fontSize: 13,
-    fontFamily: fonts.medium,
+    fontWeight: "500",
   },
   codeRow: {
     color: colors.muted,
@@ -1399,7 +1399,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
     color: colors.text,
   },
   lineItem: {
@@ -1419,18 +1419,18 @@ const styles = StyleSheet.create({
   lineItemName: {
     color: colors.text,
     fontSize: 16,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
   lineItemPrice: {
     color: colors.primary,
     fontSize: 14,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
     marginTop: 4,
   },
   qtyLabel: {
     color: colors.text,
     fontSize: 16,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     alignSelf: "center",
     minWidth: 28,
     textAlign: "center",
@@ -1439,7 +1439,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     color: colors.primaryMuted,
     fontSize: 12,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     backgroundColor: colors.primaryDim,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1477,7 +1477,7 @@ const styles = StyleSheet.create({
   discountPillText: {
     color: colors.deal,
     fontSize: 11,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     letterSpacing: 0.5,
   },
   damagedPill: {
@@ -1491,7 +1491,7 @@ const styles = StyleSheet.create({
   damagedPillText: {
     color: colors.clearance,
     fontSize: 11,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   oosPill: {
     backgroundColor: colors.errorDim,
@@ -1504,7 +1504,7 @@ const styles = StyleSheet.create({
   oosPillText: {
     color: colors.error,
     fontSize: 11,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   categoryChip: {
     borderRadius: radii.pill,
@@ -1523,7 +1523,7 @@ const styles = StyleSheet.create({
   categoryChipText: {
     color: colors.text,
     fontSize: 13,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
   categoryChipTextActive: {
     color: colors.primaryMuted,
@@ -1531,7 +1531,7 @@ const styles = StyleSheet.create({
   offerName: {
     color: colors.text,
     fontSize: 17,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     lineHeight: 22,
   },
   offerUnified: {
@@ -1542,7 +1542,7 @@ const styles = StyleSheet.create({
   offerUnifiedPrice: {
     color: colors.deal,
     fontSize: 18,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   priceWas: {
     color: colors.muted,
@@ -1592,7 +1592,7 @@ const styles = StyleSheet.create({
   shopBadgeText: {
     color: "#fff",
     fontSize: 10,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   shopBadgeClearance: {
     left: undefined,
@@ -1602,7 +1602,7 @@ const styles = StyleSheet.create({
   shopBadgeClearanceText: {
     color: "#fff",
     fontSize: 9,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   shopAddBtnFull: {
     marginTop: 8,
@@ -1616,7 +1616,7 @@ const styles = StyleSheet.create({
   },
   shopAddBtnText: {
     color: colors.onPrimary,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     fontSize: 13,
     letterSpacing: 0.2,
   },
@@ -1631,7 +1631,7 @@ const styles = StyleSheet.create({
   },
   shopNotifyText: {
     fontSize: 13,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     letterSpacing: 0.2,
     color: colors.onPrimary,
   },
@@ -1654,12 +1654,12 @@ const styles = StyleSheet.create({
   },
   shopQtyBtnText: {
     color: colors.onPrimary,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     fontSize: 16,
   },
   shopQtyValLarge: {
     color: colors.onPrimary,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     fontSize: 14,
     minWidth: 24,
     textAlign: "center",
@@ -1667,7 +1667,7 @@ const styles = StyleSheet.create({
   shopName: {
     color: colors.text,
     fontSize: 13,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
     lineHeight: 17,
     minHeight: 34,
   },
@@ -1695,13 +1695,13 @@ const styles = StyleSheet.create({
   shopStoreBtnText: {
     color: colors.textSoft,
     fontSize: 11,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
     textAlign: "center",
   },
   shopPrice: {
     color: colors.text,
     fontSize: 16,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   shopWas: {
     color: colors.muted,
@@ -1754,16 +1754,16 @@ const styles = StyleSheet.create({
   navBadgeText: {
     color: "#fff",
     fontSize: 9,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   navLabel: {
     fontSize: 9,
     color: colors.muted,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
   navLabelActive: {
     color: colors.primary,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   cartSummary: {
     marginTop: spacing.md,
@@ -1775,7 +1775,7 @@ const styles = StyleSheet.create({
   cartSummaryTitle: {
     color: colors.text,
     fontSize: 15,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     marginBottom: 4,
   },
   cartSummaryRow: {
@@ -1793,12 +1793,12 @@ const styles = StyleSheet.create({
   cartSummaryTotalLabel: {
     color: colors.text,
     fontSize: 17,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   cartSummaryTotalValue: {
     color: colors.deal,
     fontSize: 20,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   jsonPanel: {
     backgroundColor: colors.bgInput,

@@ -26,7 +26,7 @@ import {
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { DELIVERY_PREFERENCE_OPTIONS } from "../lib/deliveryPrefs";
 import { pickupOutsideStoreHours, type StoreHoursDay } from "../lib/storeHours";
-import { colors, typography, fonts } from "../theme";
+import { colors, typography } from "../theme";
 
 type CartScreenProps = {
   cart: { storeName: string; items: NormalizedCartItem[]; subtotal: number } | null;
@@ -247,7 +247,7 @@ export function CartScreen({
                       gap: 4,
                     }}
                   >
-                    <Text style={{ ...typography.body, fontFamily: fonts.bold }}>Delivery summary</Text>
+                    <Text style={{ ...typography.body, fontWeight: "700" }}>Delivery summary</Text>
                     {fee ? (
                       <Text style={typography.body}>
                         Delivery fee: {fee}
@@ -621,7 +621,7 @@ const payStyles = StyleSheet.create({
   optionLabel: {
     ...typography.body,
     color: colors.text,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
   optionLabelSelected: {
     color: colors.text,

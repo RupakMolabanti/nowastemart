@@ -13,7 +13,7 @@ import {
   View,
 } from "react-native";
 import { formatFixed } from "../lib/currency";
-import { colors, radii, typography, fonts } from "../theme";
+import { colors, radii, typography } from "../theme";
 import type { NormalizedStore } from "../lib/normalize";
 
 export type ScanStoreChoice = {
@@ -236,13 +236,13 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     ...typography.body,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     color: colors.text,
   },
   distance: {
     ...typography.caption,
     color: colors.primaryMuted,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   error: {
     ...typography.caption,
@@ -255,6 +255,6 @@ const styles = StyleSheet.create({
   cancelText: {
     ...typography.body,
     color: colors.muted,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
 });

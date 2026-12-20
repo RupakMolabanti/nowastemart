@@ -13,7 +13,7 @@ import type { NormalizedStore } from "../lib/normalize";
 import { ScrollingNoticeBanner } from "../components/ScrollingNoticeBanner";
 import { APP_ONLY_OFFERS_NOTICE, PRODUCT_NAME_VARIANCE_NOTICE } from "../lib/copy";
 import { formatFixed } from "../lib/currency";
-import { colors, radii, spacing, typography, fonts } from "../theme";
+import { colors, radii, spacing, typography } from "../theme";
 
 export type StoreTab = "products" | "deals" | "details";
 
@@ -226,7 +226,7 @@ export function StoreDetailsScreen({
               style={[
                 typography.caption,
                 {
-                  fontFamily: fonts.bold,
+                  fontWeight: "700",
                   color:
                     store.openStatus === "Open"
                       ? "#15803D"
@@ -351,14 +351,14 @@ const styles = StyleSheet.create({
   storeHeroLabel: {
     color: "rgba(255,255,255,0.72)",
     fontSize: 11,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     letterSpacing: 0.6,
     textTransform: "uppercase",
   },
   storeHeroName: {
     color: "#FFFFFF",
     fontSize: 22,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     letterSpacing: -0.3,
     lineHeight: 26,
   },
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
   },
   storeHeroStatus: {
     fontSize: 13,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   tabRow: { flexDirection: "row", gap: 8 },
   tabChip: {
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
   tabText: {
     color: colors.muted,
     fontSize: 13,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
   },
   tabTextActive: {
     color: colors.primaryMuted,
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   suggestLabel: {
     color: colors.text,
     fontSize: 14,
-    fontFamily: fonts.semibold,
+    fontWeight: "600",
   },
   suggestSub: {
     color: colors.muted,

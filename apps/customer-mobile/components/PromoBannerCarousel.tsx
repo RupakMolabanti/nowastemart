@@ -15,7 +15,7 @@ import { Image } from "expo-image";
 import { CUSTOMER_BRAND_LOGO } from "../lib/brand";
 import { toCustomerProductName } from "../lib/displayName";
 import { SkeletonBlock } from "./Skeleton";
-import { colors, radii, spacing, fonts } from "../theme";
+import { colors, radii, spacing } from "../theme";
 
 export type PromoBannerItem = {
   bannerId: string;
@@ -248,12 +248,12 @@ const styles = StyleSheet.create({
   },
   captionTitle: {
     color: colors.text,
-    fontFamily: fonts.bold,
+    fontWeight: "700",
     fontSize: 13,
   },
   captionSub: {
     color: colors.muted,
-    fontFamily: fonts.medium,
+    fontWeight: "500",
     fontSize: 12,
   },
   dots: {

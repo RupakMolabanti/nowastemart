@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { handleURLCallback, StripeProvider } from "@stripe/stripe-react-native";
-import { useFonts } from "expo-font";
 import * as Linking from "expo-linking";
 import { Image as ExpoImage } from "expo-image";
 import { displayImageUrl } from "./lib/images";
@@ -12,7 +11,7 @@ import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import { ScanStorePickerModal, type ScanStoreChoice } from "./components/ScanStorePickerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
 import type { OfferFeedHandlers } from "./components/OfferFeed";
-import { AppTopBar, HomeLogoLink, ScreenBody, type CatalogSearchMode, type SearchSuggestion } from "./components/layout";
+import { AppTopBar, ScreenBody, TabBrandHeader, type CatalogSearchMode, type SearchSuggestion } from "./components/layout";
 import {
   AmbientBackground,
   BottomNav,
@@ -84,7 +83,7 @@ import { formatFixed } from "./lib/currency";
 import { phoneValidationMessage } from "./lib/phone";
 import { pickupOutsideStoreHours } from "./lib/storeHours";
 import { ensureNotificationPermission, hasRegisteredPushToken, registerForPushNotifications } from "./lib/push";
-import { colors, shared, fonts, spacing } from "./theme";
+import { colors, shared, spacing } from "./theme";
 import { preloadStripe } from "./lib/preloadStripe";
 import { confirmAction } from "./lib/confirm";
 import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
@@ -103,7 +102,7 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
     if (!this.state.message) return this.props.children;
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: "#FFFFFF" }}>
-        <Text style={{ fontSize: 18, fontFamily: fonts.bold, color: "#0F172A" }}>InfiCart couldn't open</Text>
+        <Text style={{ fontSize: 18, fontWeight: "700", color: "#0F172A" }}>InfiCart couldn't open</Text>
         <Text style={{ marginTop: 8, fontSize: 14, lineHeight: 21, color: "#334155" }}>{this.state.message}</Text>
         <Pressable
           onPress={() => this.setState({ message: null })}
@@ -116,7 +115,7 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { 
             borderRadius: 8,
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontFamily: fonts.semibold }}>Try again</Text>
+          <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>Try again</Text>
         </Pressable>
       </View>
     );
@@ -157,12 +156,6 @@ async function clearCachedAccountProfile(): Promise<void> {
 }
 
 export default function App() {
-  const [fontsLoaded] = useFonts({
-    DMSans_400Regular: require("@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf"),
-    DMSans_500Medium: require("@expo-google-fonts/dm-sans/500Medium/DMSans_500Medium.ttf"),
-    DMSans_600SemiBold: require("@expo-google-fonts/dm-sans/600SemiBold/DMSans_600SemiBold.ttf"),
-    DMSans_700Bold: require("@expo-google-fonts/dm-sans/700Bold/DMSans_700Bold.ttf"),
-  });
   const [publishableKey, setPublishableKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -185,7 +178,7 @@ export default function App() {
     };
   }, []);
 
-  if (!fontsLoaded || publishableKey === null) {
+  if (publishableKey === null) {
     return (
       <SafeAreaProvider>
         <View style={shared.phoneShellOuter}>
@@ -4282,12 +4275,17 @@ function AppRoot() {
           <HomeSearchBar
             search={search}
             onSubmitSearch={submitCatalogSearch}
+            onHome={openHome}
             onScan={() => {
               Keyboard.dismiss();
               setSearchMode("products");
               setScannerOpen(true);
             }}
           />
+        </View>
+      ) : !showAuth && !showAppTopBar ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, backgroundColor: colors.bg }}>
+          <TabBrandHeader title={screenTitle(screen)} onHome={openHome} />
         </View>
       ) : null}
 
@@ -4358,9 +4356,6 @@ function AppRoot() {
           />
         ) : (
           <ScreenBody>
-            {navStack.length <= 1 && !(screen === "enquiries" && enquiryProduct) ? (
-              <HomeLogoLink onPress={openHome} />
-            ) : null}
             {screen === "account" ? (
               <AccountScreen
                 accountProfile={accountProfile}
