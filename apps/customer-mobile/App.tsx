@@ -984,7 +984,6 @@ function AppRoot() {
 
   useEffect(() => {
     if (!accessToken || !cartStoreId || screen !== "shoppingList") return;
-    if (fulfillmentType === 0) return;
     void loadFulfillmentOptions(cartStoreId, {
       lat: deliveryLat,
       lng: deliveryLng,
@@ -2769,9 +2768,18 @@ function AppRoot() {
       if (seq === cartMutationSeqRef.current) {
         applyCartBody(body, storeId);
       }
+      const checkoutAddress = await loadAddresses();
       await Promise.all([
-        loadFulfillmentOptions(storeId),
-        loadAddresses(),
+        loadFulfillmentOptions(storeId, {
+          preserveSelection: true,
+          lat: checkoutAddress?.latitude ?? deliveryLat,
+          lng: checkoutAddress?.longitude ?? deliveryLng,
+          line1: checkoutAddress?.line1,
+          line2: checkoutAddress?.line2,
+          city: checkoutAddress?.city,
+          postalCode: checkoutAddress?.postalCode,
+          phone: checkoutAddress?.phone,
+        }),
         loadWallet(storeId),
       ]);
     } catch (err) {
@@ -2876,23 +2884,27 @@ function AppRoot() {
     }
   }
 
-  async function loadAddresses(opts?: { autoSelectForCheckout?: boolean }) {
+  async function loadAddresses(opts?: { autoSelectForCheckout?: boolean }): Promise<NormalizedAddress | null> {
     try {
       const res = await authedFetch(`/api/customer/addresses`, { method: "GET" });
-      if (!res.ok) return;
+      if (!res.ok) return null;
       const body = await res.json().catch(() => []);
       const list = (Array.isArray(body) ? body : []).map(normalizeAddress);
       setSavedAddresses(list);
-      if (opts?.autoSelectForCheckout === false) return;
+      if (opts?.autoSelectForCheckout === false) return null;
       const preferred =
         (selectedAddressId ? list.find((a) => a.addressId === selectedAddressId) : null) ??
         list.find((a) => a.isDefault) ??
-        list[0];
+        list[0] ??
+        null;
       if (preferred && !deliveryLine1.trim()) {
         applyAddressToForm(preferred);
+        return preferred;
       }
+      return null;
     } catch {
       // Non-blocking — inline address entry still works.
+      return null;
     }
   }
 
@@ -3083,7 +3095,16 @@ function AppRoot() {
 
   async function loadFulfillmentOptions(
     storeId: string,
-    opts?: { lat?: number | null; lng?: number | null; preserveSelection?: boolean }
+    opts?: {
+      lat?: number | null;
+      lng?: number | null;
+      preserveSelection?: boolean;
+      line1?: string;
+      line2?: string;
+      city?: string;
+      postalCode?: string;
+      phone?: string;
+    }
   ) {
     const reqSeq = ++fulfillmentReqSeqRef.current;
     const params = new URLSearchParams({ storeId });
@@ -3093,11 +3114,15 @@ function AppRoot() {
       params.set("lat", String(lat));
       params.set("lng", String(lng));
     }
-    if (deliveryLine1.trim()) params.set("line1", deliveryLine1.trim());
-    if (deliveryLine2.trim()) params.set("line2", deliveryLine2.trim());
-    if (deliveryCity.trim()) params.set("city", deliveryCity.trim());
-    if (deliveryPostal.trim()) params.set("postalCode", deliveryPostal.trim());
-    const phone = deliveryPhone.trim() || profilePhone.trim();
+    const line1 = (opts?.line1 ?? deliveryLine1).trim();
+    const line2 = (opts?.line2 ?? deliveryLine2).trim();
+    const city = (opts?.city ?? deliveryCity).trim();
+    const postalCode = (opts?.postalCode ?? deliveryPostal).trim();
+    if (line1) params.set("line1", line1);
+    if (line2) params.set("line2", line2);
+    if (city) params.set("city", city);
+    if (postalCode) params.set("postalCode", postalCode);
+    const phone = (opts?.phone ?? deliveryPhone).trim() || profilePhone.trim();
     if (phone) params.set("phone", phone);
     const res = await authedFetch(`/api/customer/fulfillment-options?${params.toString()}`, { method: "GET" });
     if (!res.ok || reqSeq !== fulfillmentReqSeqRef.current) return;

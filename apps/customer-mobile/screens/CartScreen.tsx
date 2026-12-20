@@ -208,7 +208,7 @@ export function CartScreen({
                   <SecondaryButton
                     label={`${FULFILLMENT_LABELS[option.type] ?? "Option"}${option.deliveryFee != null && option.type !== 0 ? (option.deliveryFee > 0 ? ` · ${formatAud(option.deliveryFee)} fee` : " · Free delivery") : ""}${option.etaLabel ? ` · ${option.etaLabel}` : option.etaHours ? ` · ~${option.etaHours}h` : ""}${option.available ? "" : " (unavailable)"}`}
                     onPress={() => {
-                      if (!option.available) return;
+                      if (!option.available && option.type !== 2) return;
                       onFulfillmentChange(option.type, option.allowedPaymentMethods[0] ?? 0);
                     }}
                     active={fulfillmentType === option.type}
