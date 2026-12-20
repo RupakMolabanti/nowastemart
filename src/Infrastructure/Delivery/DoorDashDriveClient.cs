@@ -138,16 +138,18 @@ public sealed class DoorDashDriveClient
         try
         {
             using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
-            if (doc.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
-                return message.GetString() ?? $"DoorDash request failed ({status}).";
             if (doc.RootElement.TryGetProperty("field_errors", out var fields) && fields.ValueKind == JsonValueKind.Array)
             {
                 var first = fields.EnumerateArray().FirstOrDefault();
                 if (first.ValueKind == JsonValueKind.Object &&
                     first.TryGetProperty("error", out var error) &&
-                    error.ValueKind == JsonValueKind.String)
-                    return error.GetString() ?? $"DoorDash request failed ({status}).";
+                    error.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(error.GetString()))
+                    return error.GetString()!;
             }
+
+            if (doc.RootElement.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.String)
+                return message.GetString() ?? $"DoorDash request failed ({status}).";
         }
         catch (JsonException)
         {

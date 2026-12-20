@@ -308,14 +308,11 @@ public sealed class DoorDashDriveService : IDoorDashDriveService
             dropoff_phone_number = DoorDashAddress.ToE164Australia(dropoff.Phone),
             dropoff_contact_given_name = string.IsNullOrWhiteSpace(dropoffGivenName) ? "Customer" : dropoffGivenName.Trim(),
             dropoff_instructions = string.IsNullOrWhiteSpace(dropoffInstructions) ? null : dropoffInstructions.Trim(),
-            dropoff_address_components = new
-            {
-                street_address = dropoff.Line1,
-                sub_premise = dropoff.Line2,
-                city = dropoff.City,
-                zip_code = dropoff.PostalCode,
-                country = "AU"
-            },
+            dropoff_address_components = DoorDashAddress.AustraliaComponents(
+                dropoff.Line1,
+                dropoff.Line2,
+                dropoff.City,
+                dropoff.PostalCode),
             dropoff_location = dropoff.Latitude is double lat && dropoff.Longitude is double lng
                 ? new { lat, lng }
                 : null,
