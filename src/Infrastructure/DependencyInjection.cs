@@ -232,6 +232,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
         services.AddScoped<IApiWarmupService, ApiWarmupService>();
         services.AddScoped<ICustomerCommerceService, CustomerCommerceService>();
+        services.AddScoped<IShoppingListService, ShoppingListService>();
         services.AddScoped<ICustomerAddressService, CustomerAddressService>();
         services.AddScoped<IStockWatchService, StockWatchService>();
         services.AddScoped<IImperfectSaleWatchService, ImperfectSaleWatchService>();

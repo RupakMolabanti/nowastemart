@@ -34,6 +34,7 @@ public sealed class CustomerController : ControllerBase
 {
     private readonly ICustomerCatalogService _service;
     private readonly ICustomerCommerceService _commerce;
+    private readonly IShoppingListService _shoppingList;
     private readonly ICustomerAddressService _addresses;
     private readonly IStockWatchService _stockWatches;
     private readonly IImperfectSaleWatchService _imperfectSaleWatches;
@@ -54,6 +55,7 @@ public sealed class CustomerController : ControllerBase
     public CustomerController(
         ICustomerCatalogService service,
         ICustomerCommerceService commerce,
+        IShoppingListService shoppingList,
         ICustomerAddressService addresses,
         IStockWatchService stockWatches,
         IImperfectSaleWatchService imperfectSaleWatches,
@@ -68,6 +70,7 @@ public sealed class CustomerController : ControllerBase
     {
         _service = service;
         _commerce = commerce;
+        _shoppingList = shoppingList;
         _addresses = addresses;
         _stockWatches = stockWatches;
         _imperfectSaleWatches = imperfectSaleWatches;
@@ -207,6 +210,57 @@ public sealed class CustomerController : ControllerBase
     [HttpGet("wishlist")]
     public async Task<ActionResult<WishlistDto>> GetWishlist(CancellationToken cancellationToken)
         => Ok(await _commerce.GetWishlistAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("shopping-list")]
+    public async Task<ActionResult<ShoppingListDto>> GetShoppingList(CancellationToken cancellationToken)
+        => Ok(await _shoppingList.GetAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("shopping-list/suggest")]
+    public async Task<ActionResult<IReadOnlyList<ShoppingListSuggestionDto>>> SuggestShoppingList(
+        [FromQuery] string? q,
+        CancellationToken cancellationToken)
+        => Ok(await _shoppingList.SuggestAsync(q ?? string.Empty, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("shopping-list/items")]
+    public async Task<ActionResult<ShoppingListDto>> AddShoppingListItem(
+        [FromBody] AddShoppingListItemRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _shoppingList.AddAsync(request, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPatch("shopping-list/items/{itemId:guid}")]
+    public async Task<ActionResult<ShoppingListDto>> UpdateShoppingListItem(
+        [FromRoute] Guid itemId,
+        [FromBody] UpdateShoppingListItemRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _shoppingList.UpdateAsync(itemId, request, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpDelete("shopping-list/items/{itemId:guid}")]
+    public async Task<ActionResult<ShoppingListDto>> RemoveShoppingListItem(
+        [FromRoute] Guid itemId,
+        CancellationToken cancellationToken)
+        => Ok(await _shoppingList.RemoveAsync(itemId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("shopping-list/clear-checked")]
+    public async Task<ActionResult<ShoppingListDto>> ClearCheckedShoppingListItems(CancellationToken cancellationToken)
+        => Ok(await _shoppingList.ClearCheckedAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("shopping-list/uncheck-all")]
+    public async Task<ActionResult<ShoppingListDto>> UncheckShoppingList(CancellationToken cancellationToken)
+        => Ok(await _shoppingList.UncheckAllAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("shopping-list/shop")]
+    public async Task<ActionResult<ShopShoppingListResultDto>> ShopShoppingList(
+        [FromBody] ShopShoppingListRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _shoppingList.ShopAsync(request.StoreId, cancellationToken));
 
     [Authorize(Roles = "Customer")]
     [HttpPost("stock-watches")]

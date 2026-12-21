@@ -22,6 +22,7 @@ import {
 import {
   AccountScreen,
   AuthScreen,
+  BuyListScreen,
   CartScreen,
   CategoriesScreen,
   DealsScreen,
@@ -218,6 +219,7 @@ type Screen =
   | "categories"
   | "product"
   | "shoppingList"
+  | "buyList"
   | "enquiries"
   | "pickupVisits"
   | "orderDetails"
@@ -277,6 +279,8 @@ function screenTitle(screen: Screen): string {
       return "Categories";
     case "shoppingList":
       return "Checkout";
+    case "buyList":
+      return "Shopping list";
     case "enquiries":
       return "Queries";
     case "product":
@@ -312,7 +316,7 @@ function canGoBack(screen: Screen): boolean {
   return screen === "product" || screen === "orderDetails" || screen === "scheduleConfirm"
     || screen === "payOrder"
     || screen === "imperfectSale" || screen === "account" || screen === "storeDetails"
-    || screen === "storeCatalog" || screen === "categories";
+    || screen === "storeCatalog" || screen === "categories" || screen === "buyList";
 }
 
 function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
@@ -4066,7 +4070,8 @@ function AppRoot() {
       screen === "storeDetails" ||
       screen === "storeCatalog" ||
       screen === "product" ||
-      screen === "account");
+      screen === "account" ||
+      screen === "buyList");
 
   const bestOffer =
     (selectedProductStoreId
@@ -4419,6 +4424,7 @@ function AppRoot() {
                 onSaveAddress={() => void saveCurrentAddress()}
                 notificationsEnabled={pushRegistered || hasRegisteredPushToken()}
                 notificationsSetupNeeded={pushSetupNeeded && !(pushRegistered || hasRegisteredPushToken())}
+                onOpenBuyList={() => setScreen("buyList")}
                 onOpenInquiries={() => void loadEnquiriesScreen()}
                 onOpenNotificationSettings={() => void openAppSettings()}
                 onLogout={() => void logout()}
@@ -4449,6 +4455,10 @@ function AppRoot() {
                 onBannerPress={onBannerPress}
                 onOpenDeals={() => setScreen("deals")}
                 onOpenImperfect={() => setScreen("imperfectSale")}
+                onOpenBuyList={() => {
+                  if (!requireSignIn("use your shopping list")) return;
+                  setScreen("buyList");
+                }}
                 onOpenCategory={(name) => openCategory(name)}
                 onViewAllCategories={() => {
                   void loadCategories();
@@ -4457,6 +4467,19 @@ function AppRoot() {
                 onShowAllProducts={() => setHomeShowAllProducts(true)}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
+              />
+            ) : null}
+
+            {screen === "buyList" ? (
+              <BuyListScreen
+                request={(path, init) => authedFetch(path, init)}
+                onShop={async (storeId, storeName) => {
+                  const res = await authedFetch(`/api/customer/cart?storeId=${storeId}`, { method: "GET" });
+                  const body = await res.json().catch(() => ({}));
+                  if (res.ok) applyCartBody(body, storeId, storeName);
+                  setCartStoreId(storeId);
+                  setScreen("shoppingList");
+                }}
               />
             ) : null}
 

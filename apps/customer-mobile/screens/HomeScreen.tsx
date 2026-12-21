@@ -35,6 +35,7 @@ type HomeScreenProps = {
   onBannerPress: (banner: PromoBannerItem) => void;
   onOpenDeals: () => void;
   onOpenImperfect: () => void;
+  onOpenBuyList: () => void;
   onOpenCategory: (name: string) => void;
   onViewAllCategories: () => void;
   onShowAllProducts: () => void;
@@ -88,6 +89,7 @@ export function HomeScreen({
   onBannerPress,
   onOpenDeals,
   onOpenImperfect,
+  onOpenBuyList,
   onOpenCategory,
   onViewAllCategories,
   onShowAllProducts,
@@ -167,6 +169,17 @@ export function HomeScreen({
           </View>
         </Pressable>
       </View>
+
+      <Pressable style={styles.listBtn} onPress={onOpenBuyList} accessibilityRole="button" accessibilityLabel="Open shopping list">
+        <View style={[styles.quickIcon, styles.quickIconList]}>
+          <Ionicons name="list" size={18} color={colors.primaryMuted} />
+        </View>
+        <View style={styles.quickCopy}>
+          <Text style={styles.quickTitle}>Shopping list</Text>
+          <Text style={styles.quickSub}>Plan what you need</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+      </Pressable>
 
       {dealTeasers.length > 0 ? (
         <View style={styles.section}>
@@ -275,6 +288,18 @@ const styles = StyleSheet.create({
   },
   quickIconDeal: { backgroundColor: colors.dealDim },
   quickIconImperfect: { backgroundColor: colors.clearanceDim },
+  quickIconList: { backgroundColor: colors.primaryDim },
+  listBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    backgroundColor: colors.bgSurface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   quickCopy: { flex: 1, gap: 1 },
   quickTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
   quickSub: { fontSize: 12, color: colors.muted, fontWeight: "500" },

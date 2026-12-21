@@ -70,6 +70,7 @@ type AccountScreenProps = {
   /** Permission granted but device could not register for Expo/FCM push yet. */
   notificationsSetupNeeded?: boolean;
   onOpenInquiries: () => void;
+  onOpenBuyList: () => void;
   onOpenNotificationSettings?: () => void;
   onLogout: () => void;
   onDeleteAccount: () => void;
@@ -120,6 +121,7 @@ export function AccountScreen({
   notificationsEnabled,
   notificationsSetupNeeded = false,
   onOpenInquiries,
+  onOpenBuyList,
   onOpenNotificationSettings,
   onLogout,
   onDeleteAccount,
@@ -298,6 +300,7 @@ export function AccountScreen({
           </Text>
         </View>
         <ButtonRow>
+          <SecondaryButton label="Shopping list" onPress={onOpenBuyList} />
           <SecondaryButton label="Store inquiries" onPress={onOpenInquiries} />
         </ButtonRow>
         <View style={{ gap: 6, marginVertical: 4 }}>

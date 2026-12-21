@@ -662,6 +662,11 @@ public sealed class AuthService : IAuthService
             .ToListAsync(cancellationToken);
         _db.WishlistItems.RemoveRange(wishlist);
 
+        var shoppingList = await _db.ShoppingListItems
+            .Where(i => i.CustomerId == user.Id)
+            .ToListAsync(cancellationToken);
+        _db.ShoppingListItems.RemoveRange(shoppingList);
+
         var carts = await _db.Carts
             .Include(c => c.Items)
             .Where(c => c.CustomerId == user.Id)
