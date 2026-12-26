@@ -15,4 +15,8 @@ public sealed class ShoppingListItem : AuditableEntity
 
     public int Quantity { get; set; } = 1;
     public bool IsChecked { get; set; }
+
+    /// <summary>Set when "Shop this list" put this item in a store cart; cleared when the item is unchecked.</summary>
+    public Guid? AddedToCartStoreId { get; set; }
+    public DateTime? AddedToCartAtUtc { get; set; }
 }

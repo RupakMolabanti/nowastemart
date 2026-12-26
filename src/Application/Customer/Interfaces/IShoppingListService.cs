@@ -11,5 +11,5 @@ public interface IShoppingListService
     Task<ShoppingListDto> RemoveAsync(Guid itemId, CancellationToken cancellationToken = default);
     Task<ShoppingListDto> ClearCheckedAsync(CancellationToken cancellationToken = default);
     Task<ShoppingListDto> UncheckAllAsync(CancellationToken cancellationToken = default);
-    Task<ShopShoppingListResultDto> ShopAsync(Guid storeId, CancellationToken cancellationToken = default);
+    Task<ShopShoppingListResultDto> ShopAsync(ShopShoppingListRequest request, CancellationToken cancellationToken = default);
 }

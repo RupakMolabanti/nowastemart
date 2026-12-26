@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
@@ -12,6 +13,11 @@ public sealed class ShoppingListService : IShoppingListService
 {
     private const int MaxItems = 60;
     private const int MaxQuantity = 99;
+
+    private const int TierExact = 0;
+    private const int TierWholeWord = 1;
+    private const int TierSubstring = 2;
+    private const int NoAutoPick = -1;
 
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
@@ -121,7 +127,11 @@ public sealed class ShoppingListService : IShoppingListService
             item.Quantity = ClampQuantity(quantity);
 
         if (request.IsChecked is bool isChecked)
+        {
             item.IsChecked = isChecked;
+            if (!isChecked)
+                ClearCartTag(item);
+        }
 
         item.UpdatedAtUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);
@@ -157,6 +167,7 @@ public sealed class ShoppingListService : IShoppingListService
         foreach (var item in items)
         {
             item.IsChecked = false;
+            ClearCartTag(item);
             item.UpdatedAtUtc = DateTime.UtcNow;
         }
 
@@ -164,11 +175,13 @@ public sealed class ShoppingListService : IShoppingListService
         return await BuildListAsync(cancellationToken);
     }
 
-    public async Task<ShopShoppingListResultDto> ShopAsync(Guid storeId, CancellationToken cancellationToken = default)
+    public async Task<ShopShoppingListResultDto> ShopAsync(
+        ShopShoppingListRequest request,
+        CancellationToken cancellationToken = default)
     {
         EnsureCustomer();
         var store = await _db.Stores.AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken)
+            .FirstOrDefaultAsync(s => s.Id == request.StoreId && s.IsActive, cancellationToken)
             ?? throw new InvalidOperationException("Store not found.");
 
         var items = await _db.ShoppingListItems
@@ -176,12 +189,31 @@ public sealed class ShoppingListService : IShoppingListService
             .OrderBy(i => i.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
+        var previewed = request.Lines?
+            .GroupBy(l => l.ItemId)
+            .ToDictionary(g => g.Key, g => g.First().ProductId);
+
         var added = new List<string>();
         var skipped = new List<string>();
 
         foreach (var item in items)
         {
-            var productId = await ResolveProductAtStoreAsync(item, store.Id, cancellationToken);
+            Guid? productId;
+            if (previewed is null)
+            {
+                var match = await MatchItemAsync(item, cancellationToken);
+                productId = PickAtStore(match, store.Id)?.ProductId;
+            }
+            else if (previewed.TryGetValue(item.Id, out var previewedProductId))
+            {
+                var offer = await LoadOfferAsync(previewedProductId, cancellationToken);
+                productId = offer is not null && offer.StoreId == store.Id ? offer.ProductId : null;
+            }
+            else
+            {
+                productId = null;
+            }
+
             if (productId is null)
             {
                 skipped.Add(item.Name);
@@ -192,6 +224,10 @@ public sealed class ShoppingListService : IShoppingListService
             {
                 await _commerce.AddToCartAsync(productId.Value, item.Quantity, cancellationToken);
                 added.Add(item.Name);
+                item.IsChecked = true;
+                item.AddedToCartStoreId = store.Id;
+                item.AddedToCartAtUtc = DateTime.UtcNow;
+                item.UpdatedAtUtc = DateTime.UtcNow;
             }
             catch (InvalidOperationException)
             {
@@ -199,8 +235,17 @@ public sealed class ShoppingListService : IShoppingListService
             }
         }
 
+        await _db.SaveChangesAsync(cancellationToken);
         var cart = await _commerce.GetActiveCartAsync(store.Id, cancellationToken, recoverUnpaidOrders: false);
-        return new ShopShoppingListResultDto(cart, added, skipped);
+        return new ShopShoppingListResultDto(cart, added, skipped, await BuildListAsync(cancellationToken));
+    }
+
+    private sealed record ItemMatch(ShoppingListItem Item, List<ShoppingListOfferDto> Offers, int AllowedTier)
+    {
+        /// <summary>Offers good enough to auto-pick, or every offer when only loose matches exist.</summary>
+        public List<ShoppingListOfferDto> Choices => AllowedTier == NoAutoPick
+            ? Offers
+            : Offers.Where(o => o.ProductId == Item.ProductId || MatchTier(o.Name, Item.Name) <= AllowedTier).ToList();
     }
 
     private async Task<ShoppingListDto> BuildListAsync(CancellationToken cancellationToken)
@@ -211,62 +256,165 @@ public sealed class ShoppingListService : IShoppingListService
             .ThenBy(i => i.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
+        var cartStoreIds = items
+            .Where(i => i.AddedToCartStoreId != null)
+            .Select(i => i.AddedToCartStoreId!.Value)
+            .Distinct()
+            .ToList();
+        var cartStoreNames = cartStoreIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await _db.Stores.AsNoTracking()
+                .Where(s => cartStoreIds.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, s => s.Name, cancellationToken);
+
         var result = new List<ShoppingListItemDto>(items.Count);
+        var openMatches = new List<ItemMatch>();
         foreach (var item in items)
         {
-            var offers = await LoadOffersAsync(item.Name, storeId: null, take: 24, cancellationToken);
-            if (item.ProductId is Guid linkedId && offers.All(o => o.ProductId != linkedId))
-            {
-                var linked = await LoadOfferAsync(linkedId, cancellationToken);
-                if (linked is not null)
-                    offers.Insert(0, linked);
-            }
+            var match = await MatchItemAsync(item, cancellationToken);
+            if (!item.IsChecked)
+                openMatches.Add(match);
 
-            var ranked = RankOffers(offers);
-            var chosen = item.ProductId is Guid productId
-                ? ranked.FirstOrDefault(o => o.ProductId == productId) ?? ranked.FirstOrDefault()
-                : ranked.FirstOrDefault();
-            var cheapest = ranked.Where(o => o.InStock).OrderBy(o => o.Price).ThenBy(o => o.StoreName).FirstOrDefault()
-                ?? ranked.FirstOrDefault();
-            var others = ranked
+            var choices = RankOffers(match.Choices, item.Name);
+            var linked = item.ProductId is Guid productId
+                ? match.Offers.FirstOrDefault(o => o.ProductId == productId)
+                : null;
+            var cheapest = choices.Where(o => o.InStock).OrderBy(o => o.Price).ThenBy(o => o.StoreName).FirstOrDefault()
+                ?? choices.FirstOrDefault();
+            var others = choices
                 .Where(o => cheapest is null || o.ProductId != cheapest.ProductId)
-                .Take(4)
+                .Take(item.ProductId is null ? 8 : 4)
                 .ToList();
+            var matchCount = item.ProductId is null
+                ? choices.Select(o => o.Name.Trim().ToLowerInvariant()).Distinct().Count()
+                : 0;
 
             result.Add(new ShoppingListItemDto(
                 item.Id,
                 item.Name,
                 item.Quantity,
                 item.IsChecked,
-                chosen?.ProductId ?? item.ProductId,
-                chosen?.StoreId,
-                chosen?.StoreName,
-                chosen?.Price,
-                chosen?.InStock ?? false,
-                chosen?.AvailableQuantity ?? 0,
+                item.ProductId,
+                linked?.StoreId,
+                linked?.StoreName,
+                linked?.Price,
+                linked?.InStock ?? false,
+                linked?.AvailableQuantity ?? 0,
                 cheapest,
-                others));
+                others,
+                item.AddedToCartStoreId,
+                item.AddedToCartStoreId is Guid cartStoreId && cartStoreNames.TryGetValue(cartStoreId, out var cartStoreName)
+                    ? cartStoreName
+                    : null,
+                matchCount));
         }
 
-        return new ShoppingListDto(result);
+        return new ShoppingListDto(result, BuildStoreBaskets(openMatches));
     }
 
-    private async Task<Guid?> ResolveProductAtStoreAsync(
-        ShoppingListItem item,
-        Guid storeId,
-        CancellationToken cancellationToken)
+    private static IReadOnlyList<ShoppingListStoreBasketDto> BuildStoreBaskets(IReadOnlyList<ItemMatch> openMatches)
     {
+        var stores = openMatches
+            .SelectMany(match => match.Offers)
+            .Where(o => o.InStock)
+            .GroupBy(o => o.StoreId)
+            .Select(group => (StoreId: group.Key, StoreName: group.First().StoreName));
+
+        return stores
+            .Select(store =>
+            {
+                var lines = new List<ShoppingListBasketLineDto>();
+                var missing = new List<string>();
+                foreach (var match in openMatches)
+                {
+                    var pick = PickAtStore(match, store.StoreId);
+                    if (pick is null)
+                    {
+                        missing.Add(match.Item.Name);
+                        continue;
+                    }
+
+                    lines.Add(new ShoppingListBasketLineDto(
+                        match.Item.Id,
+                        match.Item.Name,
+                        pick.ProductId,
+                        pick.Name,
+                        match.Item.Quantity,
+                        pick.Price,
+                        pick.Price * match.Item.Quantity));
+                }
+
+                return new ShoppingListStoreBasketDto(
+                    store.StoreId,
+                    store.StoreName,
+                    lines.Count,
+                    openMatches.Count,
+                    lines.Sum(line => line.LineTotal),
+                    missing,
+                    lines);
+            })
+            .Where(basket => basket.ItemCount > 0)
+            .OrderByDescending(basket => basket.ItemCount)
+            .ThenBy(basket => basket.Total)
+            .ThenBy(basket => basket.StoreName)
+            .Take(6)
+            .ToList();
+    }
+
+    /// <summary>Linked product first; otherwise the closest-named in-stock product at the store, cheapest on ties.</summary>
+    private static ShoppingListOfferDto? PickAtStore(ItemMatch match, Guid storeId)
+    {
+        var item = match.Item;
         if (item.ProductId is Guid linkedId)
         {
-            var linked = await LoadOfferAsync(linkedId, cancellationToken);
+            var linked = match.Offers.FirstOrDefault(o => o.ProductId == linkedId);
             if (linked is not null && linked.StoreId == storeId && linked.InStock && linked.AvailableQuantity >= item.Quantity)
-                return linked.ProductId;
+                return linked;
         }
 
-        var offers = await LoadOffersAsync(item.Name, storeId, take: 12, cancellationToken);
-        return RankOffers(offers)
-            .FirstOrDefault(o => o.InStock && o.AvailableQuantity >= item.Quantity)
-            ?.ProductId;
+        if (match.AllowedTier == NoAutoPick)
+            return null;
+
+        return match.Offers
+            .Where(o => o.StoreId == storeId && o.InStock && o.AvailableQuantity >= item.Quantity)
+            .Select(o => (Offer: o, Tier: MatchTier(o.Name, item.Name)))
+            .Where(x => x.Tier <= match.AllowedTier)
+            .OrderBy(x => x.Tier)
+            .ThenBy(x => x.Offer.Price)
+            .ThenBy(x => x.Offer.Name)
+            .Select(x => x.Offer)
+            .FirstOrDefault();
+    }
+
+    private async Task<ItemMatch> MatchItemAsync(ShoppingListItem item, CancellationToken cancellationToken)
+    {
+        var offers = await LoadOffersAsync(item.Name, storeId: null, take: 48, cancellationToken);
+        if (item.ProductId is Guid linkedId && offers.All(o => o.ProductId != linkedId))
+        {
+            var linked = await LoadOfferAsync(linkedId, cancellationToken);
+            if (linked is not null)
+                offers.Insert(0, linked);
+        }
+
+        var bestTier = offers.Count == 0 ? int.MaxValue : offers.Min(o => MatchTier(o.Name, item.Name));
+        var allowedTier = bestTier <= TierSubstring ? Math.Max(bestTier, TierWholeWord) : NoAutoPick;
+        return new ItemMatch(item, offers, allowedTier);
+    }
+
+    /// <summary>0 exact name, 1 whole word(s), 2 part of a word, 3 matched only on raw name or category.</summary>
+    internal static int MatchTier(string productName, string term)
+    {
+        var name = productName.Trim();
+        var wanted = term.Trim();
+        if (wanted.Length == 0)
+            return TierSubstring + 1;
+        if (name.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+            return TierExact;
+        if (Regex.IsMatch(name, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(wanted)}(?![\p{{L}}\p{{N}}])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            return TierWholeWord;
+        if (name.Contains(wanted, StringComparison.OrdinalIgnoreCase))
+            return TierSubstring;
+        return TierSubstring + 1;
     }
 
     private async Task<List<ShoppingListOfferDto>> LoadOffersAsync(
@@ -362,7 +510,7 @@ public sealed class ShoppingListService : IShoppingListService
             .GroupBy(o => o.Name.Trim().ToLowerInvariant())
             .Select(group =>
             {
-                var ranked = RankOffers(group.ToList());
+                var ranked = RankOffers(group.ToList(), term);
                 var best = ranked.First();
                 return new ShoppingListSuggestionDto(
                     best.Name,
@@ -370,6 +518,7 @@ public sealed class ShoppingListService : IShoppingListService
                     ranked.Skip(1).Take(4).ToList());
             })
             .OrderByDescending(s => s.Best.InStock)
+            .ThenBy(s => MatchTier(s.Name, term))
             .ThenByDescending(s => s.Name.StartsWith(term, StringComparison.OrdinalIgnoreCase))
             .ThenBy(s => s.Best.Price)
             .ThenBy(s => s.Name)
@@ -377,12 +526,19 @@ public sealed class ShoppingListService : IShoppingListService
             .ToList();
     }
 
-    private static List<ShoppingListOfferDto> RankOffers(IReadOnlyList<ShoppingListOfferDto> offers) =>
+    private static List<ShoppingListOfferDto> RankOffers(IReadOnlyList<ShoppingListOfferDto> offers, string term) =>
         offers
             .OrderByDescending(o => o.InStock)
+            .ThenBy(o => MatchTier(o.Name, term))
             .ThenBy(o => o.Price)
             .ThenBy(o => o.StoreName)
             .ToList();
+
+    private static void ClearCartTag(ShoppingListItem item)
+    {
+        item.AddedToCartStoreId = null;
+        item.AddedToCartAtUtc = null;
+    }
 
     private async Task<Product> LoadActiveProductAsync(Guid productId, CancellationToken cancellationToken)
     {

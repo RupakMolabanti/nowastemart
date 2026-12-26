@@ -260,7 +260,7 @@ public sealed class CustomerController : ControllerBase
     public async Task<ActionResult<ShopShoppingListResultDto>> ShopShoppingList(
         [FromBody] ShopShoppingListRequest request,
         CancellationToken cancellationToken)
-        => Ok(await _shoppingList.ShopAsync(request.StoreId, cancellationToken));
+        => Ok(await _shoppingList.ShopAsync(request, cancellationToken));
 
     [Authorize(Roles = "Customer")]
     [HttpPost("stock-watches")]
