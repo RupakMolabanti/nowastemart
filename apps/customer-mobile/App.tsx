@@ -52,6 +52,7 @@ import { loadHomeFeedCache, saveHomeFeedCache } from "./lib/homeFeedCache";
 import { mergeAllCategories } from "./lib/categoryIcons";
 import { toCustomerProductName } from "./lib/displayName";
 import { CUSTOMER_APP_TAGLINE } from "./lib/brand";
+import { DOORDASH_ENABLED } from "./lib/features";
 import { APP_ONLY_OFFERS_NOTICE } from "./lib/copy";
 import { installGlobalErrorHandlers, reportCrash } from "./lib/crashReporting";
 import { DEFAULT_FETCH_TIMEOUT_MS, describeCaughtError, describeHttpError, resilientFetch } from "./lib/network";
@@ -3127,7 +3128,9 @@ function AppRoot() {
 
   function applyFulfillmentBody(body: unknown, preserveSelection?: boolean) {
     const optionsRaw = pick<unknown[]>(body, "options", "Options") ?? [];
-    const options = optionsRaw.map(normalizeFulfillmentOption);
+    const options = optionsRaw
+      .map(normalizeFulfillmentOption)
+      .filter((option) => DOORDASH_ENABLED || option.type !== 2);
     setFulfillmentOptions(options);
     setStorePickupHours(normalizePickupHoursDays(body));
     setStoreTodayHours(str(body, "todayHours", "TodayHours") || null);
