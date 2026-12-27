@@ -69,7 +69,7 @@ public sealed class SimilarCatalogBarcodeTests
             store.Id,
             "8901234567890",
             "Parle G",
-            "Biscuits",
+            "Biscuits & Cookies",
             2.8m,
             1.2m,
             StockTaxType.GstFree,

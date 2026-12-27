@@ -25,10 +25,19 @@ public sealed class ExceptionHandlingMiddleware
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unhandled exception");
+            if (IsClientError(ex))
+                _logger.LogInformation("Request rejected: {ExceptionType}: {Message}", ex.GetType().Name, ex.Message);
+            else
+                _logger.LogError(ex, "Unhandled exception");
             await WriteProblemAsync(context, ex);
         }
     }
+
+    private static bool IsClientError(Exception exception) => exception is AppValidationException
+        or FluentValidationException
+        or NotFoundException
+        or UnauthorizedAccessException
+        or InvalidOperationException;
 
     private static async Task WriteProblemAsync(HttpContext context, Exception exception)
     {

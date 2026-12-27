@@ -40,6 +40,7 @@ import {
   type StorePlanKind,
 } from "../../lib/billing/plans";
 import { apiFetch, getAccessToken, AUTH_CHANGED_EVENT } from "../../lib/api";
+import { useNavCounts, type NavCountKey } from "../../lib/navCounts";
 
 type NavIcon = ComponentType<LucideProps>;
 
@@ -48,6 +49,7 @@ type NavItem = {
   label: string;
   icon: NavIcon;
   fullOnly?: boolean;
+  countKey?: NavCountKey;
 };
 
 type NavEntry =
@@ -69,7 +71,7 @@ const NAV_ENTRIES: NavEntry[] = [
     label: "Orders",
     icon: ShoppingBag,
     items: [
-      { href: "/orders", label: "Orders received", icon: ShoppingBag },
+      { href: "/orders", label: "Orders received", icon: ShoppingBag, countKey: "orders" },
       { href: "/returns", label: "Returns", icon: RotateCcw },
       { href: "/store-credits", label: "Store credits", icon: CreditCard },
     ],
@@ -85,7 +87,7 @@ const NAV_ENTRIES: NavEntry[] = [
       { href: "/banners", label: "Banners", icon: Image },
       { href: "/deals", label: "Deals", icon: Percent },
       { href: "/clearance", label: "Imperfect Sale", icon: Tag, fullOnly: true },
-      { href: "/enquiries", label: "Inquiries", icon: MessageSquare },
+      { href: "/enquiries", label: "Inquiries", icon: MessageSquare, countKey: "enquiries" },
     ],
   },
   {
@@ -97,7 +99,7 @@ const NAV_ENTRIES: NavEntry[] = [
       { href: "/products", label: "Products", icon: Package },
       { href: "/inventory", label: "Inventory", icon: Boxes },
       { href: "/todos", label: "To-do", icon: CheckSquare, fullOnly: true },
-      { href: "/alerts", label: "Alerts", icon: Bell, fullOnly: true },
+      { href: "/alerts", label: "Alerts", icon: Bell, fullOnly: true, countKey: "alerts" },
     ],
   },
   { kind: "link", href: "/restock-planning", label: "Restocking plan", icon: ClipboardList, fullOnly: true },
@@ -115,6 +117,12 @@ const NAV_ENTRIES: NavEntry[] = [
   },
 ];
 
+const BADGE_LABELS: Record<NavCountKey, string> = {
+  orders: "open orders",
+  enquiries: "open inquiries",
+  alerts: "unread stock alerts",
+};
+
 const AUTH_PREFIXES = ["/login", "/register", "/forgot-password", "/reset-password"];
 const NAV_EXPANDED_KEY = "nowastemart:manager-nav-expanded-v2";
 
@@ -125,6 +133,15 @@ function isActive(pathname: string, href: string) {
 
 function isAuthRoute(pathname: string) {
   return AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+function NavBadge({ count, label }: { count: number | undefined; label: string }) {
+  if (!count || count <= 0) return null;
+  return (
+    <span className="nav-badge" aria-label={`${count} ${label}`}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
 }
 
 function loadExpandedGroups(): Record<string, boolean> {
@@ -156,6 +173,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [navOpen, setNavOpen] = useState(false);
   const [auth, setAuth] = useState<"unknown" | "in" | "out">("unknown");
+  const navCounts = useNavCounts();
   const authRoute = isAuthRoute(pathname);
 
   useEffect(() => {
@@ -293,6 +311,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           const GroupIcon = entry.icon;
           const isExpanded = Boolean(expanded[entry.id]);
           const hasActive = entry.items.some((item) => isActive(pathname, item.href));
+          const groupCount = entry.items.reduce(
+            (sum, item) => sum + (item.countKey ? (navCounts[item.countKey] ?? 0) : 0),
+            0
+          );
           return (
             <div key={entry.id} className="nav-group">
               <button
@@ -305,6 +327,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <GroupIcon className="nav-icon" aria-hidden size={16} strokeWidth={1.75} />
                   <span>{entry.label}</span>
                 </span>
+                {!isExpanded ? <NavBadge count={groupCount} label="items need attention" /> : null}
                 <span className="nav-group-chevron" aria-hidden>
                   {isExpanded ? <ChevronDown size={14} strokeWidth={2} /> : <ChevronRight size={14} strokeWidth={2} />}
                 </span>
@@ -322,6 +345,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       >
                         <Icon className="nav-icon" aria-hidden size={15} strokeWidth={1.75} />
                         <span>{item.label}</span>
+                        {item.countKey ? (
+                          <NavBadge count={navCounts[item.countKey]} label={BADGE_LABELS[item.countKey]} />
+                        ) : null}
                       </Link>
                     );
                   })}
@@ -363,6 +389,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={() => setNavOpen((v) => !v)}
           >
             {navOpen ? "Close" : "Menu"}
+            {!navOpen ? (
+              <NavBadge
+                count={entries.reduce(
+                  (sum, entry) =>
+                    sum +
+                    (entry.kind === "link"
+                      ? 0
+                      : entry.items.reduce((s, item) => s + (item.countKey ? (navCounts[item.countKey] ?? 0) : 0), 0)),
+                  0
+                )}
+                label="items need attention"
+              />
+            ) : null}
           </button>
           <AccountMenu />
         </header>

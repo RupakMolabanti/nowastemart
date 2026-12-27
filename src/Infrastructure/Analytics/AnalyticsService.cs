@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Supermarket.Application.Analytics.Interfaces;
 using Supermarket.Application.Analytics;
 using Supermarket.Application.Analytics.Models;
@@ -12,9 +13,16 @@ public sealed class AnalyticsService : IAnalyticsService
 {
     private const int DefaultRangeDays = 90;
 
-    private readonly IApplicationDbContext _db;
+    private static readonly TimeSpan OrderSuggestionsCacheTtl = TimeSpan.FromMinutes(10);
 
-    public AnalyticsService(IApplicationDbContext db) => _db = db;
+    private readonly IApplicationDbContext _db;
+    private readonly IMemoryCache? _cache;
+
+    public AnalyticsService(IApplicationDbContext db, IMemoryCache? cache = null)
+    {
+        _db = db;
+        _cache = cache;
+    }
 
     public async Task<SalesTrendResponse> GetStoreTrendsAsync(
         Guid storeId,
@@ -79,6 +87,25 @@ public sealed class AnalyticsService : IAnalyticsService
         DateTime? fromUtc = null,
         DateTime? toUtc = null,
         CancellationToken cancellationToken = default)
+    {
+        if (_cache is null)
+            return await BuildOrderSuggestionsAsync(storeId, fromUtc, toUtc, cancellationToken);
+
+        // Day granularity: the manager asks for whole-day ranges, so repeat visits on the same day share one result.
+        var key = $"order-suggestions:{storeId:N}:{fromUtc?.Date:yyyyMMdd}:{toUtc?.Date:yyyyMMdd}";
+        if (_cache.TryGetValue(key, out OrderSuggestionsResponse? cached) && cached is not null)
+            return cached;
+
+        var built = await BuildOrderSuggestionsAsync(storeId, fromUtc, toUtc, cancellationToken);
+        _cache.Set(key, built, OrderSuggestionsCacheTtl);
+        return built;
+    }
+
+    private async Task<OrderSuggestionsResponse> BuildOrderSuggestionsAsync(
+        Guid storeId,
+        DateTime? fromUtc,
+        DateTime? toUtc,
+        CancellationToken cancellationToken)
     {
         var rangeTo = toUtc ?? DateTime.UtcNow;
         var rangeFrom = fromUtc ?? rangeTo.AddDays(-DefaultRangeDays);

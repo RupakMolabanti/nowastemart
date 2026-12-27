@@ -8,6 +8,7 @@ import { RequireFullManager } from "../../components/billing/RequireFullManager"
 import { PageHeader } from "../../components/layout/PageHeader";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SkeletonLines } from "../../components/ui/Skeleton";
+import { requestNavCountsRefresh, setNavCount } from "../../lib/navCounts";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -124,7 +125,10 @@ function AlertsPageContent() {
 
   const loadCounts = useCallback(async () => {
     const res = await apiFetch("/api/notifications/unread-counts");
-    if (res.ok) setCounts((await res.json()) as Record<string, number>);
+    if (!res.ok) return;
+    const body = (await res.json()) as Record<string, number>;
+    setCounts(body);
+    setNavCount("alerts", ALERT_KINDS.reduce((sum, k) => sum + (body[k.type] ?? 0), 0));
   }, []);
 
   const loadNotifications = useCallback(async () => {
@@ -258,6 +262,7 @@ function AlertsPageContent() {
         : rows.filter((r) => (r.id ?? r.Id) !== id)
     );
     setCounts((c) => (c && c[type] ? { ...c, [type]: c[type] - 1 } : c));
+    requestNavCountsRefresh();
   }
 
   async function loadSlowMoving() {

@@ -25,6 +25,8 @@ type PendingItem = {
 
 type InventoryTab = "pending" | "import" | "mapping";
 
+const PENDING_PAGE_SIZE = 100;
+
 export default function InventoryPage() {
   const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<StoreRow[]>([]);
@@ -36,6 +38,7 @@ export default function InventoryPage() {
   const [tab, setTab] = useState<InventoryTab>("pending");
   const [expiryDrafts, setExpiryDrafts] = useState<Record<string, string>>({});
   const [savingExpiryId, setSavingExpiryId] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PENDING_PAGE_SIZE);
 
   useEffect(() => {
     setToken(getAccessToken());
@@ -73,6 +76,10 @@ export default function InventoryPage() {
   useEffect(() => {
     refreshPending();
   }, [token, storeId, result]);
+
+  useEffect(() => {
+    setVisibleCount(PENDING_PAGE_SIZE);
+  }, [storeId]);
 
   useEffect(() => {
     if (typeof window === "undefined" || window.location.hash !== "#pending-expiry") return;
@@ -220,7 +227,7 @@ export default function InventoryPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {pending.map((p) => {
+                  {pending.slice(0, visibleCount).map((p) => {
                     const rowId = p.inventoryItemId ?? p.InventoryItemId ?? "";
                     const itemCode = p.barcode ?? p.Barcode ?? p.sku ?? p.Sku ?? "";
                     const name = p.productName ?? p.ProductName ?? itemCode;
@@ -260,6 +267,20 @@ export default function InventoryPage() {
                   })}
                 </tbody>
               </table>
+              {pending.length > visibleCount ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12 }}>
+                  <span className="muted">
+                    Showing {visibleCount} of {pending.length}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setVisibleCount((n) => n + PENDING_PAGE_SIZE)}
+                  >
+                    Show {Math.min(PENDING_PAGE_SIZE, pending.length - visibleCount)} more
+                  </button>
+                </div>
+              ) : null}
             </div>
           )}
         </div>

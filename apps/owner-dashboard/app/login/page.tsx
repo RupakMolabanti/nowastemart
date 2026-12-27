@@ -48,8 +48,8 @@ export default function LoginPage() {
           /* overview can recover if stores load later */
         }
       })();
-    } catch (err: any) {
-      const msg = err?.message ?? "Login failed.";
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Login failed.";
       setError(
         msg === "Failed to fetch"
           ? `Cannot reach API at ${API}. Make sure the API is running (dotnet run --project src/API).`

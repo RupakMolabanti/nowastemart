@@ -18,6 +18,10 @@ public interface IStoreEnquiryService
         Guid storeId,
         CancellationToken cancellationToken = default);
 
+    Task<int> CountOpenForStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
+
     Task<StoreEnquiryDto> ReplyAsync(
         Guid enquiryId,
         ReplyEnquiryRequest request,

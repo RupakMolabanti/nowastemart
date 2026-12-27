@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -14,9 +16,12 @@
     "react-dom": "^19.0.4"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@types/node": "22.15.17",
     "@types/react": "19.0.10",
     "@types/react-dom": "19.0.4",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.31",
     "typescript": "5.8.3"
   }
 }

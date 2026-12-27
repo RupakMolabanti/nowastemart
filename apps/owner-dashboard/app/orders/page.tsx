@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { apiFetch, getAccessToken } from "../../lib/api";
+import { requestNavCountsRefresh } from "../../lib/navCounts";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { LoadingPanel } from "../../components/ui/Skeleton";
@@ -403,6 +404,7 @@ export default function OrdersPage() {
       }
       report(`Status → ${STATUS_LABELS[nextStatus] ?? nextStatus}`, "success");
       await loadOrders();
+      requestNavCountsRefresh();
     } finally {
       setBusyOrderId(null);
     }
@@ -565,6 +567,7 @@ export default function OrdersPage() {
       else fail += 1;
     }
     await loadOrders();
+    requestNavCountsRefresh();
     setSelectedIds([]);
     setBulkBusy(false);
     const skipped = selectedOrders.length - eligible.length;

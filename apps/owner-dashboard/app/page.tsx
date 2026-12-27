@@ -104,6 +104,8 @@ type OrderRow = {
 };
 
 const PREVIEW_LIMIT = 5;
+
+type PreviewSection = "orders" | "expiry" | "todos" | "suggestions";
 const FULFILLMENT = ["Pickup", "Store delivery", "DoorDash"];
 
 function setRangeDays(days: number) {
@@ -135,7 +137,12 @@ function formatAud(amount: number) {
 export default function HomePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [overviewLoaded, setOverviewLoaded] = useState(false);
-  const [loadingPreview, setLoadingPreview] = useState(true);
+  const [previewLoaded, setPreviewLoaded] = useState<Record<PreviewSection, boolean>>({
+    orders: false,
+    expiry: false,
+    todos: false,
+    suggestions: false,
+  });
   const [todos, setTodos] = useState<OwnerTask[]>([]);
   const [expiryAlerts, setExpiryAlerts] = useState<NotificationRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -160,65 +167,68 @@ export default function HomePage() {
       .catch(() => setOverview(null))
       .finally(() => setOverviewLoaded(true));
 
-    void (async () => {
-      setLoadingPreview(true);
+    const markLoaded = (section: PreviewSection) => setPreviewLoaded((current) => ({ ...current, [section]: true }));
+
+    // Each preview fills in as soon as its own request returns; the slow order-suggestions call no longer holds the rest back.
+    async function loadSection<T>(section: PreviewSection, path: string, apply: (body: T) => void) {
       try {
-        const storesRes = await apiFetch("/api/stores");
-        if (!storesRes.ok) return;
-        const stores = (await storesRes.json()) as { storeId?: string; StoreId?: string }[];
-        const storeId = stores[0]?.storeId ?? stores[0]?.StoreId;
-        if (!storeId) return;
-
-        const { from, to } = setRangeDays(30);
-        const suggestionParams = new URLSearchParams({
-          from: new Date(`${from}T00:00:00Z`).toISOString(),
-          to: new Date(`${to}T23:59:59Z`).toISOString(),
-        });
-
-        const [tasksRes, expiryRes, ordersRes, suggestionsRes] = await Promise.all([
-          apiFetch(`/api/owner-tasks?storeId=${storeId}&includeCompleted=false`),
-          apiFetch("/api/notifications?type=0&limit=8"),
-          apiFetch(`/api/orders?storeId=${storeId}`),
-          apiFetch(`/api/analytics/stores/${storeId}/order-suggestions?${suggestionParams}`),
-        ]);
-
-        if (tasksRes.ok) {
-          const body = (await tasksRes.json()) as OwnerTask[];
-          setTodos(
-            (Array.isArray(body) ? body : [])
-              .filter((task) => !(task.isCompleted ?? task.IsCompleted))
-              .slice(0, PREVIEW_LIMIT)
-          );
-        }
-
-        if (expiryRes.ok) {
-          const body = (await expiryRes.json()) as NotificationRow[];
-          setExpiryAlerts((Array.isArray(body) ? body : []).slice(0, PREVIEW_LIMIT));
-        }
-
-        if (ordersRes.ok) {
-          const body = (await ordersRes.json()) as OrderRow[];
-          const active = (Array.isArray(body) ? body : []).filter((o) => {
-            const status = (o.status ?? o.Status ?? "").toLowerCase();
-            return status !== "delivered" && status !== "cancelled";
-          });
-          setActiveOrderTotal(active.length);
-          setOrders(active.slice(0, PREVIEW_LIMIT));
-        }
-
-        if (suggestionsRes.ok) {
-          const body = (await suggestionsRes.json()) as {
-            orderNow?: OrderSuggestionLine[];
-            OrderNow?: OrderSuggestionLine[];
-          };
-          const orderNow = body.orderNow ?? body.OrderNow ?? [];
-          setSuggestions(orderNow.slice(0, PREVIEW_LIMIT));
-        }
+        const res = await apiFetch(path);
+        if (res.ok) apply((await res.json()) as T);
       } catch {
         /* keep empty */
       } finally {
-        setLoadingPreview(false);
+        markLoaded(section);
       }
+    }
+
+    void (async () => {
+      let storeId: string | undefined;
+      try {
+        const storesRes = await apiFetch("/api/stores");
+        if (storesRes.ok) {
+          const stores = (await storesRes.json()) as { storeId?: string; StoreId?: string }[];
+          storeId = stores[0]?.storeId ?? stores[0]?.StoreId;
+        }
+      } catch {
+        /* handled below */
+      }
+      if (!storeId) {
+        setPreviewLoaded({ orders: true, expiry: true, todos: true, suggestions: true });
+        return;
+      }
+
+      const { from, to } = setRangeDays(30);
+      const suggestionParams = new URLSearchParams({
+        from: new Date(`${from}T00:00:00Z`).toISOString(),
+        to: new Date(`${to}T23:59:59Z`).toISOString(),
+      });
+
+      void loadSection<OwnerTask[]>("todos", `/api/owner-tasks?storeId=${storeId}&includeCompleted=false`, (body) =>
+        setTodos(
+          (Array.isArray(body) ? body : [])
+            .filter((task) => !(task.isCompleted ?? task.IsCompleted))
+            .slice(0, PREVIEW_LIMIT)
+        )
+      );
+
+      void loadSection<NotificationRow[]>("expiry", "/api/notifications?type=0&limit=8", (body) =>
+        setExpiryAlerts((Array.isArray(body) ? body : []).slice(0, PREVIEW_LIMIT))
+      );
+
+      void loadSection<OrderRow[]>("orders", `/api/orders?storeId=${storeId}`, (body) => {
+        const active = (Array.isArray(body) ? body : []).filter((o) => {
+          const status = (o.status ?? o.Status ?? "").toLowerCase();
+          return status !== "delivered" && status !== "cancelled";
+        });
+        setActiveOrderTotal(active.length);
+        setOrders(active.slice(0, PREVIEW_LIMIT));
+      });
+
+      void loadSection<{ orderNow?: OrderSuggestionLine[]; OrderNow?: OrderSuggestionLine[] }>(
+        "suggestions",
+        `/api/analytics/stores/${storeId}/order-suggestions?${suggestionParams}`,
+        (body) => setSuggestions((body.orderNow ?? body.OrderNow ?? []).slice(0, PREVIEW_LIMIT))
+      );
     })();
   }, []);
 
@@ -264,7 +274,7 @@ export default function HomePage() {
       <div className="attention-grid" aria-label="Attention queue">
         <Link className="attention-tile" href="/orders">
           <span className="label">Active orders</span>
-          <span className="value">{loadingPreview ? <TileSkeleton /> : activeOrderTotal}</span>
+          <span className="value">{!previewLoaded.orders ? <TileSkeleton /> : activeOrderTotal}</span>
           <span className="hint">{overviewLoaded ? `${scheduledPickups} awaiting pickup` : "\u00a0"}</span>
         </Link>
         <Link className="attention-tile" href="/alerts">
@@ -293,7 +303,7 @@ export default function HomePage() {
               <h2>Open orders</h2>
               <Link href="/orders">View all</Link>
             </div>
-            {loadingPreview ? (
+            {!previewLoaded.orders ? (
               <SkeletonLines lines={3} />
             ) : orders.length === 0 ? (
               <p className="muted">No active orders.</p>
@@ -329,7 +339,7 @@ export default function HomePage() {
               <h2>Alerts</h2>
               <Link href="/alerts">View all</Link>
             </div>
-            {loadingPreview ? (
+            {!previewLoaded.expiry ? (
               <SkeletonLines lines={3} />
             ) : expiryAlerts.length === 0 ? (
               <p className="muted">No recent expiry alerts.</p>
@@ -356,7 +366,7 @@ export default function HomePage() {
               <h2>To-dos</h2>
               <Link href="/todos">View all</Link>
             </div>
-            {loadingPreview ? (
+            {!previewLoaded.todos ? (
               <SkeletonLines lines={3} />
             ) : todos.length === 0 ? (
               <p className="muted">No open tasks.</p>
@@ -384,7 +394,7 @@ export default function HomePage() {
               <h2>Restock suggestions</h2>
               <Link href="/alerts?filter=low-stock#recent-alerts">View all</Link>
             </div>
-            {loadingPreview && lowStockRestock.length === 0 ? (
+            {lowStockRestock.length === 0 && (!overviewLoaded || !previewLoaded.suggestions) ? (
               <SkeletonLines lines={3} />
             ) : lowStockRestock.length === 0 && suggestions.length === 0 ? (
               <p className="muted">No restock items right now.</p>

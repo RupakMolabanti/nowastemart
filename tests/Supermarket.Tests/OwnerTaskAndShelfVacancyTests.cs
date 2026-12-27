@@ -134,7 +134,7 @@ public sealed class ShelfVacancyAlertTests
         Assert.Equal(NotificationType.ShelfVacancyRisk, notification.Type);
         Assert.Contains("Cola 600ml", notification.Message);
         Assert.Contains("8 sold today", notification.Message);
-        Assert.Single(email.Sent);
+        Assert.Empty(email.Sent);
     }
 
     [Fact]

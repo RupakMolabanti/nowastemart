@@ -28,6 +28,12 @@ public sealed class EnquiriesController : ControllerBase
         CancellationToken cancellationToken)
         => Ok(await _enquiries.ListIdsForStoreAsync(storeId, cancellationToken));
 
+    [HttpGet("open-count")]
+    public async Task<IActionResult> OpenCount(
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken)
+        => Ok(new { open = await _enquiries.CountOpenForStoreAsync(storeId, cancellationToken) });
+
     [HttpPost("{enquiryId:guid}/reply")]
     public async Task<ActionResult<StoreEnquiryDto>> Reply(
         Guid enquiryId,

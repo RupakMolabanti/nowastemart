@@ -178,6 +178,16 @@ public sealed class StoreEnquiryService : IStoreEnquiryService
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<int> CountOpenForStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        return await _db.StoreEnquiries.AsNoTracking()
+            .CountAsync(e => e.StoreId == storeId && e.Status == EnquiryStatus.Open, cancellationToken);
+    }
+
     public async Task<StoreEnquiryDto> ReplyAsync(
         Guid enquiryId,
         ReplyEnquiryRequest request,

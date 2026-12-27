@@ -3,6 +3,7 @@ using CsvHelper;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Supermarket.Application.Analytics;
 using Supermarket.Application.Auth.Interfaces;
@@ -36,6 +37,9 @@ public sealed class InventoryService : IInventoryService
     private readonly IStockWatchService _stockWatches;
     private readonly IImperfectSaleWatchService _imperfectSaleWatches;
     private readonly ILogger<InventoryService> _logger;
+    private readonly IMemoryCache? _cache;
+
+    private static readonly TimeSpan OverviewInsightsCacheTtl = TimeSpan.FromMinutes(5);
 
     public InventoryService(
         IApplicationDbContext db,
@@ -51,8 +55,10 @@ public sealed class InventoryService : IInventoryService
         IEmailSender emailSender,
         IStockWatchService stockWatches,
         IImperfectSaleWatchService imperfectSaleWatches,
-        ILogger<InventoryService> logger)
+        ILogger<InventoryService> logger,
+        IMemoryCache? cache = null)
     {
+        _cache = cache;
         _db = db;
         _storeScope = storeScope;
         _currentUser = currentUser;
@@ -905,9 +911,7 @@ public sealed class InventoryService : IInventoryService
             ? await _db.Stores.AsNoTracking().Where(s => s.IsActive).Select(s => s.Id).ToListAsync(cancellationToken)
             : (await _storeScope.GetAccessibleStoreIdsAsync(cancellationToken)).ToList();
 
-        var slowItems = storeIds.Count == 0
-            ? []
-            : await BuildSlowMovingItemsAsync(storeIds, 14, cancellationToken);
+        var insights = await GetOverviewInsightsAsync(storeIds, cancellationToken);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var warningThrough = today.AddDays(OwnerInventoryAlertRules.ExpiryWarningDays);
@@ -952,6 +956,51 @@ public sealed class InventoryService : IInventoryService
             : await _db.PickupVisits.AsNoTracking()
                 .Where(v => storeIds.Contains(v.StoreId) && v.Status == PickupVisitStatus.Scheduled)
                 .CountAsync(cancellationToken);
+
+        var expirySavings = insights.ExpirySavings;
+
+        return new OwnerOperationsOverviewDto(
+            insights.SlowMovingCount,
+            unreadSlow,
+            expiringSoon,
+            pendingExpiry,
+            true,
+            unreadExpiry,
+            unreadLowStock,
+            unreadShelfVacancy,
+            openTodos,
+            scheduledPickups,
+            expirySavings.WasteAvoidedAud,
+            expirySavings.UnitsSold,
+            expirySavings.CustomerDiscountAud,
+            insights.LowStockRestock);
+    }
+
+    private sealed record OverviewInsights(
+        int SlowMovingCount,
+        ExpiryAlertSavingsCalculator.Result ExpirySavings,
+        LowStockRestockSuggestionDto[] LowStockRestock);
+
+    /// <summary>Slow movers, expiry savings, and restock picks scan the whole catalogue, so they are cached briefly per store set.</summary>
+    private async Task<OverviewInsights> GetOverviewInsightsAsync(List<Guid> storeIds, CancellationToken cancellationToken)
+    {
+        if (_cache is null)
+            return await BuildOverviewInsightsAsync(storeIds, cancellationToken);
+
+        var key = "overview-insights:" + string.Join(",", storeIds.OrderBy(id => id));
+        if (_cache.TryGetValue(key, out OverviewInsights? cached) && cached is not null)
+            return cached;
+
+        var built = await BuildOverviewInsightsAsync(storeIds, cancellationToken);
+        _cache.Set(key, built, OverviewInsightsCacheTtl);
+        return built;
+    }
+
+    private async Task<OverviewInsights> BuildOverviewInsightsAsync(List<Guid> storeIds, CancellationToken cancellationToken)
+    {
+        var slowItems = storeIds.Count == 0
+            ? []
+            : await BuildSlowMovingItemsAsync(storeIds, 14, cancellationToken);
 
         var expirySavings = await ComputeExpiryAlertSavingsAsync(storeIds, cancellationToken);
 
@@ -1004,21 +1053,7 @@ public sealed class InventoryService : IInventoryService
                 .ToArray();
         }
 
-        return new OwnerOperationsOverviewDto(
-            slowItems.Count,
-            unreadSlow,
-            expiringSoon,
-            pendingExpiry,
-            true,
-            unreadExpiry,
-            unreadLowStock,
-            unreadShelfVacancy,
-            openTodos,
-            scheduledPickups,
-            expirySavings.WasteAvoidedAud,
-            expirySavings.UnitsSold,
-            expirySavings.CustomerDiscountAud,
-            lowStockRestock);
+        return new OverviewInsights(slowItems.Count, expirySavings, lowStockRestock);
     }
 
     private async Task<ExpiryAlertSavingsCalculator.Result> ComputeExpiryAlertSavingsAsync(

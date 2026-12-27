@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../lib/api";
+import { requestNavCountsRefresh } from "../../lib/navCounts";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -86,6 +87,7 @@ export default function EnquiriesPage() {
         return;
       }
       setRows((await res.json()) as EnquiryRow[]);
+      requestNavCountsRefresh();
     } finally {
       setLoading(false);
     }

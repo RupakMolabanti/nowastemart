@@ -10,12 +10,15 @@ import {
   unlockOpsAlertAudio,
   type OpsAlertKind,
 } from "../../lib/orderAlertSound";
+import { clearNavCounts, onNavCountsRefresh, setNavCount } from "../../lib/navCounts";
 
 type StoreRow = { storeId?: string; StoreId?: string };
 type OrderRow = { orderId?: string; OrderId?: string };
 type EnquiryRow = { enquiryId?: string; EnquiryId?: string };
 
 const POLL_MS = 10_000;
+const COUNTS_EVERY_N_POLLS = 3;
+const ALERT_TYPES = ["ExpiryAlert", "LowStock", "SlowMovingStock", "ShelfVacancyRisk"];
 
 type PendingAlerts = { orders: number; queries: number };
 
@@ -121,6 +124,27 @@ export function NewOrderSoundWatcher() {
   useEffect(() => {
     let cancelled = false;
     let intervalId = 0;
+    let pollCount = 0;
+
+    async function refreshBadgeCounts(query: string) {
+      const [enquiriesRes, alertsRes] = await Promise.all([
+        apiFetch(`/api/enquiries/open-count?${query}`).catch(() => null),
+        apiFetch("/api/notifications/unread-counts").catch(() => null),
+      ]);
+      if (enquiriesRes?.ok) {
+        const body = (await enquiriesRes.json()) as { open?: number; Open?: number };
+        setNavCount("enquiries", body.open ?? body.Open ?? 0);
+      }
+      if (alertsRes?.ok) {
+        const body = (await alertsRes.json()) as Record<string, number>;
+        setNavCount("alerts", ALERT_TYPES.reduce((sum, type) => sum + (body[type] ?? 0), 0));
+      }
+    }
+
+    const offRefresh = onNavCountsRefresh(() => {
+      pollCount = 0;
+      void poll();
+    });
 
     async function resolveStoreId(): Promise<string> {
       const cached = sessionStorage.getItem("ownerBillingStoreId") ?? "";
@@ -145,6 +169,7 @@ export function NewOrderSoundWatcher() {
         if (!storeId) return;
 
         const query = `storeId=${encodeURIComponent(storeId)}`;
+        if (pollCount++ % COUNTS_EVERY_N_POLLS === 0) void refreshBadgeCounts(query);
         const [orderIds, enquiryIds] = await Promise.all([
           fetchIds(`/api/orders/ids?${query}`, `/api/orders?${query}`, (row: OrderRow) => row.orderId ?? row.OrderId),
           fetchIds(
@@ -156,6 +181,7 @@ export function NewOrderSoundWatcher() {
 
         if (orderIds) {
           const ids = orderIds;
+          setNavCount("orders", ids.length);
           if (knownOrderIdsRef.current === null) {
             knownOrderIdsRef.current = new Set(ids);
           } else {
@@ -199,6 +225,8 @@ export function NewOrderSoundWatcher() {
       knownOrderIdsRef.current = null;
       knownEnquiryIdsRef.current = null;
       storeIdRef.current = "";
+      pollCount = 0;
+      clearNavCounts();
       stopSoundRef.current?.();
       stopSoundRef.current = null;
       soundKindRef.current = null;
@@ -214,6 +242,7 @@ export function NewOrderSoundWatcher() {
 
     return () => {
       cancelled = true;
+      offRefresh();
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener(AUTH_CHANGED_EVENT, onAuth);

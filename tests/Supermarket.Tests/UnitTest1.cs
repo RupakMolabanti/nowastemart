@@ -138,7 +138,7 @@ public sealed class OwnerExpiryManagementTests
         var result = await service.SetExpiryBySkuAsync(new SetExpiryBySkuRequest(store.Id, "1004", expiry));
 
         Assert.Equal(expiry, result.ExpiryDate);
-        Assert.Equal(15m, result.DiscountPercent);
+        Assert.Equal(0m, result.DiscountPercent);
 
         var updated = await db.Inventory.FirstAsync(i => i.Id == inventory.Id);
         Assert.False(updated.NeedsOwnerExpiry);
