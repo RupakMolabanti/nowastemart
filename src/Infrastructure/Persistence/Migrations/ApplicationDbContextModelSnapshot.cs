@@ -400,6 +400,8 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId", "IsRead");
 
+                    b.HasIndex("UserId", "Type", "IsRead");
+
                     b.ToTable("Notifications", (string)null);
                 });
 

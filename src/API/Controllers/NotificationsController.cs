@@ -17,10 +17,15 @@ public sealed class NotificationsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] NotificationType? type,
+        [FromQuery] NotificationType[]? types,
         [FromQuery] bool unreadOnly = false,
         [FromQuery] int limit = 50,
         CancellationToken cancellationToken = default)
-        => Ok(await _notifications.ListForCurrentUserAsync(type, unreadOnly, limit, cancellationToken));
+        => Ok(await _notifications.ListForCurrentUserAsync(type, unreadOnly, limit, cancellationToken, types));
+
+    [HttpGet("unread-counts")]
+    public async Task<IActionResult> UnreadCounts(CancellationToken cancellationToken)
+        => Ok(await _notifications.UnreadCountsForCurrentUserAsync(cancellationToken));
 
     [HttpPost("{notificationId:guid}/read")]
     public async Task<IActionResult> MarkRead(Guid notificationId, CancellationToken cancellationToken)
@@ -30,6 +35,9 @@ public sealed class NotificationsController : ControllerBase
     }
 
     [HttpPost("read-all")]
-    public async Task<IActionResult> MarkAllRead([FromQuery] NotificationType? type, CancellationToken cancellationToken)
-        => Ok(new { updated = await _notifications.MarkAllReadAsync(type, cancellationToken) });
+    public async Task<IActionResult> MarkAllRead(
+        [FromQuery] NotificationType? type,
+        [FromQuery] NotificationType[]? types,
+        CancellationToken cancellationToken)
+        => Ok(new { updated = await _notifications.MarkAllReadAsync(type, cancellationToken, types) });
 }

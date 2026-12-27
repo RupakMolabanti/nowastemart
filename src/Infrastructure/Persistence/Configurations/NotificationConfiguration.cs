@@ -18,6 +18,7 @@ public sealed class NotificationConfiguration : IEntityTypeConfiguration<Notific
 
         builder.HasIndex(n => n.UserId);
         builder.HasIndex(n => new { n.UserId, n.IsRead });
+        builder.HasIndex(n => new { n.UserId, n.Type, n.IsRead });
         builder.HasIndex(n => n.CreatedAtUtc);
     }
 }

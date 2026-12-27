@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { RequireFullManager } from "../../components/billing/RequireFullManager";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { SkeletonLines } from "../../components/ui/Skeleton";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -36,6 +37,8 @@ type NotificationRow = {
   Title?: string;
   message?: string;
   Message?: string;
+  type?: string;
+  Type?: string;
   isRead?: boolean;
   IsRead?: boolean;
   createdAtUtc?: string;
@@ -53,8 +56,36 @@ type PickupVisitRow = {
   Items?: { productName?: string; ProductName?: string; quantity?: number; Quantity?: number }[];
 };
 
+const ALERT_KINDS = [
+  { filter: "expiry", type: "ExpiryAlert", label: "Expiring soon", hint: "Expires within 14 days" },
+  { filter: "low-stock", type: "LowStock", label: "Low stock", hint: "5 or fewer units left" },
+  { filter: "slow-moving", type: "SlowMovingStock", label: "Slow sellers", hint: "Weak sales lately" },
+  { filter: "shelf", type: "ShelfVacancyRisk", label: "Shelf at risk", hint: "Selling fast today" },
+] as const;
+
+type AlertKind = (typeof ALERT_KINDS)[number];
+
+const ALERT_TYPES = new Set<string>(ALERT_KINDS.map((k) => k.type));
+const LOOKBACK_OPTIONS = [7, 14, 30, 60];
+
 function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T | undefined {
   return (obj[camel] ?? obj[pascal]) as T | undefined;
+}
+
+function kindForType(type: string | undefined): AlertKind | undefined {
+  return ALERT_KINDS.find((k) => k.type === type);
+}
+
+function stripTags(message: string) {
+  return message.replace(/\[(product|inventory|date):[^\]]+\]\s*/gi, "");
+}
+
+function dayLabel(date: Date, now: Date) {
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(date)) / 86_400_000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
 export default function AlertsPage() {
@@ -75,28 +106,48 @@ export default function AlertsPage() {
 
 function AlertsPageContent() {
   const searchParams = useSearchParams();
-  const filter = searchParams.get("filter");
+  const active = ALERT_KINDS.find((k) => k.filter === searchParams.get("filter"));
   const focus = searchParams.get("focus");
 
-  const [token, setToken] = useState<string | null>(() => getAccessToken());
+  const [token] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
-  const [lookbackDays, setLookbackDays] = useState("14");
-  const [slowItems, setSlowItems] = useState<SlowItem[]>([]);
+  const [lookbackDays, setLookbackDays] = useState(14);
+  const [slowItems, setSlowItems] = useState<SlowItem[] | null>(null);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
+  const [listLoaded, setListLoaded] = useState(false);
+  const [showRead, setShowRead] = useState(false);
   const [pickupVisits, setPickupVisits] = useState<PickupVisitRow[]>([]);
   const [status, setStatus] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState<"" | "check" | "mark" | "slow" | "slow-alerts">("");
 
-  useEffect(() => {
-    setToken(getAccessToken());
+  const loadCounts = useCallback(async () => {
+    const res = await apiFetch("/api/notifications/unread-counts");
+    if (res.ok) setCounts((await res.json()) as Record<string, number>);
   }, []);
+
+  const loadNotifications = useCallback(async () => {
+    const typeQuery = active ? `type=${active.type}` : ALERT_KINDS.map((k) => `types=${k.type}`).join("&");
+    const res = await apiFetch(`/api/notifications?${typeQuery}&limit=200${showRead ? "" : "&unreadOnly=true"}`);
+    if (res.ok) {
+      const rows = (await res.json()) as NotificationRow[];
+      setNotifications(rows.filter((n) => ALERT_TYPES.has(n.type ?? n.Type ?? "")));
+    }
+    setListLoaded(true);
+  }, [active, showRead]);
 
   useEffect(() => {
     if (!token) return;
     void loadStores();
+    void loadCounts();
+  }, [token, loadCounts]);
+
+  useEffect(() => {
+    if (!token) return;
+    setListLoaded(false);
     void loadNotifications();
-  }, [token]);
+  }, [token, loadNotifications]);
 
   async function loadStores() {
     const res = await apiFetch("/api/stores");
@@ -107,21 +158,15 @@ function AlertsPageContent() {
     if (first) setStoreId(first);
   }
 
-  async function loadPickupVisits(id: string) {
-    if (!id) {
-      setPickupVisits([]);
-      return;
-    }
-    const res = await apiFetch(`/api/pickupvisits?storeId=${id}`);
-    if (!res.ok) {
-      setPickupVisits([]);
-      return;
-    }
-    setPickupVisits((await res.json()) as PickupVisitRow[]);
-  }
-
   useEffect(() => {
-    if (storeId) void loadPickupVisits(storeId);
+    if (!storeId) {
+      setPickupVisits([]);
+      return;
+    }
+    void (async () => {
+      const res = await apiFetch(`/api/pickupvisits?storeId=${storeId}`);
+      setPickupVisits(res.ok ? ((await res.json()) as PickupVisitRow[]) : []);
+    })();
   }, [storeId]);
 
   useEffect(() => {
@@ -136,108 +181,118 @@ function AlertsPageContent() {
     }
   }, [focus, storeId]);
 
-  const filteredNotifications = useMemo(() => {
-    if (!filter) return notifications;
-    return notifications.filter((n) => {
-      const title = (n.title ?? n.Title ?? "").toLowerCase();
-      if (filter === "low-stock") return title.includes("low stock");
-      if (filter === "slow-moving") return title.includes("slow-moving");
-      if (filter === "shelf") return title.includes("shelf");
-      if (filter === "expiry") return title.includes("expiry");
-      return true;
-    });
-  }, [notifications, filter]);
+  const groups = useMemo(() => {
+    const now = new Date();
+    const result: { label: string; rows: NotificationRow[] }[] = [];
+    for (const n of notifications) {
+      const when = n.createdAtUtc ?? n.CreatedAtUtc;
+      const label = when ? dayLabel(new Date(when), now) : "Earlier";
+      const last = result[result.length - 1];
+      if (last && last.label === label) last.rows.push(n);
+      else result.push({ label, rows: [n] });
+    }
+    return result;
+  }, [notifications]);
 
-  const filterLabel =
-    filter === "low-stock"
-      ? "Low stock"
-      : filter === "slow-moving"
-        ? "Slow-moving"
-        : filter === "shelf"
-          ? "Shelf vacancy"
-          : filter === "expiry"
-            ? "Expiry"
-            : null;
+  const totalUnread = counts ? ALERT_KINDS.reduce((sum, k) => sum + (counts[k.type] ?? 0), 0) : null;
+  const activeUnread = active ? (counts?.[active.type] ?? null) : totalUnread;
 
-  async function loadNotifications() {
-    const res = await apiFetch("/api/notifications?limit=50");
-    if (!res.ok) return;
-    const rows = (await res.json()) as NotificationRow[];
-    setNotifications(
-      rows.filter((n) => {
-        const title = (n.title ?? n.Title ?? "").toLowerCase();
-        return (
-          title.includes("expiry") ||
-          title.includes("low stock") ||
-          title.includes("slow-moving") ||
-          title.includes("pickup") ||
-          title.includes("shelf")
-        );
-      })
+  async function refresh() {
+    await Promise.all([loadCounts(), loadNotifications()]);
+  }
+
+  async function checkNow() {
+    setStatus("");
+    setBusy("check");
+    try {
+      const res = await apiFetch("/api/inventory/run-owner-inventory-alerts", { method: "POST" });
+      if (!res.ok) {
+        setStatus(`Stock check failed (${res.status}).`);
+        return;
+      }
+      const body = (await res.json()) as Record<string, unknown>;
+      const num = (camel: string, pascal: string) => pick<number>(body, camel, pascal) ?? 0;
+      const created =
+        num("expiryAlertsCreated", "ExpiryAlertsCreated") +
+        num("lowStockAlertsCreated", "LowStockAlertsCreated") +
+        num("shelfVacancyAlertsCreated", "ShelfVacancyAlertsCreated");
+      const cleared = num("staleAlertsCleared", "StaleAlertsCleared");
+      setStatus(
+        `Stock checked: ${created} new alert${created === 1 ? "" : "s"}` +
+          (cleared > 0 ? `, ${cleared} outdated or duplicate alert${cleared === 1 ? "" : "s"} cleared.` : ".")
+      );
+      await refresh();
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function markAllRead() {
+    setStatus("");
+    setBusy("mark");
+    try {
+      const typeQuery = active ? `type=${active.type}` : ALERT_KINDS.map((k) => `types=${k.type}`).join("&");
+      const res = await apiFetch(`/api/notifications/read-all?${typeQuery}`, { method: "POST" });
+      if (!res.ok) {
+        setStatus(`Could not mark alerts as read (${res.status}).`);
+        return;
+      }
+      await refresh();
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function markRead(n: NotificationRow) {
+    const id = n.id ?? n.Id;
+    if (!id) return;
+    const res = await apiFetch(`/api/notifications/${id}/read`, { method: "POST" });
+    if (!res.ok) {
+      setStatus(`Could not mark alert as read (${res.status}).`);
+      return;
+    }
+    const type = n.type ?? n.Type ?? "";
+    setNotifications((rows) =>
+      showRead
+        ? rows.map((r) => ((r.id ?? r.Id) === id ? { ...r, isRead: true, IsRead: true } : r))
+        : rows.filter((r) => (r.id ?? r.Id) !== id)
     );
+    setCounts((c) => (c && c[type] ? { ...c, [type]: c[type] - 1 } : c));
   }
 
   async function loadSlowMoving() {
     if (!storeId) return;
-    setLoading(true);
+    setBusy("slow");
     setStatus("");
     try {
       const res = await apiFetch(`/api/inventory/slow-moving?storeId=${storeId}&days=${lookbackDays}`);
       if (!res.ok) {
-        setStatus(`Failed to load report (${res.status}).`);
+        setStatus(`Could not load slow sellers (${res.status}).`);
         return;
       }
       const body = (await res.json()) as { items?: SlowItem[]; Items?: SlowItem[] };
       setSlowItems(body.items ?? body.Items ?? []);
     } finally {
-      setLoading(false);
+      setBusy("");
     }
   }
 
-  async function scheduleDailyJob() {
+  async function createSlowAlerts() {
     setStatus("");
-    const res = await apiFetch("/api/inventory/schedule-slow-moving-alerts", { method: "POST" });
-    setStatus(res.ok ? "Daily slow-moving alert job scheduled." : `Schedule failed (${res.status}).`);
-  }
-
-  async function runAlertsNow() {
-    setStatus("");
-    const res = await apiFetch(`/api/inventory/run-slow-moving-alerts?days=${lookbackDays}`, { method: "POST" });
-    if (!res.ok) {
-      setStatus(`Run failed (${res.status}).`);
-      return;
+    setBusy("slow-alerts");
+    try {
+      const res = await apiFetch(`/api/inventory/run-slow-moving-alerts?days=${lookbackDays}`, { method: "POST" });
+      if (!res.ok) {
+        setStatus(`Could not create slow-seller alerts (${res.status}).`);
+        return;
+      }
+      const body = (await res.json()) as { created?: number; Created?: number };
+      const created = body.created ?? body.Created ?? 0;
+      setStatus(`${created} new slow-seller alert${created === 1 ? "" : "s"}.`);
+      await refresh();
+    } finally {
+      setBusy("");
     }
-    const body = (await res.json()) as { created?: number; Created?: number };
-    const created = body.created ?? body.Created ?? 0;
-    setStatus(`Created ${created} new alert(s).`);
-    await loadNotifications();
-  }
-
-  async function runInventoryAlertsNow() {
-    setStatus("");
-    const res = await apiFetch("/api/inventory/run-owner-inventory-alerts", { method: "POST" });
-    if (!res.ok) {
-      setStatus(`Inventory alert run failed (${res.status}).`);
-      return;
-    }
-    const body = (await res.json()) as {
-      expiryAlertsCreated?: number;
-      ExpiryAlertsCreated?: number;
-      lowStockAlertsCreated?: number;
-      LowStockAlertsCreated?: number;
-      shelfVacancyAlertsCreated?: number;
-      ShelfVacancyAlertsCreated?: number;
-    };
-    const expiry = body.expiryAlertsCreated ?? body.ExpiryAlertsCreated ?? 0;
-    const low = body.lowStockAlertsCreated ?? body.LowStockAlertsCreated ?? 0;
-    const shelf = body.shelfVacancyAlertsCreated ?? body.ShelfVacancyAlertsCreated ?? 0;
-    setStatus(`Created ${expiry} expiry, ${low} low-stock, and ${shelf} shelf vacancy alert(s).`);
-    await loadNotifications();
-  }
-
-  async function markAllRead() {
-    const res = await apiFetch("/api/notifications/read-all", { method: "POST" });
-    if (res.ok) await loadNotifications();
   }
 
   if (!token) {
@@ -251,113 +306,151 @@ function AlertsPageContent() {
     );
   }
 
+  const isError = /fail|could not/i.test(status);
+
   return (
     <section>
       <PageHeader
         title="Alerts"
-        subtitle="Expiry, low stock, slow movers, shelf vacancy, and pickup visits."
+        subtitle="Stock that needs attention, grouped by day. Checked automatically at 6am and 9pm."
         actions={
-          <button type="button" className="btn-secondary" onClick={() => void markAllRead()}>
-            Mark all read
-          </button>
+          <>
+            <button type="button" className="btn-secondary" onClick={() => void checkNow()} disabled={busy !== ""}>
+              {busy === "check" ? "Checking…" : "Check stock now"}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => void markAllRead()}
+              disabled={busy !== "" || activeUnread === 0}
+            >
+              {busy === "mark" ? "Marking…" : active ? `Mark ${active.label.toLowerCase()} read` : "Mark all read"}
+            </button>
+          </>
         }
       />
 
-      <div className="toolbar">
-        <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-          <option value="">Select store</option>
-          {stores.map((s) => {
-            const id = s.storeId ?? s.StoreId ?? "";
-            const name = s.name ?? s.Name ?? id;
-            return (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            );
-          })}
-        </select>
-        <input
-          className="input"
-          style={{ maxWidth: 100 }}
-          value={lookbackDays}
-          onChange={(e) => setLookbackDays(e.target.value)}
-          placeholder="Days"
-          title="Lookback days"
-        />
-        <button className="btn-secondary" type="button" onClick={() => void loadSlowMoving()} disabled={!storeId || loading}>
-          {loading ? "Loading…" : "Slow movers"}
-        </button>
-        <button className="btn-secondary" type="button" onClick={() => void runInventoryAlertsNow()}>
-          Run expiry / low stock
-        </button>
-        <button className="btn-secondary" type="button" onClick={() => void runAlertsNow()}>
-          Run slow movers
-        </button>
-        <button className="btn-secondary" type="button" onClick={() => void scheduleDailyJob()}>
-          Schedule daily
-        </button>
-      </div>
-
       {status ? (
-        <p className={status.toLowerCase().includes("fail") ? "error" : "success"} style={{ marginBottom: 12 }}>
+        <p className={isError ? "error" : "success"} style={{ marginBottom: 12 }}>
           {status}
         </p>
       ) : null}
 
+      <nav className="alert-summary" aria-label="Alert types">
+        {ALERT_KINDS.map((k) => {
+          const isActive = active?.filter === k.filter;
+          return (
+            <Link
+              key={k.filter}
+              href={isActive ? "/alerts" : `/alerts?filter=${k.filter}`}
+              className={isActive ? "alert-summary-card active" : "alert-summary-card"}
+              aria-current={isActive ? "true" : undefined}
+              scroll={false}
+            >
+              <strong>{counts ? (counts[k.type] ?? 0) : "–"}</strong>
+              <span>{k.label}</span>
+              <span className="muted">{k.hint}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
       <div className="panel" id="recent-alerts">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <h3 style={{ margin: 0 }}>
-            Recent alerts{filterLabel ? ` — ${filterLabel}` : ""} ({filteredNotifications.length})
+            {active ? active.label : "All stock alerts"}
+            {showRead ? "" : " — unread"}
           </h3>
-          {filter ? (
-            <Link className="btn-secondary" href="/alerts#recent-alerts">
-              Clear filter
-            </Link>
-          ) : null}
+          <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <label className="muted" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+              <input type="checkbox" checked={showRead} onChange={(e) => setShowRead(e.target.checked)} />
+              Show read
+            </label>
+            {active ? (
+              <Link className="btn-secondary" href="/alerts" scroll={false}>
+                Show all types
+              </Link>
+            ) : null}
+          </div>
         </div>
-        {filteredNotifications.length === 0 ? (
+        {!listLoaded ? (
+          <div role="status" aria-live="polite" style={{ marginTop: 12 }}>
+            <span className="sr-only">Loading alerts…</span>
+            <SkeletonLines lines={4} />
+          </div>
+        ) : notifications.length === 0 ? (
           <EmptyState
-            title={filter ? "No matching alerts" : "No alerts yet"}
+            title={showRead ? "No alerts" : "All caught up"}
             hint={
-              filter
-                ? "Clear the filter to see all recent alerts."
-                : "Expiry, low stock, and slow movers will appear here."
-            }
-            actions={
-              filter ? (
-                <Link className="btn-secondary" href="/alerts#recent-alerts">
-                  Clear filter
-                </Link>
-              ) : null
+              active
+                ? `No ${showRead ? "" : "unread "}${active.label.toLowerCase()} alerts.`
+                : "New expiry, low stock, slow seller, and shelf alerts will appear here."
             }
           />
         ) : (
-          <ul className="alert-list dense-list">
-            {filteredNotifications.slice(0, 40).map((n) => {
-              const id = n.id ?? n.Id ?? "";
-              const title = n.title ?? n.Title ?? "Alert";
-              const message = (n.message ?? n.Message ?? "")
-                .replace(/\[product:[^\]]+\]\s*/i, "")
-                .replace(/\[date:[^\]]+\]\s*/i, "")
-                .replace(/\[inventory:[^\]]+\]\s*/i, "");
-              const when = n.createdAtUtc ?? n.CreatedAtUtc;
-              const unread = !(n.isRead ?? n.IsRead);
-              return (
-                <li key={id} className={unread ? "alert-item unread" : "alert-item"}>
-                  <strong>{title}</strong>
-                  <p className="muted" style={{ margin: "2px 0" }}>
-                    {message}
-                  </p>
-                  {when ? <span className="muted">{new Date(when).toLocaleString()}</span> : null}
-                </li>
-              );
-            })}
-          </ul>
+          groups.map((g) => (
+            <div key={g.label}>
+              <h4 className="alert-day">
+                {g.label} · {g.rows.length}
+              </h4>
+              <ul className="alert-list dense-list">
+                {g.rows.map((n) => {
+                  const id = n.id ?? n.Id ?? "";
+                  const kind = kindForType(n.type ?? n.Type);
+                  const when = n.createdAtUtc ?? n.CreatedAtUtc;
+                  const unread = !(n.isRead ?? n.IsRead);
+                  return (
+                    <li key={id} className={unread ? "alert-item unread" : "alert-item"}>
+                      <div className="alert-row">
+                        <div className="alert-row-body">
+                          <strong>{n.title ?? n.Title ?? kind?.label ?? "Alert"}</strong>
+                          <p className="muted" style={{ margin: "2px 0" }}>
+                            {stripTags(n.message ?? n.Message ?? "")}
+                          </p>
+                          <span className="muted">
+                            {active ? "" : `${kind?.label ?? "Alert"} · `}
+                            {when ? new Date(when).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : ""}
+                          </span>
+                        </div>
+                        {unread ? (
+                          <button type="button" className="btn-secondary" onClick={() => void markRead(n)}>
+                            Mark read
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))
         )}
+        {listLoaded && notifications.length >= 200 ? (
+          <p className="muted" style={{ marginTop: 12 }}>
+            Showing the latest 200. Mark these read to see older ones.
+          </p>
+        ) : null}
       </div>
 
       <div className="panel" id="pickup-visits">
-        <h3>Scheduled visits ({pickupVisits.length})</h3>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <h3 style={{ margin: 0 }}>Scheduled visits ({pickupVisits.length})</h3>
+          {stores.length > 1 ? (
+            <label className="muted" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+              Store
+              <select className="input" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+                {stores.map((s) => {
+                  const id = s.storeId ?? s.StoreId ?? "";
+                  return (
+                    <option key={id} value={id}>
+                      {s.name ?? s.Name ?? id}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          ) : null}
+        </div>
         {pickupVisits.length === 0 ? (
           <p className="muted">No upcoming visits for this store.</p>
         ) : (
@@ -388,9 +481,29 @@ function AlertsPageContent() {
       </div>
 
       <div className="panel" id="slow-moving-report">
-        <h3>Slow-moving SKUs ({slowItems.length})</h3>
-        {slowItems.length === 0 ? (
-          <p className="muted">Run Slow movers to see weak sell-through.</p>
+        <h3>Slow sellers</h3>
+        <div className="toolbar">
+          <label className="muted" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+            Sales period
+            <select className="input" value={lookbackDays} onChange={(e) => setLookbackDays(Number(e.target.value))}>
+              {LOOKBACK_OPTIONS.map((d) => (
+                <option key={d} value={d}>
+                  Last {d} days
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn-secondary" type="button" onClick={() => void loadSlowMoving()} disabled={!storeId || busy !== ""}>
+            {busy === "slow" ? "Loading…" : "Show slow sellers"}
+          </button>
+          <button className="btn-secondary" type="button" onClick={() => void createSlowAlerts()} disabled={busy !== ""}>
+            {busy === "slow-alerts" ? "Creating…" : "Create slow-seller alerts"}
+          </button>
+        </div>
+        {slowItems === null ? (
+          <p className="muted">Pick a sales period and select Show slow sellers to see products with weak sales.</p>
+        ) : slowItems.length === 0 ? (
+          <p className="muted">No slow sellers in the last {lookbackDays} days.</p>
         ) : (
           <div className="data-table-wrap">
             <table className="data-table">

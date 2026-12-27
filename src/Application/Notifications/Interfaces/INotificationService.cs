@@ -9,9 +9,16 @@ public interface INotificationService
         NotificationType? type = null,
         bool unreadOnly = false,
         int limit = 50,
+        CancellationToken cancellationToken = default,
+        IReadOnlyCollection<NotificationType>? types = null);
+
+    Task<IReadOnlyDictionary<NotificationType, int>> UnreadCountsForCurrentUserAsync(
         CancellationToken cancellationToken = default);
 
     Task MarkReadAsync(Guid notificationId, CancellationToken cancellationToken = default);
 
-    Task<int> MarkAllReadAsync(NotificationType? type = null, CancellationToken cancellationToken = default);
+    Task<int> MarkAllReadAsync(
+        NotificationType? type = null,
+        CancellationToken cancellationToken = default,
+        IReadOnlyCollection<NotificationType>? types = null);
 }

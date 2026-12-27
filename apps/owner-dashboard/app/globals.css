@@ -2356,6 +2356,69 @@ select.input:focus {
   background: linear-gradient(135deg, var(--gold-dim), transparent);
 }
 
+.alert-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.alert-summary-card {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-solid);
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+
+.alert-summary-card:hover,
+.alert-summary-card.active {
+  border-color: color-mix(in srgb, var(--theme-10) 60%, transparent);
+}
+
+.alert-summary-card.active {
+  background: linear-gradient(135deg, var(--gold-dim), var(--bg-surface-solid));
+}
+
+.alert-summary-card strong {
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.alert-summary-card span {
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+.alert-day {
+  margin: 18px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.alert-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.alert-row-body {
+  min-width: 0;
+}
+
+.alert-row .btn-secondary {
+  flex-shrink: 0;
+}
+
 .product-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

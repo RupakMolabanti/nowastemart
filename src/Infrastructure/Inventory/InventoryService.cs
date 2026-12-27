@@ -144,12 +144,176 @@ public sealed class InventoryService : IInventoryService
         List<Guid>? storeIds = null,
         CancellationToken cancellationToken = default)
     {
+        var resolved = await ResolveStaleOwnerAlertsAsync(storeIds, cancellationToken);
         var expiry = await BuildExpiryNotificationsAsync(storeIds, cancellationToken);
         var lowStock = await BuildLowStockNotificationsAsync(storeIds, cancellationToken);
         var shelfVacancy = await BuildShelfVacancyNotificationsAsync(storeIds, cancellationToken);
         await SaveOwnerNotificationsAsync([.. expiry, .. lowStock, .. shelfVacancy], cancellationToken);
         await SendOwnerAnalyticsDigestAsync(storeIds, cancellationToken);
-        return new OwnerInventoryAlertResult(expiry.Count, lowStock.Count, shelfVacancy.Count);
+        return new OwnerInventoryAlertResult(expiry.Count, lowStock.Count, shelfVacancy.Count, resolved);
+    }
+
+    private static readonly NotificationType[] InventoryAlertTypes =
+    [
+        NotificationType.ExpiryAlert,
+        NotificationType.LowStock,
+        NotificationType.SlowMovingStock,
+        NotificationType.ShelfVacancyRisk
+    ];
+
+    /// <summary>
+    /// Marks unread inventory alerts as read when a newer alert covers the same item,
+    /// or the condition behind it no longer holds (lot gone or expired, product restocked, shelf day passed).
+    /// </summary>
+    private async Task<int> ResolveStaleOwnerAlertsAsync(List<Guid>? storeIds, CancellationToken cancellationToken)
+    {
+        var alertsQuery = _db.Notifications.AsNoTracking()
+            .Where(n => !n.IsRead && InventoryAlertTypes.Contains(n.Type));
+
+        if (storeIds is not null)
+        {
+            var ownerIds = await _db.Stores.AsNoTracking()
+                .Where(s => storeIds.Contains(s.Id))
+                .Select(s => s.OwnerId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            if (ownerIds.Count == 0)
+                return 0;
+            alertsQuery = alertsQuery.Where(n => ownerIds.Contains(n.UserId));
+        }
+
+        var alerts = await alertsQuery
+            .Select(n => new { n.Id, n.UserId, n.Type, n.Message, n.CreatedAtUtc })
+            .ToListAsync(cancellationToken);
+        if (alerts.Count == 0)
+            return 0;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var stale = new HashSet<Guid>();
+
+        foreach (var group in alerts
+                     .Select(a => new { Alert = a, Key = OwnerInventoryAlertRules.AlertKey(a.Message) })
+                     .Where(x => x.Key is not null && x.Alert.Type != NotificationType.ShelfVacancyRisk)
+                     .GroupBy(x => (x.Alert.UserId, x.Alert.Type, x.Key)))
+        {
+            foreach (var older in group.OrderByDescending(x => x.Alert.CreatedAtUtc).Skip(1))
+                stale.Add(older.Alert.Id);
+        }
+
+        var expiryAlerts = new List<(Guid AlertId, Guid ItemId)>();
+        var productAlerts = new List<(Guid AlertId, NotificationType Type, Guid ProductId)>();
+        foreach (var alert in alerts)
+        {
+            if (stale.Contains(alert.Id))
+                continue;
+
+            if (alert.Type == NotificationType.ShelfVacancyRisk)
+            {
+                var day = OwnerInventoryAlertRules.TaggedDate(alert.Message) ?? DateOnly.FromDateTime(alert.CreatedAtUtc);
+                if (day < today)
+                    stale.Add(alert.Id);
+                continue;
+            }
+
+            if (!OwnerInventoryAlertRules.TryGetTaggedId(alert.Message, out var kind, out var id))
+                continue;
+
+            if (alert.Type == NotificationType.ExpiryAlert && kind == "inventory")
+                expiryAlerts.Add((alert.Id, id));
+            else if (kind == "product")
+                productAlerts.Add((alert.Id, alert.Type, id));
+        }
+
+        if (expiryAlerts.Count > 0)
+        {
+            var live = new HashSet<Guid>();
+            foreach (var chunk in expiryAlerts.Select(x => x.ItemId).Distinct().Chunk(2000))
+            {
+                var ids = await _db.Inventory.AsNoTracking()
+                    .Where(i => chunk.Contains(i.Id) && i.Quantity > i.ReservedQuantity && i.ExpiryDate >= today)
+                    .Select(i => i.Id)
+                    .ToListAsync(cancellationToken);
+                live.UnionWith(ids);
+            }
+
+            foreach (var (alertId, itemId) in expiryAlerts)
+            {
+                if (!live.Contains(itemId))
+                    stale.Add(alertId);
+            }
+        }
+
+        if (productAlerts.Count > 0)
+        {
+            var available = new Dictionary<Guid, int>();
+            foreach (var chunk in productAlerts.Select(x => x.ProductId).Distinct().Chunk(2000))
+            {
+                var rows = await _db.Inventory.AsNoTracking()
+                    .Where(i => chunk.Contains(i.ProductId))
+                    .GroupBy(i => i.ProductId)
+                    .Select(g => new { ProductId = g.Key, Available = g.Sum(i => i.Quantity - i.ReservedQuantity) })
+                    .ToListAsync(cancellationToken);
+                foreach (var row in rows)
+                    available[row.ProductId] = row.Available;
+            }
+
+            foreach (var (alertId, type, productId) in productAlerts)
+            {
+                if (!available.TryGetValue(productId, out var qty))
+                {
+                    stale.Add(alertId);
+                    continue;
+                }
+
+                var noLongerApplies = type == NotificationType.LowStock
+                    ? qty > OwnerInventoryAlertRules.LowStockThreshold
+                    : qty <= 0;
+                if (noLongerApplies)
+                    stale.Add(alertId);
+            }
+        }
+
+        if (stale.Count == 0)
+            return 0;
+
+        var now = DateTime.UtcNow;
+        foreach (var chunk in stale.Chunk(1000))
+        {
+            var rows = await _db.Notifications
+                .Where(n => chunk.Contains(n.Id))
+                .ToListAsync(cancellationToken);
+            foreach (var row in rows)
+            {
+                row.IsRead = true;
+                row.ReadAtUtc = now;
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        return stale.Count;
+    }
+
+    /// <summary>Owner + item keys that should not get a new alert: any unread alert, or any alert created since <paramref name="since"/>.</summary>
+    private async Task<HashSet<(Guid UserId, string Key)>> LoadBlockingAlertKeysAsync(
+        NotificationType type,
+        DateTime since,
+        CancellationToken cancellationToken)
+    {
+        var rows = await _db.Notifications.AsNoTracking()
+            .Where(n => n.Type == type && (!n.IsRead || n.CreatedAtUtc >= since))
+            .Select(n => new { n.UserId, n.Message })
+            .ToListAsync(cancellationToken);
+
+        var keys = new HashSet<(Guid UserId, string Key)>();
+        foreach (var row in rows)
+        {
+            var key = OwnerInventoryAlertRules.AlertKey(row.Message);
+            if (key is not null)
+                keys.Add((row.UserId, key));
+        }
+
+        return keys;
     }
 
     public async Task<int> CreateExpiryAlertsAsync(List<Guid>? storeIds = null, CancellationToken cancellationToken = default)
@@ -174,6 +338,7 @@ public sealed class InventoryService : IInventoryService
             .ThenInclude(p => p.Store)
             .Where(i =>
                 !i.NeedsOwnerExpiry &&
+                i.ExpiryDate >= today &&
                 i.ExpiryDate <= warningThrough &&
                 i.Quantity > i.ReservedQuantity);
 
@@ -184,19 +349,16 @@ public sealed class InventoryService : IInventoryService
         if (expiring.Count == 0)
             return [];
 
-        var dedupeSince = DateTime.UtcNow.AddDays(-OwnerInventoryAlertRules.AlertDedupeDays);
-        var recentAlerts = await _db.Notifications.AsNoTracking()
-            .Where(n => n.Type == NotificationType.ExpiryAlert && n.CreatedAtUtc >= dedupeSince)
-            .Select(n => new { n.UserId, n.Message })
-            .ToListAsync(cancellationToken);
+        var blocking = await LoadBlockingAlertKeysAsync(
+            NotificationType.ExpiryAlert,
+            DateTime.UtcNow.AddDays(-OwnerInventoryAlertRules.AlertDedupeDays),
+            cancellationToken);
 
         var notifications = new List<Notification>();
         foreach (var item in expiring)
         {
             var ownerId = item.Product.Store.OwnerId;
-            if (recentAlerts.Any(a =>
-                    a.UserId == ownerId &&
-                    OwnerInventoryAlertRules.MessageMatchesInventoryItem(a.Message, item.Id)))
+            if (!blocking.Add((ownerId, OwnerInventoryAlertRules.InventoryKey(item.Id))))
                 continue;
 
             notifications.Add(new Notification
@@ -243,19 +405,16 @@ public sealed class InventoryService : IInventoryService
         if (lowStockByProduct.Count == 0)
             return [];
 
-        var dedupeSince = DateTime.UtcNow.AddDays(-OwnerInventoryAlertRules.AlertDedupeDays);
-        var recentAlerts = await _db.Notifications.AsNoTracking()
-            .Where(n => n.Type == NotificationType.LowStock && n.CreatedAtUtc >= dedupeSince)
-            .Select(n => new { n.UserId, n.Message })
-            .ToListAsync(cancellationToken);
+        var blocking = await LoadBlockingAlertKeysAsync(
+            NotificationType.LowStock,
+            DateTime.UtcNow.AddDays(-OwnerInventoryAlertRules.AlertDedupeDays),
+            cancellationToken);
 
         var notifications = new List<Notification>();
         foreach (var item in lowStockByProduct)
         {
             var ownerId = item.Product.Store.OwnerId;
-            if (recentAlerts.Any(a =>
-                    a.UserId == ownerId &&
-                    OwnerInventoryAlertRules.MessageMatchesProduct(a.Message, item.ProductId)))
+            if (!blocking.Add((ownerId, OwnerInventoryAlertRules.ProductKey(item.ProductId))))
                 continue;
 
             notifications.Add(new Notification
@@ -412,6 +571,7 @@ public sealed class InventoryService : IInventoryService
 
         foreach (var item in inventory.Where(i =>
                      !i.NeedsOwnerExpiry &&
+                     i.ExpiryDate >= today &&
                      i.ExpiryDate <= warningThrough))
         {
             lines.Add(new DigestSourceLine(
@@ -758,25 +918,21 @@ public sealed class InventoryService : IInventoryService
                 .Where(i =>
                     storeIds.Contains(i.Product.StoreId) &&
                     !i.NeedsOwnerExpiry &&
+                    i.ExpiryDate >= today &&
                     i.ExpiryDate <= warningThrough &&
                     i.Quantity > i.ReservedQuantity)
                 .CountAsync(cancellationToken);
 
-        var unreadSlow = await _db.Notifications.AsNoTracking()
-            .Where(n => n.UserId == _currentUser.UserId && n.Type == NotificationType.SlowMovingStock && !n.IsRead)
-            .CountAsync(cancellationToken);
+        var unreadByType = await _db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == _currentUser.UserId && !n.IsRead && InventoryAlertTypes.Contains(n.Type))
+            .GroupBy(n => n.Type)
+            .Select(g => new { Type = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Type, x => x.Count, cancellationToken);
 
-        var unreadExpiry = await _db.Notifications.AsNoTracking()
-            .Where(n => n.UserId == _currentUser.UserId && n.Type == NotificationType.ExpiryAlert && !n.IsRead)
-            .CountAsync(cancellationToken);
-
-        var unreadLowStock = await _db.Notifications.AsNoTracking()
-            .Where(n => n.UserId == _currentUser.UserId && n.Type == NotificationType.LowStock && !n.IsRead)
-            .CountAsync(cancellationToken);
-
-        var unreadShelfVacancy = await _db.Notifications.AsNoTracking()
-            .Where(n => n.UserId == _currentUser.UserId && n.Type == NotificationType.ShelfVacancyRisk && !n.IsRead)
-            .CountAsync(cancellationToken);
+        var unreadSlow = unreadByType.GetValueOrDefault(NotificationType.SlowMovingStock);
+        var unreadExpiry = unreadByType.GetValueOrDefault(NotificationType.ExpiryAlert);
+        var unreadLowStock = unreadByType.GetValueOrDefault(NotificationType.LowStock);
+        var unreadShelfVacancy = unreadByType.GetValueOrDefault(NotificationType.ShelfVacancyRisk);
 
         var pendingExpiry = storeIds.Count == 0
             ? 0
@@ -956,11 +1112,10 @@ public sealed class InventoryService : IInventoryService
         if (slowItems.Count == 0)
             return 0;
 
-        var dedupeSince = DateTime.UtcNow.AddDays(-7);
-        var recentAlerts = await _db.Notifications.AsNoTracking()
-            .Where(n => n.Type == NotificationType.SlowMovingStock && n.CreatedAtUtc >= dedupeSince)
-            .Select(n => new { n.UserId, n.Message })
-            .ToListAsync(cancellationToken);
+        var blocking = await LoadBlockingAlertKeysAsync(
+            NotificationType.SlowMovingStock,
+            DateTime.UtcNow.AddDays(-7),
+            cancellationToken);
 
         var productIds = slowItems.Select(i => i.ProductId).Distinct().ToList();
         var owners = await _db.Products.AsNoTracking()
@@ -975,7 +1130,7 @@ public sealed class InventoryService : IInventoryService
             if (!owners.TryGetValue(item.ProductId, out var ownerId))
                 continue;
 
-            if (recentAlerts.Any(a => a.UserId == ownerId && SlowMovingStockAnalyzer.MessageMatchesProduct(a.Message, item.ProductId)))
+            if (!blocking.Add((ownerId, OwnerInventoryAlertRules.ProductKey(item.ProductId))))
                 continue;
 
             notifications.Add(new Notification

@@ -292,7 +292,8 @@ public sealed class InventoryController : ControllerBase
         {
             expiryAlertsCreated = result.ExpiryAlertsCreated,
             lowStockAlertsCreated = result.LowStockAlertsCreated,
-            shelfVacancyAlertsCreated = result.ShelfVacancyAlertsCreated
+            shelfVacancyAlertsCreated = result.ShelfVacancyAlertsCreated,
+            staleAlertsCleared = result.StaleAlertsCleared
         });
     }
 
