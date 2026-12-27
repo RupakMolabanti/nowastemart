@@ -104,11 +104,13 @@ public sealed class PosterGenerationService : IPosterGenerationService
 
         // Keep the full OpenAI canvas (portrait 2:3). Do not center-crop to 4:5 —
         // that chops headlines, badges, and footers the model places near the edges.
-        var message = request.Regenerate
-            ? "New AI poster design ready."
-            : usedPath == "photo-edit"
-                ? "Poster ready — designed around your product photo."
-                : "Poster ready.";
+        var message = productBytes is not null && usedPath != "photo-edit"
+            ? "Poster ready, but your product photo could not be used — the pack was drawn from the product name. Try regenerating."
+            : request.Regenerate
+                ? "New AI poster design ready."
+                : usedPath == "photo-edit"
+                    ? "Poster ready — designed around your product photo."
+                    : "Poster ready.";
 
         return new PosterGenerationResponse
         {

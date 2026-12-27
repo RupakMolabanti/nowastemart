@@ -147,6 +147,15 @@ public sealed class PosterGenerationPromptBuilderTests
         Assert.Contains("same brand, pack style", prompt);
         Assert.Contains("lookalike", prompt);
         Assert.Contains("packaging colours", prompt);
+        Assert.Contains("exactly as printed on the reference", prompt);
         Assert.DoesNotContain("pixel-faithful", prompt);
     }
+
+    [Theory]
+    [InlineData("gpt-image-1", true)]
+    [InlineData("gpt-image-1.5", true)]
+    [InlineData("gpt-image-2", false)]
+    [InlineData("dall-e-3", false)]
+    public void Input_fidelity_only_sent_to_models_that_accept_it(string model, bool expected)
+        => Assert.Equal(expected, OpenAiImageModelHelper.SupportsInputFidelity(model));
 }

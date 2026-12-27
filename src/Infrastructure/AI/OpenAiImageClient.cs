@@ -71,7 +71,7 @@ public sealed class OpenAiImageClient
         content.Add(new StringContent(size), "size");
         content.Add(new StringContent(quality), "quality");
 
-        if (OpenAiImageModelHelper.IsGptImageModel(model))
+        if (OpenAiImageModelHelper.SupportsInputFidelity(model))
         {
             // Keep real packaging faithful when the product photo is the edit input.
             content.Add(new StringContent("high"), "input_fidelity");
@@ -107,8 +107,7 @@ public sealed class OpenAiImageClient
         if (OpenAiImageModelHelper.IsGptImageModel(model) && !model.Contains("gpt-image-2", StringComparison.OrdinalIgnoreCase))
             content.Add(new StringContent("transparent"), "background");
 
-        if (model.Contains("gpt-image-1.5", StringComparison.OrdinalIgnoreCase)
-            || model.Equals("gpt-image-1", StringComparison.OrdinalIgnoreCase))
+        if (OpenAiImageModelHelper.SupportsInputFidelity(model))
         {
             var fidelity = quality is "high" or "auto" ? "high" : "low";
             content.Add(new StringContent(fidelity), "input_fidelity");

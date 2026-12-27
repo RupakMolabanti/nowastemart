@@ -33,6 +33,14 @@ internal static class OpenAiImageModelHelper
         };
     }
 
+    /// <summary>gpt-image-1 and 1.5 accept input_fidelity; gpt-image-2 rejects it with a 400 (it always keeps input detail).</summary>
+    public static bool SupportsInputFidelity(string? model)
+    {
+        var m = (model ?? "").Trim();
+        return m.Equals("gpt-image-1", StringComparison.OrdinalIgnoreCase)
+               || m.StartsWith("gpt-image-1.5", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string NormalizeEditQuality(string? model, string? quality)
         => NormalizeGenerationQuality(model, quality);
 
