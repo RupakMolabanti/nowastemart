@@ -73,6 +73,7 @@ public static class PosterGenerationPromptBuilder
             "Keep a safe margin: leave roughly 8% padding from every edge so headlines, discount badges, prices, and the footer are fully inside the frame — nothing cut off. " +
             "Include the following facts as clear, readable on-poster text:\n" +
             facts +
+            "Do not invent a logo, emblem, or badge for the store — show the store name and address as plain text only. " +
             "No watermarks, no placeholder lorem text, no extra unrelated products or fictional brands.";
     }
 

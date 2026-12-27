@@ -148,6 +148,7 @@ public sealed class PosterGenerationPromptBuilderTests
         Assert.Contains("lookalike", prompt);
         Assert.Contains("packaging colours", prompt);
         Assert.Contains("exactly as printed on the reference", prompt);
+        Assert.Contains("Do not invent a logo", prompt);
         Assert.DoesNotContain("pixel-faithful", prompt);
     }
 
