@@ -49,7 +49,8 @@ public static class PosterGenerationPromptBuilder
             photoBlock =
                 "The attached image is the product reference. Recreate that same product so a shopper would recognise it — same brand, pack style, colours, and overall look. " +
                 "You may clean it up, improve lighting, or use a high-quality web-style product shot of the same SKU, but do NOT invent a different package, swap brands, or change the pack design into a lookalike. " +
-                "Place that recognisable product as the hero of the poster.";
+                "Place that recognisable product as the hero of the poster. " +
+                "Build the colour palette and background scene around the product's own packaging colours and what the product is (for example wheat fields and fresh rotis for atta flour).";
         }
         else
         {

@@ -741,8 +741,7 @@ export function PromoPosterBuilder({
 
         <h3>{isClearance ? "3. Poster style" : "3. Offer type"}</h3>
         <p className="muted" style={{ marginTop: 0 }}>
-          AI cleans up your product photo (same pack, sharper shot), builds a fresh background, and overlays prices
-          and offer text. Regenerate changes the backdrop and re-enhances the product — it will not invent a different pack.
+          AI gets the product photo plus name, prices, and offer details — then designs the whole poster. Each regenerate should look different.
         </p>
         {isClearance ? (
           <div className="promo-offer-card selected" style={{ maxWidth: 320 }}>
@@ -787,8 +786,8 @@ export function PromoPosterBuilder({
         )}
 
         <p className="muted promo-hint" style={{ marginTop: 16 }}>
-          AI enhances your catalog/upload photo into a clearer product hero (same brand and pack), then places it on a
-          new backdrop with prices and store details drawn as text.
+          AI designs the full poster around your product, with colours that match its packaging. Your product name,
+          prices, and store details are passed in exactly. Upload or select a product photo for best results.
           {posterUsage
             ? ` ${posterUsage.remaining} of ${posterUsage.limit} AI posters left this month.`
             : ""}

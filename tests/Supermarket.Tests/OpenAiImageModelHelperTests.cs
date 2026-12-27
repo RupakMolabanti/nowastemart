@@ -40,19 +40,6 @@ public sealed class PosterProductCutoutPromptBuilderTests
     }
 }
 
-public sealed class PosterProductEnhancePromptBuilderTests
-{
-    [Fact]
-    public void Build_asks_to_enhance_without_changing_pack()
-    {
-        var prompt = PosterProductEnhancePromptBuilder.Build("Haldiram's Paneer Onion Paratha");
-        Assert.Contains("Haldiram's Paneer Onion Paratha", prompt);
-        Assert.Contains("Enhance clarity", prompt);
-        Assert.Contains("Do NOT invent a different packaging", prompt);
-        Assert.Contains("same pack", prompt);
-    }
-}
-
 public sealed class PosterGenerationPromptBuilderTests
 {
     [Fact]
@@ -159,6 +146,7 @@ public sealed class PosterGenerationPromptBuilderTests
         Assert.Contains("product reference", prompt);
         Assert.Contains("same brand, pack style", prompt);
         Assert.Contains("lookalike", prompt);
+        Assert.Contains("packaging colours", prompt);
         Assert.DoesNotContain("pixel-faithful", prompt);
     }
 }
