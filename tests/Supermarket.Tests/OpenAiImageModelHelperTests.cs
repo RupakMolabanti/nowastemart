@@ -156,7 +156,17 @@ public sealed class PosterGenerationPromptBuilderTests
     [InlineData("gpt-image-1", true)]
     [InlineData("gpt-image-1.5", true)]
     [InlineData("gpt-image-2", false)]
+    [InlineData("gpt-image-2.6-sunburst", false)]
     [InlineData("dall-e-3", false)]
     public void Input_fidelity_only_sent_to_models_that_accept_it(string model, bool expected)
         => Assert.Equal(expected, OpenAiImageModelHelper.SupportsInputFidelity(model));
+
+    [Theory]
+    [InlineData("gpt-image-2", false)]
+    [InlineData("gpt-image-2-2026-04-21", false)]
+    [InlineData("gpt-image-2.6-sunburst", true)]
+    [InlineData("gpt-image-2.6-flare", true)]
+    [InlineData("dall-e-3", false)]
+    public void Transparent_background_only_for_models_that_support_it(string model, bool expected)
+        => Assert.Equal(expected, OpenAiImageModelHelper.SupportsTransparentBackground(model));
 }

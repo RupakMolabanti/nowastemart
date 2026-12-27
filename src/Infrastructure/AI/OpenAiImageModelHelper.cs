@@ -41,6 +41,16 @@ internal static class OpenAiImageModelHelper
                || m.StartsWith("gpt-image-1.5", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>gpt-image-2 itself has no transparent background option; earlier and later gpt-image models do.</summary>
+    public static bool SupportsTransparentBackground(string? model)
+    {
+        var m = (model ?? "").Trim();
+        if (!IsGptImageModel(m))
+            return false;
+        return !(m.Equals("gpt-image-2", StringComparison.OrdinalIgnoreCase)
+                 || m.StartsWith("gpt-image-2-", StringComparison.OrdinalIgnoreCase));
+    }
+
     public static string NormalizeEditQuality(string? model, string? quality)
         => NormalizeGenerationQuality(model, quality);
 

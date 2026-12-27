@@ -104,7 +104,7 @@ public sealed class OpenAiImageClient
         content.Add(new StringContent("auto"), "size");
         content.Add(new StringContent(quality), "quality");
 
-        if (OpenAiImageModelHelper.IsGptImageModel(model) && !model.Contains("gpt-image-2", StringComparison.OrdinalIgnoreCase))
+        if (OpenAiImageModelHelper.SupportsTransparentBackground(model))
             content.Add(new StringContent("transparent"), "background");
 
         if (OpenAiImageModelHelper.SupportsInputFidelity(model))

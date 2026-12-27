@@ -327,11 +327,11 @@ public static class DependencyInjection
         return new PosterAiOptions
         {
             Enabled = !bool.TryParse(section["Enabled"], out var enabled) || enabled,
-            ImageModel = section["ImageModel"] ?? "gpt-image-2",
+            ImageModel = section["ImageModel"] ?? "gpt-image-2.6-sunburst",
             ImageSize = section["ImageSize"] ?? "1024x1536",
             ImageQuality = section["ImageQuality"] ?? "medium",
             CutoutEnabled = !bool.TryParse(section["CutoutEnabled"], out var cutoutEnabled) || cutoutEnabled,
-            CutoutModel = section["CutoutModel"] ?? "gpt-image-1.5",
+            CutoutModel = section["CutoutModel"] ?? "gpt-image-2.6-sunburst",
             CutoutQuality = section["CutoutQuality"] ?? "medium",
             CacheHours = int.TryParse(section["CacheHours"], out var hours) ? hours : 168,
             PromptVersion = section["PromptVersion"] ?? "v3-full-ai"
