@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ComponentType } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { LucideProps } from "lucide-react";
 import {
   LayoutDashboard,
@@ -34,6 +34,7 @@ import { SubscriptionGate } from "../billing/SubscriptionGate";
 import { AccountMenu } from "./AccountMenu";
 import { StoreLogo } from "./StoreLogo";
 import { NewOrderSoundWatcher } from "../orders/NewOrderSoundWatcher";
+import { PageSkeleton } from "../ui/Skeleton";
 import {
   normalizePlan,
   type StorePlanKind,
@@ -150,13 +151,24 @@ type BillingStatus = {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [plan, setPlan] = useState<StorePlanKind>("None");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [navOpen, setNavOpen] = useState(false);
+  const [auth, setAuth] = useState<"unknown" | "in" | "out">("unknown");
+  const authRoute = isAuthRoute(pathname);
 
   useEffect(() => {
     setExpanded(loadExpandedGroups());
+    const syncAuth = () => setAuth(getAccessToken() ? "in" : "out");
+    syncAuth();
+    window.addEventListener(AUTH_CHANGED_EVENT, syncAuth);
+    return () => window.removeEventListener(AUTH_CHANGED_EVENT, syncAuth);
   }, []);
+
+  useEffect(() => {
+    if (auth === "out" && !authRoute) router.replace("/login");
+  }, [auth, authRoute, router]);
 
   useEffect(() => {
     setNavOpen(false);
@@ -248,7 +260,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   }
 
-  if (isAuthRoute(pathname)) {
+  if (authRoute) {
     return (
       <div className="auth-app-shell">
         <main className="auth-main">{children}</main>
@@ -355,7 +367,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <AccountMenu />
         </header>
         <main className="main">
-          <div className="main-inner">{children}</div>
+          <div className="main-inner">
+            {auth === "in" ? children : <PageSkeleton />}
+          </div>
         </main>
       </div>
     </div>

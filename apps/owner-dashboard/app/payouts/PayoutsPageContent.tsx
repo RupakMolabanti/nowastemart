@@ -40,7 +40,7 @@ function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T
 export default function PayoutsPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("");
   const [status, setStatus] = useState<ConnectStatus | null>(null);

@@ -22,6 +22,12 @@ public sealed class EnquiriesController : ControllerBase
         CancellationToken cancellationToken)
         => Ok(await _enquiries.ListForStoreAsync(storeId, status, cancellationToken));
 
+    [HttpGet("ids")]
+    public async Task<ActionResult<IReadOnlyList<Guid>>> ListIds(
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken)
+        => Ok(await _enquiries.ListIdsForStoreAsync(storeId, cancellationToken));
+
     [HttpPost("{enquiryId:guid}/reply")]
     public async Task<ActionResult<StoreEnquiryDto>> Reply(
         Guid enquiryId,

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PasswordField } from "../../components/auth/PasswordField";
-import { setTokens } from "../../lib/api";
+import { apiFetch, setTokens } from "../../lib/api";
 import { OWNER_APP_TAGLINE, SUPPORT_EMAIL } from "../../lib/brand";
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://api.nowastemart.com";
@@ -40,9 +40,7 @@ export default function LoginPage() {
       router.push("/");
       void (async () => {
         try {
-          const storesRes = await fetch(`${API}/api/stores`, {
-            headers: { Authorization: `Bearer ${data.accessToken ?? data.AccessToken}` },
-          });
+          const storesRes = await apiFetch("/api/stores");
           if (!storesRes.ok) return;
           const stores = (await storesRes.json()) as unknown[];
           if (stores.length === 0) router.replace("/store/setup");

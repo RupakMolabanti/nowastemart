@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PageHeader } from "../components/layout/PageHeader";
 import { OverviewCustomizePanel } from "../components/overview/OverviewCustomizePanel";
 import { WindowsStartupPanel } from "../components/WindowsStartupPanel";
+import { SkeletonLines } from "../components/ui/Skeleton";
 import { apiFetch, getAccessToken } from "../lib/api";
 import {
   DEFAULT_OVERVIEW_LAYOUT,
@@ -123,14 +124,18 @@ function stripAlertTag(message: string) {
   return message;
 }
 
+function TileSkeleton() {
+  return <span className="skeleton-bar" style={{ display: "inline-block", width: 48, height: 22 }} aria-hidden />;
+}
+
 function formatAud(amount: number) {
   return new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD" }).format(amount);
 }
 
 export default function HomePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const [loadingPreview, setLoadingPreview] = useState(true);
   const [todos, setTodos] = useState<OwnerTask[]>([]);
   const [expiryAlerts, setExpiryAlerts] = useState<NotificationRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -146,15 +151,14 @@ export default function HomePage() {
   useEffect(() => {
     const nextLayout = loadOverviewLayout();
     setLayout(nextLayout);
-    const t = getAccessToken();
-    setToken(t);
-    if (!t) return;
+    if (!getAccessToken()) return;
 
     apiFetch("/api/inventory/overview")
       .then(async (res) => {
         if (res.ok) setOverview((await res.json()) as Overview);
       })
-      .catch(() => setOverview(null));
+      .catch(() => setOverview(null))
+      .finally(() => setOverviewLoaded(true));
 
     void (async () => {
       setLoadingPreview(true);
@@ -260,24 +264,24 @@ export default function HomePage() {
       <div className="attention-grid" aria-label="Attention queue">
         <Link className="attention-tile" href="/orders">
           <span className="label">Active orders</span>
-          <span className="value">{token ? activeOrderTotal : "—"}</span>
-          <span className="hint">{scheduledPickups} awaiting pickup</span>
+          <span className="value">{loadingPreview ? <TileSkeleton /> : activeOrderTotal}</span>
+          <span className="hint">{overviewLoaded ? `${scheduledPickups} awaiting pickup` : "\u00a0"}</span>
         </Link>
         <Link className="attention-tile" href="/alerts">
           <span className="label">Unread alerts</span>
-          <span className="value">{token ? totalUnreadAlerts : "—"}</span>
+          <span className="value">{overviewLoaded ? totalUnreadAlerts : <TileSkeleton />}</span>
           <span className="hint">
-            {unreadLowStock} low · {unreadExpiry} expiry · {unread} slow
+            {overviewLoaded ? `${unreadLowStock} low · ${unreadExpiry} expiry · ${unread} slow` : "\u00a0"}
           </span>
         </Link>
         <Link className="attention-tile" href="/inventory#pending-expiry">
           <span className="label">Expiry / stock</span>
-          <span className="value">{token ? expiring : "—"}</span>
-          <span className="hint">{pendingExpiry} pending expiry setup</span>
+          <span className="value">{overviewLoaded ? expiring : <TileSkeleton />}</span>
+          <span className="hint">{overviewLoaded ? `${pendingExpiry} pending expiry setup` : "\u00a0"}</span>
         </Link>
         <Link className="attention-tile" href="/todos">
           <span className="label">Open to-dos</span>
-          <span className="value">{token ? openTodos : "—"}</span>
+          <span className="value">{overviewLoaded ? openTodos : <TileSkeleton />}</span>
           <span className="hint">Tasks due for your store</span>
         </Link>
       </div>
@@ -289,9 +293,10 @@ export default function HomePage() {
               <h2>Open orders</h2>
               <Link href="/orders">View all</Link>
             </div>
-            {loadingPreview && token ? <p className="muted">Loading…</p> : null}
-            {!loadingPreview && orders.length === 0 ? (
-              <p className="muted">{token ? "No active orders." : "Sign in to see orders."}</p>
+            {loadingPreview ? (
+              <SkeletonLines lines={3} />
+            ) : orders.length === 0 ? (
+              <p className="muted">No active orders.</p>
             ) : (
               <ul>
                 {orders.map((order) => {
@@ -324,9 +329,10 @@ export default function HomePage() {
               <h2>Alerts</h2>
               <Link href="/alerts">View all</Link>
             </div>
-            {loadingPreview && token ? <p className="muted">Loading…</p> : null}
-            {!loadingPreview && expiryAlerts.length === 0 ? (
-              <p className="muted">{token ? "No recent expiry alerts." : "Sign in to see alerts."}</p>
+            {loadingPreview ? (
+              <SkeletonLines lines={3} />
+            ) : expiryAlerts.length === 0 ? (
+              <p className="muted">No recent expiry alerts.</p>
             ) : (
               <ul>
                 {expiryAlerts.map((alert) => {
@@ -350,8 +356,10 @@ export default function HomePage() {
               <h2>To-dos</h2>
               <Link href="/todos">View all</Link>
             </div>
-            {todos.length === 0 ? (
-              <p className="muted">{token ? "No open tasks." : "Sign in to see tasks."}</p>
+            {loadingPreview ? (
+              <SkeletonLines lines={3} />
+            ) : todos.length === 0 ? (
+              <p className="muted">No open tasks.</p>
             ) : (
               <ul>
                 {todos.map((task) => {
@@ -376,8 +384,10 @@ export default function HomePage() {
               <h2>Restock suggestions</h2>
               <Link href="/alerts?filter=low-stock#recent-alerts">View all</Link>
             </div>
-            {lowStockRestock.length === 0 && suggestions.length === 0 ? (
-              <p className="muted">{token ? "No restock items right now." : "Sign in to see restock."}</p>
+            {loadingPreview && lowStockRestock.length === 0 ? (
+              <SkeletonLines lines={3} />
+            ) : lowStockRestock.length === 0 && suggestions.length === 0 ? (
+              <p className="muted">No restock items right now.</p>
             ) : (
               <ul>
                 {(lowStockRestock.length > 0 ? lowStockRestock : suggestions).slice(0, PREVIEW_LIMIT).map((row, index) => {
@@ -418,10 +428,10 @@ export default function HomePage() {
           {(layout.savings ?? true) ? (
             <div className="kpi-strip" aria-label="Savings">
               <span className="kpi-chip">
-                Waste avoided (30d) <strong>{token ? formatAud(wasteAvoided) : "—"}</strong>
+                Waste avoided (30d) <strong>{overviewLoaded ? formatAud(wasteAvoided) : "—"}</strong>
               </span>
               <span className="kpi-chip">
-                Units saved <strong>{token ? savedUnits : "—"}</strong>
+                Units saved <strong>{overviewLoaded ? savedUnits : "—"}</strong>
               </span>
               <Link className="kpi-chip" href="/analytics?focus=catalog-expiring">
                 Expiring stock →
@@ -432,16 +442,16 @@ export default function HomePage() {
           {(layout.metrics ?? true) ? (
             <div className="kpi-strip" aria-label="More metrics">
               <Link className="kpi-chip" href="/alerts?filter=low-stock#recent-alerts">
-                Low stock <strong>{token ? unreadLowStock : "—"}</strong>
+                Low stock <strong>{overviewLoaded ? unreadLowStock : "—"}</strong>
               </Link>
               <Link className="kpi-chip" href="/alerts?filter=slow-moving#recent-alerts">
-                Slow movers <strong>{token ? unread : "—"}</strong>
+                Slow movers <strong>{overviewLoaded ? unread : "—"}</strong>
               </Link>
               <Link className="kpi-chip" href="/alerts?filter=shelf#recent-alerts">
-                Shelf vacancy <strong>{token ? unreadShelfVacancy : "—"}</strong>
+                Shelf vacancy <strong>{overviewLoaded ? unreadShelfVacancy : "—"}</strong>
               </Link>
               <Link className="kpi-chip" href="/inventory#pending-expiry">
-                Pending expiry <strong>{token ? pendingExpiry : "—"}</strong>
+                Pending expiry <strong>{overviewLoaded ? pendingExpiry : "—"}</strong>
               </Link>
               <Link className="kpi-chip" href="/products">
                 Products →

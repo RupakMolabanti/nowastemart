@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { SkeletonLines } from "../../components/ui/Skeleton";
 import { StatusBanner } from "../../components/ui/StatusBanner";
 import { apiFetch, formatApiError, getAccessToken } from "../../lib/api";
 import { formatAud } from "../../lib/currency";
@@ -72,14 +73,14 @@ function productMetaLine(p: ProductRow) {
 }
 
 export default function DealsPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("");
   const [search, setSearch] = useState("");
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [liveDeals, setLiveDeals] = useState<ProductRow[]>([]);
-  const [loadingProducts, setLoadingProducts] = useState(false);
-  const [loadingLiveDeals, setLoadingLiveDeals] = useState(false);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadingLiveDeals, setLoadingLiveDeals] = useState(true);
   const [selectedId, setSelectedId] = useState("");
   const [mode, setMode] = useState<DealMode>("percent");
   const [discountInput, setDiscountInput] = useState("20");
@@ -95,13 +96,21 @@ export default function DealsPage() {
 
   useEffect(() => {
     if (!token) return;
-    void apiFetch("/api/stores").then(async (res) => {
-      if (!res.ok) return;
-      const body = (await res.json()) as StoreRow[];
-      setStores(Array.isArray(body) ? body : []);
-      const first = body[0];
-      if (first) setStoreId(String(first.storeId ?? first.StoreId ?? ""));
-    });
+    const storesFailed = () => {
+      setError("Could not load your store. Refresh the page to try again.");
+      setLoadingProducts(false);
+      setLoadingLiveDeals(false);
+    };
+    void apiFetch("/api/stores")
+      .then(async (res) => {
+        if (!res.ok) return storesFailed();
+        const body = (await res.json()) as StoreRow[];
+        setStores(Array.isArray(body) ? body : []);
+        const first = body[0];
+        if (first) setStoreId(String(first.storeId ?? first.StoreId ?? ""));
+        else storesFailed();
+      })
+      .catch(storesFailed);
   }, [token]);
 
   const loadLiveDeals = useCallback(async (sid: string) => {
@@ -353,7 +362,9 @@ export default function DealsPage() {
         <p className="muted" style={{ marginTop: 6, marginBottom: 12, fontSize: 13 }}>
           Deals published from this page or from Promo posters. Remove any deal when the offer ends.
         </p>
-        {!loadingLiveDeals && liveDeals.length === 0 ? (
+        {loadingLiveDeals && liveDeals.length === 0 ? (
+          <SkeletonLines lines={3} />
+        ) : !loadingLiveDeals && liveDeals.length === 0 ? (
           <EmptyState title="No live deals" hint="Publish a deal below, or generate a poster and choose Publish as deal." />
         ) : (
           <div style={{ display: "grid", gap: 8, maxHeight: 280, overflow: "auto" }}>
@@ -417,8 +428,9 @@ export default function DealsPage() {
             onChange={(e) => setSearch(e.target.value)}
             style={{ marginBottom: 12 }}
           />
-          {loadingProducts ? <p className="muted">Loading...</p> : null}
-          {!loadingProducts && products.length === 0 ? (
+          {loadingProducts && products.length === 0 ? (
+            <SkeletonLines lines={6} />
+          ) : !loadingProducts && products.length === 0 ? (
             <EmptyState title="No products" hint="Try another search, or add products under Catalog." />
           ) : (
             <div style={{ display: "grid", gap: 8, maxHeight: 520, overflow: "auto" }}>

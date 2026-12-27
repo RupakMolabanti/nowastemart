@@ -779,10 +779,33 @@ public sealed class OrderService : IOrderService
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
 
-        var query = _db.Orders.AsNoTracking()
+        var orders = await OwnerOrdersQuery(storeId, fulfillmentType, status)
             .Include(o => o.Items).ThenInclude(i => i.Product)
             .Include(o => o.Customer)
             .Include(o => o.Store)
+            .OrderByDescending(o => o.PlacedAtUtc)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        return orders.Select(ToOwnerDto).ToList();
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListOpenOrderIdsForStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        return await OwnerOrdersQuery(storeId, null, null)
+            .OrderByDescending(o => o.PlacedAtUtc)
+            .Select(o => o.Id)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<Order> OwnerOrdersQuery(Guid storeId, FulfillmentType? fulfillmentType, OrderStatus? status)
+    {
+        var query = _db.Orders.AsNoTracking()
             .Where(o => o.StoreId == storeId)
             // Unpaid online orders stay with the customer until Stripe confirms payment.
             .Where(o => (o.PaymentMethod != PaymentMethod.OnlineCard && !o.ServiceFeeOnline)
@@ -802,12 +825,7 @@ public sealed class OrderService : IOrderService
                 && o.Status != OrderStatus.Returned
                 && o.Status != OrderStatus.ReturnRequested);
 
-        var orders = await query
-            .OrderByDescending(o => o.PlacedAtUtc)
-            .Take(100)
-            .ToListAsync(cancellationToken);
-
-        return orders.Select(ToOwnerDto).ToList();
+        return query;
     }
 
     public async Task<OwnerOrderDto> UpdateStatusAsync(

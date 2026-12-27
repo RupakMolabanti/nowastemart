@@ -95,7 +95,7 @@ function mapDays(raw: DayHours[] | undefined): DayEdit[] {
 
 export default function StoreSetupPage() {
   const router = useRouter();
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [existing, setExisting] = useState<StoreRow | null>(null);
   const [name, setName] = useState("");
   const [storeCode, setStoreCode] = useState("");

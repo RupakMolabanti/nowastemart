@@ -19,6 +19,20 @@ const POLL_MS = 10_000;
 
 type PendingAlerts = { orders: number; queries: number };
 
+/** Older API deployments have no /ids endpoint; fall back to the full list. */
+async function fetchIds<T>(
+  idsPath: string,
+  listPath: string,
+  idOf: (row: T) => string | undefined,
+): Promise<string[] | null> {
+  const res = await apiFetch(idsPath);
+  if (res.ok) return ((await res.json()) as string[]).filter(Boolean);
+  if (res.status !== 404 && res.status !== 405) return null;
+  const listRes = await apiFetch(listPath);
+  if (!listRes.ok) return null;
+  return ((await listRes.json()) as T[]).map((row) => idOf(row) ?? "").filter(Boolean);
+}
+
 /**
  * Poll for new orders and customer inquiries. Loop spoken "Order" / "Inquiry"
  * and show a full-screen prompt until the owner opens the matching page.
@@ -130,14 +144,18 @@ export function NewOrderSoundWatcher() {
         const storeId = storeIdRef.current;
         if (!storeId) return;
 
-        const [ordersRes, enquiriesRes] = await Promise.all([
-          apiFetch(`/api/orders?storeId=${encodeURIComponent(storeId)}`),
-          apiFetch(`/api/enquiries?storeId=${encodeURIComponent(storeId)}`),
+        const query = `storeId=${encodeURIComponent(storeId)}`;
+        const [orderIds, enquiryIds] = await Promise.all([
+          fetchIds(`/api/orders/ids?${query}`, `/api/orders?${query}`, (row: OrderRow) => row.orderId ?? row.OrderId),
+          fetchIds(
+            `/api/enquiries/ids?${query}`,
+            `/api/enquiries?${query}`,
+            (row: EnquiryRow) => row.enquiryId ?? row.EnquiryId,
+          ),
         ]);
 
-        if (ordersRes.ok) {
-          const list = (await ordersRes.json()) as OrderRow[];
-          const ids = list.map((o) => o.orderId ?? o.OrderId ?? "").filter(Boolean);
+        if (orderIds) {
+          const ids = orderIds;
           if (knownOrderIdsRef.current === null) {
             knownOrderIdsRef.current = new Set(ids);
           } else {
@@ -149,9 +167,8 @@ export function NewOrderSoundWatcher() {
           }
         }
 
-        if (enquiriesRes.ok) {
-          const list = (await enquiriesRes.json()) as EnquiryRow[];
-          const ids = list.map((e) => e.enquiryId ?? e.EnquiryId ?? "").filter(Boolean);
+        if (enquiryIds) {
+          const ids = enquiryIds;
           if (knownEnquiryIdsRef.current === null) {
             knownEnquiryIdsRef.current = new Set(ids);
           } else {

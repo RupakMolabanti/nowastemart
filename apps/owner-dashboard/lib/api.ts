@@ -40,6 +40,9 @@ export function setTokens(auth: AuthResponse) {
   const role = auth.role ?? auth.Role;
   const email = auth.email ?? auth.Email;
 
+  const hadSession = !!localStorage.getItem("accessToken");
+  if (!hadSession || (email && email !== localStorage.getItem("userEmail"))) clearApiCache();
+
   if (accessToken) localStorage.setItem("accessToken", accessToken);
   if (refreshToken) localStorage.setItem("refreshToken", refreshToken);
   if (role) localStorage.setItem("userRole", role);
@@ -53,7 +56,38 @@ export function clearTokens() {
   localStorage.removeItem("refreshToken");
   localStorage.removeItem("userRole");
   localStorage.removeItem("userEmail");
+  clearApiCache();
   notifyAuthChanged();
+}
+
+/**
+ * Shell components and pages all ask for the profile, store list and billing status.
+ * Share one response per path for a short window instead of hitting the API for each caller.
+ */
+const CACHE_TTL_MS = 60_000;
+const CACHEABLE_PREFIXES = ["/api/profile", "/api/stores", "/api/billing/status"];
+const responseCache = new Map<string, { at: number; response: Promise<Response> }>();
+
+function isCacheable(path: string) {
+  const bare = path.split("?")[0];
+  return bare === "/api/profile" || bare === "/api/stores" || bare === "/api/billing/status";
+}
+
+export function clearApiCache(pathPrefix?: string) {
+  if (!pathPrefix) {
+    responseCache.clear();
+    return;
+  }
+  for (const key of responseCache.keys()) {
+    if (key.startsWith(pathPrefix)) responseCache.delete(key);
+  }
+}
+
+function invalidateAfterWrite(path: string) {
+  for (const prefix of CACHEABLE_PREFIXES) {
+    if (path.startsWith(prefix)) clearApiCache(prefix);
+  }
+  if (path.startsWith("/api/billing")) clearApiCache("/api/billing/status");
 }
 
 /** One shared refresh so parallel 401s don't each rotate/revoke the same refresh token. */
@@ -113,6 +147,34 @@ export function formatApiError(body: Record<string, unknown>, fallback = "Reques
 }
 
 export async function apiFetch(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
+  const method = (init.method ?? "GET").toUpperCase();
+  if (method !== "GET") {
+    const res = await fetchWithAuth(path, init, retry);
+    if (res.ok) invalidateAfterWrite(path);
+    return res;
+  }
+
+  if (typeof window === "undefined" || !isCacheable(path) || init.cache === "no-store") {
+    return fetchWithAuth(path, init, retry);
+  }
+
+  const hit = responseCache.get(path);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
+    return (await hit.response).clone();
+  }
+
+  const response = fetchWithAuth(path, init, retry).then((res) => {
+    if (!res.ok && responseCache.get(path)?.response === response) responseCache.delete(path);
+    return res;
+  });
+  responseCache.set(path, { at: Date.now(), response });
+  response.catch(() => {
+    if (responseCache.get(path)?.response === response) responseCache.delete(path);
+  });
+  return (await response).clone();
+}
+
+async function fetchWithAuth(path: string, init: RequestInit, retry: boolean): Promise<Response> {
   const token = getAccessToken();
 
   const headers: Record<string, string> = {
@@ -154,5 +216,5 @@ export async function apiFetch(path: string, init: RequestInit = {}, retry = tru
   const refreshed = await tryRefreshSession();
   if (!refreshed) return res;
 
-  return apiFetch(path, init, false);
+  return fetchWithAuth(path, init, false);
 }

@@ -210,7 +210,7 @@ function AnalyticsPageContent() {
   const focus = searchParams.get("focus");
   const autoLoaded = useRef(false);
 
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [storeId, setStoreId] = useState("");
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [fromDate, setFromDate] = useState("");

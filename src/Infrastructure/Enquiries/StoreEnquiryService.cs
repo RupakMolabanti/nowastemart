@@ -164,6 +164,20 @@ public sealed class StoreEnquiryService : IStoreEnquiryService
         return list;
     }
 
+    public async Task<IReadOnlyList<Guid>> ListIdsForStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        return await _db.StoreEnquiries.AsNoTracking()
+            .Where(e => e.StoreId == storeId)
+            .OrderByDescending(e => e.CreatedAtUtc)
+            .Select(e => e.Id)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<StoreEnquiryDto> ReplyAsync(
         Guid enquiryId,
         ReplyEnquiryRequest request,

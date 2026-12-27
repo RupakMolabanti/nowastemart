@@ -107,7 +107,7 @@ function productDisplayNameOf(p: ProductRow) {
 }
 
 export default function ProductsPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("");
   const [search, setSearch] = useState("");
@@ -118,7 +118,7 @@ export default function ProductsPage() {
   const [products, setProducts] = useState<ProductRow[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [pageSize] = useState(24);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
@@ -147,13 +147,20 @@ export default function ProductsPage() {
 
   useEffect(() => {
     if (!token) return;
-    apiFetch("/api/stores").then(async (res) => {
-      if (!res.ok) return;
-      const json = (await res.json()) as StoreRow[];
-      setStores(json);
-      const first = json[0]?.storeId ?? json[0]?.StoreId;
-      if (first) setStoreId(first);
-    });
+    const storesFailed = () => {
+      setError("Could not load your store. Refresh the page to try again.");
+      setLoading(false);
+    };
+    apiFetch("/api/stores")
+      .then(async (res) => {
+        if (!res.ok) return storesFailed();
+        const json = (await res.json()) as StoreRow[];
+        setStores(json);
+        const first = json[0]?.storeId ?? json[0]?.StoreId;
+        if (first) setStoreId(first);
+        else storesFailed();
+      })
+      .catch(storesFailed);
   }, [token]);
 
   useEffect(() => {

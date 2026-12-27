@@ -34,7 +34,7 @@ function pick<T>(obj: Record<string, unknown>, camel: string, pascal: string): T
 }
 
 export default function TodosPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [tasks, setTasks] = useState<OwnerTask[]>([]);

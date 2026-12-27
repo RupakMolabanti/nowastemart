@@ -41,7 +41,7 @@ function fmtWhen(iso?: string) {
 }
 
 export default function IntegrationsPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("");
   const [connection, setConnection] = useState<WooConnection | null>(null);

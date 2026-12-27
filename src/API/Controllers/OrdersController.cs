@@ -23,6 +23,12 @@ public sealed class OrdersController : ControllerBase
         CancellationToken cancellationToken)
         => Ok(await _orders.ListForStoreAsync(storeId, fulfillmentType, status, cancellationToken));
 
+    [HttpGet("ids")]
+    public async Task<IActionResult> ListOpenIds(
+        [FromQuery] Guid storeId,
+        CancellationToken cancellationToken)
+        => Ok(await _orders.ListOpenOrderIdsForStoreAsync(storeId, cancellationToken));
+
     [HttpPatch("{orderId:guid}/status")]
     public async Task<IActionResult> UpdateStatus(
         Guid orderId,

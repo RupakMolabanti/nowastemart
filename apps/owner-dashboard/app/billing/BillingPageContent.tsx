@@ -81,7 +81,7 @@ function planKey(option: PlanOption) {
 export default function BillingPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("");
   const [status, setStatus] = useState<BillingStatus | null>(null);

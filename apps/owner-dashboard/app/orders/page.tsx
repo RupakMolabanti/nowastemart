@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { apiFetch, getAccessToken } from "../../lib/api";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingPanel } from "../../components/ui/Skeleton";
 import { StatusBanner } from "../../components/ui/StatusBanner";
 
 type AnyStore = { storeId?: string; StoreId?: string; name?: string; Name?: string };
@@ -266,7 +267,7 @@ function statusLabel(st: string, fulfillment: number): string {
 const DELIVERY_PREF = ["Hand to me", "Leave at door", "Ring doorbell", "Call on arrival", "Custom"];
 
 export default function OrdersPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [filter, setFilter] = useState<"all" | "pickup" | "delivery">("all");
@@ -340,8 +341,11 @@ export default function OrdersPage() {
   }
 
   async function loadStores() {
-    const res = await apiFetch("/api/stores");
-    if (!res.ok) return;
+    const res = await apiFetch("/api/stores").catch(() => null);
+    if (!res?.ok) {
+      report("Could not load your store. Refresh the page to try again.", "error");
+      return;
+    }
     const json = (await res.json()) as AnyStore[];
     setStores(json);
     const first = json[0];
@@ -372,6 +376,8 @@ export default function OrdersPage() {
           .filter(Boolean)
       );
       setSelectedIds((prev) => prev.filter((id) => alive.has(id)));
+    } catch {
+      if (!silent) report("Could not reach the server. Check your connection and refresh.", "error");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -634,8 +640,9 @@ export default function OrdersPage() {
               Refresh
             </button>
             <span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>
-              {visibleOrders.length} order{visibleOrders.length === 1 ? "" : "s"}
-              {lastUpdatedAt ? " · Updated just now" : ""}
+              {lastUpdatedAt
+                ? `${visibleOrders.length} order${visibleOrders.length === 1 ? "" : "s"} · Updated just now`
+                : "Loading orders…"}
             </span>
           </div>
 
@@ -930,8 +937,10 @@ export default function OrdersPage() {
             </div>
           ) : null}
 
-          {loading && visibleOrders.length === 0 ? <p className="muted">Loading…</p> : null}
-          {visibleOrders.length === 0 && !loading ? (
+          {visibleOrders.length === 0 && (loading || (!lastUpdatedAt && statusTone !== "error")) ? (
+            <LoadingPanel label="Loading orders…" lines={4} />
+          ) : null}
+          {visibleOrders.length === 0 && !loading && lastUpdatedAt ? (
             <EmptyState
               title="No open orders"
               hint={

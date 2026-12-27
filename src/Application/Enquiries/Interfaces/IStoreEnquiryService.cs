@@ -14,6 +14,10 @@ public interface IStoreEnquiryService
         EnquiryStatus? status = null,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Guid>> ListIdsForStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
+
     Task<StoreEnquiryDto> ReplyAsync(
         Guid enquiryId,
         ReplyEnquiryRequest request,

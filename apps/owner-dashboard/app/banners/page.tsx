@@ -90,7 +90,7 @@ export default function BannersPage() {
 
 function BannersPageContent() {
   const searchParams = useSearchParams();
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [banners, setBanners] = useState<BannerRow[]>([]);

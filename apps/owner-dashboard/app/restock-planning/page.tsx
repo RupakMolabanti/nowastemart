@@ -10,7 +10,7 @@ import { PageHeader } from "../../components/layout/PageHeader";
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
 export default function RestockPlanningPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("");
 

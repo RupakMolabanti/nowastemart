@@ -6,6 +6,7 @@ import { getAccessToken, apiFetch } from "../../lib/api";
 import { BarcodeCatalogImportPanel } from "../../components/inventory/BarcodeCatalogImportPanel";
 import { StockCodeMappingPanel } from "../../components/inventory/StockCodeMappingPanel";
 import { PageHeader } from "../../components/layout/PageHeader";
+import { SkeletonLines } from "../../components/ui/Skeleton";
 
 type StoreRow = { storeId?: string; StoreId?: string; name?: string; Name?: string };
 
@@ -25,10 +26,12 @@ type PendingItem = {
 type InventoryTab = "pending" | "import" | "mapping";
 
 export default function InventoryPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<StoreRow[]>([]);
   const [storeId, setStoreId] = useState("");
   const [pending, setPending] = useState<PendingItem[]>([]);
+  const [pendingStoreId, setPendingStoreId] = useState("");
+  const [storesError, setStoresError] = useState(false);
   const [result, setResult] = useState("");
   const [tab, setTab] = useState<InventoryTab>("pending");
   const [expiryDrafts, setExpiryDrafts] = useState<Record<string, string>>({});
@@ -40,21 +43,32 @@ export default function InventoryPage() {
 
   useEffect(() => {
     if (!token) return;
-    apiFetch("/api/stores").then(async (res) => {
-      if (!res.ok) return;
-      const json = (await res.json()) as StoreRow[];
-      setStores(json);
-      const first = json[0]?.storeId ?? json[0]?.StoreId;
-      if (first) setStoreId(first);
-    });
+    apiFetch("/api/stores")
+      .then(async (res) => {
+        if (!res.ok) {
+          setStoresError(true);
+          return;
+        }
+        const json = (await res.json()) as StoreRow[];
+        setStores(json);
+        const first = json[0]?.storeId ?? json[0]?.StoreId;
+        if (first) setStoreId(first);
+        else setStoresError(true);
+      })
+      .catch(() => setStoresError(true));
   }, [token]);
 
   function refreshPending() {
     if (!token || !storeId) return;
-    apiFetch(`/api/inventory/pending-expiry?storeId=${storeId}`).then(async (res) => {
-      if (res.ok) setPending((await res.json()) as PendingItem[]);
-    });
+    apiFetch(`/api/inventory/pending-expiry?storeId=${storeId}`)
+      .then(async (res) => {
+        if (res.ok) setPending((await res.json()) as PendingItem[]);
+      })
+      .catch(() => undefined)
+      .finally(() => setPendingStoreId(storeId));
   }
+
+  const pendingLoaded = !!storeId && pendingStoreId === storeId;
 
   useEffect(() => {
     refreshPending();
@@ -148,7 +162,7 @@ export default function InventoryPage() {
         </label>
         {(
           [
-            ["pending", `Pending (${pending.length})`],
+            ["pending", pendingLoaded ? `Pending (${pending.length})` : "Pending"],
             ["import", "Barcode import"],
             ["mapping", "Stock codes"],
           ] as const
@@ -182,12 +196,16 @@ export default function InventoryPage() {
 
       {tab === "pending" ? (
         <div className="panel" id="pending-expiry">
-          <h2>Pending expiry ({pending.length})</h2>
+          <h2>{pendingLoaded ? `Pending expiry (${pending.length})` : "Pending expiry"}</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             Products still waiting for an expiry date after sync. Setting expiry does not create an app deal —
             use the Deals tab for discount % or selling price.
           </p>
-          {pending.length === 0 ? (
+          {storesError ? (
+            <p className="error">Could not load your store. Refresh the page to try again.</p>
+          ) : !pendingLoaded ? (
+            <SkeletonLines lines={5} />
+          ) : pending.length === 0 ? (
             <p className="success">No products waiting for expiry.</p>
           ) : (
             <div className="data-table-wrap">

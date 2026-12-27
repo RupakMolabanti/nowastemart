@@ -38,7 +38,7 @@ function initialsFromProfile(profile: ProfilePreview | null, fallbackEmail: stri
 export function AccountMenu() {
   const pathname = usePathname();
   const router = useRouter();
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [profile, setProfile] = useState<ProfilePreview | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
@@ -87,6 +87,10 @@ export function AccountMenu() {
     setProfile(null);
     // ThemeProvider listens to AUTH_CHANGED_EVENT via clearTokens → reset defaults
     router.push("/login");
+  }
+
+  if (signedIn === null) {
+    return <nav className="account-bar" aria-label="Account" />;
   }
 
   if (!signedIn) {

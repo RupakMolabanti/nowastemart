@@ -44,7 +44,7 @@ function isCod(pm: string | number | undefined): boolean {
 }
 
 export default function ReturnsPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [rows, setRows] = useState<ReturnRow[]>([]);

@@ -66,6 +66,10 @@ public interface IOrderService
         OrderStatus? status = null,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<Guid>> ListOpenOrderIdsForStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
+
     Task<OwnerOrderDto> UpdateStatusAsync(
         Guid orderId,
         UpdateOrderStatusRequest request,

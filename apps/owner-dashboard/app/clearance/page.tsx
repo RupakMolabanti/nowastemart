@@ -19,7 +19,7 @@ const PromoPosterBuilder = dynamic(
 );
 
 export default function ClearancePage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
 
   useEffect(() => {
     setToken(getAccessToken());

@@ -78,7 +78,7 @@ function AlertsPageContent() {
   const filter = searchParams.get("filter");
   const focus = searchParams.get("focus");
 
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [lookbackDays, setLookbackDays] = useState("14");

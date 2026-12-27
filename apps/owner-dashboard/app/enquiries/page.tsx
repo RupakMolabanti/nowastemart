@@ -41,7 +41,7 @@ function statusLabel(status: string | number | undefined): string {
 }
 
 export default function EnquiriesPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [stores, setStores] = useState<AnyStore[]>([]);
   const [storeId, setStoreId] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");

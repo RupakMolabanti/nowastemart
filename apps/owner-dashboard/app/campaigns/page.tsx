@@ -28,7 +28,7 @@ type AnyStore = {
 type Tab = "posters" | "email";
 
 export default function CampaignsPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<string | null>(() => getAccessToken());
   const [tab, setTab] = useState<Tab>("posters");
   const [storeId, setStoreId] = useState("");
   const [stores, setStores] = useState<AnyStore[]>([]);
