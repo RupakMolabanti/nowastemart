@@ -7,6 +7,7 @@ import { OverviewCustomizePanel } from "../components/overview/OverviewCustomize
 import { WindowsStartupPanel } from "../components/WindowsStartupPanel";
 import { SkeletonLines } from "../components/ui/Skeleton";
 import { apiFetch, getAccessToken } from "../lib/api";
+import { HIDDEN_MANAGER_FEATURES } from "../lib/hiddenManagerFeatures";
 import {
   DEFAULT_OVERVIEW_LAYOUT,
   loadOverviewLayout,
@@ -203,13 +204,17 @@ export default function HomePage() {
         to: new Date(`${to}T23:59:59Z`).toISOString(),
       });
 
-      void loadSection<OwnerTask[]>("todos", `/api/owner-tasks?storeId=${storeId}&includeCompleted=false`, (body) =>
-        setTodos(
-          (Array.isArray(body) ? body : [])
-            .filter((task) => !(task.isCompleted ?? task.IsCompleted))
-            .slice(0, PREVIEW_LIMIT)
-        )
-      );
+      if (!HIDDEN_MANAGER_FEATURES.todos) {
+        void loadSection<OwnerTask[]>("todos", `/api/owner-tasks?storeId=${storeId}&includeCompleted=false`, (body) =>
+          setTodos(
+            (Array.isArray(body) ? body : [])
+              .filter((task) => !(task.isCompleted ?? task.IsCompleted))
+              .slice(0, PREVIEW_LIMIT)
+          )
+        );
+      } else {
+        markLoaded("todos");
+      }
 
       void loadSection<NotificationRow[]>("expiry", "/api/notifications?type=0&limit=8", (body) =>
         setExpiryAlerts((Array.isArray(body) ? body : []).slice(0, PREVIEW_LIMIT))
@@ -252,7 +257,11 @@ export default function HomePage() {
     <section>
       <PageHeader
         title="Needs attention"
-        subtitle="Open work first — orders, alerts, restock, and tasks."
+        subtitle={
+          HIDDEN_MANAGER_FEATURES.todos
+            ? "Open work first — orders, alerts, and restock."
+            : "Open work first — orders, alerts, restock, and tasks."
+        }
         actions={
           <button
             type="button"
@@ -289,11 +298,13 @@ export default function HomePage() {
           <span className="value">{overviewLoaded ? expiring : <TileSkeleton />}</span>
           <span className="hint">{overviewLoaded ? `${pendingExpiry} pending expiry setup` : "\u00a0"}</span>
         </Link>
-        <Link className="attention-tile" href="/todos">
-          <span className="label">Open to-dos</span>
-          <span className="value">{overviewLoaded ? openTodos : <TileSkeleton />}</span>
-          <span className="hint">Tasks due for your store</span>
-        </Link>
+        {HIDDEN_MANAGER_FEATURES.todos ? null : (
+          <Link className="attention-tile" href="/todos">
+            <span className="label">Open to-dos</span>
+            <span className="value">{overviewLoaded ? openTodos : <TileSkeleton />}</span>
+            <span className="hint">Tasks due for your store</span>
+          </Link>
+        )}
       </div>
 
       <div className="action-lists">
@@ -360,7 +371,7 @@ export default function HomePage() {
           </div>
         ) : null}
 
-        {(layout.todos ?? true) ? (
+        {!HIDDEN_MANAGER_FEATURES.todos && (layout.todos ?? true) ? (
           <div className="action-list">
             <div className="action-list-head">
               <h2>To-dos</h2>
@@ -443,7 +454,10 @@ export default function HomePage() {
               <span className="kpi-chip">
                 Units saved <strong>{overviewLoaded ? savedUnits : "—"}</strong>
               </span>
-              <Link className="kpi-chip" href="/analytics?focus=catalog-expiring">
+              <Link
+                className="kpi-chip"
+                href={HIDDEN_MANAGER_FEATURES.analytics ? "/alerts?filter=expiry#recent-alerts" : "/analytics?focus=catalog-expiring"}
+              >
                 Expiring stock →
               </Link>
             </div>

@@ -40,6 +40,7 @@ import {
   type StorePlanKind,
 } from "../../lib/billing/plans";
 import { apiFetch, getAccessToken, AUTH_CHANGED_EVENT } from "../../lib/api";
+import { isHiddenManagerPath } from "../../lib/hiddenManagerFeatures";
 import { useNavCounts, type NavCountKey } from "../../lib/navCounts";
 
 type NavIcon = ComponentType<LucideProps>;
@@ -189,6 +190,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [auth, authRoute, router]);
 
   useEffect(() => {
+    if (isHiddenManagerPath(pathname)) router.replace("/");
+  }, [pathname, router]);
+
+  useEffect(() => {
     setNavOpen(false);
     const activeGroup = NAV_ENTRIES.find(
       (entry) => entry.kind === "group" && entry.items.some((item) => isActive(pathname, item.href))
@@ -257,9 +262,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const out: NavEntry[] = [];
     for (const entry of NAV_ENTRIES) {
       if (entry.kind === "link") {
-        if (!(hideFullOnly && entry.fullOnly)) out.push(entry);
+        if (!(hideFullOnly && entry.fullOnly) && !isHiddenManagerPath(entry.href)) out.push(entry);
       } else {
-        const items = entry.items.filter((item) => !(hideFullOnly && item.fullOnly));
+        const items = entry.items.filter(
+          (item) => !(hideFullOnly && item.fullOnly) && !isHiddenManagerPath(item.href)
+        );
         if (items.length > 0) out.push({ ...entry, items });
       }
     }
@@ -407,7 +414,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="main">
           <div className="main-inner">
-            {auth === "in" ? children : <PageSkeleton />}
+            {auth === "in" && !isHiddenManagerPath(pathname) ? children : <PageSkeleton />}
           </div>
         </main>
       </div>
