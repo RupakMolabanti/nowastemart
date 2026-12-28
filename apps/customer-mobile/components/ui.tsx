@@ -732,56 +732,51 @@ export function CategoryChip({
 
 export function BottomNav({
   active,
-  cartCount = 0,
   onHome,
   onDeals,
+  onImperfect,
   onList,
+  onGroups,
   onOrders,
-  onAccount,
 }: {
-  active: "home" | "deals" | "list" | "orders" | "account";
-  cartCount?: number;
+  active: "home" | "deals" | "imperfect" | "list" | "groups" | "orders" | null;
   onHome: () => void;
   onDeals: () => void;
+  onImperfect: () => void;
   onList: () => void;
+  onGroups: () => void;
   onOrders: () => void;
-  onAccount: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const items = [
     { key: "home" as const, label: "Home", icon: "home-outline" as const, iconActive: "home" as const, onPress: onHome },
     { key: "deals" as const, label: "Deals", icon: "pricetag-outline" as const, iconActive: "pricetag" as const, onPress: onDeals },
-    { key: "list" as const, label: "Cart", icon: "cart-outline" as const, iconActive: "cart" as const, onPress: onList },
+    { key: "imperfect" as const, label: "Imperfect", icon: "leaf-outline" as const, iconActive: "leaf" as const, onPress: onImperfect },
+    { key: "list" as const, label: "List", icon: "list-outline" as const, iconActive: "list" as const, onPress: onList },
+    { key: "groups" as const, label: "Groups", icon: "people-outline" as const, iconActive: "people" as const, onPress: onGroups },
     { key: "orders" as const, label: "Orders", icon: "receipt-outline" as const, iconActive: "receipt" as const, onPress: onOrders },
-    { key: "account" as const, label: "Account", icon: "person-outline" as const, iconActive: "person" as const, onPress: onAccount },
   ];
 
   return (
     <View style={[styles.bottomNav, { paddingBottom: Math.max(10, insets.bottom) }]}>
       {items.map((item) => {
         const isActive = active === item.key;
-        const showBadge = item.key === "list" && cartCount > 0;
         return (
           <Pressable
             key={item.key}
             onPress={item.onPress}
             style={styles.navItem}
             accessibilityRole="button"
-            accessibilityLabel={showBadge ? `${item.label}, ${cartCount} items` : item.label}
+            accessibilityLabel={
+              item.key === "list" ? "Shopping list" : item.key === "imperfect" ? "Imperfect sale" : item.key === "groups" ? "Group orders" : item.label
+            }
           >
             <View style={[styles.navPill, isActive && styles.navPillActive]}>
-              <View>
-                <Ionicons
-                  name={isActive ? item.iconActive : item.icon}
-                  size={20}
-                  color={isActive ? colors.primary : colors.muted}
-                />
-                {showBadge ? (
-                  <View style={styles.navBadge}>
-                    <Text style={styles.navBadgeText}>{cartCount > 99 ? "99+" : String(cartCount)}</Text>
-                  </View>
-                ) : null}
-              </View>
+              <Ionicons
+                name={isActive ? item.iconActive : item.icon}
+                size={18}
+                color={isActive ? colors.primary : colors.muted}
+              />
               <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>{item.label}</Text>
             </View>
           </Pressable>
@@ -1763,7 +1758,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   navLabel: {
-    fontSize: 9,
+    fontSize: 8,
     color: colors.muted,
     fontWeight: "600",
   },

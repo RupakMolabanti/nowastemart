@@ -280,7 +280,7 @@ type ProductDetailsState = {
 
 const NAV_SCREENS: Screen[] = ["home", "deals", "imperfectSale", "search", "shoppingList", "pickupVisits", "enquiries"];
 /** Bottom-tab roots replace the stack instead of pushing (avoids Android back-stack junk). */
-const TAB_ROOT_SCREENS: Screen[] = [...NAV_SCREENS, "account"];
+const TAB_ROOT_SCREENS: Screen[] = [...NAV_SCREENS, "account", "buyList", "groups"];
 
 function screenTitle(screen: Screen): string {
   switch (screen) {
@@ -327,12 +327,14 @@ function screenTitle(screen: Screen): string {
   }
 }
 
-function bottomNavTab(screen: Screen): "home" | "deals" | "list" | "orders" | "account" {
-  if (screen === "shoppingList") return "list";
-  if (screen === "pickupVisits") return "orders";
-  if (screen === "account" || screen === "enquiries" || screen === "groups" || screen === "group" || screen === "groupJoin") return "account";
+function bottomNavTab(screen: Screen): "home" | "deals" | "imperfect" | "list" | "groups" | "orders" | null {
+  if (screen === "buyList") return "list";
+  if (screen === "imperfectSale") return "imperfect";
+  if (screen === "groups" || screen === "group" || screen === "groupJoin") return "groups";
+  if (screen === "pickupVisits" || screen === "orderDetails") return "orders";
   if (screen === "deals") return "deals";
-  return "home";
+  if (screen === "home" || screen === "search" || screen === "categories") return "home";
+  return null;
 }
 
 function canGoBack(screen: Screen): boolean {
@@ -4614,8 +4616,14 @@ function AppRoot() {
               : CUSTOMER_APP_TAGLINE
           }
           onHome={openHome}
-          onGroups={() => void openGroups()}
-          groupsActive={Boolean(shoppingGroupId) || screen === "groups" || screen === "group" || screen === "groupJoin"}
+          onCart={() => void openCart()}
+          onAccount={() => {
+            if (!requireSignIn("open your account")) return;
+            setScreen("account");
+          }}
+          cartCount={cartItemCount}
+          cartActive={screen === "shoppingList"}
+          accountActive={screen === "account"}
         />
       ) : null}
 
@@ -4630,8 +4638,12 @@ function AppRoot() {
               setSearchMode("products");
               setScannerOpen(true);
             }}
-            onGroups={() => void openGroups()}
-            groupsActive={Boolean(shoppingGroupId)}
+            onCart={() => void openCart()}
+            onAccount={() => {
+              if (!requireSignIn("open your account")) return;
+              setScreen("account");
+            }}
+            cartCount={cartItemCount}
           />
         </View>
       ) : !showAuth && !showAppTopBar ? (
@@ -4639,8 +4651,14 @@ function AppRoot() {
           <TabBrandHeader
             title={screenTitle(screen)}
             onHome={openHome}
-            onGroups={() => void openGroups()}
-            groupsActive={Boolean(shoppingGroupId) || screen === "groups" || screen === "group" || screen === "groupJoin"}
+            onCart={() => void openCart()}
+            onAccount={() => {
+              if (!requireSignIn("open your account")) return;
+              setScreen("account");
+            }}
+            cartCount={cartItemCount}
+            cartActive={screen === "shoppingList"}
+            accountActive={screen === "account"}
           />
         </View>
       ) : null}
@@ -4898,11 +4916,6 @@ function AppRoot() {
                 }}
                 onBannerPress={onBannerPress}
                 onOpenDeals={() => setScreen("deals")}
-                onOpenImperfect={() => setScreen("imperfectSale")}
-                onOpenBuyList={() => {
-                  if (!requireSignIn("use your shopping list")) return;
-                  setScreen("buyList");
-                }}
                 onOpenCategory={(name) => openCategory(name)}
                 onViewAllCategories={() => {
                   void loadCategories();
@@ -5332,15 +5345,15 @@ function AppRoot() {
       {showBottomNav ? (
         <BottomNav
           active={bottomNavTab(screen)}
-          cartCount={cartItemCount}
           onHome={openHome}
           onDeals={() => setScreen("deals")}
-          onList={() => void openCart()}
-          onOrders={() => void loadMyOrders()}
-          onAccount={() => {
-            if (!requireSignIn("open your account")) return;
-            setScreen("account");
+          onImperfect={() => setScreen("imperfectSale")}
+          onList={() => {
+            if (!requireSignIn("use your shopping list")) return;
+            setScreen("buyList");
           }}
+          onGroups={() => void openGroups()}
+          onOrders={() => void loadMyOrders()}
         />
       ) : null}
     </SafeAreaView>

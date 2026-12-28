@@ -48,24 +48,97 @@ export function GroupsHeaderButton({
   );
 }
 
+export function HeaderAccountCart({
+  onCart,
+  onAccount,
+  cartCount = 0,
+  cartActive = false,
+  accountActive = false,
+  tone = "light",
+}: {
+  onCart?: () => void;
+  onAccount?: () => void;
+  cartCount?: number;
+  cartActive?: boolean;
+  accountActive?: boolean;
+  tone?: "light" | "chrome";
+}) {
+  const chrome = tone === "chrome";
+  const color = chrome ? colors.onChrome : colors.text;
+  if (!onCart && !onAccount) return null;
+  return (
+    <View style={styles.headerAccountCart}>
+      {onCart ? (
+        <Pressable
+          onPress={onCart}
+          accessibilityRole="button"
+          accessibilityLabel={cartCount > 0 ? `Cart, ${cartCount} items` : "Cart"}
+          hitSlop={6}
+          style={[
+            styles.headerIconBtn,
+            chrome ? styles.headerIconBtnChrome : styles.headerIconBtnLight,
+            cartActive ? (chrome ? styles.headerIconBtnChromeActive : styles.headerIconBtnLightActive) : null,
+          ]}
+        >
+          <Ionicons name={cartActive ? "cart" : "cart-outline"} size={20} color={color} />
+          {cartCount > 0 ? (
+            <View style={styles.headerCartBadge}>
+              <Text style={styles.headerCartBadgeText}>{cartCount > 99 ? "99+" : String(cartCount)}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
+      {onAccount ? (
+        <Pressable
+          onPress={onAccount}
+          accessibilityRole="button"
+          accessibilityLabel="Account"
+          hitSlop={6}
+          style={[
+            styles.headerIconBtn,
+            chrome ? styles.headerIconBtnChrome : styles.headerIconBtnLight,
+            accountActive ? (chrome ? styles.headerIconBtnChromeActive : styles.headerIconBtnLightActive) : null,
+          ]}
+        >
+          <Ionicons name={accountActive ? "person" : "person-outline"} size={20} color={color} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export function TabBrandHeader({
   title,
   onHome,
-  onGroups,
-  groupsActive = false,
+  onCart,
+  onAccount,
+  cartCount = 0,
+  cartActive = false,
+  accountActive = false,
 }: {
   title: string;
   onHome: () => void;
-  onGroups?: () => void;
-  groupsActive?: boolean;
+  onCart?: () => void;
+  onAccount?: () => void;
+  cartCount?: number;
+  cartActive?: boolean;
+  accountActive?: boolean;
 }) {
   return (
-    <View style={styles.tabBrandHeader}>
-      <HomeLogoLink onPress={onHome} inline />
-      <Text style={styles.tabBrandTitle} numberOfLines={1}>
-        {title}
-      </Text>
-      {onGroups ? <GroupsHeaderButton onPress={onGroups} active={groupsActive} /> : null}
+    <View>
+      <View style={styles.tabBrandHeader}>
+        <HomeLogoLink onPress={onHome} inline />
+        <Text style={styles.tabBrandTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        <HeaderAccountCart
+          onCart={onCart}
+          onAccount={onAccount}
+          cartCount={cartCount}
+          cartActive={cartActive}
+          accountActive={accountActive}
+        />
+      </View>
     </View>
   );
 }
@@ -75,16 +148,18 @@ export function AppTopBar({
   subtitle,
   onHome,
   onCart,
-  onGroups,
-  groupsActive = false,
+  onAccount,
+  cartActive = false,
+  accountActive = false,
   cartCount = 0,
 }: {
   title: string;
   subtitle?: string;
   onHome?: () => void;
   onCart?: () => void;
-  onGroups?: () => void;
-  groupsActive?: boolean;
+  onAccount?: () => void;
+  cartActive?: boolean;
+  accountActive?: boolean;
   cartCount?: number;
 }) {
   const insets = useSafeAreaInsets();
@@ -111,21 +186,14 @@ export function AppTopBar({
             </Text>
           ) : null}
         </View>
-        <View style={styles.topBarActions}>
-          {onGroups ? <GroupsHeaderButton onPress={onGroups} active={groupsActive} tone="chrome" /> : null}
-          {onCart ? (
-            <Pressable onPress={onCart} style={styles.topBarCartBtn} hitSlop={8} accessibilityLabel="Open cart">
-              <Ionicons name="cart-outline" size={22} color={colors.primary} />
-              {cartCount > 0 ? (
-                <View style={styles.topBarCartBadge}>
-                  <Text style={styles.topBarCartBadgeText}>{cartCount > 99 ? "99+" : String(cartCount)}</Text>
-                </View>
-              ) : null}
-            </Pressable>
-          ) : onGroups ? null : (
-            <View style={styles.topBarSpacer} />
-          )}
-        </View>
+        <HeaderAccountCart
+          onCart={onCart}
+          onAccount={onAccount}
+          cartCount={cartCount}
+          cartActive={cartActive}
+          accountActive={accountActive}
+          tone="chrome"
+        />
       </View>
     </View>
   );
@@ -348,6 +416,86 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   groupsBtnLabelChrome: {
+    color: colors.onChrome,
+  },
+  homeShortcutRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    gap: 8,
+    paddingBottom: spacing.sm,
+  },
+  headerAccountCart: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  headerIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radii.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerIconBtnLight: {
+    backgroundColor: colors.bgMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  headerIconBtnLightActive: {
+    backgroundColor: colors.primaryDim,
+    borderColor: colors.borderAccent,
+  },
+  headerIconBtnChrome: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+  },
+  headerIconBtnChromeActive: {
+    backgroundColor: "rgba(245, 158, 11, 0.35)",
+  },
+  headerCartBadge: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 3,
+    backgroundColor: colors.deal,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerCartBadgeText: {
+    color: "#fff",
+    fontSize: 9,
+    fontWeight: "700",
+  },
+  chromeShortcutRow: {
+    marginTop: spacing.sm,
+    paddingBottom: 0,
+  },
+  homeShortcut: {
+    flex: 1,
+    minHeight: 36,
+    borderRadius: radii.pill,
+    backgroundColor: colors.bgMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+  },
+  homeShortcutChrome: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+    borderColor: "rgba(255,255,255,0.18)",
+  },
+  homeShortcutLabel: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  homeShortcutLabelChrome: {
     color: colors.onChrome,
   },
   topBarMarkImage: {

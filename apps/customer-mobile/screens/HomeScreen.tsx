@@ -8,7 +8,7 @@ import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../compo
 import { ProductFilters } from "../components/ProductFilters";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { mergeAllCategories } from "../lib/categoryIcons";
-import { GroupsHeaderButton, HomeLogoLink } from "../components/layout";
+import { HeaderAccountCart, HomeLogoLink } from "../components/layout";
 import { colors, radii, spacing } from "../theme";
 
 export type HomeCategory = CategoryTileItem;
@@ -34,8 +34,6 @@ type HomeScreenProps = {
   onScan: () => void;
   onBannerPress: (banner: PromoBannerItem) => void;
   onOpenDeals: () => void;
-  onOpenImperfect: () => void;
-  onOpenBuyList: () => void;
   onOpenCategory: (name: string) => void;
   onViewAllCategories: () => void;
   onShowAllProducts: () => void;
@@ -51,15 +49,21 @@ export function HomeSearchBar({
   onSubmitSearch,
   onScan,
   onHome,
-  onGroups,
-  groupsActive = false,
+  onCart,
+  onAccount,
+  cartCount = 0,
+  cartActive = false,
+  accountActive = false,
 }: {
   search: string;
   onSubmitSearch: () => void;
   onScan: () => void;
   onHome?: () => void;
-  onGroups?: () => void;
-  groupsActive?: boolean;
+  onCart?: () => void;
+  onAccount?: () => void;
+  cartCount?: number;
+  cartActive?: boolean;
+  accountActive?: boolean;
 }) {
   return (
     <View style={styles.searchRow}>
@@ -67,13 +71,19 @@ export function HomeSearchBar({
       <Pressable style={styles.searchBox} onPress={onSubmitSearch} accessibilityRole="button" accessibilityLabel="Search">
         <Ionicons name="search" size={18} color={colors.muted} />
         <Text style={[styles.searchPlaceholder, search ? styles.searchValue : null]} numberOfLines={1}>
-          {search || 'Search "atta", milk, snacks...'}
+          {search || "Search products"}
         </Text>
       </Pressable>
-      {onGroups ? <GroupsHeaderButton onPress={onGroups} active={groupsActive} /> : null}
       <Pressable onPress={onScan} style={styles.scanBtn} accessibilityLabel="Scan barcode">
         <Ionicons name="scan-outline" size={20} color={colors.onChrome} />
       </Pressable>
+      <HeaderAccountCart
+        onCart={onCart}
+        onAccount={onAccount}
+        cartCount={cartCount}
+        cartActive={cartActive}
+        accountActive={accountActive}
+      />
     </View>
   );
 }
@@ -93,8 +103,6 @@ export function HomeScreen({
   onScan,
   onBannerPress,
   onOpenDeals,
-  onOpenImperfect,
-  onOpenBuyList,
   onOpenCategory,
   onViewAllCategories,
   onShowAllProducts,
@@ -154,38 +162,6 @@ export function HomeScreen({
         </View>
       )}
 
-      <View style={styles.quickRow}>
-        <Pressable style={[styles.quickTile, styles.quickDeals]} onPress={onOpenDeals}>
-          <View style={[styles.quickIcon, styles.quickIconDeal]}>
-            <Ionicons name="flash" size={18} color={colors.deal} />
-          </View>
-          <View style={styles.quickCopy}>
-            <Text style={styles.quickTitle}>Deals</Text>
-            <Text style={styles.quickSub}>Near you</Text>
-          </View>
-        </Pressable>
-        <Pressable style={[styles.quickTile, styles.quickImperfect]} onPress={onOpenImperfect}>
-          <View style={[styles.quickIcon, styles.quickIconImperfect]}>
-            <Ionicons name="leaf" size={18} color={colors.clearance} />
-          </View>
-          <View style={styles.quickCopy}>
-            <Text style={styles.quickTitle}>Imperfect</Text>
-            <Text style={styles.quickSub}>Save more</Text>
-          </View>
-        </Pressable>
-      </View>
-
-      <Pressable style={styles.listBtn} onPress={onOpenBuyList} accessibilityRole="button" accessibilityLabel="Open shopping list">
-        <View style={[styles.quickIcon, styles.quickIconList]}>
-          <Ionicons name="list" size={18} color={colors.primaryMuted} />
-        </View>
-        <View style={styles.quickCopy}>
-          <Text style={styles.quickTitle}>Shopping list</Text>
-          <Text style={styles.quickSub}>Plan what you need</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-      </Pressable>
-
       {dealTeasers.length > 0 ? (
         <View style={styles.section}>
           <View style={styles.sectionHead}>
@@ -244,7 +220,7 @@ const styles = StyleSheet.create({
   root: { gap: spacing.md },
   searchRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: 6,
     alignItems: "center",
     backgroundColor: colors.bg,
     paddingBottom: spacing.sm,
@@ -256,58 +232,19 @@ const styles = StyleSheet.create({
     gap: 10,
     backgroundColor: colors.bgInput,
     borderRadius: radii.pill,
-    paddingHorizontal: 16,
-    paddingVertical: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
   },
   searchPlaceholder: { flex: 1, color: colors.muted, fontSize: 14, fontWeight: "500" },
   searchValue: { color: colors.text, fontWeight: "600" },
   scanBtn: {
     backgroundColor: colors.chrome,
     borderRadius: radii.pill,
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     alignItems: "center",
     justifyContent: "center",
   },
-  quickRow: { flexDirection: "row", gap: 10 },
-  quickTile: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    backgroundColor: colors.bgSurface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  quickDeals: {},
-  quickImperfect: {},
-  quickIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  quickIconDeal: { backgroundColor: colors.dealDim },
-  quickIconImperfect: { backgroundColor: colors.clearanceDim },
-  quickIconList: { backgroundColor: colors.primaryDim },
-  listBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    backgroundColor: colors.bgSurface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  quickCopy: { flex: 1, gap: 1 },
-  quickTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
-  quickSub: { fontSize: 12, color: colors.muted, fontWeight: "500" },
   section: { gap: 12 },
   sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sectionTitle: { fontSize: 18, fontWeight: "700", color: colors.text, letterSpacing: -0.2 },
