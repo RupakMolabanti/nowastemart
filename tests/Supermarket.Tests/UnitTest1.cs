@@ -364,7 +364,8 @@ internal sealed class FakeCustomerPushService : ICustomerPushService
         string title,
         string message,
         CancellationToken cancellationToken = default,
-        Supermarket.Domain.Enums.NotificationType type = Supermarket.Domain.Enums.NotificationType.OrderUpdate)
+        Supermarket.Domain.Enums.NotificationType type = Supermarket.Domain.Enums.NotificationType.OrderUpdate,
+        string? channelId = null)
         => Task.CompletedTask;
 }
 
@@ -506,6 +507,10 @@ internal sealed class TestApplicationDbContext : DbContext, IApplicationDbContex
     public DbSet<RegistrationInvite> RegistrationInvites => Set<RegistrationInvite>();
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
+    public DbSet<CustomerGroupMember> CustomerGroupMembers => Set<CustomerGroupMember>();
+    public DbSet<GroupOrder> GroupOrders => Set<GroupOrder>();
+    public DbSet<GroupOrderItem> GroupOrderItems => Set<GroupOrderItem>();
     public DbSet<WishlistItem> WishlistItems => Set<WishlistItem>();
     public DbSet<ShoppingListItem> ShoppingListItems => Set<ShoppingListItem>();
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
@@ -548,6 +553,14 @@ internal sealed class TestApplicationDbContext : DbContext, IApplicationDbContex
         modelBuilder.Entity<OwnerTask>().HasOne(t => t.Store).WithMany().HasForeignKey(t => t.StoreId);
         modelBuilder.Entity<StoreBannerProduct>().HasKey(x => new { x.BannerId, x.ProductId });
         modelBuilder.Entity<StockReceipt>().Property(r => r.InventoryItemId).IsRequired(false);
+        modelBuilder.Entity<CustomerGroup>().HasOne(g => g.Host).WithMany().HasForeignKey(g => g.HostUserId);
+        modelBuilder.Entity<CustomerGroup>().HasMany(g => g.Members).WithOne(m => m.Group).HasForeignKey(m => m.GroupId);
+        modelBuilder.Entity<CustomerGroup>().HasMany(g => g.Orders).WithOne(o => o.Group).HasForeignKey(o => o.GroupId);
+        modelBuilder.Entity<CustomerGroupMember>().HasOne(m => m.User).WithMany().HasForeignKey(m => m.UserId);
+        modelBuilder.Entity<GroupOrder>().HasOne(o => o.Store).WithMany().HasForeignKey(o => o.StoreId);
+        modelBuilder.Entity<GroupOrder>().HasMany(o => o.Items).WithOne(i => i.GroupOrder).HasForeignKey(i => i.GroupOrderId);
+        modelBuilder.Entity<GroupOrderItem>().HasOne(i => i.Product).WithMany().HasForeignKey(i => i.ProductId);
+        modelBuilder.Entity<GroupOrderItem>().HasOne(i => i.AddedBy).WithMany().HasForeignKey(i => i.AddedByUserId);
 
         base.OnModelCreating(modelBuilder);
     }

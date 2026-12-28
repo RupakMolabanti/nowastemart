@@ -26,7 +26,6 @@ export type PromoBannerItem = {
   productIds: string[];
 };
 
-const GAP = 12;
 /**
  * OpenAI portrait posters are 2:3 (1024×1536). Match that so we never crop the design.
  */
@@ -56,11 +55,8 @@ export function PromoBannerCarousel({
     () => banners.filter((b) => Boolean(b.imageUrl?.trim())),
     [banners]
   );
-  const multi = visible.length > 1;
-  // Single poster fills the row; multi peeks the next card like a promo reel.
-  const cardWidth = multi
-    ? Math.round(Math.min(track * 0.78, track - 24))
-    : Math.round(track);
+  // One poster fills the row. Dots and a swipe show the rest.
+  const cardWidth = Math.round(track);
   const naturalHeight = Math.round(cardWidth / POSTER_ASPECT);
   const cardHeight = Math.min(naturalHeight, MAX_POSTER_HEIGHT);
 
@@ -69,7 +65,7 @@ export function PromoBannerCarousel({
     const timer = setInterval(() => {
       setIndex((prev) => {
         const next = (prev + 1) % visible.length;
-        scrollRef.current?.scrollTo({ x: next * (cardWidth + GAP), animated: true });
+        scrollRef.current?.scrollTo({ x: next * cardWidth, animated: true });
         return next;
       });
     }, 4200);
@@ -106,7 +102,7 @@ export function PromoBannerCarousel({
 
   function onMomentumEnd(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const x = e.nativeEvent.contentOffset.x;
-    const next = Math.round(x / (cardWidth + GAP));
+    const next = Math.round(x / Math.max(1, cardWidth));
     setIndex(Math.max(0, Math.min(visible.length - 1, next)));
   }
 
@@ -128,13 +124,13 @@ export function PromoBannerCarousel({
       <ScrollView
         ref={scrollRef}
         horizontal
-        pagingEnabled={false}
+        pagingEnabled
         decelerationRate="fast"
-        snapToInterval={cardWidth + GAP}
+        snapToInterval={cardWidth}
         snapToAlignment="start"
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumEnd}
-        contentContainerStyle={{ gap: GAP, paddingRight: Math.max(0, track - cardWidth) }}
+        style={{ width: cardWidth }}
       >
         {visible.map((banner, bannerIndex) => {
           const caption = banner.storeName?.trim() || "";

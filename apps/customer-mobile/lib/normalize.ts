@@ -497,6 +497,7 @@ export type NormalizedAccountProfile = {
   email: string;
   phoneNumber?: string;
   role: string;
+  dealRemindersEnabled: boolean;
 };
 
 export function normalizeAccountProfile(raw: unknown): NormalizedAccountProfile {
@@ -506,6 +507,7 @@ export function normalizeAccountProfile(raw: unknown): NormalizedAccountProfile 
     email: str(raw, "email", "Email"),
     phoneNumber: str(raw, "phoneNumber", "PhoneNumber") || undefined,
     role: str(raw, "role", "Role"),
+    dealRemindersEnabled: pick(raw, "dealRemindersEnabled", "DealRemindersEnabled") !== false,
   };
 }
 

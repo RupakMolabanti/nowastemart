@@ -5,7 +5,7 @@ import { Image as ExpoImage } from "expo-image";
 import { displayImageUrl } from "./lib/images";
 import { FeedScrollProvider, useFeedScrollApi } from "./lib/feedScroll";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, Pressable, ScrollView, StatusBar, Text, View } from "react-native";
+import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, Pressable, ScrollView, Share, StatusBar, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import { ScanStorePickerModal, type ScanStoreChoice } from "./components/ScanStorePickerModal";
@@ -21,6 +21,9 @@ import {
 } from "./components/ui";
 import {
   AccountScreen,
+  GroupDetailScreen,
+  GroupJoinScreen,
+  GroupsScreen,
   AuthScreen,
   BuyListScreen,
   CartScreen,
@@ -63,6 +66,16 @@ import {
   pushRecentSearch,
 } from "./lib/recentSearches";
 import {
+  groupInviteLink,
+  joinTokenFromUrl,
+  normalizeGroupDetail,
+  normalizeGroupSummary,
+  normalizeInvitePreview,
+  type GroupDetail,
+  type GroupInvitePreview,
+  type GroupSummary,
+} from "./lib/groups";
+import {
   normalizeAccountProfile,
   normalizeAddress,
   normalizeCartItem,
@@ -85,7 +98,7 @@ import { formatFixed } from "./lib/currency";
 import { phoneValidationMessage } from "./lib/phone";
 import { pickupOutsideStoreHours } from "./lib/storeHours";
 import { ensureNotificationPermission, hasRegisteredPushToken, registerForPushNotifications } from "./lib/push";
-import { colors, shared, spacing } from "./theme";
+import { colors, shared, spacing, typography } from "./theme";
 import { preloadStripe } from "./lib/preloadStripe";
 import { confirmAction } from "./lib/confirm";
 import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
@@ -227,6 +240,9 @@ type Screen =
   | "scheduleConfirm"
   | "payOrder"
   | "account"
+  | "groups"
+  | "group"
+  | "groupJoin"
   | "storeDetails"
   | "storeCatalog";
 
@@ -296,6 +312,12 @@ function screenTitle(screen: Screen): string {
       return "Pay";
     case "account":
       return "Account";
+    case "groups":
+      return "Group orders";
+    case "group":
+      return "Group";
+    case "groupJoin":
+      return "Join group";
     case "storeDetails":
       return "Store details";
     case "storeCatalog":
@@ -308,7 +330,7 @@ function screenTitle(screen: Screen): string {
 function bottomNavTab(screen: Screen): "home" | "deals" | "list" | "orders" | "account" {
   if (screen === "shoppingList") return "list";
   if (screen === "pickupVisits") return "orders";
-  if (screen === "account" || screen === "enquiries") return "account";
+  if (screen === "account" || screen === "enquiries" || screen === "groups" || screen === "group" || screen === "groupJoin") return "account";
   if (screen === "deals") return "deals";
   return "home";
 }
@@ -479,10 +501,12 @@ function AppRoot() {
     feedScroll.publish(0);
   }, [screen]);
 
+  const pendingJoinTokenRef = useRef<string | null>(null);
   const syncWebHistory = useCallback((nextScreen: Screen, mode: "push" | "replace") => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     skipPopstate.current = true;
-    const hash = `#/${nextScreen}`;
+    const joinToken = nextScreen === "groupJoin" ? pendingJoinTokenRef.current : null;
+    const hash = joinToken ? `#/join/${joinToken}` : `#/${nextScreen}`;
     const url = `${window.location.pathname}${window.location.search}${hash}`;
     const state = { screen: nextScreen, depth: navStackRef.current.length };
     try {
@@ -552,6 +576,17 @@ function AppRoot() {
   /** Category filter while browsing one store — must not touch home/search category. */
   const [storeSelectedCategory, setStoreSelectedCategory] = useState<string | null>(null);
   const [categories, setCategories] = useState<{ name: string; offerCount: number }[]>([]);
+  const [groups, setGroups] = useState<GroupSummary[]>([]);
+  const [groupDetail, setGroupDetail] = useState<GroupDetail | null>(null);
+  const [groupNameDraft, setGroupNameDraft] = useState("");
+  const [shoppingGroupId, setShoppingGroupId] = useState<string | null>(null);
+  const [shoppingGroupName, setShoppingGroupName] = useState("");
+  const [checkoutGroupOrderId, setCheckoutGroupOrderId] = useState<string | null>(null);
+  const checkoutGroupOrderIdRef = useRef<string | null>(null);
+  checkoutGroupOrderIdRef.current = checkoutGroupOrderId;
+  const [pendingJoinToken, setPendingJoinToken] = useState<string | null>(null);
+  pendingJoinTokenRef.current = pendingJoinToken;
+  const [joinPreview, setJoinPreview] = useState<GroupInvitePreview | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const scannerOpenRef = useRef(false);
   scannerOpenRef.current = scannerOpen;
@@ -772,6 +807,31 @@ function AppRoot() {
     }
     void init();
   }, []);
+
+  useEffect(() => {
+    const token =
+      Platform.OS === "web" && typeof window !== "undefined"
+        ? joinTokenFromUrl(window.location.href)
+        : null;
+    if (token) void openJoinInvite(token);
+    void Linking.getInitialURL().then((url) => {
+      const fromLink = joinTokenFromUrl(url);
+      if (fromLink) void openJoinInvite(fromLink);
+    });
+    const sub = Linking.addEventListener("url", ({ url }) => {
+      const fromLink = joinTokenFromUrl(url);
+      if (fromLink) void openJoinInvite(fromLink);
+    });
+    return () => sub.remove();
+    // Invite links are read once the app starts. Login later resumes the same token.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (booting || !pendingJoinToken) return;
+    if (screen === "groupJoin" || screen === "group") return;
+    void openJoinInvite(pendingJoinToken);
+  }, [booting, pendingJoinToken, screen, accessToken]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -1152,6 +1212,7 @@ function AppRoot() {
   async function refreshSavedState() {
     try {
       const loadCartNow = async () => {
+        if (checkoutGroupOrderIdRef.current) return;
         const storeId = (await AsyncStorage.getItem("cartStoreId")) ?? cartStoreId;
         const cartPath = storeId
           ? `/api/customer/cart?storeId=${storeId}`
@@ -1207,6 +1268,7 @@ function AppRoot() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setWatchingImperfectSale(false);
+        if (redirectIfSignedOut(res.status)) return;
         setError(body?.message ?? body?.title ?? `Could not set alert (${res.status})`);
         return;
       }
@@ -1228,6 +1290,7 @@ function AppRoot() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setWatchingImperfectSale(previous);
+        if (redirectIfSignedOut(res.status)) return;
         setError(body?.message ?? body?.title ?? `Could not remove alert (${res.status})`);
         return;
       }
@@ -1288,6 +1351,7 @@ function AppRoot() {
           next.delete(id);
           return next;
         });
+        if (redirectIfSignedOut(res.status)) return;
         setError(body?.message ?? body?.title ?? `Could not set alert (${res.status})`);
         return;
       }
@@ -1327,6 +1391,7 @@ function AppRoot() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         setStockWatchProductIds(previous);
+        if (redirectIfSignedOut(res.status)) return;
         setError(body?.message ?? body?.title ?? `Could not remove alert (${res.status})`);
         return;
       }
@@ -1614,6 +1679,18 @@ function AppRoot() {
       { text: "Sign in", onPress: () => setScreen("login") },
     ]);
     return false;
+  }
+
+  function redirectIfSignedOut(status: number): boolean {
+    if (status !== 401) return false;
+    setError(null);
+    setScreen("login");
+    return true;
+  }
+
+  function groupRequestError(status: number, fallback: string): string {
+    if (status === 404) return "Group orders are not available on the server yet.";
+    return fallback;
   }
 
   async function requestRegistrationOtp() {
@@ -2519,6 +2596,27 @@ function AppRoot() {
       return;
     }
 
+    if (shoppingGroupId) {
+      inFlightAddProductsRef.current.add(productKey);
+      try {
+        const res = await authedFetch(`/api/customer/groups/${shoppingGroupId}/items`, {
+          method: "POST",
+          body: JSON.stringify({ productId, quantity }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (redirectIfSignedOut(res.status)) return;
+        if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not add to the group (${res.status})`)));
+        const detail = normalizeGroupDetail(body);
+        setGroupDetail(detail);
+        setNotice(detail.addedNotice || "Added to the group order.");
+      } catch (err) {
+        setError(describeCaughtError(err));
+      } finally {
+        inFlightAddProductsRef.current.delete(productKey);
+      }
+      return;
+    }
+
     const currentCart = cartRef.current;
     const hasCartItems = Boolean(currentCart && currentCart.items.length > 0);
     const switchingStore =
@@ -2605,6 +2703,7 @@ function AppRoot() {
           if (snapshot?.storeId) setCartStoreId(snapshot.storeId);
           else setCartStoreId("");
         }
+        if (redirectIfSignedOut(res.status)) return;
         if (res.status === 403) {
           setError("Shopping list requires a customer account. Register or sign in as a customer (not store owner).");
           return;
@@ -2645,6 +2744,7 @@ function AppRoot() {
   }
 
   async function updateCartQuantity(productId: string, quantity: number) {
+    if (checkoutGroupOrderIdRef.current) return;
     if (quantity <= 0) return removeFromCart(productId);
     setError(null);
     const seq = ++cartMutationSeqRef.current;
@@ -2672,6 +2772,7 @@ function AppRoot() {
           cartRef.current = snapshot;
           setCart(snapshot);
         }
+        if (redirectIfSignedOut(res.status)) return;
         setError(body?.message ?? `Update failed (${res.status})`);
         return;
       }
@@ -2695,6 +2796,7 @@ function AppRoot() {
   }
 
   async function removeFromCart(productId: string) {
+    if (checkoutGroupOrderIdRef.current) return;
     setError(null);
     const seq = ++cartMutationSeqRef.current;
     const snapshot = cartRef.current;
@@ -2716,6 +2818,7 @@ function AppRoot() {
           cartRef.current = snapshot;
           setCart(snapshot);
         }
+        if (redirectIfSignedOut(res.status)) return;
         setError(body?.message ?? `Remove failed (${res.status})`);
         return;
       }
@@ -2739,8 +2842,192 @@ function AppRoot() {
     }
   }
 
+  async function openGroups() {
+    if (!requireSignIn("open group orders")) return;
+    setScreen("groups");
+    setError(null);
+    try {
+      const res = await authedFetch("/api/customer/groups", { method: "GET" });
+      const body = await res.json().catch(() => []);
+      if (redirectIfSignedOut(res.status)) return;
+      if (!res.ok) throw new Error(groupRequestError(res.status, `Could not load groups (${res.status})`));
+      setGroups((Array.isArray(body) ? body : []).map(normalizeGroupSummary));
+    } catch (err) {
+      setError(describeCaughtError(err));
+    }
+  }
+
+  async function openGroup(groupId: string) {
+    if (!requireSignIn("open this group")) return;
+    setScreen("group", { forcePush: true });
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/groups/${groupId}`, { method: "GET" });
+      const body = await res.json().catch(() => ({}));
+      if (redirectIfSignedOut(res.status)) return;
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not open group (${res.status})`)));
+      const detail = normalizeGroupDetail(body);
+      setGroupDetail(detail);
+      if (detail.addedNotice) setNotice(detail.addedNotice);
+    } catch (err) {
+      setError(describeCaughtError(err));
+    }
+  }
+
+  async function createGroup() {
+    if (!requireSignIn("create a group")) return;
+    setLoading(true);
+    try {
+      const res = await authedFetch("/api/customer/groups", {
+        method: "POST",
+        body: JSON.stringify({ name: groupNameDraft.trim() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (redirectIfSignedOut(res.status)) return;
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not create group (${res.status})`)));
+      setGroupNameDraft("");
+      const detail = normalizeGroupDetail(body);
+      setGroupDetail(detail);
+      setScreen("group", { forcePush: true });
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function mutateGroup(path: string, method: string, payload?: unknown) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(path, {
+        method,
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+      });
+      if (res.status === 204) {
+        setShoppingGroupId(null);
+        setShoppingGroupName("");
+        await openGroups();
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      if (redirectIfSignedOut(res.status)) return;
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Group update failed (${res.status})`)));
+      setGroupDetail(normalizeGroupDetail(body));
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function openJoinInvite(token: string) {
+    setPendingJoinToken(token);
+    setScreen("groupJoin", { forcePush: true });
+    try {
+      const res = await fetch(`${API}/api/customer/groups/invite/${encodeURIComponent(token)}`);
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(String(body?.message ?? "This invite link is not valid."));
+      setJoinPreview(normalizeInvitePreview(body));
+    } catch (err) {
+      setJoinPreview({
+        groupName: "Group",
+        hostFirstName: "Host",
+        memberCount: 0,
+        canJoin: false,
+        blockReason: describeCaughtError(err),
+      });
+    }
+  }
+
+  async function joinPendingGroup() {
+    if (!pendingJoinToken) return;
+    if (!requireSignIn("join this group")) return;
+    setLoading(true);
+    try {
+      const res = await authedFetch(`/api/customer/groups/join/${encodeURIComponent(pendingJoinToken)}`, {
+        method: "POST",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (redirectIfSignedOut(res.status)) return;
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not join (${res.status})`)));
+      const detail = normalizeGroupDetail(body);
+      setGroupDetail(detail);
+      setPendingJoinToken(null);
+      setScreen("group");
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function startGroupCheckout(groupOrderId: string) {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/groups/orders/${groupOrderId}/checkout`, { method: "GET" });
+      const body = await res.json().catch(() => ({}));
+      if (redirectIfSignedOut(res.status)) return;
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not start checkout (${res.status})`)));
+      const items = (Array.isArray(body.items) ? body.items : Array.isArray(body.Items) ? body.Items : []).map(normalizeCartItem);
+      const storeId = String(body.storeId ?? body.StoreId ?? "");
+      const next = {
+        cartId: groupOrderId,
+        storeId,
+        storeName: String(body.storeName ?? body.StoreName ?? "Store"),
+        items,
+        subtotal: Number(body.subtotal ?? body.Subtotal ?? 0),
+      };
+      setCheckoutGroupOrderId(groupOrderId);
+      checkoutGroupOrderIdRef.current = groupOrderId;
+      cartRef.current = next;
+      setCart(next);
+      setCartStoreId(storeId);
+      setScreen("shoppingList", { forcePush: true });
+      const checkoutAddress = await loadAddresses();
+      await loadFulfillmentOptions(storeId, {
+        preserveSelection: false,
+        lat: checkoutAddress?.latitude ?? deliveryLat,
+        lng: checkoutAddress?.longitude ?? deliveryLng,
+      });
+    } catch (err) {
+      setError(describeCaughtError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function restorePersonalCartAfterGroupCheckout() {
+    const cached = await loadCachedCart();
+    const storeId = cached?.storeId || (await loadCachedCartStoreId());
+    if (cached && cached.items.length > 0) {
+      cartRef.current = cached;
+      setCart(cached);
+      if (cached.storeId) setCartStoreId(cached.storeId);
+    } else {
+      cartRef.current = null;
+      setCart(null);
+    }
+    if (!storeId || !accessToken) return;
+    try {
+      const res = await authedFetch(`/api/customer/cart?storeId=${storeId}`, { method: "GET" });
+      if (res.ok) applyCartBody(await res.json().catch(() => ({})));
+    } catch {
+      // The personal cart stays as it was cached if the refresh fails.
+    }
+  }
+
   async function openCart() {
     if (!requireSignIn("open your cart")) return;
+    if (checkoutGroupOrderIdRef.current) {
+      setScreen("shoppingList");
+      return;
+    }
+    if (shoppingGroupId && !checkoutGroupOrderId) {
+      await openGroup(shoppingGroupId);
+      return;
+    }
     const fromStoreBrowse =
       screen === "storeDetails" || screen === "storeCatalog" || screen === "product";
     setScreen("shoppingList", fromStoreBrowse ? { forcePush: true } : undefined);
@@ -2761,6 +3048,7 @@ function AppRoot() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         // Keep the in-memory / cached cart visible if the refresh fails.
+        if (redirectIfSignedOut(res.status)) return;
         if (!(cartRef.current && cartRef.current.items.length > 0)) {
           setError(res.status === 404 ? null : `Shopping list load failed (${res.status})`);
         }
@@ -2799,6 +3087,10 @@ function AppRoot() {
       const res = await authedFetch(`/api/auth/me`, { method: "GET" }, true, 20000);
       if (gen !== profileLoadGenRef.current) return;
       if (!res.ok) {
+        if (res.status === 401) {
+          setProfileStatus("idle");
+          return;
+        }
         if (!accountProfileRef.current) {
           if (retry < 1 && (res.status >= 500 || res.status === 429 || res.status === 0)) {
             await new Promise((r) => setTimeout(r, 600));
@@ -2833,6 +3125,29 @@ function AppRoot() {
         setProfileStatus("error");
         setError(describeCaughtError(err));
       }
+    }
+  }
+
+  async function saveDealReminders(enabled: boolean) {
+    const previous = accountProfileRef.current;
+    if (previous) {
+      const next = { ...previous, dealRemindersEnabled: enabled };
+      setAccountProfile(next);
+      accountProfileRef.current = next;
+    }
+    try {
+      const res = await authedFetch(`/api/customer/deal-reminders`, {
+        method: "PUT",
+        body: JSON.stringify({ enabled }),
+      });
+      if (!res.ok) throw new Error(`Could not save deal reminders (${res.status})`);
+      if (accountProfileRef.current) void persistAccountProfile(accountProfileRef.current);
+    } catch (err) {
+      if (previous) {
+        setAccountProfile(previous);
+        accountProfileRef.current = previous;
+      }
+      setError(describeCaughtError(err));
     }
   }
 
@@ -3123,6 +3438,7 @@ function AppRoot() {
     if (postalCode) params.set("postalCode", postalCode);
     const phone = (opts?.phone ?? deliveryPhone).trim() || profilePhone.trim();
     if (phone) params.set("phone", phone);
+    if (checkoutGroupOrderIdRef.current) params.set("groupOrderId", checkoutGroupOrderIdRef.current);
     return { params, line1, city, postalCode, phone };
   }
 
@@ -3352,6 +3668,7 @@ function AppRoot() {
           customerNotes: pickupNotes.trim() || null,
           allowBrandSubstitution,
           useWalletCredit,
+          groupOrderId: checkoutGroupOrderId,
           deliveryPreference: fulfillmentType === 0 ? null : deliveryPreference,
           deliveryPreferenceNote:
             fulfillmentType === 0 ? null : deliveryPreferenceNote.trim() || null,
@@ -3371,9 +3688,20 @@ function AppRoot() {
       setLastOrder(order);
       // Refresh this store's wallet so the deducted balance is visible immediately.
       void loadWallet(cartStoreId || undefined);
+      const placedGroupOrder = Boolean(checkoutGroupOrderId);
+      if (!order.paymentRequired) setCheckoutGroupOrderId(null);
       if (order.paymentRequired) {
-        setNotice("Pay now to confirm. If you cancel, the items stay in your cart.");
+        setNotice(
+          placedGroupOrder
+            ? "Pay now to confirm. If you cancel, the items stay in the group order."
+            : "Pay now to confirm. If you cancel, the items stay in your cart."
+        );
         setScreen("payOrder");
+      } else if (placedGroupOrder) {
+        setAllowBrandSubstitution(false);
+        await restorePersonalCartAfterGroupCheckout();
+        setNotice("Group order placed. Your own cart is unchanged.");
+        setScreen("scheduleConfirm");
       } else {
         setCart(null);
         setCartStoreId("");
@@ -3411,10 +3739,17 @@ function AppRoot() {
 
   function rememberPaidOrder(order: NormalizedOrder) {
     if (order.paymentStatus !== 2 && order.paymentRequired) return;
-    setCart(null);
-    setCartStoreId("");
+    const paidGroupOrder = Boolean(checkoutGroupOrderIdRef.current);
+    setCheckoutGroupOrderId(null);
+    checkoutGroupOrderIdRef.current = null;
     setAllowBrandSubstitution(false);
-    void clearCartCache();
+    if (paidGroupOrder) {
+      void restorePersonalCartAfterGroupCheckout();
+    } else {
+      setCart(null);
+      setCartStoreId("");
+      void clearCartCache();
+    }
     setScreen("scheduleConfirm");
   }
 
@@ -3534,6 +3869,7 @@ function AppRoot() {
       const res = await authedFetch(`/api/customer/orders`, { method: "GET" });
       const body = await res.json().catch(() => []);
       if (!res.ok) {
+        if (redirectIfSignedOut(res.status)) return;
         setError(describeHttpError(res.status, `Could not load orders (${res.status})`));
         return;
       }
@@ -4074,7 +4410,10 @@ function AppRoot() {
       screen === "storeCatalog" ||
       screen === "product" ||
       screen === "account" ||
-      screen === "buyList");
+      screen === "buyList" ||
+      screen === "groups" ||
+      screen === "group" ||
+      screen === "groupJoin");
 
   const bestOffer =
     (selectedProductStoreId
@@ -4275,6 +4614,8 @@ function AppRoot() {
               : CUSTOMER_APP_TAGLINE
           }
           onHome={openHome}
+          onGroups={() => void openGroups()}
+          groupsActive={Boolean(shoppingGroupId) || screen === "groups" || screen === "group" || screen === "groupJoin"}
         />
       ) : null}
 
@@ -4289,11 +4630,18 @@ function AppRoot() {
               setSearchMode("products");
               setScannerOpen(true);
             }}
+            onGroups={() => void openGroups()}
+            groupsActive={Boolean(shoppingGroupId)}
           />
         </View>
       ) : !showAuth && !showAppTopBar ? (
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, backgroundColor: colors.bg }}>
-          <TabBrandHeader title={screenTitle(screen)} onHome={openHome} />
+          <TabBrandHeader
+            title={screenTitle(screen)}
+            onHome={openHome}
+            onGroups={() => void openGroups()}
+            groupsActive={Boolean(shoppingGroupId) || screen === "groups" || screen === "group" || screen === "groupJoin"}
+          />
         </View>
       ) : null}
 
@@ -4364,6 +4712,96 @@ function AppRoot() {
           />
         ) : (
           <ScreenBody>
+            {shoppingGroupId ? (
+              <Text style={{ ...typography.caption, marginBottom: 8 }}>
+                Shopping for {shoppingGroupName || "your group"}. Items go into that group's store orders.
+              </Text>
+            ) : null}
+            {screen === "groups" ? (
+              <GroupsScreen
+                groups={groups}
+                groupName={groupNameDraft}
+                loading={loading}
+                onGroupNameChange={setGroupNameDraft}
+                onCreate={() => void createGroup()}
+                onOpen={(groupId) => void openGroup(groupId)}
+              />
+            ) : null}
+            {screen === "group" ? (
+              <GroupDetailScreen
+                group={groupDetail}
+                shopping={shoppingGroupId === groupDetail?.groupId}
+                inviteLink={groupDetail?.inviteToken ? groupInviteLink(groupDetail.inviteToken) : ""}
+                loading={loading}
+                onShop={() => {
+                  if (!groupDetail) return;
+                  setShoppingGroupId(groupDetail.groupId);
+                  setShoppingGroupName(groupDetail.name);
+                  setCheckoutGroupOrderId(null);
+                  setNotice(`Shopping for ${groupDetail.name}. Add items from any store.`);
+                  setScreen("home");
+                }}
+                onStopShopping={() => {
+                  setShoppingGroupId(null);
+                  setShoppingGroupName("");
+                  setNotice("Shopping for your own cart again.");
+                }}
+                onShare={() => {
+                  if (!groupDetail?.inviteToken) return;
+                  void Share.share({ message: groupInviteLink(groupDetail.inviteToken) });
+                }}
+                onCopy={() => {
+                  if (!groupDetail?.inviteToken) return;
+                  const link = groupInviteLink(groupDetail.inviteToken);
+                  if (Platform.OS === "web" && typeof navigator !== "undefined" && navigator.clipboard) {
+                    void navigator.clipboard.writeText(link).then(() => setNotice("Invite link copied."));
+                  } else {
+                    void Share.share({ message: link });
+                  }
+                }}
+                onRotateInvite={() => groupDetail && void mutateGroup(`/api/customer/groups/${groupDetail.groupId}/invite/rotate`, "POST")}
+                onToggleInvite={() =>
+                  groupDetail &&
+                  void mutateGroup(`/api/customer/groups/${groupDetail.groupId}/invite`, "PUT", {
+                    enabled: !groupDetail.inviteEnabled,
+                  })
+                }
+                onClose={() => groupDetail && void mutateGroup(`/api/customer/groups/${groupDetail.groupId}/close`, "POST")}
+                onLeave={() => groupDetail && void mutateGroup(`/api/customer/groups/${groupDetail.groupId}/leave`, "POST")}
+                onRemoveMember={(userId) =>
+                  groupDetail && void mutateGroup(`/api/customer/groups/${groupDetail.groupId}/members/${userId}`, "DELETE")
+                }
+                onChangeQuantity={(itemId, quantity) =>
+                  groupDetail &&
+                  void mutateGroup(`/api/customer/groups/${groupDetail.groupId}/items/${itemId}`, "PUT", { quantity })
+                }
+                onCheckout={(groupOrderId) => void startGroupCheckout(groupOrderId)}
+                onSetPayer={(groupOrderId, memberUserId) =>
+                  groupDetail &&
+                  void mutateGroup(`/api/customer/groups/${groupDetail.groupId}/orders/${groupOrderId}/payer`, "PUT", {
+                    memberUserId,
+                  })
+                }
+              />
+            ) : null}
+            {screen === "groupJoin" ? (
+              <GroupJoinScreen
+                preview={joinPreview}
+                signedIn={Boolean(accessToken)}
+                loading={loading}
+                onJoin={() => void joinPendingGroup()}
+                onSignIn={() => {
+                  if (!accessToken) setScreen("login");
+                  else openHome();
+                }}
+                onDismiss={() => {
+                  setPendingJoinToken(null);
+                  pendingJoinTokenRef.current = null;
+                  setJoinPreview(null);
+                  openHome();
+                }}
+              />
+            ) : null}
             {screen === "account" ? (
               <AccountScreen
                 accountProfile={accountProfile}
@@ -4427,7 +4865,10 @@ function AppRoot() {
                 onSaveAddress={() => void saveCurrentAddress()}
                 notificationsEnabled={pushRegistered || hasRegisteredPushToken()}
                 notificationsSetupNeeded={pushSetupNeeded && !(pushRegistered || hasRegisteredPushToken())}
+                dealRemindersEnabled={accountProfile?.dealRemindersEnabled !== false}
+                onToggleDealReminders={(enabled) => void saveDealReminders(enabled)}
                 onOpenBuyList={() => setScreen("buyList")}
+                onOpenGroups={() => void openGroups()}
                 onOpenInquiries={() => void loadEnquiriesScreen()}
                 onOpenNotificationSettings={() => void openAppSettings()}
                 onLogout={() => void logout()}
@@ -4773,6 +5214,12 @@ function AppRoot() {
                 onPlaceOrder={() => void placeOrder()}
                 onBrowseDeals={() => setScreen("deals")}
                 checkoutError={error}
+                itemsLocked={Boolean(checkoutGroupOrderId)}
+                groupCheckoutNote={
+                  checkoutGroupOrderId
+                    ? "Group checkout. Only the host or the chosen payer can pay, and only one payment can succeed."
+                    : null
+                }
               />
             ) : null}
 
@@ -4819,6 +5266,16 @@ function AppRoot() {
                       await authedFetch(`/api/customer/orders/${lastOrder.orderId}/cancel`, { method: "POST" }).catch(
                         () => undefined
                       );
+                    }
+                    const groupOrderId = checkoutGroupOrderIdRef.current;
+                    if (groupOrderId) {
+                      setCheckoutGroupOrderId(null);
+                      checkoutGroupOrderIdRef.current = null;
+                      await restorePersonalCartAfterGroupCheckout();
+                      setError("Payment cancelled. The items are still in the group order.");
+                      if (groupDetail?.groupId) await openGroup(groupDetail.groupId);
+                      else await openGroups();
+                      return;
                     }
                     const storeId = cartStoreId || cart?.storeId || lastOrder.storeId;
                     if (storeId) {

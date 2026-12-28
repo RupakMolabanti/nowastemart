@@ -1,3 +1,4 @@
+using Supermarket.Application.Customer.Models;
 using Supermarket.Infrastructure.Customer;
 
 namespace Supermarket.Tests;
@@ -31,4 +32,22 @@ public sealed class ShoppingListMatchTests
         Assert.Equal(1, ShoppingListService.MatchTier("Dal (Toor) 1kg", "(toor)"));
         Assert.Equal(3, ShoppingListService.MatchTier("Toor Dal 1kg", "t.or"));
     }
+
+    [Fact]
+    public void Suggestions_leave_out_products_that_are_out_of_stock()
+    {
+        var inStock = Offer("Full Cream Milk 2L", "Ashok Bombay", available: 4, price: 3.5m);
+        var soldOut = Offer("Full Cream Milk 2L", "Other Store", available: 0, price: 2.9m);
+        var onlySoldOut = Offer("Skim Milk 1L", "Ashok Bombay", available: 0, price: 2.2m);
+
+        var suggestions = ShoppingListService.GroupSuggestions([inStock, soldOut, onlySoldOut], "milk");
+
+        var suggestion = Assert.Single(suggestions);
+        Assert.Equal("Full Cream Milk 2L", suggestion.Name);
+        Assert.Equal(inStock.ProductId, suggestion.Best.ProductId);
+        Assert.Empty(suggestion.OtherStores);
+    }
+
+    private static ShoppingListOfferDto Offer(string name, string store, int available, decimal price) =>
+        new(Guid.NewGuid(), name, Guid.NewGuid(), store, price, price, available, available > 0);
 }

@@ -738,7 +738,7 @@ public sealed class AuthService : IAuthService
     }
 
     private static CurrentUserDto MapCurrentUser(User user) =>
-        new(user.Id, user.FullName, user.Email, user.PhoneNumber, user.Role.ToString());
+        new(user.Id, user.FullName, user.Email, user.PhoneNumber, user.Role.ToString(), user.DealRemindersEnabled);
 
     private static string SanitizeAppleSubject(string sub)
     {

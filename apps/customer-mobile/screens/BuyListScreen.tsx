@@ -214,12 +214,14 @@ export function BuyListScreen({
             rows
               .map((row) => {
                 const best = readOffer(pick(row, "best", "Best"));
-                if (!best) return null;
+                if (!best?.inStock) return null;
                 const others = pick<unknown[]>(row, "otherStores", "OtherStores") ?? [];
                 return {
                   name: str(row, "name", "Name") || best.name,
                   best,
-                  otherStores: others.map(readOffer).filter((offer): offer is Offer => Boolean(offer)),
+                  otherStores: others
+                    .map(readOffer)
+                    .filter((offer): offer is Offer => offer !== null && offer.inStock),
                 };
               })
               .filter((row): row is Suggestion => Boolean(row))
@@ -507,7 +509,6 @@ export function BuyListScreen({
               <Pressable onPress={() => void addSuggestion(suggestion.best)} disabled={busy} style={styles.itemCopy}>
                 <Text style={styles.itemName}>{suggestion.name}</Text>
                 <Text style={typography.caption}>
-                  {suggestion.best.inStock ? "" : "Out of stock · "}
                   {suggestion.best.storeName} · {formatAud(suggestion.best.price)}
                 </Text>
               </Pressable>
@@ -536,7 +537,7 @@ export function BuyListScreen({
                     style={styles.offerRow}
                   >
                     <Text style={[typography.caption, styles.itemCopy]}>
-                      {offer.storeName}{offer.inStock ? "" : " · Out of stock"}
+                      {offer.storeName}
                     </Text>
                     <Text style={styles.offerPrice}>{formatAud(offer.price)}</Text>
                   </Pressable>

@@ -284,6 +284,24 @@ static void RegisterRecurringJobs()
         s => s.SendDueEmailsAsync(null, default),
         "30 21 * * *",
         eastern);
+    RecurringJob.AddOrUpdate<Supermarket.Application.Notifications.Interfaces.ICustomerDealReminderService>(
+        "customer-deal-reminder-morning",
+        syncQueue,
+        s => s.SendMorningAsync(default),
+        "0 11 * * *",
+        eastern);
+    RecurringJob.AddOrUpdate<Supermarket.Application.Notifications.Interfaces.ICustomerDealReminderService>(
+        "customer-deal-reminder-afternoon",
+        syncQueue,
+        s => s.SendAfternoonAsync(default),
+        "0 15 * * *",
+        eastern);
+    RecurringJob.AddOrUpdate<Supermarket.Application.Notifications.Interfaces.ICustomerDealReminderService>(
+        "customer-deal-reminder-evening",
+        syncQueue,
+        s => s.SendEveningAsync(default),
+        "30 18 * * *",
+        eastern);
     // A full catalog sync takes several minutes on Basic App Service. Running it too often
     // saturates the only worker and makes customer/owner API calls hang or time out.
     RecurringJob.AddOrUpdate<WooCommerceSyncJobs>(

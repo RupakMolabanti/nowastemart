@@ -90,6 +90,8 @@ type CartScreenProps = {
   onPlaceOrder: () => void;
   onBrowseDeals?: () => void;
   checkoutError?: string | null;
+  groupCheckoutNote?: string | null;
+  itemsLocked?: boolean;
 };
 
 function pickupTimeAlreadyPassed(date: string, time: string): boolean {
@@ -158,6 +160,8 @@ export function CartScreen({
   onRemoveFromCart,
   onPlaceOrder,
   onBrowseDeals,
+  groupCheckoutNote,
+  itemsLocked = false,
 }: CartScreenProps) {
   const activeFulfillment = fulfillmentOptions.find((o) => o.type === fulfillmentType);
   const hasItems = Boolean(cart && cart.items.length > 0);
@@ -174,7 +178,9 @@ export function CartScreen({
       <Card>
         <Text style={typography.label}>Items</Text>
         <SectionTitle>{cart?.storeName ? `From ${cart.storeName}` : "Your order"}</SectionTitle>
-        <Text style={typography.body}>One store per cart — pickup or delivery from that store only.</Text>
+        <Text style={typography.body}>
+          {groupCheckoutNote || "One store per cart — pickup or delivery from that store only."}
+        </Text>
         <Text style={{ ...typography.caption, color: colors.muted, marginTop: 6 }}>{APP_ONLY_OFFERS_NOTICE}</Text>
         {!hasItems ? (
           <View style={{ gap: 12 }}>
@@ -194,9 +200,16 @@ export function CartScreen({
               discountedUnitPrice={item.discountedUnitPrice}
               quantity={item.quantity}
               imageUrl={item.imageUrl}
-              onIncrease={() => onUpdateQuantity(item.productId, item.quantity + 1)}
-              onDecrease={() => onUpdateQuantity(item.productId, item.quantity - 1)}
-              onRemove={() => onRemoveFromCart(item.productId)}
+              locked={itemsLocked}
+              onIncrease={() => {
+                if (!itemsLocked) onUpdateQuantity(item.productId, item.quantity + 1);
+              }}
+              onDecrease={() => {
+                if (!itemsLocked) onUpdateQuantity(item.productId, item.quantity - 1);
+              }}
+              onRemove={() => {
+                if (!itemsLocked) onRemoveFromCart(item.productId);
+              }}
             />
           ))
         )}

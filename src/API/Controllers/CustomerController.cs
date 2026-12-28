@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Customer.Interfaces;
+using Supermarket.Application.Groups.Interfaces;
+using Supermarket.Application.Groups.Models;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Application.Enquiries.Interfaces;
 using Supermarket.Application.Enquiries.Models;
@@ -26,6 +28,13 @@ public sealed record UpdateCartItemRequest(Guid ProductId, int Quantity);
 public sealed record WishlistAddRequest(Guid ProductId);
 public sealed record StockWatchRequest(Guid ProductId);
 public sealed record RegisterPushTokenRequest(string ExpoPushToken, string? Platform);
+public sealed record DealReminderPreferenceRequest(bool Enabled);
+public sealed record CreateGroupRequest(string Name);
+public sealed record RenameGroupRequest(string Name);
+public sealed record GroupInviteEnabledRequest(bool Enabled);
+public sealed record AddGroupItemRequest(Guid ProductId, int Quantity);
+public sealed record UpdateGroupItemRequest(int Quantity);
+public sealed record SetGroupPayerRequest(Guid? MemberUserId);
 
 [ApiController]
 [Route("api/[controller]")]
@@ -42,6 +51,8 @@ public sealed class CustomerController : ControllerBase
     private readonly IOrderService _orders;
     private readonly IPaymentService _payments;
     private readonly ICustomerPushService _customerPush;
+    private readonly ICustomerDealReminderService _dealReminders;
+    private readonly IGroupOrderService _groups;
     private readonly ICustomerWalletService _wallet;
     private readonly IStoreBannerService _banners;
     private readonly ICurrentUser _currentUser;
@@ -63,6 +74,8 @@ public sealed class CustomerController : ControllerBase
         IOrderService orders,
         IPaymentService payments,
         ICustomerPushService customerPush,
+        ICustomerDealReminderService dealReminders,
+        IGroupOrderService groups,
         ICustomerWalletService wallet,
         IStoreBannerService banners,
         ICurrentUser currentUser,
@@ -78,6 +91,8 @@ public sealed class CustomerController : ControllerBase
         _orders = orders;
         _payments = payments;
         _customerPush = customerPush;
+        _dealReminders = dealReminders;
+        _groups = groups;
         _wallet = wallet;
         _banners = banners;
         _currentUser = currentUser;
@@ -349,6 +364,7 @@ public sealed class CustomerController : ControllerBase
         [FromQuery] string? postalCode = null,
         [FromQuery] string? phone = null,
         [FromQuery] bool quoteDoorDash = true,
+        [FromQuery] Guid? groupOrderId = null,
         CancellationToken cancellationToken = default)
         => Ok(await _orders.GetFulfillmentOptionsAsync(
             storeId,
@@ -356,7 +372,8 @@ public sealed class CustomerController : ControllerBase
             lng,
             cancellationToken,
             new DoorDashDropoffHint(line1, line2, city, postalCode, phone, lat, lng),
-            quoteDoorDash));
+            quoteDoorDash,
+            groupOrderId));
 
     [Authorize(Roles = "Customer")]
     [HttpGet("addresses")]
@@ -385,6 +402,88 @@ public sealed class CustomerController : ControllerBase
         await _addresses.DeleteAsync(addressId, cancellationToken);
         return NoContent();
     }
+
+    [AllowAnonymous]
+    [HttpGet("groups/invite/{token}")]
+    public async Task<ActionResult<GroupInvitePreviewDto>> PreviewGroupInvite(string token, CancellationToken cancellationToken)
+        => Ok(await _groups.PreviewInviteAsync(token, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("groups")]
+    public async Task<ActionResult<IReadOnlyList<GroupSummaryDto>>> MyGroups(CancellationToken cancellationToken)
+        => Ok(await _groups.ListMineAsync(cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("groups")]
+    public async Task<ActionResult<GroupDetailDto>> CreateGroup([FromBody] CreateGroupRequest request, CancellationToken cancellationToken)
+        => Ok(await _groups.CreateAsync(request.Name, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("groups/join/{token}")]
+    public async Task<ActionResult<GroupDetailDto>> JoinGroup(string token, CancellationToken cancellationToken)
+        => Ok(await _groups.JoinAsync(token, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("groups/{groupId:guid}")]
+    public async Task<ActionResult<GroupDetailDto>> GetGroup(Guid groupId, CancellationToken cancellationToken)
+        => Ok(await _groups.GetAsync(groupId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPut("groups/{groupId:guid}")]
+    public async Task<ActionResult<GroupDetailDto>> RenameGroup(Guid groupId, [FromBody] RenameGroupRequest request, CancellationToken cancellationToken)
+        => Ok(await _groups.RenameAsync(groupId, request.Name, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("groups/{groupId:guid}/invite/rotate")]
+    public async Task<ActionResult<GroupDetailDto>> RotateGroupInvite(Guid groupId, CancellationToken cancellationToken)
+        => Ok(await _groups.RotateInviteAsync(groupId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPut("groups/{groupId:guid}/invite")]
+    public async Task<ActionResult<GroupDetailDto>> SetGroupInvite(Guid groupId, [FromBody] GroupInviteEnabledRequest request, CancellationToken cancellationToken)
+        => Ok(await _groups.SetInviteEnabledAsync(groupId, request.Enabled, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("groups/{groupId:guid}/close")]
+    public async Task<ActionResult<GroupDetailDto>> CloseGroup(Guid groupId, CancellationToken cancellationToken)
+        => Ok(await _groups.CloseAsync(groupId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("groups/{groupId:guid}/leave")]
+    public async Task<IActionResult> LeaveGroup(Guid groupId, CancellationToken cancellationToken)
+    {
+        await _groups.LeaveAsync(groupId, cancellationToken);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Customer")]
+    [HttpDelete("groups/{groupId:guid}/members/{memberUserId:guid}")]
+    public async Task<ActionResult<GroupDetailDto>> RemoveGroupMember(Guid groupId, Guid memberUserId, CancellationToken cancellationToken)
+        => Ok(await _groups.RemoveMemberAsync(groupId, memberUserId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPost("groups/{groupId:guid}/items")]
+    public async Task<ActionResult<GroupDetailDto>> AddGroupItem(Guid groupId, [FromBody] AddGroupItemRequest request, CancellationToken cancellationToken)
+        => Ok(await _groups.AddItemAsync(groupId, request.ProductId, request.Quantity, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPut("groups/{groupId:guid}/items/{itemId:guid}")]
+    public async Task<ActionResult<GroupDetailDto>> UpdateGroupItem(Guid groupId, Guid itemId, [FromBody] UpdateGroupItemRequest request, CancellationToken cancellationToken)
+        => Ok(await _groups.SetItemQuantityAsync(groupId, itemId, request.Quantity, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpPut("groups/{groupId:guid}/orders/{groupOrderId:guid}/payer")]
+    public async Task<ActionResult<GroupDetailDto>> SetGroupPayer(
+        Guid groupId,
+        Guid groupOrderId,
+        [FromBody] SetGroupPayerRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await _groups.SetBackupPayerAsync(groupId, groupOrderId, request.MemberUserId, cancellationToken));
+
+    [Authorize(Roles = "Customer")]
+    [HttpGet("groups/orders/{groupOrderId:guid}/checkout")]
+    public async Task<ActionResult<GroupCheckoutCartDto>> GroupCheckoutCart(Guid groupOrderId, CancellationToken cancellationToken)
+        => Ok(await _groups.GetCheckoutCartAsync(groupOrderId, cancellationToken));
 
     [Authorize(Roles = "Customer")]
     [HttpPost("orders")]
@@ -476,6 +575,16 @@ public sealed class CustomerController : ControllerBase
         CancellationToken cancellationToken)
     {
         await _customerPush.RegisterTokenAsync(request.ExpoPushToken, request.Platform, cancellationToken);
+        return NoContent();
+    }
+
+    [Authorize(Roles = "Customer")]
+    [HttpPut("deal-reminders")]
+    public async Task<IActionResult> SetDealReminders(
+        [FromBody] DealReminderPreferenceRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _dealReminders.SetEnabledAsync(request.Enabled, cancellationToken);
         return NoContent();
     }
 

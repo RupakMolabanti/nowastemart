@@ -75,7 +75,8 @@ public sealed class CustomerPushService : ICustomerPushService
         string title,
         string message,
         CancellationToken cancellationToken = default,
-        NotificationType type = NotificationType.OrderUpdate)
+        NotificationType type = NotificationType.OrderUpdate,
+        string? channelId = null)
     {
         _db.Notifications.Add(new Notification
         {
@@ -107,7 +108,7 @@ public sealed class CustomerPushService : ICustomerPushService
                 body = message,
                 sound = "default",
                 priority = "high",
-                channelId = "orders"
+                channelId = string.IsNullOrWhiteSpace(channelId) ? "orders" : channelId.Trim()
             }).ToList();
 
             using var response = await client.PostAsJsonAsync(ExpoPushUri, payload, cancellationToken);

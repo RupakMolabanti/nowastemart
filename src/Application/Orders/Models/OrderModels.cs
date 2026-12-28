@@ -25,7 +25,8 @@ public sealed record PlaceOrderRequest(
     string? DeliveryPreferenceNote = null,
     bool AllowBrandSubstitution = false,
     // Cash on delivery: charge the app service fee by card now; goods and delivery are paid in cash.
-    bool PayServiceFeeOnline = false);
+    bool PayServiceFeeOnline = false,
+    Guid? GroupOrderId = null);
 
 public sealed record CustomerOrderItemDto(
     Guid ProductId,

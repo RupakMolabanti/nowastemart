@@ -5,7 +5,8 @@ public sealed record CurrentUserDto(
     string FullName,
     string Email,
     string? PhoneNumber,
-    string Role);
+    string Role,
+    bool DealRemindersEnabled = true);
 
 public sealed record UpdateCurrentUserRequest(
     string FullName,

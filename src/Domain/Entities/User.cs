@@ -37,6 +37,16 @@ public sealed class User : AuditableEntity
     /// </summary>
     public string? BillingExemptPlan { get; set; }
 
+    /// <summary>Customer deal, cart, and shopping-list reminders. Order updates stay separate.</summary>
+    public bool DealRemindersEnabled { get; set; } = true;
+
+    public DateOnly? DealReminderMorningSentOn { get; set; }
+    public DateOnly? DealReminderAfternoonSentOn { get; set; }
+    public DateOnly? DealReminderEveningSentOn { get; set; }
+
+    /// <summary>Deal used in the morning reminder, so the evening fallback can pick another.</summary>
+    public Guid? DealReminderMorningProductId { get; set; }
+
     public ICollection<Store> Stores { get; set; } = [];
     public ICollection<Notification> Notifications { get; set; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];

@@ -48,7 +48,7 @@ public sealed class ShoppingListService : IShoppingListService
         if (term.Length < 1)
             return [];
 
-        var offers = await LoadOffersAsync(term, storeId: null, take: 48, cancellationToken);
+        var offers = await LoadOffersAsync(term, storeId: null, take: 48, cancellationToken, inStockOnly: true);
         return GroupSuggestions(offers, term);
     }
 
@@ -421,7 +421,8 @@ public sealed class ShoppingListService : IShoppingListService
         string term,
         Guid? storeId,
         int take,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool inStockOnly = false)
     {
         var trimmed = term.Trim();
         var like = $"%{EscapeLikePattern(trimmed)}%";
@@ -435,6 +436,9 @@ public sealed class ShoppingListService : IShoppingListService
 
         if (storeId is Guid scoped)
             query = query.Where(p => p.StoreId == scoped);
+
+        if (inStockOnly)
+            query = query.Where(p => p.InventoryItems.Sum(i => i.Quantity - i.ReservedQuantity) > 0);
 
         var rows = await query
             .OrderByDescending(p =>
@@ -502,11 +506,12 @@ public sealed class ShoppingListService : IShoppingListService
             available > 0);
     }
 
-    private static IReadOnlyList<ShoppingListSuggestionDto> GroupSuggestions(
+    internal static IReadOnlyList<ShoppingListSuggestionDto> GroupSuggestions(
         IReadOnlyList<ShoppingListOfferDto> offers,
         string term)
     {
         return offers
+            .Where(o => o.InStock)
             .GroupBy(o => o.Name.Trim().ToLowerInvariant())
             .Select(group =>
             {

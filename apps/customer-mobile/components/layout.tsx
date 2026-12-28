@@ -20,13 +20,52 @@ export function HomeLogoLink({ onPress, inline = false }: { onPress: () => void;
   );
 }
 
-export function TabBrandHeader({ title, onHome }: { title: string; onHome: () => void }) {
+export function GroupsHeaderButton({
+  onPress,
+  active = false,
+  tone = "light",
+}: {
+  onPress: () => void;
+  active?: boolean;
+  tone?: "light" | "chrome";
+}) {
+  const chrome = tone === "chrome";
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Group orders"
+      hitSlop={8}
+      style={[
+        styles.groupsBtn,
+        chrome ? styles.groupsBtnChrome : styles.groupsBtnLight,
+        active ? (chrome ? styles.groupsBtnChromeActive : styles.groupsBtnLightActive) : null,
+      ]}
+    >
+      <Ionicons name={active ? "people" : "people-outline"} size={18} color={chrome ? colors.onChrome : colors.text} />
+      <Text style={[styles.groupsBtnLabel, chrome ? styles.groupsBtnLabelChrome : null]}>Groups</Text>
+    </Pressable>
+  );
+}
+
+export function TabBrandHeader({
+  title,
+  onHome,
+  onGroups,
+  groupsActive = false,
+}: {
+  title: string;
+  onHome: () => void;
+  onGroups?: () => void;
+  groupsActive?: boolean;
+}) {
   return (
     <View style={styles.tabBrandHeader}>
       <HomeLogoLink onPress={onHome} inline />
       <Text style={styles.tabBrandTitle} numberOfLines={1}>
         {title}
       </Text>
+      {onGroups ? <GroupsHeaderButton onPress={onGroups} active={groupsActive} /> : null}
     </View>
   );
 }
@@ -36,12 +75,16 @@ export function AppTopBar({
   subtitle,
   onHome,
   onCart,
+  onGroups,
+  groupsActive = false,
   cartCount = 0,
 }: {
   title: string;
   subtitle?: string;
   onHome?: () => void;
   onCart?: () => void;
+  onGroups?: () => void;
+  groupsActive?: boolean;
   cartCount?: number;
 }) {
   const insets = useSafeAreaInsets();
@@ -69,6 +112,7 @@ export function AppTopBar({
           ) : null}
         </View>
         <View style={styles.topBarActions}>
+          {onGroups ? <GroupsHeaderButton onPress={onGroups} active={groupsActive} tone="chrome" /> : null}
           {onCart ? (
             <Pressable onPress={onCart} style={styles.topBarCartBtn} hitSlop={8} accessibilityLabel="Open cart">
               <Ionicons name="cart-outline" size={22} color={colors.primary} />
@@ -78,7 +122,7 @@ export function AppTopBar({
                 </View>
               ) : null}
             </Pressable>
-          ) : (
+          ) : onGroups ? null : (
             <View style={styles.topBarSpacer} />
           )}
         </View>
@@ -274,6 +318,37 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 18,
     fontWeight: "700",
+  },
+  groupsBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    height: 36,
+    paddingHorizontal: 10,
+    borderRadius: radii.pill,
+  },
+  groupsBtnLight: {
+    backgroundColor: colors.bgMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  groupsBtnLightActive: {
+    backgroundColor: colors.primaryDim,
+    borderColor: colors.borderAccent,
+  },
+  groupsBtnChrome: {
+    backgroundColor: "rgba(255,255,255,0.15)",
+  },
+  groupsBtnChromeActive: {
+    backgroundColor: "rgba(245, 158, 11, 0.35)",
+  },
+  groupsBtnLabel: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  groupsBtnLabelChrome: {
+    color: colors.onChrome,
   },
   topBarMarkImage: {
     width: 36,

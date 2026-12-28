@@ -8,6 +8,9 @@ public sealed class Order : AuditableEntity
     public Guid CustomerId { get; set; }
     public User Customer { get; set; } = null!;
 
+    /// <summary>Set when this order was placed from a group store cart.</summary>
+    public Guid? GroupOrderId { get; set; }
+
     public Guid StoreId { get; set; }
     public Store Store { get; set; } = null!;
 

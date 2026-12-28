@@ -4,6 +4,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 const ORDER_CHANNEL = "orders";
+const DEAL_CHANNEL = "deals";
 const PROJECT_ID =
   Constants.expoConfig?.extra?.eas?.projectId ??
   Constants.easConfig?.projectId ??
@@ -51,6 +52,12 @@ async function ensureAndroidOrderChannel() {
     importance: Notifications.AndroidImportance.MAX,
     sound: "default",
     vibrationPattern: [0, 250, 250, 250],
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  });
+  await Notifications.setNotificationChannelAsync(DEAL_CHANNEL, {
+    name: "Deals and reminders",
+    importance: Notifications.AndroidImportance.DEFAULT,
+    sound: "default",
     lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
   });
 }

@@ -940,6 +940,7 @@ export function CartItemRow({
   onIncrease,
   onDecrease,
   onRemove,
+  locked = false,
 }: {
   name: string;
   barcode?: string;
@@ -951,6 +952,7 @@ export function CartItemRow({
   onIncrease: () => void;
   onDecrease: () => void;
   onRemove: () => void;
+  locked?: boolean;
 }) {
   const price = discountedUnitPrice && discountedUnitPrice > 0 ? discountedUnitPrice : unitPrice;
   return (
@@ -964,12 +966,16 @@ export function CartItemRow({
           </Text>
         </View>
       </View>
-      <ButtonRow>
-        <SecondaryButton label="−" onPress={onDecrease} compact />
-        <Text style={styles.qtyLabel}>{quantity}</Text>
-        <SecondaryButton label="+" onPress={onIncrease} compact />
-        <SecondaryButton label="Remove" onPress={onRemove} compact />
-      </ButtonRow>
+      {locked ? (
+        <Text style={styles.qtyLabel}>Qty {quantity}</Text>
+      ) : (
+        <ButtonRow>
+          <SecondaryButton label="−" onPress={onDecrease} compact />
+          <Text style={styles.qtyLabel}>{quantity}</Text>
+          <SecondaryButton label="+" onPress={onIncrease} compact />
+          <SecondaryButton label="Remove" onPress={onRemove} compact />
+        </ButtonRow>
+      )}
     </View>
   );
 }

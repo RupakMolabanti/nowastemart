@@ -12,7 +12,8 @@ public interface IOrderService
         double? deliveryLongitude = null,
         CancellationToken cancellationToken = default,
         DoorDashDropoffHint? dropoff = null,
-        bool quoteDoorDash = true);
+        bool quoteDoorDash = true,
+        Guid? groupOrderId = null);
 
     Task<CustomerOrderDto> PlaceOrderAsync(
         PlaceOrderRequest request,

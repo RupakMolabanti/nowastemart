@@ -11,6 +11,7 @@ using Supermarket.Application.Common.Models;
 using Supermarket.Application.Common.Validation;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Customer.Interfaces;
+using Supermarket.Application.Groups.Interfaces;
 using Supermarket.Application.Enquiries.Interfaces;
 using Supermarket.Application.Leads.Interfaces;
 using Supermarket.Application.Leads.Models;
@@ -233,6 +234,7 @@ public static class DependencyInjection
         services.AddScoped<ICustomerCatalogService, CustomerCatalogService>();
         services.AddScoped<IApiWarmupService, ApiWarmupService>();
         services.AddScoped<ICustomerCommerceService, CustomerCommerceService>();
+        services.AddScoped<IGroupOrderService, GroupOrderService>();
         services.AddScoped<IShoppingListService, ShoppingListService>();
         services.AddScoped<ICustomerAddressService, CustomerAddressService>();
         services.AddScoped<IStockWatchService, StockWatchService>();
@@ -266,6 +268,7 @@ public static class DependencyInjection
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ICustomerPushService, CustomerPushService>();
+        services.AddScoped<ICustomerDealReminderService, CustomerDealReminderService>();
         services.AddHttpClient("expo-push");
         services.AddScoped<IOwnerTaskService, OwnerTaskService>();
         services.AddScoped<IOwnerProfileService, OwnerProfileService>();

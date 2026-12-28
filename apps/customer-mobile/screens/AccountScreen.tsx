@@ -1,5 +1,5 @@
 ﻿import React from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, Switch, Text, View } from "react-native";
 import {
   ButtonRow,
   Card,
@@ -69,8 +69,11 @@ type AccountScreenProps = {
   notificationsEnabled: boolean;
   /** Permission granted but device could not register for Expo/FCM push yet. */
   notificationsSetupNeeded?: boolean;
+  dealRemindersEnabled: boolean;
+  onToggleDealReminders?: (enabled: boolean) => void;
   onOpenInquiries: () => void;
   onOpenBuyList: () => void;
+  onOpenGroups: () => void;
   onOpenNotificationSettings?: () => void;
   onLogout: () => void;
   onDeleteAccount: () => void;
@@ -120,8 +123,11 @@ export function AccountScreen({
   onSaveAddress,
   notificationsEnabled,
   notificationsSetupNeeded = false,
+  dealRemindersEnabled,
+  onToggleDealReminders,
   onOpenInquiries,
   onOpenBuyList,
+  onOpenGroups,
   onOpenNotificationSettings,
   onLogout,
   onDeleteAccount,
@@ -303,6 +309,7 @@ export function AccountScreen({
           <SecondaryButton label="Shopping list" onPress={onOpenBuyList} />
           <SecondaryButton label="Store inquiries" onPress={onOpenInquiries} />
         </ButtonRow>
+        <SecondaryButton label="Group orders" onPress={onOpenGroups} />
         <View style={{ gap: 6, marginVertical: 4 }}>
           <Text style={typography.body}>
             {notificationsEnabled
@@ -314,6 +321,21 @@ export function AccountScreen({
           {!notificationsEnabled && onOpenNotificationSettings ? (
             <SecondaryButton label="Open notification settings" onPress={onOpenNotificationSettings} />
           ) : null}
+        </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 4 }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={typography.body}>Deal reminders</Text>
+            <Text style={typography.caption}>
+              Up to 3 a day: a deal, your cart, or your shopping list. Order updates stay on.
+            </Text>
+          </View>
+          <Switch
+            value={dealRemindersEnabled}
+            onValueChange={onToggleDealReminders}
+            disabled={!onToggleDealReminders}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            accessibilityLabel="Deal reminders"
+          />
         </View>
         <ButtonRow>
           <PrimaryButton label="Sign out" onPress={onLogout} disabled={loading} />

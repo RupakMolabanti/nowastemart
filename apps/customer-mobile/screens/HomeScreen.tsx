@@ -8,7 +8,7 @@ import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../compo
 import { ProductFilters } from "../components/ProductFilters";
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { mergeAllCategories } from "../lib/categoryIcons";
-import { HomeLogoLink } from "../components/layout";
+import { GroupsHeaderButton, HomeLogoLink } from "../components/layout";
 import { colors, radii, spacing } from "../theme";
 
 export type HomeCategory = CategoryTileItem;
@@ -51,11 +51,15 @@ export function HomeSearchBar({
   onSubmitSearch,
   onScan,
   onHome,
+  onGroups,
+  groupsActive = false,
 }: {
   search: string;
   onSubmitSearch: () => void;
   onScan: () => void;
   onHome?: () => void;
+  onGroups?: () => void;
+  groupsActive?: boolean;
 }) {
   return (
     <View style={styles.searchRow}>
@@ -66,6 +70,7 @@ export function HomeSearchBar({
           {search || 'Search "atta", milk, snacks...'}
         </Text>
       </Pressable>
+      {onGroups ? <GroupsHeaderButton onPress={onGroups} active={groupsActive} /> : null}
       <Pressable onPress={onScan} style={styles.scanBtn} accessibilityLabel="Scan barcode">
         <Ionicons name="scan-outline" size={20} color={colors.onChrome} />
       </Pressable>

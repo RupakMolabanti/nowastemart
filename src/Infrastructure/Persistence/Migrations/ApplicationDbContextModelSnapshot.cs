@@ -184,6 +184,75 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.ToTable("CustomerDeviceTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.CustomerGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("HostUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("InviteEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("InviteToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HostUserId");
+
+                    b.HasIndex("InviteToken")
+                        .IsUnique();
+
+                    b.ToTable("CustomerGroups", (string)null);
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.CustomerGroupMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("GroupId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("CustomerGroupMembers", (string)null);
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.CustomerWallet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -259,6 +328,90 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.HasIndex("Email", "Purpose");
 
                     b.ToTable("EmailVerificationOtps", (string)null);
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.GroupOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BackupPayerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CheckoutOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CheckoutUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PlacedOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StoreId");
+
+                    b.HasIndex("GroupId", "StoreId", "Status");
+
+                    b.ToTable("GroupOrders", (string)null);
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.GroupOrderItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AddedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GroupOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddedByUserId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("GroupOrderId", "ProductId", "AddedByUserId")
+                        .IsUnique();
+
+                    b.ToTable("GroupOrderItems", (string)null);
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.ImperfectSaleWatch", b =>
@@ -476,6 +629,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("FulfillmentType")
                         .HasColumnType("integer");
+
+                    b.Property<Guid?>("GroupOrderId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("PayInStoreReceivedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1866,6 +2022,23 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("DealReminderAfternoonSentOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DealReminderEveningSentOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("DealReminderMorningProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("DealReminderMorningSentOn")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("DealRemindersEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -2134,6 +2307,36 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.CustomerGroup", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.User", "Host")
+                        .WithMany()
+                        .HasForeignKey("HostUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Host");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.CustomerGroupMember", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.CustomerGroup", "Group")
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Supermarket.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.CustomerWallet", b =>
                 {
                     b.HasOne("Supermarket.Domain.Entities.User", "Customer")
@@ -2151,6 +2354,52 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Navigation("Customer");
 
                     b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.GroupOrder", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.CustomerGroup", "Group")
+                        .WithMany("Orders")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Supermarket.Domain.Entities.Store", "Store")
+                        .WithMany()
+                        .HasForeignKey("StoreId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Store");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.GroupOrderItem", b =>
+                {
+                    b.HasOne("Supermarket.Domain.Entities.User", "AddedBy")
+                        .WithMany()
+                        .HasForeignKey("AddedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Supermarket.Domain.Entities.GroupOrder", "GroupOrder")
+                        .WithMany("Items")
+                        .HasForeignKey("GroupOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Supermarket.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AddedBy");
+
+                    b.Navigation("GroupOrder");
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.ImperfectSaleWatch", b =>
@@ -2592,9 +2841,21 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("Supermarket.Domain.Entities.CustomerGroup", b =>
+                {
+                    b.Navigation("Members");
+
+                    b.Navigation("Orders");
+                });
+
             modelBuilder.Entity("Supermarket.Domain.Entities.CustomerWallet", b =>
                 {
                     b.Navigation("Entries");
+                });
+
+            modelBuilder.Entity("Supermarket.Domain.Entities.GroupOrder", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Supermarket.Domain.Entities.Order", b =>

@@ -17,6 +17,10 @@ public interface IApplicationDbContext
 
     DbSet<Cart> Carts { get; }
     DbSet<CartItem> CartItems { get; }
+    DbSet<CustomerGroup> CustomerGroups { get; }
+    DbSet<CustomerGroupMember> CustomerGroupMembers { get; }
+    DbSet<GroupOrder> GroupOrders { get; }
+    DbSet<GroupOrderItem> GroupOrderItems { get; }
     DbSet<WishlistItem> WishlistItems { get; }
     DbSet<ShoppingListItem> ShoppingListItems { get; }
     DbSet<CustomerAddress> CustomerAddresses { get; }

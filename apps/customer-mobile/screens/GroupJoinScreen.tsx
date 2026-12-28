@@ -1,0 +1,42 @@
+import React from "react";
+import { Text } from "react-native";
+import { Card, PrimaryButton, SecondaryButton, SectionTitle } from "../components/ui";
+import type { GroupInvitePreview } from "../lib/groups";
+import { typography } from "../theme";
+
+export function GroupJoinScreen({
+  preview,
+  signedIn,
+  loading,
+  onJoin,
+  onSignIn,
+  onDismiss,
+}: {
+  preview: GroupInvitePreview | null;
+  signedIn: boolean;
+  loading: boolean;
+  onJoin: () => void;
+  onSignIn: () => void;
+  onDismiss: () => void;
+}) {
+  return (
+    <Card>
+      <Text style={typography.label}>Group invite</Text>
+      <SectionTitle>{preview?.groupName || "Join a group"}</SectionTitle>
+      {preview ? (
+        <Text style={typography.body}>
+          {preview.hostFirstName} invited you. {preview.memberCount} {preview.memberCount === 1 ? "person is" : "people are"} already in this group.
+        </Text>
+      ) : (
+        <Text style={typography.body}>Loading this invite…</Text>
+      )}
+      {preview?.blockReason ? <Text style={typography.body}>{preview.blockReason}</Text> : null}
+      {!signedIn ? (
+        <PrimaryButton label="Sign in to join" onPress={onSignIn} />
+      ) : (
+        <PrimaryButton label="Join group" onPress={onJoin} disabled={loading || !preview?.canJoin} />
+      )}
+      <SecondaryButton label="Not now" onPress={onDismiss} />
+    </Card>
+  );
+}

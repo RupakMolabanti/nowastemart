@@ -60,7 +60,8 @@ public sealed class OrderService : IOrderService
         double? deliveryLongitude = null,
         CancellationToken cancellationToken = default,
         DoorDashDropoffHint? dropoff = null,
-        bool quoteDoorDash = true)
+        bool quoteDoorDash = true,
+        Guid? groupOrderId = null)
     {
         EnsureCustomer();
 
@@ -68,7 +69,9 @@ public sealed class OrderService : IOrderService
             .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken)
             ?? throw new InvalidOperationException("Store not found.");
 
-        var cart = await LoadActiveCartAsync(storeId, cancellationToken);
+        var cart = groupOrderId is Guid groupCartId
+            ? await LoadGroupCheckoutCartAsync(groupCartId, storeId, cancellationToken)
+            : await LoadActiveCartAsync(storeId, cancellationToken);
         var expiryCheck = await EvaluateDeliveryExpiryAsync(store, cart, cancellationToken);
 
         string? distanceBlock = null;
@@ -267,7 +270,16 @@ public sealed class OrderService : IOrderService
             .FirstOrDefaultAsync(u => u.Id == customerId && u.IsActive, cancellationToken)
             ?? throw new InvalidOperationException("Customer not found.");
 
-        var cart = await LoadActiveCartAsync(request.StoreId, cancellationToken);
+        GroupOrder? groupOrder = null;
+        if (request.GroupOrderId is Guid requestedGroupOrderId)
+            groupOrder = await ClaimGroupCheckoutAsync(requestedGroupOrderId, request.StoreId, cancellationToken);
+
+        var checkoutSaved = false;
+        try
+        {
+        var cart = groupOrder is null
+            ? await LoadActiveCartAsync(request.StoreId, cancellationToken)
+            : CartFromGroupOrder(groupOrder);
         if (cart.Items.Count == 0)
             throw new InvalidOperationException("Add products to your list before checkout.");
 
@@ -366,6 +378,7 @@ public sealed class OrderService : IOrderService
         var order = new Order
         {
             CustomerId = customerId,
+            GroupOrderId = groupOrder?.Id,
             StoreId = store.Id,
             Status = OrderStatus.Placed,
             FulfillmentType = request.FulfillmentType,
@@ -469,12 +482,25 @@ public sealed class OrderService : IOrderService
         (string Email, string Subject, string Body)? ownerMail = null;
         if (order.PaymentStatus != PaymentStatus.Pending)
         {
-            cart.IsActive = false;
-            _db.CartItems.RemoveRange(cart.Items);
+            if (groupOrder is null)
+            {
+                cart.IsActive = false;
+                _db.CartItems.RemoveRange(cart.Items);
+            }
+            else
+            {
+                MarkGroupOrderPlaced(groupOrder, order.Id);
+            }
             ownerMail = await NotifyOwnerAsync(order, store, customer, lineItems, cancellationToken);
+        }
+        else if (groupOrder is not null)
+        {
+            groupOrder.CheckoutOrderId = order.Id;
+            groupOrder.UpdatedAtUtc = DateTime.UtcNow;
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+        checkoutSaved = true;
 
         if (ownerMail is { } placedMail)
             await SendOwnerOrderEmailAsync(store.Id, order.Id, placedMail.Email, placedMail.Subject, placedMail.Body, cancellationToken);
@@ -483,6 +509,18 @@ public sealed class OrderService : IOrderService
         if (order.PaymentStatus != PaymentStatus.Pending)
             await NotifyCustomerStatusAsync(order, null, cancellationToken);
         return ToCustomerDto(order, store.Name);
+        }
+        catch
+        {
+            if (!checkoutSaved && groupOrder is not null && groupOrder.Status == GroupOrderStatus.CheckingOut)
+            {
+                groupOrder.Status = GroupOrderStatus.Open;
+                groupOrder.CheckoutUserId = null;
+                groupOrder.ConcurrencyStamp = Guid.NewGuid();
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            throw;
+        }
     }
 
     public async Task NotifyStoreOfPaidOrderAsync(
@@ -524,7 +562,10 @@ public sealed class OrderService : IOrderService
 
         var ownerMail = await NotifyOwnerAsync(order, order.Store, order.Customer, lines, cancellationToken);
         AppendStatusHistory(order, order.Status, StoreNotifiedAfterPaymentNote);
-        await CloseActiveCartAsync(order.CustomerId, order.StoreId, cancellationToken);
+        if (order.GroupOrderId is Guid paidGroupOrderId)
+            await MarkGroupOrderPlacedAsync(paidGroupOrderId, order.Id, cancellationToken);
+        else
+            await CloseActiveCartAsync(order.CustomerId, order.StoreId, cancellationToken);
         await CancelOtherUnpaidOnlineOrdersAsync(order.CustomerId, order.StoreId, order.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -577,6 +618,19 @@ public sealed class OrderService : IOrderService
             }
 
             stillUnpaid.Add(order);
+        }
+
+        foreach (var groupOrderReturn in stillUnpaid.Where(o => o.GroupOrderId is not null).ToList())
+        {
+            await RestoreWalletAppliedAsync(
+                groupOrderReturn,
+                "Wallet restored — payment was not completed",
+                cancellationToken);
+            groupOrderReturn.Status = OrderStatus.Cancelled;
+            AppendStatusHistory(groupOrderReturn, OrderStatus.Cancelled, "Group order reopened — payment was not completed");
+            if (groupOrderReturn.GroupOrderId is Guid reopenId)
+                await ReopenGroupOrderAsync(reopenId, cancellationToken);
+            stillUnpaid.Remove(groupOrderReturn);
         }
 
         foreach (var group in stillUnpaid.GroupBy(o => o.StoreId))
@@ -1007,6 +1061,8 @@ public sealed class OrderService : IOrderService
         var notes = creditNote;
         order.Status = OrderStatus.Cancelled;
         AppendStatusHistory(order, OrderStatus.Cancelled, notes);
+        if (unpaidOnline && order.GroupOrderId is Guid cancelledGroupOrderId)
+            await ReopenGroupOrderAsync(cancelledGroupOrderId, cancellationToken);
 
         (string Email, string Subject, string Body)? ownerCancelEmail = null;
         if (!unpaidOnline)
@@ -1334,6 +1390,116 @@ public sealed class OrderService : IOrderService
                 c => c.CustomerId == _currentUser.UserId && c.StoreId == storeId && c.IsActive,
                 cancellationToken)
             ?? new Cart { StoreId = storeId, Items = [] };
+    }
+
+    private async Task<Cart> LoadGroupCheckoutCartAsync(Guid groupOrderId, Guid storeId, CancellationToken cancellationToken)
+    {
+        var groupOrder = await LoadPayableGroupOrderAsync(groupOrderId, storeId, cancellationToken);
+        if (groupOrder.Status == GroupOrderStatus.CheckingOut && groupOrder.CheckoutUserId != _currentUser.UserId)
+            throw new InvalidOperationException("Someone else is already paying for this order.");
+        return CartFromGroupOrder(groupOrder);
+    }
+
+    private async Task<GroupOrder> ClaimGroupCheckoutAsync(Guid groupOrderId, Guid storeId, CancellationToken cancellationToken)
+    {
+        var groupOrder = await LoadPayableGroupOrderAsync(groupOrderId, storeId, cancellationToken);
+        if (groupOrder.Status == GroupOrderStatus.Placed)
+            throw new InvalidOperationException("This store order is already placed.");
+        if (groupOrder.Status == GroupOrderStatus.CheckingOut && groupOrder.CheckoutUserId != _currentUser.UserId)
+            throw new InvalidOperationException("Someone else is already paying for this order.");
+
+        var paymentAlreadyStarted = await _db.Orders.AnyAsync(
+            o => o.GroupOrderId == groupOrder.Id
+                && o.Status != OrderStatus.Cancelled
+                && (o.PaymentStatus == PaymentStatus.Pending || o.PaymentStatus == PaymentStatus.Failed),
+            cancellationToken);
+        if (paymentAlreadyStarted)
+            throw new InvalidOperationException("Payment is already in progress for this order.");
+
+        groupOrder.Status = GroupOrderStatus.CheckingOut;
+        groupOrder.CheckoutUserId = _currentUser.UserId;
+        groupOrder.ConcurrencyStamp = Guid.NewGuid();
+        groupOrder.UpdatedAtUtc = DateTime.UtcNow;
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Someone else is already paying for this order.");
+        }
+
+        return groupOrder;
+    }
+
+    private async Task<GroupOrder> LoadPayableGroupOrderAsync(Guid groupOrderId, Guid storeId, CancellationToken cancellationToken)
+    {
+        var groupOrder = await _db.GroupOrders
+            .Include(o => o.Group)
+            .Include(o => o.Items)
+            .FirstOrDefaultAsync(o => o.Id == groupOrderId, cancellationToken)
+            ?? throw new InvalidOperationException("Store order not found.");
+
+        if (groupOrder.StoreId != storeId)
+            throw new InvalidOperationException("This group order is for a different store.");
+        if (groupOrder.Group.IsClosed)
+            throw new InvalidOperationException("This group is closed.");
+
+        var isMember = await _db.CustomerGroupMembers.AnyAsync(
+            m => m.GroupId == groupOrder.GroupId && m.UserId == _currentUser.UserId,
+            cancellationToken);
+        if (!isMember)
+            throw new UnauthorizedAccessException("Join this group to check out.");
+
+        var canPay = groupOrder.Group.HostUserId == _currentUser.UserId
+            || groupOrder.BackupPayerUserId == _currentUser.UserId;
+        if (!canPay)
+            throw new InvalidOperationException("Only the host or the chosen payer can pay for this order.");
+
+        return groupOrder;
+    }
+
+    private static Cart CartFromGroupOrder(GroupOrder groupOrder)
+    {
+        var cart = new Cart { StoreId = groupOrder.StoreId, Items = [] };
+        foreach (var line in groupOrder.Items.GroupBy(i => i.ProductId))
+        {
+            cart.Items.Add(new CartItem
+            {
+                ProductId = line.Key,
+                Quantity = line.Sum(i => i.Quantity)
+            });
+        }
+        return cart;
+    }
+
+    private static void MarkGroupOrderPlaced(GroupOrder groupOrder, Guid orderId)
+    {
+        groupOrder.Status = GroupOrderStatus.Placed;
+        groupOrder.CheckoutOrderId = orderId;
+        groupOrder.PlacedOrderId = orderId;
+        groupOrder.ConcurrencyStamp = Guid.NewGuid();
+        groupOrder.UpdatedAtUtc = DateTime.UtcNow;
+    }
+
+    private async Task MarkGroupOrderPlacedAsync(Guid groupOrderId, Guid orderId, CancellationToken cancellationToken)
+    {
+        var groupOrder = await _db.GroupOrders.FirstOrDefaultAsync(o => o.Id == groupOrderId, cancellationToken);
+        if (groupOrder is null || groupOrder.Status == GroupOrderStatus.Placed)
+            return;
+        MarkGroupOrderPlaced(groupOrder, orderId);
+    }
+
+    private async Task ReopenGroupOrderAsync(Guid groupOrderId, CancellationToken cancellationToken)
+    {
+        var groupOrder = await _db.GroupOrders.FirstOrDefaultAsync(o => o.Id == groupOrderId, cancellationToken);
+        if (groupOrder is null || groupOrder.Status == GroupOrderStatus.Placed)
+            return;
+        groupOrder.Status = GroupOrderStatus.Open;
+        groupOrder.CheckoutUserId = null;
+        groupOrder.CheckoutOrderId = null;
+        groupOrder.ConcurrencyStamp = Guid.NewGuid();
+        groupOrder.UpdatedAtUtc = DateTime.UtcNow;
     }
 
     private void ValidateFulfillmentEnabled(Store store, FulfillmentType type)

@@ -11,5 +11,6 @@ public interface ICustomerPushService
         string title,
         string message,
         CancellationToken cancellationToken = default,
-        NotificationType type = NotificationType.OrderUpdate);
+        NotificationType type = NotificationType.OrderUpdate,
+        string? channelId = null);
 }

@@ -23,6 +23,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.UiThemeSurface).HasMaxLength(7);
         builder.Property(u => u.UiThemeAccent).HasMaxLength(7);
         builder.Property(u => u.BillingExemptPlan).HasMaxLength(32);
+        builder.Property(u => u.DealRemindersEnabled).HasDefaultValue(true);
 
         builder.HasIndex(u => u.Email).IsUnique();
         builder.HasIndex(u => u.GoogleSubject);
