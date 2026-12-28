@@ -65,6 +65,9 @@ public sealed class Store : AuditableEntity
     /// <summary>When set (and recent), an image backfill job is already running for this store.</summary>
     public DateTime? ImageBackfillStartedAtUtc { get; set; }
 
+    /// <summary>Store-local date of the last end-of-day email, so a retry does not send it twice.</summary>
+    public DateOnly? EndOfDayEmailSentOn { get; set; }
+
     /// <summary>Stripe Connect Express account id (acct_…).</summary>
     public string? StripeConnectAccountId { get; set; }
 

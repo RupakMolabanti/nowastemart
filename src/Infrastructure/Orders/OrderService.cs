@@ -466,14 +466,18 @@ public sealed class OrderService : IOrderService
             await CancelOtherUnpaidOnlineOrdersAsync(customerId, store.Id, order.Id, cancellationToken);
 
         // Keep the cart until online payment succeeds. Cancelling payment leaves the items here.
+        (string Email, string Subject, string Body)? ownerMail = null;
         if (order.PaymentStatus != PaymentStatus.Pending)
         {
             cart.IsActive = false;
             _db.CartItems.RemoveRange(cart.Items);
-            await NotifyOwnerAsync(order, store, customer, lineItems, cancellationToken);
+            ownerMail = await NotifyOwnerAsync(order, store, customer, lineItems, cancellationToken);
         }
 
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (ownerMail is { } placedMail)
+            await SendOwnerOrderEmailAsync(store.Id, order.Id, placedMail.Email, placedMail.Subject, placedMail.Body, cancellationToken);
 
         order.Store = store;
         if (order.PaymentStatus != PaymentStatus.Pending)
@@ -518,11 +522,14 @@ public sealed class OrderService : IOrderService
                 i.Product?.Name ?? "Product"))
             .ToList();
 
-        await NotifyOwnerAsync(order, order.Store, order.Customer, lines, cancellationToken);
+        var ownerMail = await NotifyOwnerAsync(order, order.Store, order.Customer, lines, cancellationToken);
         AppendStatusHistory(order, order.Status, StoreNotifiedAfterPaymentNote);
         await CloseActiveCartAsync(order.CustomerId, order.StoreId, cancellationToken);
         await CancelOtherUnpaidOnlineOrdersAsync(order.CustomerId, order.StoreId, order.Id, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
+
+        if (ownerMail is { } paidMail)
+            await SendOwnerOrderEmailAsync(order.StoreId, order.Id, paidMail.Email, paidMail.Subject, paidMail.Body, cancellationToken);
     }
 
     public async Task ReturnUnpaidOnlineOrdersToCartAsync(
@@ -1493,7 +1500,7 @@ public sealed class OrderService : IOrderService
         return Task.FromResult(new ExpiryCheckResult(null));
     }
 
-    private async Task NotifyOwnerAsync(
+    private async Task<(string Email, string Subject, string Body)?> NotifyOwnerAsync(
         Order order,
         Store store,
         User customer,
@@ -1525,8 +1532,12 @@ public sealed class OrderService : IOrderService
             ? ""
             : $"Address: {FormatDeliveryAddress(order)}";
 
+        var shortId = order.Id.ToString("N")[..8].ToUpperInvariant();
+        var subject = $"New order — {store.Name} (#{shortId})";
+
         var message = $"""
             New NoWasteMart order for {store.Name}.
+            Order: #{shortId}
 
             {customer.FullName} placed a {fulfillmentLabel.ToLower()} order.
             Payment: {order.PaymentMethod}
@@ -1550,7 +1561,7 @@ public sealed class OrderService : IOrderService
         _db.Notifications.Add(new Notification
         {
             UserId = store.OwnerId,
-            Title = $"New NoWasteMart order — {store.Name}",
+            Title = subject,
             Message = message,
             Type = NotificationType.OrderUpdate,
             IsRead = false,
@@ -1565,24 +1576,31 @@ public sealed class OrderService : IOrderService
         if (string.IsNullOrWhiteSpace(ownerEmail))
         {
             _logger.LogWarning("Store {StoreId} has no owner email, so the order email was not sent.", store.Id);
-            return;
+            return null;
         }
 
+        return (ownerEmail, subject, message);
+    }
+
+    private async Task SendOwnerOrderEmailAsync(
+        Guid storeId,
+        Guid orderId,
+        string to,
+        string subject,
+        string body,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            var sent = await _emailSender.SendAsync(
-                ownerEmail,
-                $"New NoWasteMart order — {store.Name}",
-                message,
-                cancellationToken);
+            var sent = await _emailSender.SendAsync(to, subject, body, cancellationToken);
             if (!sent)
-                _logger.LogWarning("Order email was not sent for store {StoreId}. Mail is not configured.", store.Id);
+                _logger.LogWarning("Order email was not sent for store {StoreId} (order {OrderId}). Mail is not configured.", storeId, orderId);
             else
-                _logger.LogInformation("Order email sent for store {StoreId}.", store.Id);
+                _logger.LogInformation("Order email sent for store {StoreId} (order {OrderId}).", storeId, orderId);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Order notification email failed for store {StoreId}", store.Id);
+            _logger.LogWarning(ex, "Order notification email failed for store {StoreId} (order {OrderId})", storeId, orderId);
         }
     }
 

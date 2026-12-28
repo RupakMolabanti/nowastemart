@@ -278,6 +278,12 @@ static void RegisterRecurringJobs()
         s => s.ProcessOwnerInventoryAlertsAsync(null, default),
         "0 21 * * *",
         eastern);
+    RecurringJob.AddOrUpdate<Supermarket.Application.Comms.Interfaces.IOwnerEndOfDayEmailService>(
+        "owner-end-of-day-email",
+        syncQueue,
+        s => s.SendDueEmailsAsync(null, default),
+        "30 21 * * *",
+        eastern);
     // A full catalog sync takes several minutes on Basic App Service. Running it too often
     // saturates the only worker and makes customer/owner API calls hang or time out.
     RecurringJob.AddOrUpdate<WooCommerceSyncJobs>(

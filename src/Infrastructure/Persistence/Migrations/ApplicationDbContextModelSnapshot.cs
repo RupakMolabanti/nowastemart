@@ -1484,6 +1484,9 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<DateOnly?>("EndOfDayEmailSentOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("ExternalStoreCode")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");

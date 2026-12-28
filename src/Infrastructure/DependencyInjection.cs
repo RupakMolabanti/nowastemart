@@ -189,6 +189,7 @@ public static class DependencyInjection
         services.AddScoped<IBarcodeScanService, BarcodeScanService>();
         services.AddScoped<IImageStorageService, AzureBlobImageStorageService>();
         services.AddScoped<IEmailSender, SmtpEmailSender>();
+        services.AddScoped<IOwnerEndOfDayEmailService, OwnerEndOfDayEmailService>();
 
         services.AddSingleton<AuditableEntityInterceptor>();
 
