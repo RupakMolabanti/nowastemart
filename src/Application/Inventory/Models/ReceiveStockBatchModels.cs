@@ -15,7 +15,8 @@ public sealed record ReceiveStockBatchLineRequest(
     Guid? ProductId = null,
     bool CreateIfMissing = false,
     string? SupplierName = null,
-    string? StockCode = null);
+    string? StockCode = null,
+    string? SupplierCode = null);
 
 public sealed record ReceiveStockBatchRequest(
     Guid StoreId,

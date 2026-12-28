@@ -1499,6 +1499,56 @@ public sealed class InventoryService : IInventoryService
             inventory.DiscountPercent);
     }
 
+    private async Task<bool> CatalogHasBarcodeAsync(Guid storeId, string? barcode, CancellationToken cancellationToken)
+    {
+        var keys = BarcodeNormalizer.MatchKeys(barcode);
+        if (keys.Count == 0)
+            return false;
+
+        var barcodes = await _db.Products.AsNoTracking()
+            .Where(p => p.StoreId == storeId && p.IsActive && p.Barcode != null)
+            .Select(p => p.Barcode!)
+            .ToListAsync(cancellationToken);
+
+        return barcodes.Any(stored => BarcodeNormalizer.MatchKeys(stored).Any(k => keys.Contains(k)));
+    }
+
+    private async Task RememberSupplierCodeAsync(
+        Guid storeId,
+        string? supplierName,
+        string? supplierCode,
+        Guid productId,
+        CancellationToken cancellationToken)
+    {
+        var supplier = (supplierName ?? string.Empty).Trim().ToLowerInvariant();
+        var code = (supplierCode ?? string.Empty).Trim();
+        if (supplier.Length == 0 || code.Length == 0 || productId == Guid.Empty)
+            return;
+
+        var existing = await _db.SupplierProductCodes
+            .FirstOrDefaultAsync(
+                m => m.StoreId == storeId && m.SupplierName == supplier && m.SupplierCode == code,
+                cancellationToken);
+
+        if (existing is null)
+        {
+            _db.SupplierProductCodes.Add(new SupplierProductCode
+            {
+                StoreId = storeId,
+                SupplierName = supplier,
+                SupplierCode = code,
+                ProductId = productId
+            });
+            return;
+        }
+
+        if (existing.ProductId != productId)
+        {
+            existing.ProductId = productId;
+            existing.UpdatedAtUtc = DateTime.UtcNow;
+        }
+    }
+
     public async Task<ReceiveStockResult> ReceiveStockByBarcodeAsync(
         ReceiveStockByBarcodeRequest request,
         CancellationToken cancellationToken = default)
@@ -1662,7 +1712,11 @@ public sealed class InventoryService : IInventoryService
                 var invoiceNumber = request.InvoiceNumber;
                 try
                 {
-                    if (line.CreateIfMissing)
+                    Guid savedProductId;
+                    var barcodeAlreadyInCatalog = line.CreateIfMissing
+                        && await CatalogHasBarcodeAsync(request.StoreId, line.Barcode, cancellationToken);
+
+                    if (line.CreateIfMissing && !barcodeAlreadyInCatalog)
                     {
                         var created = await _catalog.CreateProductFromBarcodeAsync(
                             new CreateProductFromBarcodeRequest(
@@ -1681,6 +1735,7 @@ public sealed class InventoryService : IInventoryService
                                 invoiceNumber,
                                 line.StockCode),
                             cancellationToken);
+                        savedProductId = created.ProductId;
                         imageFillProductIds.Add(created.ProductId);
                     }
                     else
@@ -1702,9 +1757,17 @@ public sealed class InventoryService : IInventoryService
                                 InvoiceNumber: invoiceNumber,
                                 StockCode: line.StockCode),
                             cancellationToken);
+                        savedProductId = result.ProductId;
                         results.Add(result);
                         imageFillProductIds.Add(result.ProductId);
                     }
+
+                    await RememberSupplierCodeAsync(
+                        request.StoreId,
+                        supplierName,
+                        line.SupplierCode,
+                        savedProductId,
+                        cancellationToken);
                 }
                 catch (Exception ex)
                 {
@@ -1718,6 +1781,8 @@ public sealed class InventoryService : IInventoryService
                     await transaction.RollbackAsync(cancellationToken);
                 return new ReceiveStockBatchResult(0, Array.Empty<ReceiveStockResult>(), errors);
             }
+
+            await _db.SaveChangesAsync(cancellationToken);
 
             if (transaction is not null)
                 await transaction.CommitAsync(cancellationToken);

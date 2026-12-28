@@ -19,6 +19,9 @@ export type StagedInvoiceLine = {
   matchedBarcode: string | null;
   matchedName: string | null;
   supplierCode: string | null;
+  /** Barcode printed on the invoice, when the reader found one. */
+  barcode?: string | null;
+  matchStatus?: string | null;
   /** yyyy-MM-dd when present on the invoice / pack-slip merge. */
   expiryDate?: string | null;
   /** 1-based product line on the invoice, in the order it was read. */
@@ -216,9 +219,12 @@ export function findStagedLineMatchForProduct(
 
   const barcode = (product.barcode ?? "").trim();
   if (barcode) {
-    const byBarcode = unused.find(
-      (l) => l.matchedBarcode && l.matchedBarcode.toLowerCase() === barcode.toLowerCase()
-    );
+    const byBarcode = unused.find((l) => {
+      const catalogBarcode = (l.matchedBarcode ?? "").trim().toLowerCase();
+      const invoiceBarcode = (l.barcode ?? "").trim().toLowerCase();
+      const scanned = barcode.toLowerCase();
+      return (catalogBarcode && catalogBarcode === scanned) || (invoiceBarcode && invoiceBarcode === scanned);
+    });
     if (byBarcode) return { line: byBarcode, quality: "exact" };
   }
 
@@ -264,6 +270,16 @@ export function findStagedLineMatchForProduct(
     (invoiceLen >= 3 && invoiceLen <= 12 && bestScore >= 1);
 
   return accepted ? { line: best, quality: "best_match" } : null;
+}
+
+export function markStagedLineUnused(
+  staging: StagedInvoiceImport,
+  lineId: string
+): StagedInvoiceImport {
+  return {
+    ...staging,
+    lines: staging.lines.map((l) => (l.id === lineId ? { ...l, used: false } : l)),
+  };
 }
 
 export function markStagedLineUsed(

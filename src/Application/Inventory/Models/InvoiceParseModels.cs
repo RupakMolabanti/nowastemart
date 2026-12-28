@@ -21,7 +21,7 @@ public sealed record InvoiceParseLineDto(
     decimal UnitCost,
     decimal LineTotal,
     bool IsFree,
-    /// <summary>exact | best_match | unmatched (legacy "matched" treated as exact by clients).</summary>
+    /// <summary>exact | possible_match | unmatched. possible_match is a suggestion only; legacy best_match is treated the same by clients.</summary>
     string MatchStatus,
     Guid? MatchedProductId,
     string? MatchedProductName,
@@ -36,4 +36,14 @@ public sealed record InvoiceParseLineDto(
     /// <summary>Line GST/tax dollars when printed on the invoice. Null when not stated.</summary>
     decimal? TaxAmount = null,
     /// <summary>Best-before / expiry when present on the invoice.</summary>
-    DateOnly? ExpiryDate = null);
+    DateOnly? ExpiryDate = null,
+    /// <summary>Barcode read from the invoice, when printed.</summary>
+    string? Barcode = null,
+    Guid? SuggestedProductId = null,
+    string? SuggestedProductName = null,
+    string? SuggestedBarcode = null,
+    string? SuggestedStockCode = null,
+    string? SuggestedSku = null,
+    string? SuggestedCategory = null,
+    decimal? SuggestedUnitPrice = null,
+    int? SuggestedStockOnHand = null);

@@ -2330,6 +2330,18 @@ select.input:focus {
   line-height: 1.35;
   color: #b45309;
 }
+.restock-match-actions,
+.restock-sheet-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.restock-unused-lines {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
 .restock-sheet-footer {
   display: flex;
   flex-wrap: wrap;

@@ -42,7 +42,19 @@ export type RestockSheetDraftRow = {
    * Full-invoice load only: catalog name was a fuzzy best match (not exact).
    * Used for row highlighting — not set for scan-map / one-by-one flow.
    */
-  invoiceNameMatch?: "exact" | "best_match";
+  invoiceNameMatch?: "exact" | "best_match" | "possible_match";
+  /** Supplier product code from the invoice, remembered after save. */
+  supplierCode?: string;
+  /** Staged invoice line this row was filled from, so the owner can switch it. */
+  stagedLineId?: string;
+  suggestedProductId?: string;
+  suggestedProductName?: string;
+  suggestedBarcode?: string;
+  suggestedStockCode?: string;
+  suggestedSku?: string;
+  suggestedCategory?: string;
+  suggestedUnitPrice?: number;
+  suggestedStockOnHand?: number;
   /** Invoice line description when qty/cost were taken from an invoice line. */
   invoiceLineName?: string;
   /** 1-based product line on the invoice this row's qty/cost came from. */
@@ -92,6 +104,14 @@ export function parseSheetDraftRow(
 
   if (!row.expiryDate) {
     return { ok: false, error: `${label} (${name}): expiry date is required.` };
+  }
+
+  if ((row.invoiceNameMatch === "possible_match" || row.invoiceNameMatch === "best_match") && !row.catalogProductId) {
+    return { ok: false, error: `${label} (${name}): confirm the possible catalog match, or mark it as a new product.` };
+  }
+
+  if ((row.mode === "new" || row.mode === "manual") && row.invoiceLineName && !row.category.trim()) {
+    return { ok: false, error: `${label} (${name}): choose a category.` };
   }
 
   const barcode = row.barcode.trim();

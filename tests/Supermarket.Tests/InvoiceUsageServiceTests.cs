@@ -35,4 +35,29 @@ public sealed class InvoiceUsageServiceTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.TryConsumeAsync(store.Id));
     }
+
+    [Fact]
+    public async Task EnsureAvailable_does_not_use_a_credit()
+    {
+        await using var db = TestDbFactory.Create();
+        var owner = new User
+        {
+            Email = "invoice-check@test.com",
+            PasswordHash = "x",
+            FullName = "O",
+            Role = UserRole.Owner,
+            IsActive = true
+        };
+        var store = new Store { OwnerId = owner.Id, Name = "S", IsActive = true };
+        db.Users.Add(owner);
+        db.Stores.Add(store);
+        await db.SaveChangesAsync();
+
+        var service = new InvoiceUsageService(db, new StoreScopeService(db, new FakeCurrentUser(owner.Id, UserRole.Owner)));
+        await service.EnsureAvailableAsync(store.Id);
+
+        var usage = await service.GetUsageAsync(store.Id);
+        Assert.Equal(0, usage.Used);
+        Assert.Equal(30, usage.Remaining);
+    }
 }

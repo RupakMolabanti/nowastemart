@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Inventory;
 using Supermarket.Application.Inventory.Interfaces;
 using Supermarket.Application.Inventory.Models;
 using Supermarket.Application.Suppliers.Interfaces;
@@ -135,8 +136,8 @@ public sealed class InvoiceParseService : IInvoiceParseService
         if (!string.IsNullOrEmpty(extension) && !allowed.Contains(extension))
             throw new InvalidOperationException("Supported formats: PDF, JPG, PNG, WEBP.");
 
-        // Consume a monthly credit before OCR/AI spend.
-        await _invoiceUsage.TryConsumeAsync(storeId, cancellationToken);
+        // Check the monthly limit first. The credit is used only after a successful read.
+        await _invoiceUsage.EnsureAvailableAsync(storeId, cancellationToken);
 
         await using var buffer = new MemoryStream();
         await documentStream.CopyToAsync(buffer, cancellationToken);
@@ -200,7 +201,9 @@ public sealed class InvoiceParseService : IInvoiceParseService
             ownerPrompt,
             cancellationToken);
 
-        return await ToParseResultAsync(storeId, supplierName, "AI", raw, cancellationToken);
+        var result = await ToParseResultAsync(storeId, supplierName, "AI", raw, cancellationToken);
+        await _invoiceUsage.TryConsumeAsync(storeId, cancellationToken);
+        return result;
     }
 
     private static string JoinTexts(string? pdfText, string? ocrText)
@@ -225,17 +228,22 @@ public sealed class InvoiceParseService : IInvoiceParseService
         CancellationToken cancellationToken)
     {
         var catalog = await LoadCatalogAsync(storeId, cancellationToken);
+        var supplierHint = string.IsNullOrWhiteSpace(supplierName)
+            ? raw.SupplierHint
+            : supplierName.Trim();
+        var supplierCodes = await LoadSupplierCodesAsync(storeId, supplierHint, cancellationToken);
         var lines = new List<InvoiceParseLineDto>(raw.Lines.Count);
 
         foreach (var line in raw.Lines)
         {
-            var match = MatchCatalog(line.CleanedName, catalog);
-            lines.Add(ToDto(line, match.Product, match.IsExact));
+            var match = InvoiceCatalogMatcher.Find(
+                line.CleanedName,
+                line.Barcode,
+                line.SupplierCode,
+                catalog,
+                supplierCodes);
+            lines.Add(ToDto(line, match));
         }
-
-        var supplierHint = string.IsNullOrWhiteSpace(supplierName)
-            ? raw.SupplierHint
-            : supplierName.Trim();
 
         return new InvoiceParseResult(
             SupplierHint: supplierHint,
@@ -246,7 +254,7 @@ public sealed class InvoiceParseService : IInvoiceParseService
             Warnings: raw.Warnings);
     }
 
-    private async Task<List<CatalogCandidate>> LoadCatalogAsync(Guid storeId, CancellationToken cancellationToken)
+    private async Task<List<InvoiceCatalogMatcher.CatalogProduct>> LoadCatalogAsync(Guid storeId, CancellationToken cancellationToken)
     {
         var rows = await _db.Products.AsNoTracking()
             .Where(p => p.StoreId == storeId && p.IsActive)
@@ -264,7 +272,7 @@ public sealed class InvoiceParseService : IInvoiceParseService
             .ToListAsync(cancellationToken);
 
         return rows
-            .Select(p => new CatalogCandidate(
+            .Select(p => new InvoiceCatalogMatcher.CatalogProduct(
                 p.Id,
                 p.Name,
                 ProductNameNormalizer.Normalize(p.Name),
@@ -277,40 +285,29 @@ public sealed class InvoiceParseService : IInvoiceParseService
             .ToList();
     }
 
-    private static CatalogMatchResult MatchCatalog(string cleanedName, IReadOnlyList<CatalogCandidate> catalog)
+    private async Task<Dictionary<string, Guid>> LoadSupplierCodesAsync(
+        Guid storeId,
+        string? supplierName,
+        CancellationToken cancellationToken)
     {
-        var normalized = ProductNameNormalizer.Normalize(cleanedName);
-        if (normalized.Length == 0 || catalog.Count == 0)
-            return CatalogMatchResult.None;
+        var key = (supplierName ?? string.Empty).Trim().ToLowerInvariant();
+        if (key.Length == 0)
+            return new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
 
-        var exact = catalog.FirstOrDefault(p => p.NormalizedName == normalized);
-        if (exact is not null)
-            return new CatalogMatchResult(exact, IsExact: true);
+        var rows = await _db.SupplierProductCodes.AsNoTracking()
+            .Where(m => m.StoreId == storeId && m.SupplierName == key)
+            .Select(m => new { m.SupplierCode, m.ProductId })
+            .ToListAsync(cancellationToken);
 
-        var tokens = TokenizeName(cleanedName);
-        if (tokens.Count == 0)
-            return CatalogMatchResult.None;
-
-        var minScore = Math.Min(2, tokens.Count);
-        var best = catalog
-            .Select(p => new { Product = p, Score = ScoreNameSimilarity(p.Name, tokens) })
-            .Where(x => x.Score >= minScore)
-            .OrderByDescending(x => x.Score)
-            .ThenByDescending(x => !string.IsNullOrWhiteSpace(x.Product.Barcode) ? 1 : 0)
-            .ThenBy(x => x.Product.Name)
-            .Select(x => x.Product)
-            .FirstOrDefault();
-
-        return best is null
-            ? CatalogMatchResult.None
-            : new CatalogMatchResult(best, IsExact: false);
+        return rows
+            .GroupBy(m => m.SupplierCode, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().ProductId, StringComparer.OrdinalIgnoreCase);
     }
 
-    private static InvoiceParseLineDto ToDto(InvoiceParseRawLine line, CatalogCandidate? match, bool isExact)
+    private static InvoiceParseLineDto ToDto(InvoiceParseRawLine line, InvoiceCatalogMatcher.Match match)
     {
-        var status = match is null
-            ? "unmatched"
-            : isExact ? "exact" : "best_match";
+        var confident = match.Status == "exact" ? match.Product : null;
+        var suggested = match.Status == "possible_match" ? match.Product : null;
         return new InvoiceParseLineDto(
             RawName: line.RawName,
             CleanedName: line.CleanedName,
@@ -324,49 +321,26 @@ public sealed class InvoiceParseService : IInvoiceParseService
             UnitCost: line.UnitCost,
             LineTotal: line.LineTotal,
             IsFree: line.IsFree,
-            MatchStatus: status,
-            MatchedProductId: match?.Id,
-            MatchedProductName: match?.Name,
-            MatchedBarcode: match?.Barcode,
-            MatchedStockCode: match?.StockCode,
-            MatchedSku: match?.Sku,
-            MatchedCategory: match?.Category,
-            MatchedUnitPrice: match?.UnitPrice,
-            MatchedStockOnHand: match?.StockOnHand,
+            MatchStatus: match.Status,
+            MatchedProductId: confident?.Id,
+            MatchedProductName: confident?.Name,
+            MatchedBarcode: confident?.Barcode,
+            MatchedStockCode: confident?.StockCode,
+            MatchedSku: confident?.Sku,
+            MatchedCategory: confident?.Category,
+            MatchedUnitPrice: confident?.UnitPrice,
+            MatchedStockOnHand: confident?.StockOnHand,
             TaxType: line.TaxType,
             TaxAmount: line.TaxAmount,
-            ExpiryDate: line.ExpiryDate);
-    }
-
-    private static List<string> TokenizeName(string value)
-    {
-        return value
-            .ToLowerInvariant()
-            .Split([' ', '-', '/', ',', '.', '(', ')'], StringSplitOptions.RemoveEmptyEntries)
-            .Where(t => t.Length >= 3)
-            .Distinct()
-            .ToList();
-    }
-
-    private static int ScoreNameSimilarity(string catalogName, IReadOnlyList<string> tokens)
-    {
-        var name = catalogName.ToLowerInvariant();
-        return tokens.Count(token => name.Contains(token));
-    }
-
-    private sealed record CatalogCandidate(
-        Guid Id,
-        string Name,
-        string NormalizedName,
-        string? Barcode,
-        string? StockCode,
-        string? Sku,
-        string Category,
-        decimal UnitPrice,
-        int StockOnHand);
-
-    private readonly record struct CatalogMatchResult(CatalogCandidate? Product, bool IsExact)
-    {
-        public static CatalogMatchResult None => new(null, false);
+            ExpiryDate: line.ExpiryDate,
+            Barcode: line.Barcode,
+            SuggestedProductId: suggested?.Id,
+            SuggestedProductName: suggested?.Name,
+            SuggestedBarcode: suggested?.Barcode,
+            SuggestedStockCode: suggested?.StockCode,
+            SuggestedSku: suggested?.Sku,
+            SuggestedCategory: suggested?.Category,
+            SuggestedUnitPrice: suggested?.UnitPrice,
+            SuggestedStockOnHand: suggested?.StockOnHand);
     }
 }

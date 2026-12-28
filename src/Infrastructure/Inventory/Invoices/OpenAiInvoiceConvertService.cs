@@ -149,7 +149,8 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
                 IsFree: isFree,
                 TaxType: NormalizeTax(line.TaxType),
                 TaxAmount: line.TaxAmount,
-                ExpiryDate: expiry));
+                ExpiryDate: expiry,
+                Barcode: NormalizeBarcode(line.Barcode)));
         }
 
         if (lines.Count == 0)
@@ -188,6 +189,7 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
               "rawName": "exact invoice description",
               "cleanedName": "product name without pack size noise when possible",
               "supplierCode": "string or null",
+              "barcode": "EAN/UPC digits or null",
               "unitType": "EACH or CTN",
               "unitsPerCarton": 12,
               "cartonsOrdered": 2,
@@ -209,6 +211,7 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
         - Skip totals, GST summary, freight, and discount-only rows unless they are free stock lines.
         - Prefer invoice numbers/costs as printed. If unit cost missing, derive from lineTotal / receivedUnits.
         - expiryDate only when clearly printed on the invoice.
+        - barcode only when an EAN, UPC, or GTIN is printed on that line. Digits only. Do not invent a barcode.
         """;
 
     private static string BuildUserPrompt(
@@ -281,5 +284,14 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
         public string? TaxType { get; set; }
         public decimal? TaxAmount { get; set; }
         public string? ExpiryDate { get; set; }
+        public string? Barcode { get; set; }
+    }
+
+    private static string? NormalizeBarcode(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+        var digits = new string(raw.Where(char.IsDigit).ToArray());
+        return digits.Length is >= 8 and <= 14 ? digits : null;
     }
 }

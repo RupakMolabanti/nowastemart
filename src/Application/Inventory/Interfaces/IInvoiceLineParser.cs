@@ -26,4 +26,6 @@ public sealed record InvoiceParseRawLine(
     /// <summary>Line GST/tax dollars when printed on the invoice. Null when not stated.</summary>
     decimal? TaxAmount = null,
     /// <summary>Best-before / expiry when printed on the invoice or pack slip merge.</summary>
-    DateOnly? ExpiryDate = null);
+    DateOnly? ExpiryDate = null,
+    /// <summary>Barcode / EAN when printed on the invoice. Digits only when usable.</summary>
+    string? Barcode = null);

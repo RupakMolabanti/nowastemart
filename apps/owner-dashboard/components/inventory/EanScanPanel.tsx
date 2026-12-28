@@ -25,6 +25,7 @@ import {
   invoiceSourceLineNumber,
   loadInvoiceImport,
   markStagedLineUsed,
+  markStagedLineUnused,
   remainingImportMs,
   saveInvoiceImport,
   unusedImportCount,
@@ -116,6 +117,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   /** Default: stage invoice for barcode scan fill. Optional: dump all lines into the sheet. */
   const [invoiceImportMode, setInvoiceImportMode] = useState<"scanMap" | "loadSheet">("scanMap");
+  const [invoiceReview, setInvoiceReview] = useState<InvoiceParseResponse | null>(null);
+  const [sheetFilter, setSheetFilter] = useState<"all" | "exact" | "possible" | "new">("all");
+  const [categoryNames, setCategoryNames] = useState<string[]>(["General"]);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [hint, setHint] = useState("");
@@ -161,6 +165,24 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   useEffect(() => {
     focusScanInput();
   }, [storeId, focusScanInput]);
+
+  useEffect(() => {
+    if (!storeId) return;
+    let cancelled = false;
+    void apiFetch(`/api/products/categories?storeId=${encodeURIComponent(storeId)}`)
+      .then(async (res) => {
+        if (!res.ok || cancelled) return;
+        const body = (await res.json().catch(() => ({}))) as { groups?: { name?: string }[]; Groups?: { Name?: string; name?: string }[] } | string[];
+        const names = Array.isArray(body)
+          ? body.map((c) => String(c).trim()).filter(Boolean)
+          : (body.groups ?? body.Groups ?? []).map((g) => String(g.name ?? (g as { Name?: string }).Name ?? "").trim()).filter(Boolean);
+        if (!cancelled && names.length > 0) setCategoryNames(names);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [storeId]);
 
   useEffect(() => {
     if (!storeId) {
@@ -463,6 +485,16 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       invoiceNameMatch: fields.invoiceNameMatch,
       invoiceLineName: fields.invoiceLineName,
       invoiceSourceLine: invoiceSourceLineNumber(fields.invoiceSourceLine) ?? undefined,
+      supplierCode: fields.supplierCode,
+      stagedLineId: fields.stagedLineId,
+      suggestedProductId: fields.suggestedProductId,
+      suggestedProductName: fields.suggestedProductName,
+      suggestedBarcode: fields.suggestedBarcode,
+      suggestedStockCode: fields.suggestedStockCode,
+      suggestedSku: fields.suggestedSku,
+      suggestedCategory: fields.suggestedCategory,
+      suggestedUnitPrice: fields.suggestedUnitPrice,
+      suggestedStockOnHand: fields.suggestedStockOnHand,
     };
   }
 
@@ -506,6 +538,24 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     MatchedStockOnHand?: number;
     supplierCode?: string;
     SupplierCode?: string;
+    barcode?: string | null;
+    Barcode?: string | null;
+    suggestedProductId?: string;
+    SuggestedProductId?: string;
+    suggestedProductName?: string;
+    SuggestedProductName?: string;
+    suggestedBarcode?: string;
+    SuggestedBarcode?: string;
+    suggestedStockCode?: string;
+    SuggestedStockCode?: string;
+    suggestedSku?: string;
+    SuggestedSku?: string;
+    suggestedCategory?: string;
+    SuggestedCategory?: string;
+    suggestedUnitPrice?: number;
+    SuggestedUnitPrice?: number;
+    suggestedStockOnHand?: number;
+    SuggestedStockOnHand?: number;
     taxType?: string | null;
     TaxType?: string | null;
   taxAmount?: number | string | null;
@@ -591,6 +641,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       matchedBarcode: (line.matchedBarcode ?? line.MatchedBarcode ?? null) || null,
       matchedName: (line.matchedProductName ?? line.MatchedProductName ?? null) || null,
       supplierCode: (line.supplierCode ?? line.SupplierCode ?? null) || null,
+      barcode: (line.barcode ?? line.Barcode ?? null) || null,
+      matchStatus: (line.matchStatus ?? line.MatchStatus ?? null) || null,
       expiryDate: expiryDateFromInvoiceLine(line) || null,
       sourceLine:
         invoiceSourceLineNumber(line.sourceLine ?? line.SourceLine) ?? index + 1,
@@ -598,8 +650,14 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     };
   }
 
+  function suggestedSellPrice(cost: number) {
+    if (!Number.isFinite(cost) || cost <= 0) return "";
+    return (Math.round(cost * 1.25 * 100) / 100).toFixed(2);
+  }
+
   function sheetRowFromInvoiceLine(line: InvoiceParseLine, index: number): RestockSheetDraftRow {
-    const barcode = (line.matchedBarcode ?? line.MatchedBarcode ?? "").trim();
+    const invoiceBarcode = (line.barcode ?? line.Barcode ?? "").trim();
+    const barcode = (line.matchedBarcode ?? line.MatchedBarcode ?? invoiceBarcode).trim();
     const invoiceName = (
       line.cleanedName ??
       line.CleanedName ??
@@ -621,30 +679,47 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     const isMatched = Boolean(productId);
     const stockCode = matchedStockCode || (!isMatched ? supplierCode : "");
     const rawStatus = (line.matchStatus ?? line.MatchStatus ?? "").toLowerCase();
-    const invoiceNameMatch: RestockSheetDraftRow["invoiceNameMatch"] =
-      !isMatched
-        ? undefined
-        : rawStatus === "best_match"
-          ? "best_match"
-          : "exact";
+    const possible = rawStatus === "possible_match" || rawStatus === "best_match";
+    const invoiceNameMatch: RestockSheetDraftRow["invoiceNameMatch"] = possible
+      ? "possible_match"
+      : isMatched
+        ? "exact"
+        : undefined;
+    const suggestedPrice = Number(line.suggestedUnitPrice ?? line.SuggestedUnitPrice ?? 0);
 
-    // Unmatched invoice items are new catalog products — owner must enter barcode/stock code.
-    return createDraftRow(isMatched ? "receive" : "new", barcode, {
-      name: name || "Invoice line",
-      stockCode,
-      sku: sku || defaultSkuFromBarcode(barcode),
-      category,
-      unitPrice: Number.isFinite(unitPrice) && unitPrice > 0 ? String(unitPrice) : "",
+    // Possible matches stay unconfirmed. New lines use the invoice barcode and a suggested shelf price.
+    return createDraftRow(isMatched && !possible ? "receive" : "new", isMatched && !possible ? barcode : invoiceBarcode, {
+      name: (possible ? invoiceName : name) || "Invoice line",
+      stockCode: possible ? supplierCode : stockCode,
+      sku: sku || defaultSkuFromBarcode(isMatched && !possible ? barcode : invoiceBarcode),
+      category: possible ? "" : category,
+      unitPrice:
+        isMatched && !possible && Number.isFinite(unitPrice) && unitPrice > 0
+          ? String(unitPrice)
+          : suggestedSellPrice(unitCost),
       unitCostPrice: Number.isFinite(unitCost) && unitCost >= 0 ? String(unitCost) : "",
       taxType: taxTypeFromInvoiceLine(line),
       taxAmount: taxAmountFromInvoiceLine(line),
       quantityToAdd: Number.isFinite(qty) && qty > 0 ? String(qty) : "",
       expiryDate: expiryDateFromInvoiceLine(line),
-      catalogProductId: productId || null,
-      currentStock: Number.isFinite(stockOnHand) ? stockOnHand : 0,
+      catalogProductId: isMatched && !possible ? productId : null,
+      currentStock: isMatched && !possible && Number.isFinite(stockOnHand) ? stockOnHand : 0,
       invoiceLineName: invoiceName || undefined,
       invoiceSourceLine: invoiceSourceLineNumber(line.sourceLine ?? line.SourceLine) ?? index + 1,
+      supplierCode: supplierCode || undefined,
       ...(invoiceNameMatch ? { invoiceNameMatch } : {}),
+      ...(possible
+        ? {
+            suggestedProductId: (line.suggestedProductId ?? line.SuggestedProductId ?? "").trim() || undefined,
+            suggestedProductName: (line.suggestedProductName ?? line.SuggestedProductName ?? "").trim() || undefined,
+            suggestedBarcode: (line.suggestedBarcode ?? line.SuggestedBarcode ?? "").trim() || undefined,
+            suggestedStockCode: (line.suggestedStockCode ?? line.SuggestedStockCode ?? "").trim() || undefined,
+            suggestedSku: (line.suggestedSku ?? line.SuggestedSku ?? "").trim() || undefined,
+            suggestedCategory: (line.suggestedCategory ?? line.SuggestedCategory ?? "").trim() || undefined,
+            suggestedUnitPrice: Number.isFinite(suggestedPrice) && suggestedPrice > 0 ? suggestedPrice : undefined,
+            suggestedStockOnHand: Number(line.suggestedStockOnHand ?? line.SuggestedStockOnHand ?? 0) || 0,
+          }
+        : {}),
     });
   }
 
@@ -654,11 +729,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       return;
     }
     const rows = lines.map((line) => {
-      const barcode = (line.matchedBarcode ?? "").trim();
+      const invoiceBarcode = (line.barcode ?? "").trim();
+      const barcode = (line.matchedBarcode ?? invoiceBarcode).trim();
       const isMatched = Boolean(line.matchedProductId);
-      return createDraftRow(isMatched ? "receive" : "new", barcode, {
+      return createDraftRow(isMatched ? "receive" : "new", isMatched ? barcode : invoiceBarcode, {
         name: (line.matchedName ?? line.cleanedName ?? line.rawName ?? "Invoice line").trim(),
         stockCode: isMatched ? "" : (line.supplierCode ?? "").trim(),
+        unitPrice: isMatched ? "" : suggestedSellPrice(line.unitCost ?? 0),
         unitCostPrice: String(line.unitCost ?? 0),
         taxType: line.taxType ?? "GstFree",
         taxAmount: line.taxAmount == null ? "" : String(line.taxAmount),
@@ -667,6 +744,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         catalogProductId: line.matchedProductId,
         invoiceLineName: (line.cleanedName || line.rawName || "").trim() || undefined,
         invoiceSourceLine: line.sourceLine,
+        supplierCode: line.supplierCode ?? undefined,
+        stagedLineId: line.id,
+        invoiceNameMatch: isMatched ? "exact" : undefined,
       });
     });
     setSheetLines((prev) => [...prev, ...rows]);
@@ -823,6 +903,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       expiryDate: line.expiryDate ?? "",
       invoiceLineName: invoiceLabel,
       invoiceSourceLine: line.sourceLine,
+      stagedLineId: line.id,
+      supplierCode: line.supplierCode ?? undefined,
       _invoiceHint: hint,
     };
   }
@@ -849,8 +931,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       const s = statusOf(l);
       return s === "exact" || s === "matched";
     }).length;
-    const bestMatchCount = parsedLines.filter((l) => statusOf(l) === "best_match").length;
-    const matchedCount = exactCount + bestMatchCount;
+    const bestMatchCount = parsedLines.filter((l) => {
+      const s = statusOf(l);
+      return s === "best_match" || s === "possible_match";
+    }).length;
+    const matchedCount = exactCount;
     const warnings = body.warnings ?? body.Warnings ?? [];
 
     if (invoiceImportMode === "loadSheet") {
@@ -860,14 +945,14 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       setInvoiceImport(null);
       setSuccess(
         `Loaded full invoice into sheet: ${rows.length} line${rows.length === 1 ? "" : "s"} from ${parser}` +
-          ` (${exactCount} exact, ${bestMatchCount} best-match, ${rows.length - matchedCount} unmatched). Review before saving.`
+          ` (${exactCount} exact, ${bestMatchCount} possible, ${rows.length - exactCount - bestMatchCount} new). Review before saving.`
       );
       setHint(
         bestMatchCount > 0
-          ? `${bestMatchCount} line${bestMatchCount === 1 ? "" : "s"} highlighted — exact product name not found, so the closest catalog match was used. Check those rows carefully.`
+          ? `${bestMatchCount} line${bestMatchCount === 1 ? "" : "s"} need a match confirmed. New lines need a barcode, shelf price, and category.`
           : warnings.length > 0
             ? warnings.join(" ")
-            : "Full invoice load — unmatched lines need a barcode and stock code, then set expiry and save."
+            : "Full invoice load — new lines need a barcode, shelf price, and category, then set expiry and save."
       );
       return;
     }
@@ -934,7 +1019,9 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         setError(formatApiError(body, "Could not convert this invoice with AI."));
         return;
       }
-      await applyParsedInvoice(body);
+      setInvoiceReview(body);
+      setSuccess("");
+      setHint("Check the invoice summary, then continue.");
       void apiFetch(`/api/inventory/invoice/usage?storeId=${storeId}`)
         .then(async (usageRes) => {
           if (!usageRes.ok) return;
@@ -1006,6 +1093,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             expiryDate: fromInvoice.expiryDate ?? "",
             invoiceLineName: (fromInvoice.cleanedName || fromInvoice.rawName || "").trim() || undefined,
             invoiceSourceLine: fromInvoice.sourceLine,
+            stagedLineId: fromInvoice.id,
+            supplierCode: fromInvoice.supplierCode ?? undefined,
           }
         : {}),
     });
@@ -1256,6 +1345,60 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     );
   }
 
+  function confirmPossibleMatch(rowId: string) {
+    setSheetLines((prev) =>
+      prev.map((row) => {
+        if (row.id !== rowId || !row.suggestedProductId) return row;
+        return {
+          ...row,
+          mode: "receive",
+          catalogProductId: row.suggestedProductId,
+          name: row.suggestedProductName || row.name,
+          barcode: row.suggestedBarcode || row.barcode,
+          stockCode: row.suggestedStockCode || row.stockCode,
+          sku: row.suggestedSku || row.sku,
+          category: row.suggestedCategory || row.category,
+          unitPrice: row.suggestedUnitPrice ? String(row.suggestedUnitPrice) : row.unitPrice,
+          currentStock: row.suggestedStockOnHand ?? 0,
+          invoiceNameMatch: "exact",
+        };
+      })
+    );
+  }
+
+  function markPossibleMatchAsNew(rowId: string) {
+    setSheetLines((prev) =>
+      prev.map((row) =>
+        row.id === rowId
+          ? { ...row, mode: "new", catalogProductId: null, invoiceNameMatch: undefined, currentStock: 0 }
+          : row
+      )
+    );
+  }
+
+  function switchInvoiceLine(rowId: string, nextLineId: string) {
+    if (!invoiceImport) return;
+    const row = sheetLines.find((r) => r.id === rowId);
+    const next = invoiceImport.lines.find((l) => l.id === nextLineId);
+    if (!row || !next) return;
+    let staging = invoiceImport;
+    if (row.stagedLineId) staging = markStagedLineUnused(staging, row.stagedLineId);
+    staging = markStagedLineUsed(staging, next.id);
+    saveInvoiceImport(storeId, staging);
+    setInvoiceImport(staging);
+    updateRow(rowId, {
+      stagedLineId: next.id,
+      invoiceLineName: (next.cleanedName || next.rawName || "").trim() || undefined,
+      invoiceSourceLine: next.sourceLine,
+      quantityToAdd: String(next.quantity ?? 0),
+      unitCostPrice: String(next.unitCost ?? 0),
+      taxType: next.taxType ?? "GstFree",
+      taxAmount: next.taxAmount == null ? "" : String(next.taxAmount),
+      expiryDate: next.expiryDate ?? row.expiryDate,
+      supplierCode: next.supplierCode ?? undefined,
+    });
+  }
+
   async function saveRestockToCatalog() {
     if (!storeId) return;
 
@@ -1289,6 +1432,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             quantityToAdd: line.quantityToAdd,
             expiryDate: line.expiryDate,
             productId: line.catalogProductId,
+            supplierCode: sheetLines.find((row) => row.id === line.id)?.supplierCode || null,
             createIfMissing:
               line.mode === "new" || line.mode === "manual" || !line.catalogProductId,
           })),
@@ -1534,6 +1678,42 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             </span>
           </div>
 
+          {invoiceReview ? (
+            <div className="restock-invoice-banner" role="status">
+              <div className="restock-invoice-banner-text">
+                {(() => {
+                  const lines = invoiceReview.lines ?? invoiceReview.Lines ?? [];
+                  const statusOf = (l: InvoiceParseLine) => (l.matchStatus ?? l.MatchStatus ?? "").toLowerCase();
+                  const exact = lines.filter((l) => ["exact", "matched"].includes(statusOf(l))).length;
+                  const possible = lines.filter((l) => ["possible_match", "best_match"].includes(statusOf(l))).length;
+                  return (
+                    <>
+                      <strong>Invoice read</strong>
+                      {` — ${lines.length} line${lines.length === 1 ? "" : "s"}: ${exact} exact, ${possible} possible, ${lines.length - exact - possible} new.`}
+                      {" Nothing is saved until you review the sheet."}
+                    </>
+                  );
+                })()}
+              </div>
+              <div className="restock-invoice-banner-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const body = invoiceReview;
+                    setInvoiceReview(null);
+                    void applyParsedInvoice(body);
+                  }}
+                >
+                  {invoiceImportMode === "loadSheet" ? "Load onto sheet" : "Stage for scanning"}
+                </button>
+                <button type="button" className="btn-secondary" onClick={() => setInvoiceReview(null)}>
+                  Discard
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           {invoiceImport ? (
             <div className="restock-invoice-banner" role="status">
               <div className="restock-invoice-banner-text">
@@ -1565,6 +1745,16 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                   Clear import
                 </button>
               </div>
+              <ul className="restock-unused-lines">
+                {invoiceImport.lines
+                  .filter((line) => !line.used)
+                  .map((line) => (
+                    <li key={line.id}>
+                      {formatInvoiceSourceLine(line.sourceLine) || "Line"} · {line.cleanedName || line.rawName}
+                      {line.quantity ? ` · qty ${line.quantity}` : ""}
+                    </li>
+                  ))}
+              </ul>
             </div>
           ) : null}
 
@@ -1650,6 +1840,25 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             </p>
           ) : (
             <>
+            <div className="restock-sheet-filters" role="group" aria-label="Filter sheet lines">
+              {(
+                [
+                  ["all", "All"],
+                  ["exact", "Exact"],
+                  ["possible", "Possible match"],
+                  ["new", "New"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={sheetFilter === id ? "btn" : "btn-secondary"}
+                  onClick={() => setSheetFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <table className="restock-sheet-table">
               <thead>
                 <tr>
@@ -1673,13 +1882,20 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
               </thead>
               <tbody>
                 {sheetLines.map((row, index) => {
+                  const isPossible =
+                    (row.invoiceNameMatch === "possible_match" || row.invoiceNameMatch === "best_match") &&
+                    !row.catalogProductId;
+                  const isNew = row.mode === "new" || row.mode === "manual" || !row.catalogProductId;
+                  if (sheetFilter === "exact" && row.invoiceNameMatch !== "exact") return null;
+                  if (sheetFilter === "possible" && !isPossible) return null;
+                  if (sheetFilter === "new" && (!isNew || isPossible)) return null;
                   const lineTotal = draftRowTotalCost(row);
                   const qtyNum = Number(row.quantityToAdd);
                   const projected =
                     row.mode === "receive" && Number.isFinite(qtyNum) && qtyNum > 0
                       ? row.currentStock + qtyNum
                       : null;
-                  const isBestMatch = row.invoiceNameMatch === "best_match";
+                  const isBestMatch = isPossible;
                   return (
                     <tr
                       key={row.id}
@@ -1746,11 +1962,33 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                           placeholder="Product name"
                           aria-label={`Row ${index + 1} name`}
                         />
-                        {isBestMatch ? (
-                          <p className="restock-best-match-note">
-                            Exact name match not found — using best match
-                            {row.invoiceLineName ? ` for “${row.invoiceLineName}”` : ""}.
-                          </p>
+                        {isPossible ? (
+                          <div className="restock-best-match-note">
+                            Possible match: {row.suggestedProductName || "a catalog product"}. Confirm it, or mark this line as new.
+                            <div className="restock-match-actions">
+                              <button type="button" className="btn-secondary" onClick={() => confirmPossibleMatch(row.id)}>
+                                Use this product
+                              </button>
+                              <button type="button" className="btn-secondary" onClick={() => markPossibleMatchAsNew(row.id)}>
+                                New product
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
+                        {isNew && !isPossible ? (
+                          <select
+                            className="cell-input"
+                            value={row.category}
+                            onChange={(e) => updateRow(row.id, { category: e.target.value })}
+                            aria-label={`Row ${index + 1} category`}
+                          >
+                            <option value="">Choose category</option>
+                            {categoryNames.map((name) => (
+                              <option key={name} value={name}>
+                                {name}
+                              </option>
+                            ))}
+                          </select>
                         ) : null}
                       </td>
                       <td
@@ -1763,7 +2001,24 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                             : "This row was not filled from an invoice line."
                         }
                       >
-                        {formatInvoiceSourceLine(row.invoiceSourceLine) || "—"}
+                        {invoiceImport && row.stagedLineId ? (
+                          <select
+                            className="cell-input"
+                            value={row.stagedLineId}
+                            onChange={(e) => switchInvoiceLine(row.id, e.target.value)}
+                            aria-label={`Row ${index + 1} invoice line`}
+                          >
+                            {invoiceImport.lines
+                              .filter((line) => !line.used || line.id === row.stagedLineId)
+                              .map((line) => (
+                                <option key={line.id} value={line.id}>
+                                  {(formatInvoiceSourceLine(line.sourceLine) || "Line") + " " + (line.cleanedName || line.rawName)}
+                                </option>
+                              ))}
+                          </select>
+                        ) : (
+                          formatInvoiceSourceLine(row.invoiceSourceLine) || "—"
+                        )}
                       </td>
                       <td className="cell-readonly">
                         {row.mode === "receive" ? (

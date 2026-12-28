@@ -29,6 +29,17 @@ public sealed class InvoiceUsageService : IInvoiceUsageService
         return ToStatus(store);
     }
 
+    public async Task EnsureAvailableAsync(Guid storeId, CancellationToken cancellationToken = default)
+    {
+        var usage = await GetUsageAsync(storeId, cancellationToken);
+        if (usage.Remaining <= 0)
+        {
+            throw new InvalidOperationException(
+                $"Invoice reading limit reached ({IInvoiceUsageService.MonthlyLimit} per month). " +
+                "Try again next month.");
+        }
+    }
+
     public async Task<InvoiceUsageStatus> TryConsumeAsync(Guid storeId, CancellationToken cancellationToken = default)
     {
         await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
