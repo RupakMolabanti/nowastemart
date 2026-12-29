@@ -309,7 +309,7 @@ export function AccountScreen({
           <SecondaryButton label="Shopping list" onPress={onOpenBuyList} />
           <SecondaryButton label="Store inquiries" onPress={onOpenInquiries} />
         </ButtonRow>
-        <SecondaryButton label="Group orders" onPress={onOpenGroups} />
+        <SecondaryButton label="Group Cart" onPress={onOpenGroups} />
         <View style={{ gap: 6, marginVertical: 4 }}>
           <Text style={typography.body}>
             {notificationsEnabled

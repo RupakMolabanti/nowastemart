@@ -627,7 +627,7 @@ public sealed class OrderService : IOrderService
                 "Wallet restored — payment was not completed",
                 cancellationToken);
             groupOrderReturn.Status = OrderStatus.Cancelled;
-            AppendStatusHistory(groupOrderReturn, OrderStatus.Cancelled, "Group order reopened — payment was not completed");
+            AppendStatusHistory(groupOrderReturn, OrderStatus.Cancelled, "Group Cart reopened — payment was not completed");
             if (groupOrderReturn.GroupOrderId is Guid reopenId)
                 await ReopenGroupOrderAsync(reopenId, cancellationToken);
             stillUnpaid.Remove(groupOrderReturn);
@@ -1441,15 +1441,15 @@ public sealed class OrderService : IOrderService
             ?? throw new InvalidOperationException("Store order not found.");
 
         if (groupOrder.StoreId != storeId)
-            throw new InvalidOperationException("This group order is for a different store.");
+            throw new InvalidOperationException("This Group Cart order is for a different store.");
         if (groupOrder.Group.IsClosed)
-            throw new InvalidOperationException("This group is closed.");
+            throw new InvalidOperationException("This Group Cart is closed.");
 
         var isMember = await _db.CustomerGroupMembers.AnyAsync(
             m => m.GroupId == groupOrder.GroupId && m.UserId == _currentUser.UserId,
             cancellationToken);
         if (!isMember)
-            throw new UnauthorizedAccessException("Join this group to check out.");
+            throw new UnauthorizedAccessException("Join this Group Cart to check out.");
 
         var canPay = groupOrder.Group.HostUserId == _currentUser.UserId
             || groupOrder.BackupPayerUserId == _currentUser.UserId;

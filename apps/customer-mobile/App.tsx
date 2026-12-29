@@ -313,11 +313,11 @@ function screenTitle(screen: Screen): string {
     case "account":
       return "Account";
     case "groups":
-      return "Group orders";
+      return "Group Cart";
     case "group":
-      return "Group";
+      return "Group Cart";
     case "groupJoin":
-      return "Join group";
+      return "Join Group Cart";
     case "storeDetails":
       return "Store details";
     case "storeCatalog":
@@ -1691,7 +1691,7 @@ function AppRoot() {
   }
 
   function groupRequestError(status: number, fallback: string): string {
-    if (status === 404) return "Group orders are not available on the server yet.";
+    if (status === 404) return "Group Cart is not available on the server yet.";
     return fallback;
   }
 
@@ -2607,10 +2607,10 @@ function AppRoot() {
         });
         const body = await res.json().catch(() => ({}));
         if (redirectIfSignedOut(res.status)) return;
-        if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not add to the group (${res.status})`)));
+        if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not add to the Group Cart (${res.status})`)));
         const detail = normalizeGroupDetail(body);
         setGroupDetail(detail);
-        setNotice(detail.addedNotice || "Added to the group order.");
+        setNotice(detail.addedNotice || "Added to the Group Cart.");
       } catch (err) {
         setError(describeCaughtError(err));
       } finally {
@@ -2845,14 +2845,14 @@ function AppRoot() {
   }
 
   async function openGroups() {
-    if (!requireSignIn("open group orders")) return;
+    if (!requireSignIn("open Group Cart")) return;
     setScreen("groups");
     setError(null);
     try {
       const res = await authedFetch("/api/customer/groups", { method: "GET" });
       const body = await res.json().catch(() => []);
       if (redirectIfSignedOut(res.status)) return;
-      if (!res.ok) throw new Error(groupRequestError(res.status, `Could not load groups (${res.status})`));
+      if (!res.ok) throw new Error(groupRequestError(res.status, `Could not load Group Cart (${res.status})`));
       setGroups((Array.isArray(body) ? body : []).map(normalizeGroupSummary));
     } catch (err) {
       setError(describeCaughtError(err));
@@ -2860,14 +2860,14 @@ function AppRoot() {
   }
 
   async function openGroup(groupId: string) {
-    if (!requireSignIn("open this group")) return;
+    if (!requireSignIn("open this Group Cart")) return;
     setScreen("group", { forcePush: true });
     setError(null);
     try {
       const res = await authedFetch(`/api/customer/groups/${groupId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
       if (redirectIfSignedOut(res.status)) return;
-      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not open group (${res.status})`)));
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not open Group Cart (${res.status})`)));
       const detail = normalizeGroupDetail(body);
       setGroupDetail(detail);
       if (detail.addedNotice) setNotice(detail.addedNotice);
@@ -2877,7 +2877,7 @@ function AppRoot() {
   }
 
   async function createGroup() {
-    if (!requireSignIn("create a group")) return;
+    if (!requireSignIn("create a Group Cart")) return;
     setLoading(true);
     try {
       const res = await authedFetch("/api/customer/groups", {
@@ -2886,7 +2886,7 @@ function AppRoot() {
       });
       const body = await res.json().catch(() => ({}));
       if (redirectIfSignedOut(res.status)) return;
-      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not create group (${res.status})`)));
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not create Group Cart (${res.status})`)));
       setGroupNameDraft("");
       const detail = normalizeGroupDetail(body);
       setGroupDetail(detail);
@@ -2914,7 +2914,7 @@ function AppRoot() {
       }
       const body = await res.json().catch(() => ({}));
       if (redirectIfSignedOut(res.status)) return;
-      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Group update failed (${res.status})`)));
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Group Cart update failed (${res.status})`)));
       setGroupDetail(normalizeGroupDetail(body));
     } catch (err) {
       setError(describeCaughtError(err));
@@ -2933,7 +2933,7 @@ function AppRoot() {
       setJoinPreview(normalizeInvitePreview(body));
     } catch (err) {
       setJoinPreview({
-        groupName: "Group",
+        groupName: "Group Cart",
         hostFirstName: "Host",
         memberCount: 0,
         canJoin: false,
@@ -2944,7 +2944,7 @@ function AppRoot() {
 
   async function joinPendingGroup() {
     if (!pendingJoinToken) return;
-    if (!requireSignIn("join this group")) return;
+    if (!requireSignIn("join this Group Cart")) return;
     setLoading(true);
     try {
       const res = await authedFetch(`/api/customer/groups/join/${encodeURIComponent(pendingJoinToken)}`, {
@@ -3695,14 +3695,14 @@ function AppRoot() {
       if (order.paymentRequired) {
         setNotice(
           placedGroupOrder
-            ? "Pay now to confirm. If you cancel, the items stay in the group order."
+            ? "Pay now to confirm. If you cancel, the items stay in the Group Cart."
             : "Pay now to confirm. If you cancel, the items stay in your cart."
         );
         setScreen("payOrder");
       } else if (placedGroupOrder) {
         setAllowBrandSubstitution(false);
         await restorePersonalCartAfterGroupCheckout();
-        setNotice("Group order placed. Your own cart is unchanged.");
+        setNotice("Group Cart order placed. Your own cart is unchanged.");
         setScreen("scheduleConfirm");
       } else {
         setCart(null);
@@ -4732,7 +4732,7 @@ function AppRoot() {
           <ScreenBody>
             {shoppingGroupId ? (
               <Text style={{ ...typography.caption, marginBottom: 8 }}>
-                Shopping for {shoppingGroupName || "your group"}. Items go into that group's store orders.
+                Shopping for {shoppingGroupName || "your Group Cart"}. Items go into that Group Cart's store orders.
               </Text>
             ) : null}
             {screen === "groups" ? (
@@ -5230,7 +5230,7 @@ function AppRoot() {
                 itemsLocked={Boolean(checkoutGroupOrderId)}
                 groupCheckoutNote={
                   checkoutGroupOrderId
-                    ? "Group checkout. Only the host or the chosen payer can pay, and only one payment can succeed."
+                    ? "Group Cart checkout. Only the host or the chosen payer can pay, and only one payment can succeed."
                     : null
                 }
               />
@@ -5285,7 +5285,7 @@ function AppRoot() {
                       setCheckoutGroupOrderId(null);
                       checkoutGroupOrderIdRef.current = null;
                       await restorePersonalCartAfterGroupCheckout();
-                      setError("Payment cancelled. The items are still in the group order.");
+                      setError("Payment cancelled. The items are still in the Group Cart.");
                       if (groupDetail?.groupId) await openGroup(groupDetail.groupId);
                       else await openGroups();
                       return;

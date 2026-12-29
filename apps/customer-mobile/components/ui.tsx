@@ -753,7 +753,7 @@ export function BottomNav({
     { key: "deals" as const, label: "Deals", icon: "pricetag-outline" as const, iconActive: "pricetag" as const, onPress: onDeals },
     { key: "imperfect" as const, label: "Imperfect", icon: "leaf-outline" as const, iconActive: "leaf" as const, onPress: onImperfect },
     { key: "list" as const, label: "List", icon: "list-outline" as const, iconActive: "list" as const, onPress: onList },
-    { key: "groups" as const, label: "Groups", icon: "people-outline" as const, iconActive: "people" as const, onPress: onGroups },
+    { key: "groups" as const, label: "Group Cart", icon: "people-outline" as const, iconActive: "people" as const, onPress: onGroups },
     { key: "orders" as const, label: "Orders", icon: "receipt-outline" as const, iconActive: "receipt" as const, onPress: onOrders },
   ];
 
@@ -768,7 +768,7 @@ export function BottomNav({
             style={styles.navItem}
             accessibilityRole="button"
             accessibilityLabel={
-              item.key === "list" ? "Shopping list" : item.key === "imperfect" ? "Imperfect sale" : item.key === "groups" ? "Group orders" : item.label
+              item.key === "list" ? "Shopping list" : item.key === "imperfect" ? "Imperfect sale" : item.key === "groups" ? "Group Cart" : item.label
             }
           >
             <View style={[styles.navPill, isActive && styles.navPillActive]}>
@@ -777,7 +777,7 @@ export function BottomNav({
                 size={18}
                 color={isActive ? colors.primary : colors.muted}
               />
-              <Text style={[styles.navLabel, isActive && styles.navLabelActive]}>{item.label}</Text>
+              <Text style={[styles.navLabel, isActive && styles.navLabelActive]} numberOfLines={1}>{item.label}</Text>
             </View>
           </Pressable>
         );

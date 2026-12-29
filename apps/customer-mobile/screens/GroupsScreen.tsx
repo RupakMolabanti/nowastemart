@@ -22,16 +22,16 @@ export function GroupsScreen({
   return (
     <>
       <Card>
-        <Text style={typography.label}>Group orders</Text>
+        <Text style={typography.label}>Group Cart</Text>
         <SectionTitle>Shop together</SectionTitle>
         <Text style={typography.body}>
-          Create a group, share the link, and add items from any store. Each store becomes its own order.
+          Create a Group Cart, share the link, and add items from any store. Each store becomes its own order.
         </Text>
-        <PremiumInput value={groupName} onChangeText={onGroupNameChange} placeholder="Group name, such as Home" />
-        <PrimaryButton label="Create group" onPress={onCreate} disabled={loading || groupName.trim().length < 2} />
+        <PremiumInput value={groupName} onChangeText={onGroupNameChange} placeholder="Name, such as Home" />
+        <PrimaryButton label="Create Group Cart" onPress={onCreate} disabled={loading || groupName.trim().length < 2} />
       </Card>
       {groups.length === 0 ? (
-        <EmptyState title="No groups yet" hint="Create a group and send the link to the people joining this shop." />
+        <EmptyState title="No Group Carts yet" hint="Create a Group Cart and send the link to the people joining this shop." />
       ) : (
         groups.map((group) => (
           <Card key={group.groupId}>
@@ -41,7 +41,7 @@ export function GroupsScreen({
               {group.openOrderCount > 0 ? ` · ${group.openOrderCount} open ${group.openOrderCount === 1 ? "order" : "orders"}` : ""}
               {group.isClosed ? " · Closed" : ""}
             </Text>
-            <SecondaryButton label="Open group" onPress={() => onOpen(group.groupId)} />
+            <SecondaryButton label="Open Group Cart" onPress={() => onOpen(group.groupId)} />
           </Card>
         ))
       )}

@@ -86,13 +86,13 @@ public sealed class GroupOrderService : IGroupOrderService
     {
         var group = await FindByTokenAsync(token, cancellationToken);
         if (group is null)
-            return new GroupInvitePreviewDto("Group", "Host", 0, false, "This invite link is not valid.");
+            return new GroupInvitePreviewDto("Group Cart", "Host", 0, false, "This invite link is not valid.");
         if (group.IsClosed)
-            return new GroupInvitePreviewDto(group.Name, FirstName(group.Host.FullName), group.Members.Count, false, "This group is closed.");
+            return new GroupInvitePreviewDto(group.Name, FirstName(group.Host.FullName), group.Members.Count, false, "This Group Cart is closed.");
         if (!group.InviteEnabled)
             return new GroupInvitePreviewDto(group.Name, FirstName(group.Host.FullName), group.Members.Count, false, "This invite link is turned off.");
         if (group.Members.Count >= MaxMembers)
-            return new GroupInvitePreviewDto(group.Name, FirstName(group.Host.FullName), group.Members.Count, false, "This group is full.");
+            return new GroupInvitePreviewDto(group.Name, FirstName(group.Host.FullName), group.Members.Count, false, "This Group Cart is full.");
 
         return new GroupInvitePreviewDto(group.Name, FirstName(group.Host.FullName), group.Members.Count, true, null);
     }
@@ -106,13 +106,13 @@ public sealed class GroupOrderService : IGroupOrderService
             ?? throw new InvalidOperationException("This invite link is not valid.");
 
         if (group.IsClosed)
-            throw new InvalidOperationException("This group is closed.");
+            throw new InvalidOperationException("This Group Cart is closed.");
         if (!group.InviteEnabled)
             throw new InvalidOperationException("This invite link is turned off.");
         if (group.Members.Any(m => m.UserId == _currentUser.UserId))
             return await GetAsync(group.Id, cancellationToken);
         if (group.Members.Count >= MaxMembers)
-            throw new InvalidOperationException("This group is full.");
+            throw new InvalidOperationException("This Group Cart is full.");
 
         _db.CustomerGroupMembers.Add(new CustomerGroupMember { GroupId = group.Id, UserId = _currentUser.UserId });
         await _db.SaveChangesAsync(cancellationToken);
@@ -120,7 +120,7 @@ public sealed class GroupOrderService : IGroupOrderService
         var joiner = await _db.Users.AsNoTracking().FirstAsync(u => u.Id == _currentUser.UserId, cancellationToken);
         foreach (var member in group.Members.Where(m => m.UserId != _currentUser.UserId))
         {
-            await NotifyAsync(member.UserId, "New group member", $"{FirstName(joiner.FullName)} joined {group.Name}.", cancellationToken);
+            await NotifyAsync(member.UserId, "New Group Cart member", $"{FirstName(joiner.FullName)} joined {group.Name}.", cancellationToken);
         }
 
         return await GetAsync(group.Id, cancellationToken);
@@ -158,7 +158,7 @@ public sealed class GroupOrderService : IGroupOrderService
     {
         var group = await RequireHostAsync(groupId, cancellationToken);
         if (await _db.GroupOrders.AnyAsync(o => o.GroupId == groupId && o.Status == GroupOrderStatus.CheckingOut, cancellationToken))
-            throw new InvalidOperationException("Finish or cancel the payment in progress before closing the group.");
+            throw new InvalidOperationException("Finish or cancel the payment in progress before closing the Group Cart.");
         group.IsClosed = true;
         group.InviteEnabled = false;
         group.UpdatedAtUtc = DateTime.UtcNow;
@@ -171,7 +171,7 @@ public sealed class GroupOrderService : IGroupOrderService
         EnsureCustomer();
         var group = await RequireMemberGroupAsync(groupId, cancellationToken);
         if (group.HostUserId == _currentUser.UserId)
-            throw new InvalidOperationException("The host can close the group instead of leaving.");
+            throw new InvalidOperationException("The host can close the Group Cart instead of leaving.");
         if (await _db.GroupOrders.AnyAsync(
                 o => o.GroupId == groupId && o.Status == GroupOrderStatus.CheckingOut && o.CheckoutUserId == _currentUser.UserId,
                 cancellationToken))
@@ -199,10 +199,10 @@ public sealed class GroupOrderService : IGroupOrderService
     {
         var group = await RequireHostAsync(groupId, cancellationToken);
         if (memberUserId == group.HostUserId)
-            throw new InvalidOperationException("The host stays in the group.");
+            throw new InvalidOperationException("The host stays in the Group Cart.");
         var member = await _db.CustomerGroupMembers.FirstOrDefaultAsync(
             m => m.GroupId == groupId && m.UserId == memberUserId,
-            cancellationToken) ?? throw new InvalidOperationException("That person is not in this group.");
+            cancellationToken) ?? throw new InvalidOperationException("That person is not in this Group Cart.");
         _db.CustomerGroupMembers.Remove(member);
 
         var paying = await _db.GroupOrders
@@ -227,7 +227,7 @@ public sealed class GroupOrderService : IGroupOrderService
 
         var group = await RequireMemberGroupAsync(groupId, cancellationToken);
         if (group.IsClosed)
-            throw new InvalidOperationException("This group is closed.");
+            throw new InvalidOperationException("This Group Cart is closed.");
 
         var product = await _db.Products.AsNoTracking()
             .Include(p => p.Store)
@@ -249,7 +249,7 @@ public sealed class GroupOrderService : IGroupOrderService
                 o => o.GroupId == groupId && o.Status != GroupOrderStatus.Placed && o.Items.Any(),
                 cancellationToken);
             if (openCount >= MaxOpenOrders)
-                throw new InvalidOperationException("This group already has 5 open store orders. Check one out before adding another store.");
+                throw new InvalidOperationException("This Group Cart already has 5 open store orders. Check one out before adding another store.");
 
             order = new GroupOrder { GroupId = groupId, StoreId = product.StoreId };
             _db.GroupOrders.Add(order);
@@ -278,7 +278,7 @@ public sealed class GroupOrderService : IGroupOrderService
 
         order.UpdatedAtUtc = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);
-        return await BuildDetailAsync(groupId, $"Added to the {product.Store.Name} group order.", cancellationToken);
+        return await BuildDetailAsync(groupId, $"Added to the {product.Store.Name} Group Cart.", cancellationToken);
     }
 
     public async Task<GroupDetailDto> SetItemQuantityAsync(Guid groupId, Guid itemId, int quantity, CancellationToken cancellationToken = default)
@@ -286,7 +286,7 @@ public sealed class GroupOrderService : IGroupOrderService
         EnsureCustomer();
         var group = await RequireMemberGroupAsync(groupId, cancellationToken);
         if (group.IsClosed)
-            throw new InvalidOperationException("This group is closed.");
+            throw new InvalidOperationException("This Group Cart is closed.");
 
         var item = await _db.GroupOrderItems
             .Include(i => i.GroupOrder).ThenInclude(o => o.Items)
@@ -334,7 +334,7 @@ public sealed class GroupOrderService : IGroupOrderService
             memberUserId = null;
         if (memberUserId is Guid payer &&
             !await _db.CustomerGroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == payer, cancellationToken))
-            throw new InvalidOperationException("Choose someone who is in this group.");
+            throw new InvalidOperationException("Choose someone who is in this Group Cart.");
 
         order.BackupPayerUserId = memberUserId;
         order.UpdatedAtUtc = DateTime.UtcNow;
@@ -344,7 +344,7 @@ public sealed class GroupOrderService : IGroupOrderService
         {
             await NotifyAsync(
                 notifyId,
-                "You can pay for a group order",
+                "You can pay for a Group Cart",
                 $"You can pay for the {group.Name} order if needed. Only one person can complete the payment.",
                 cancellationToken);
         }
@@ -397,10 +397,10 @@ public sealed class GroupOrderService : IGroupOrderService
             .Include(g => g.Orders).ThenInclude(o => o.Items).ThenInclude(i => i.Product)
             .Include(g => g.Orders).ThenInclude(o => o.Items).ThenInclude(i => i.AddedBy)
             .FirstOrDefaultAsync(g => g.Id == groupId, cancellationToken)
-            ?? throw new InvalidOperationException("Group not found.");
+            ?? throw new InvalidOperationException("Group Cart not found.");
 
         if (group.Members.All(m => m.UserId != userId))
-            throw new UnauthorizedAccessException("Join this group to open it.");
+            throw new UnauthorizedAccessException("Join this Group Cart to open it.");
 
         var isHost = group.HostUserId == userId;
         var orders = new List<GroupStoreOrderDto>();
@@ -553,7 +553,7 @@ public sealed class GroupOrderService : IGroupOrderService
     {
         EnsureCustomer();
         var group = await _db.CustomerGroups.FirstOrDefaultAsync(g => g.Id == groupId, cancellationToken)
-            ?? throw new InvalidOperationException("Group not found.");
+            ?? throw new InvalidOperationException("Group Cart not found.");
         if (group.HostUserId != _currentUser.UserId)
             throw new UnauthorizedAccessException("Only the host can do that.");
         return group;
@@ -563,12 +563,12 @@ public sealed class GroupOrderService : IGroupOrderService
     {
         EnsureCustomer();
         var group = await _db.CustomerGroups.FirstOrDefaultAsync(g => g.Id == groupId, cancellationToken)
-            ?? throw new InvalidOperationException("Group not found.");
+            ?? throw new InvalidOperationException("Group Cart not found.");
         var member = await _db.CustomerGroupMembers.AnyAsync(
             m => m.GroupId == groupId && m.UserId == _currentUser.UserId,
             cancellationToken);
         if (!member)
-            throw new UnauthorizedAccessException("Join this group to open it.");
+            throw new UnauthorizedAccessException("Join this Group Cart to open it.");
         return group;
     }
 
@@ -607,7 +607,7 @@ public sealed class GroupOrderService : IGroupOrderService
     {
         var clean = (name ?? string.Empty).Trim();
         if (clean.Length < 2)
-            throw new InvalidOperationException("Enter a group name.");
+            throw new InvalidOperationException("Enter a Group Cart name.");
         return clean.Length <= 60 ? clean : clean[..60];
     }
 

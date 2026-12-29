@@ -21,11 +21,15 @@ export function GroupJoinScreen({
 }) {
   return (
     <Card>
-      <Text style={typography.label}>Group invite</Text>
-      <SectionTitle>{preview?.groupName || "Join a group"}</SectionTitle>
+      <Text style={typography.label}>Group Cart invite</Text>
+      <SectionTitle>
+        {preview?.blockReason === "This invite link is not valid."
+          ? "Group Cart"
+          : preview?.groupName || "Join a Group Cart"}
+      </SectionTitle>
       {preview ? (
         <Text style={typography.body}>
-          {preview.hostFirstName} invited you. {preview.memberCount} {preview.memberCount === 1 ? "person is" : "people are"} already in this group.
+          {preview.hostFirstName} invited you. {preview.memberCount} {preview.memberCount === 1 ? "person is" : "people are"} already in this Group Cart.
         </Text>
       ) : (
         <Text style={typography.body}>Loading this invite…</Text>
@@ -34,7 +38,7 @@ export function GroupJoinScreen({
       {!signedIn ? (
         <PrimaryButton label="Sign in to join" onPress={onSignIn} />
       ) : (
-        <PrimaryButton label="Join group" onPress={onJoin} disabled={loading || !preview?.canJoin} />
+        <PrimaryButton label="Join Group Cart" onPress={onJoin} disabled={loading || !preview?.canJoin} />
       )}
       <SecondaryButton label="Not now" onPress={onDismiss} />
     </Card>

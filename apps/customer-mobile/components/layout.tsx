@@ -34,7 +34,7 @@ export function GroupsHeaderButton({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Group orders"
+      accessibilityLabel="Group Cart"
       hitSlop={8}
       style={[
         styles.groupsBtn,
@@ -43,7 +43,7 @@ export function GroupsHeaderButton({
       ]}
     >
       <Ionicons name={active ? "people" : "people-outline"} size={18} color={chrome ? colors.onChrome : colors.text} />
-      <Text style={[styles.groupsBtnLabel, chrome ? styles.groupsBtnLabelChrome : null]}>Groups</Text>
+      <Text style={[styles.groupsBtnLabel, chrome ? styles.groupsBtnLabelChrome : null]}>Group Cart</Text>
     </Pressable>
   );
 }

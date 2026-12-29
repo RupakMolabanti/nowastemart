@@ -38,7 +38,7 @@ public sealed class GroupOrderTests
         Assert.Equal(2, afterRice.OpenOrders.Count);
         Assert.Contains(afterRice.OpenOrders, o => o.StoreName == "Ashok Bombay");
         Assert.Contains(afterRice.OpenOrders, o => o.StoreName == "Second Store" && o.Items.Single().AddedByFirstName == "Member");
-        Assert.Equal("Added to the Second Store group order.", afterRice.AddedNotice);
+        Assert.Equal("Added to the Second Store Group Cart.", afterRice.AddedNotice);
         Assert.Equal(1, await db.CartItems.CountAsync());
         Assert.Single(afterMilk.OpenOrders);
     }

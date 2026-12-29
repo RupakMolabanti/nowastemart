@@ -48,23 +48,23 @@ export function GroupDetailScreen({
   onSetPayer: (groupOrderId: string, memberUserId: string | null) => void;
 }) {
   if (!group) {
-    return <EmptyState title="Loading group" hint="Fetching the shared orders…" />;
+    return <EmptyState title="Loading Group Cart" hint="Fetching the shared orders…" />;
   }
 
   return (
     <>
       <Card>
-        <Text style={typography.label}>{group.isHost ? "Your group" : `Hosted by ${group.hostFirstName}`}</Text>
+        <Text style={typography.label}>{group.isHost ? "Your Group Cart" : `Hosted by ${group.hostFirstName}`}</Text>
         <SectionTitle>{group.name}</SectionTitle>
         <Text style={typography.body}>
           {group.members.map((m) => m.firstName).join(", ")}
         </Text>
         {group.isClosed ? (
-          <Text style={typography.body}>This group is closed. Past orders stay here.</Text>
+          <Text style={typography.body}>This Group Cart is closed. Past orders stay here.</Text>
         ) : shopping ? (
-          <PrimaryButton label="Shopping for this group" onPress={onStopShopping} />
+          <PrimaryButton label="Shopping for this Group Cart" onPress={onStopShopping} />
         ) : (
-          <PrimaryButton label="Shop for this group" onPress={onShop} disabled={loading} />
+          <PrimaryButton label="Shop for this Group Cart" onPress={onShop} disabled={loading} />
         )}
         {!group.isClosed && group.isHost ? (
           <View style={{ gap: 8, marginTop: 8 }}>
@@ -85,7 +85,7 @@ export function GroupDetailScreen({
         <SectionTitle>Open orders</SectionTitle>
         <Text style={typography.caption}>Each store is its own order. The host pays, or one other person the host chooses. Only one of them can complete the payment.</Text>
         {group.openOrders.length === 0 ? (
-          <EmptyState title="No open orders" hint="Shop for this group and add items. A new store starts its own order." />
+          <EmptyState title="No open orders" hint="Shop for this Group Cart and add items. A new store starts its own order." />
         ) : (
           group.openOrders.map((order) => (
             <StoreOrderCard
@@ -129,9 +129,9 @@ export function GroupDetailScreen({
           </View>
         ))}
         {group.isHost && !group.isClosed ? (
-          <SecondaryButton label="Close group" onPress={onClose} />
+          <SecondaryButton label="Close Group Cart" onPress={onClose} />
         ) : null}
-        {!group.isHost ? <SecondaryButton label="Leave group" onPress={onLeave} /> : null}
+        {!group.isHost ? <SecondaryButton label="Leave Group Cart" onPress={onLeave} /> : null}
       </Card>
     </>
   );
