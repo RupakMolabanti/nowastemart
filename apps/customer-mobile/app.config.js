@@ -128,6 +128,7 @@ const config = {
           },
           ios: {
             deploymentTarget: "16.4",
+            useFrameworks: "dynamic",
           },
         },
       ],
