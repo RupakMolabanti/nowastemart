@@ -1,11 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const file = path.join(
-  __dirname,
-  "..",
-  "node_modules",
-  "expo-modules-core",
+const permissionFile = path.join(
   "android",
   "src",
   "main",
@@ -17,24 +13,32 @@ const file = path.join(
   "permissions",
   "PermissionsService.kt"
 );
+const file = [
+  path.join(__dirname, "..", "node_modules", "expo-modules-core", permissionFile),
+  path.join(__dirname, "..", "node_modules", "expo", "node_modules", "expo-modules-core", permissionFile),
+].find((candidate) => fs.existsSync(candidate));
 
-if (!fs.existsSync(file)) {
+if (!file) {
   console.log("PermissionsService.kt not found, skipping API 36 patch");
   process.exit(0);
 }
 
 const source = fs.readFileSync(file, "utf8");
-const from = "return requestedPermissions.contains(permission)";
+const replacements = [
+  ["return requestedPermissions.contains(permission)", "return requestedPermissions?.contains(permission) == true"],
+  ["return requestedPermissions!!.contains(permission)", "return requestedPermissions?.contains(permission) == true"],
+];
 const to = "return requestedPermissions?.contains(permission) == true";
 
 if (source.includes(to)) {
   console.log("expo-modules-core already patched for API 36");
   process.exit(0);
 }
-if (!source.includes(from)) {
-  console.error("PermissionsService.kt did not match the expected permission check");
-  process.exit(1);
+const match = replacements.find(([from]) => source.includes(from));
+if (!match) {
+  console.log("PermissionsService.kt no longer needs the API 36 patch");
+  process.exit(0);
 }
 
-fs.writeFileSync(file, source.replace(from, to));
+fs.writeFileSync(file, source.replace(match[0], match[1]));
 console.log("Patched expo-modules-core for API 36");

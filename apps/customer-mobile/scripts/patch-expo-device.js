@@ -19,8 +19,8 @@ const to = `  var isSimulator: Bool {
     #endif
   }`;
 
-if (source.includes(to)) {
-  console.log("expo-device already patched for Xcode 26");
+if (source.includes(to) || source.includes("#if targetEnvironment(simulator)")) {
+  console.log("expo-device already handles the simulator check");
   process.exit(0);
 }
 if (!source.includes(from)) {

@@ -1718,7 +1718,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 50,
-    elevation: 50,
     flexDirection: "row",
     backgroundColor: colors.bgElevated,
     borderTopWidth: 1,

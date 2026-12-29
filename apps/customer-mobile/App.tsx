@@ -5,7 +5,7 @@ import { Image as ExpoImage } from "expo-image";
 import { displayImageUrl } from "./lib/images";
 import { FeedScrollProvider, useFeedScrollApi } from "./lib/feedScroll";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, Pressable, ScrollView, Share, StatusBar, Text, View } from "react-native";
+import { Alert, AppState, BackHandler, Keyboard, PanResponder, Platform, Pressable, ScrollView, Share, StatusBar, Text, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import { ScanStorePickerModal, type ScanStoreChoice } from "./components/ScanStorePickerModal";
@@ -102,6 +102,8 @@ import { colors, shared, spacing, typography } from "./theme";
 import { preloadStripe } from "./lib/preloadStripe";
 import { confirmAction } from "./lib/confirm";
 import { confirmOrderPayment, presentNativePayment, refreshOrder } from "./lib/stripeCheckout";
+import { useForceUpdate } from "./lib/appUpdate";
+import { ForceUpdateScreen } from "./components/ForceUpdateScreen";
 
 installGlobalErrorHandlers();
 
@@ -449,10 +451,11 @@ function AppRoot() {
   const feedScroll = useFeedScrollApi();
   const [navStack, setNavStack] = useState<Screen[]>(["login"]);
   const screen = navStack[navStack.length - 1] ?? "login";
+  const forceUpdate = useForceUpdate(screen === "payOrder" || screen === "scheduleConfirm");
   const skipPopstate = useRef(false);
   const navStackRef = useRef(navStack);
   const goBackRef = useRef<() => void>(() => {});
-  const mainScrollRef = useRef<ScrollView>(null);
+  const mainScrollRef = useRef<ScrollViewInstance>(null);
   const scrollOffsetsRef = useRef<Partial<Record<Screen, number>>>({});
   const prevScreenRef = useRef<Screen>(screen);
   const pendingRestoreYRef = useRef<number | null>(null);
@@ -4134,7 +4137,12 @@ function AppRoot() {
     [accessToken]
   );
 
-  async function lookupBarcodeSuggestions(barcode: string, storeId?: string) {
+  async function lookupBarcodeSuggestions(barcode: string, storeId?: string): Promise<Array<{
+    productId: string;
+    storeId: string;
+    storeName: string;
+    productName: string;
+  }>> {
     const params = new URLSearchParams({
       q: barcode,
       mode: "products",
@@ -4334,7 +4342,7 @@ function AppRoot() {
       return;
     }
     if (prev.length <= 1) {
-      if (top && top !== "home" && top !== "login" && top !== "register" && top !== "forgot") {
+      if (top) {
         applyStack(["home"]);
         syncWebHistory("home", "replace");
       }
@@ -4691,6 +4699,16 @@ function AppRoot() {
     );
   }
 
+  if (forceUpdate.blocking && forceUpdate.storeUrl) {
+    return (
+      <View style={shared.phoneShellOuter}>
+        <View style={shared.phoneShellInner}>
+          <ForceUpdateScreen storeUrl={forceUpdate.storeUrl} onRetry={() => void forceUpdate.recheck()} />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={shared.phoneShellOuter}>
       <View style={shared.phoneShellInner}>
@@ -4698,11 +4716,7 @@ function AppRoot() {
       style={shared.safe}
       edges={showAppTopBar ? ["right", "left"] : ["top", "right", "left"]}
     >
-      <StatusBar
-        barStyle={showAppTopBar ? "light-content" : "dark-content"}
-        backgroundColor="transparent"
-        translucent
-      />
+      <StatusBar barStyle={showAppTopBar ? "light-content" : "dark-content"} />
       <AmbientBackground subtle={!showAuth} />
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} onScanned={onBarcodeScanned} />
       <ScanStorePickerModal

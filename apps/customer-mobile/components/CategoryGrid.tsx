@@ -33,7 +33,7 @@ export function CategoryTile({
     >
       {photo ? (
         <View style={styles.photoCard} collapsable={false}>
-          {!loaded ? <SkeletonBlock style={StyleSheet.absoluteFillObject} radius={999} /> : null}
+          {!loaded ? <SkeletonBlock style={StyleSheet.absoluteFill} radius={999} /> : null}
           <Image
             source={photo}
             style={styles.photo}

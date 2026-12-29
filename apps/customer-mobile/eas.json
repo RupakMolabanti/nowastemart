@@ -24,7 +24,7 @@
       },
       "ios": {
         "resourceClass": "m-medium",
-        "image": "macos-sequoia-15.6-xcode-26.0"
+        "image": "sdk-58"
       },
       "android": {
         "buildType": "app-bundle"
@@ -40,7 +40,7 @@
       },
       "ios": {
         "resourceClass": "m-medium",
-        "image": "macos-sequoia-15.6-xcode-26.0"
+        "image": "sdk-58"
       },
       "android": {
         "buildType": "app-bundle"
@@ -57,7 +57,7 @@
       "ios": {
         "resourceClass": "m-medium",
         "simulator": false,
-        "image": "macos-sequoia-15.6-xcode-26.0"
+        "image": "sdk-58"
       },
       "android": {
         "buildType": "apk"

@@ -44,7 +44,7 @@ export function getRecentCrashes() {
 }
 
 export function installGlobalErrorHandlers() {
-  const ErrorUtils = (global as { ErrorUtils?: { getGlobalHandler?: () => unknown; setGlobalHandler?: (h: (e: unknown, isFatal?: boolean) => void) => void } }).ErrorUtils;
+  const ErrorUtils = (globalThis as { ErrorUtils?: { getGlobalHandler?: () => unknown; setGlobalHandler?: (h: (e: unknown, isFatal?: boolean) => void) => void } }).ErrorUtils;
   if (!ErrorUtils?.getGlobalHandler || !ErrorUtils.setGlobalHandler) return;
 
   const previous = ErrorUtils.getGlobalHandler();

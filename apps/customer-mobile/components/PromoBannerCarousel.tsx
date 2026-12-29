@@ -8,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  type ScrollViewInstance,
   Text,
   View,
 } from "react-native";
@@ -44,7 +45,7 @@ export function PromoBannerCarousel({
   /** Show a hero skeleton while banners are still fetching. */
   loading?: boolean;
 }) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(0);
   const [trackWidth, setTrackWidth] = useState(0);
   const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
@@ -154,7 +155,7 @@ export function PromoBannerCarousel({
                 ) : (
                   <>
                     {!loaded ? (
-                      <SkeletonBlock style={StyleSheet.absoluteFillObject} radius={0} />
+                      <SkeletonBlock style={StyleSheet.absoluteFill} radius={0} />
                     ) : null}
                     <Image
                       source={{ uri: banner.imageUrl }}

@@ -1,7 +1,7 @@
 {
   "configVersion": 0,
   "apple": {
-    "version": "1.0.1",
+    "version": "1.0.10",
     "release": {
       "automaticRelease": true
     },
@@ -16,7 +16,7 @@
         "marketingUrl": "https://www.nowastemart.com/",
         "keywords": ["grocery", "supermarket", "deals", "delivery", "pickup", "food"],
         "description": "InfiCart lets you shop participating stores from your phone. Browse products and deals, scan a barcode, and order for pickup or delivery.\n\nPay by card in the app. Apple Pay and Google Pay appear when your phone supports them. Some stores also accept cash on delivery. Store credit from a cancelled order stays with that store.\n\nThe store packs the groceries. Prices, stock, delivery fees, and delivery times are set by the store and shown before you pay. A small InfiCart service fee is included in the total.\n\nTurn on notifications to hear when the store accepts your order, when it is ready, and when a delivery is on the way or has arrived.",
-        "releaseNotes": "Search stays in place while browsing a category, and old suggestions clear when the search is empty. Filters and Sort by are separate, and more than one category can be selected. Filter choices wrap instead of scrolling sideways, and the product store button is a normal single line."
+        "releaseNotes": "This update keeps the Android app working on phones that use 16 KB memory pages. When a new version is available in the store, the app asks you to update before you continue."
       }
     },
     "review": {
