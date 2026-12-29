@@ -1,14 +1,14 @@
 export type ProductSortBy = "featured" | "priceAsc" | "priceDesc" | "nameAsc" | "discountDesc";
 
 export type ProductFilterState = {
-  category: string | null;
+  categories: string[];
   sortBy: ProductSortBy;
   minPrice: string;
   maxPrice: string;
 };
 
 export const DEFAULT_PRODUCT_FILTERS: ProductFilterState = {
-  category: null,
+  categories: [],
   sortBy: "featured",
   minPrice: "",
   maxPrice: "",
@@ -145,9 +145,9 @@ export function applyProductFilters<T extends FilterableOffer>(
 ): T[] {
   let next = offers.slice();
 
-  if (filters.category) {
-    const wanted = filters.category.toLowerCase();
-    next = next.filter((o) => categoryParent(o.category).toLowerCase() === wanted);
+  if (filters.categories.length > 0) {
+    const wanted = new Set(filters.categories.map((category) => category.trim().toLowerCase()).filter(Boolean));
+    next = next.filter((o) => wanted.has(categoryParent(o.category).toLowerCase()));
   }
 
   const min = Number.parseFloat(filters.minPrice);
@@ -180,10 +180,13 @@ export function applyProductFilters<T extends FilterableOffer>(
 }
 
 export function filtersAreActive(filters: ProductFilterState): boolean {
-  return Boolean(
-    filters.category ||
-      filters.sortBy !== "featured" ||
-      filters.minPrice.trim() ||
-      filters.maxPrice.trim()
-  );
+  return categoryFiltersAreActive(filters) || sortIsActive(filters);
+}
+
+export function categoryFiltersAreActive(filters: ProductFilterState): boolean {
+  return Boolean(filters.categories.length > 0 || filters.minPrice.trim() || filters.maxPrice.trim());
+}
+
+export function sortIsActive(filters: ProductFilterState): boolean {
+  return filters.sortBy !== "featured";
 }

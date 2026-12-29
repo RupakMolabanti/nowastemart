@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
@@ -247,6 +247,23 @@ export function CatalogSearchBar({
   onSelectSuggestion?: (item: SearchSuggestion) => void;
   autoFocus?: boolean;
 }) {
+  const [focused, setFocused] = useState(autoFocus);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimer.current) clearTimeout(blurTimer.current);
+    };
+  }, []);
+
+  function keepSuggestionsOpen() {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    blurTimer.current = null;
+    setFocused(true);
+  }
+
+  const showSuggestions = focused && Boolean(suggestions && suggestions.length > 0);
+
   return (
     <View style={styles.searchWrap}>
       <View style={styles.searchModeRow}>
@@ -273,6 +290,11 @@ export function CatalogSearchBar({
           onSubmitEditing={() => onSubmit()}
           style={styles.searchInput}
           autoFocus={autoFocus}
+          onFocus={keepSuggestionsOpen}
+          onBlur={() => {
+            if (blurTimer.current) clearTimeout(blurTimer.current);
+            blurTimer.current = setTimeout(() => setFocused(false), 180);
+          }}
           // Keep the field focusable on web / PWA after navigation from Home.
           {...(Platform.OS === "web" ? ({ autoFocus } as object) : {})}
         />
@@ -288,11 +310,12 @@ export function CatalogSearchBar({
           <Ionicons name="scan-outline" size={22} color={colors.onPrimary} />
         </Pressable>
       </View>
-      {suggestions && suggestions.length > 0 ? (
+      {showSuggestions ? (
         <View style={styles.suggestBox}>
-          {suggestions.map((item) => (
+          {suggestions!.map((item) => (
             <Pressable
               key={`${item.kind}-${item.id}`}
+              onPressIn={keepSuggestionsOpen}
               onPress={() => onSelectSuggestion?.(item)}
               style={({ pressed }) => [styles.suggestRow, pressed && styles.suggestRowPressed]}
             >

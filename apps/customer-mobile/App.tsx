@@ -11,7 +11,7 @@ import { BarcodeScannerModal } from "./components/BarcodeScannerModal";
 import { ScanStorePickerModal, type ScanStoreChoice } from "./components/ScanStorePickerModal";
 import type { PromoBannerItem } from "./components/PromoBannerCarousel";
 import type { OfferFeedHandlers } from "./components/OfferFeed";
-import { AppTopBar, ScreenBody, TabBrandHeader, type CatalogSearchMode, type SearchSuggestion } from "./components/layout";
+import { AppTopBar, CatalogSearchBar, ScreenBody, TabBrandHeader, type CatalogSearchMode, type SearchSuggestion } from "./components/layout";
 import {
   AmbientBackground,
   BottomNav,
@@ -625,6 +625,12 @@ function AppRoot() {
   const [searchItems, setSearchItems] = useState<NormalizedOffer[]>([]);
   const [searchPage, setSearchPage] = useState(1);
   const [searchHasMore, setSearchHasMore] = useState(false);
+  const [categoryFilterItems, setCategoryFilterItems] = useState<NormalizedOffer[]>([]);
+  const [categoryFilterPage, setCategoryFilterPage] = useState(1);
+  const [categoryFilterHasMore, setCategoryFilterHasMore] = useState(false);
+  const [usingCategoryFilter, setUsingCategoryFilter] = useState(false);
+  const categoryFilterGen = useRef(0);
+  const categoryFilterRef = useRef<string[]>([]);
 
   const [nearbyStores, setNearbyStores] = useState<NormalizedStore[]>([]);
   const [storeSearch, setStoreSearch] = useState("");
@@ -634,6 +640,12 @@ function AppRoot() {
   const [searchSuggestions, setSearchSuggestions] = useState<SearchSuggestion[]>([]);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const suggestSeq = useRef(0);
+  const searchRef = useRef(search);
+  const storeSearchRef = useRef(storeSearch);
+  const storeCatalogQueryRef = useRef(storeCatalogQuery);
+  searchRef.current = search;
+  storeSearchRef.current = storeSearch;
+  storeCatalogQueryRef.current = storeCatalogQuery;
 
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [selectedProductStoreId, setSelectedProductStoreId] = useState("");
@@ -1019,6 +1031,12 @@ function AppRoot() {
       skipListReloadRef.current = false;
       return;
     }
+    categoryFilterGen.current += 1;
+    categoryFilterRef.current = [];
+    setUsingCategoryFilter(false);
+    setCategoryFilterItems([]);
+    setCategoryFilterHasMore(false);
+    setCategoryFilterPage(1);
     if (screen === "home") {
       setSearch("");
       setStoreSearch("");
@@ -2318,6 +2336,12 @@ function AppRoot() {
         const res = await authedFetch(`/api/customer/suggest?${params}`, { method: "GET" });
         const body = await res.json().catch(() => ({}));
         if (!res.ok || seq !== suggestSeq.current) return;
+        const liveQuery = storeId
+          ? storeCatalogQueryRef.current
+          : mode === "stores"
+            ? storeSearchRef.current
+            : searchRef.current;
+        if (liveQuery.trim() !== q) return;
 
         const products = Array.isArray(body.products)
           ? body.products
@@ -2364,6 +2388,7 @@ function AppRoot() {
     if (screen === "search") {
       const term = searchMode === "stores" ? storeSearch : search;
       if (term.trim().length < 1) {
+        suggestSeq.current += 1;
         if (searchMode === "stores") {
           if (nearbyStores.length > 0) {
             seedStoreSuggestions(nearbyStores);
@@ -2384,6 +2409,7 @@ function AppRoot() {
     if (screen === "storeDetails") {
       const term = storeCatalogQuery;
       if (term.trim().length < 1 || !selectedStore?.storeId) {
+        suggestSeq.current += 1;
         setSearchSuggestions([]);
         return;
       }
@@ -2392,6 +2418,7 @@ function AppRoot() {
       }, 250);
       return () => clearTimeout(t);
     }
+    suggestSeq.current += 1;
     setSearchSuggestions([]);
     // nearbyStores: re-seed empty store-search suggestions once stores load
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4235,9 +4262,14 @@ function AppRoot() {
     void runSearch(1, false, term, null);
   }
 
+  const categoryFilterScreen =
+    screen === "home" || screen === "search" || screen === "storeCatalog" || screen === "storeDetails";
+  const showingCategoryFilter = usingCategoryFilter && categoryFilterScreen;
+
   const currentList = useMemo(() => {
-    const items =
-      screen === "home"
+    const items = showingCategoryFilter
+      ? categoryFilterItems
+      : screen === "home"
         ? homeItems
         : screen === "deals"
           ? dealItems
@@ -4249,10 +4281,20 @@ function AppRoot() {
                 ? storeCatalogItems
                 : [];
     return groupCatalogOffers(items);
-  }, [screen, homeItems, dealItems, imperfectSaleItems, searchItems, storeCatalogItems]);
+  }, [
+    showingCategoryFilter,
+    categoryFilterItems,
+    screen,
+    homeItems,
+    dealItems,
+    imperfectSaleItems,
+    searchItems,
+    storeCatalogItems,
+  ]);
 
-  const listHasMore =
-    screen === "home"
+  const listHasMore = showingCategoryFilter
+    ? categoryFilterHasMore
+    : screen === "home"
       ? homeHasMore
       : screen === "deals"
         ? dealHasMore
@@ -4263,8 +4305,9 @@ function AppRoot() {
             : screen === "storeCatalog" || screen === "storeDetails"
               ? storeCatalogHasMore
               : false;
-  const listPage =
-    screen === "home"
+  const listPage = showingCategoryFilter
+    ? categoryFilterPage
+    : screen === "home"
       ? homePage
       : screen === "deals"
         ? dealPage
@@ -4477,16 +4520,95 @@ function AppRoot() {
     [cartQtyByProduct, stockWatchProductIds]
   );
 
+  function mergeCategoryOffers(pages: NormalizedOffer[][]) {
+    const seen = new Set<string>();
+    const merged: NormalizedOffer[] = [];
+    for (const page of pages) {
+      for (const offer of page) {
+        const key = `${offer.productId}:${offer.storeId}:${offer.isDamaged ? "1" : "0"}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(offer);
+      }
+    }
+    return merged;
+  }
+
+  async function loadCategoryFilter(categories: string[], page = 1, append = false) {
+    const selected = categories.map((category) => category.trim()).filter(Boolean);
+    if (selected.length === 0) return;
+    const gen = ++categoryFilterGen.current;
+    const storeScope = screen === "storeCatalog" || screen === "storeDetails";
+    const storeId = storeCatalogStoreId || selectedStore?.storeId || "";
+    if (storeScope && !storeId) return;
+    if (!append) setLoading(true);
+    setError(null);
+    try {
+      const query = storeScope ? storeCatalogQuery.trim() : screen === "search" ? search.trim() : "";
+      const pages = await Promise.all(
+        selected.map(async (category) => {
+          const params = new URLSearchParams({
+            page: String(page),
+            pageSize: String(PAGE_SIZE),
+            category,
+          });
+          if (query) params.set("q", query);
+          const path = storeScope
+            ? `/api/customer/stores/${storeId}/products?${params.toString()}`
+            : `/api/customer/search?${params.toString()}`;
+          const res = await authedFetch(path, { method: "GET" }, true, 35000);
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(`Could not load ${category} (${res.status})`);
+          return parsePagedOffers(body, []);
+        })
+      );
+      if (gen !== categoryFilterGen.current) return;
+      const merged = mergeCategoryOffers(pages.map((result) => result.items));
+      setCategoryFilterItems((previous) => (append ? mergeCategoryOffers([previous, merged]) : merged));
+      setCategoryFilterPage(page);
+      setCategoryFilterHasMore(pages.some((result) => result.hasNext));
+      setUsingCategoryFilter(true);
+    } catch (err) {
+      if (gen !== categoryFilterGen.current) return;
+      setError(describeCaughtError(err));
+    } finally {
+      if (gen === categoryFilterGen.current && !append) setLoading(false);
+    }
+  }
+
+  function applyCategoryFilter(categories: string[]) {
+    const selected = categories.map((category) => category.trim()).filter(Boolean);
+    categoryFilterRef.current = selected;
+    const browseCategory =
+      screen === "storeCatalog" || screen === "storeDetails"
+        ? storeSelectedCategory
+        : screen === "search"
+          ? selectedCategory
+          : null;
+    const sameAsBrowse =
+      Boolean(browseCategory) && selected.length === 1 && selected[0] === browseCategory;
+    if (selected.length === 0 || sameAsBrowse) {
+      categoryFilterGen.current += 1;
+      setUsingCategoryFilter(false);
+      setCategoryFilterItems([]);
+      setCategoryFilterHasMore(false);
+      setCategoryFilterPage(1);
+      return;
+    }
+    void loadCategoryFilter(selected, 1, false);
+  }
+
   function loadMoreList(_page?: number) {
     if (loading || loadingMoreRef.current || !listHasMore) return;
     // Home stays short until the shopper taps Show all.
-    if (screen === "home" && !homeShowAllProducts) return;
+    if (screen === "home" && !homeShowAllProducts && !showingCategoryFilter) return;
     const next = listPage + 1;
     loadingMoreRef.current = true;
     const done = () => {
       loadingMoreRef.current = false;
     };
-    if (screen === "home") void loadHome(next, true).finally(done);
+    if (showingCategoryFilter) void loadCategoryFilter(categoryFilterRef.current, next, true).finally(done);
+    else if (screen === "home") void loadHome(next, true).finally(done);
     else if (screen === "deals") void loadDeals(next, true).finally(done);
     else if (screen === "imperfectSale") void loadImperfectSale(next, true).finally(done);
     else if (screen === "storeCatalog" || screen === "storeDetails")
@@ -4625,6 +4747,38 @@ function AppRoot() {
           cartActive={screen === "shoppingList"}
           accountActive={screen === "account"}
         />
+      ) : null}
+
+      {screen === "search" ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.sm, backgroundColor: colors.bg }}>
+          <CatalogSearchBar
+            mode={searchMode}
+            onModeChange={(mode) => {
+              setSearchMode(mode);
+              setSearchSuggestions([]);
+              if (mode === "stores") {
+                if (nearbyStores.length > 0) seedStoreSuggestions(nearbyStores);
+                void loadNearbyStores({ quiet: true, seedSuggestions: true });
+              }
+            }}
+            value={searchMode === "stores" ? storeSearch : search}
+            onChangeText={searchMode === "stores" ? setStoreSearch : setSearch}
+            onSubmit={submitCatalogSearch}
+            onScan={() => {
+              Keyboard.dismiss();
+              setSearchMode("products");
+              setSearchSuggestions([]);
+              setScannerOpen(true);
+            }}
+            suggestions={
+              searchMode === "products" && !search.trim()
+                ? []
+                : searchSuggestions
+            }
+            onSelectSuggestion={onSelectSuggestion}
+            autoFocus={!selectedCategory}
+          />
+        </View>
       ) : null}
 
       {screen === "home" ? (
@@ -4905,7 +5059,8 @@ function AppRoot() {
                 loading={loading}
                 page={listPage}
                 hasMore={listHasMore}
-                showAllProducts={homeShowAllProducts}
+                showAllProducts={homeShowAllProducts || showingCategoryFilter}
+                onFilterCategoriesChange={applyCategoryFilter}
                 hideSearch
                 onSearchChange={setSearch}
                 onSubmitSearch={submitCatalogSearch}
@@ -4957,7 +5112,6 @@ function AppRoot() {
                 offerHandlers={offerHandlers}
                 onBrowseHome={() => setScreen("home")}
                 onBrowseImperfect={() => setScreen("imperfectSale")}
-                onSelectCategory={(name) => openCategory(name)}
               />
             ) : null}
 
@@ -4972,7 +5126,7 @@ function AppRoot() {
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
                 activeCategory={storeSelectedCategory}
-                onSelectCategory={browseStoreCategory}
+                onCategoriesChange={applyCategoryFilter}
                 onClearCategory={clearStoreCategory}
               />
             ) : null}
@@ -4985,7 +5139,6 @@ function AppRoot() {
                 hasMore={listHasMore}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
-                onSelectCategory={(name) => openCategory(name)}
                 watchingImperfectSale={watchingImperfectSale}
                 onToggleImperfectSaleWatch={() =>
                   void (watchingImperfectSale ? unwatchImperfectSale() : watchImperfectSale())
@@ -5004,9 +5157,14 @@ function AppRoot() {
                 activeCategory={selectedCategory}
                 storeSearchResults={storeSearchResults}
                 nearbyStores={nearbyStores}
-                suggestions={searchSuggestions}
+                suggestions={
+                  searchMode === "products" && !search.trim()
+                    ? []
+                    : searchSuggestions
+                }
                 recentSearches={recentSearches}
                 autoFocusSearch={!selectedCategory}
+                hideSearchBar
                 onModeChange={(mode) => {
                   setSearchMode(mode);
                   setSearchSuggestions([]);
@@ -5039,11 +5197,12 @@ function AppRoot() {
                 page={listPage}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
-                onSelectCategory={(name) => openCategory(name)}
+                onCategoriesChange={applyCategoryFilter}
                 onClearCategory={() => {
                   setSelectedCategory(null);
                   setSearch("");
                   setSearchItems([]);
+                  applyCategoryFilter([]);
                   goBack();
                 }}
               />
@@ -5066,7 +5225,7 @@ function AppRoot() {
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
                 activeCategory={storeSelectedCategory}
-                onSelectCategory={browseStoreCategory}
+                onCategoriesChange={applyCategoryFilter}
                 onClearCategory={clearStoreCategory}
               />
             ) : null}

@@ -12,7 +12,6 @@ type ImperfectSaleScreenProps = {
   hasMore: boolean;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
-  onSelectCategory?: (category: string) => void;
   watchingImperfectSale?: boolean;
   onToggleImperfectSaleWatch?: () => void;
 };
@@ -24,7 +23,6 @@ export function ImperfectSaleScreen({
   hasMore,
   onPageChange,
   offerHandlers,
-  onSelectCategory,
   watchingImperfectSale = false,
   onToggleImperfectSaleWatch,
 }: ImperfectSaleScreenProps) {
@@ -33,7 +31,7 @@ export function ImperfectSaleScreen({
       <Text style={styles.title}>Imperfect sale</Text>
       <Text style={styles.sub}>Clearance and short-dated — same quality, lower price.</Text>
       <Text style={styles.note}>{APP_ONLY_OFFERS_NOTICE}</Text>
-      <ProductFilters offers={offers} loading={loading} onSelectCategory={onSelectCategory}>
+      <ProductFilters offers={offers} loading={loading}>
         {(filtered) => {
           const filtersShrunk = offers.length > 0 && filtered.length === 0;
           const showNotify = !loading && offers.length === 0 && !!onToggleImperfectSaleWatch;

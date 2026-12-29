@@ -334,6 +334,9 @@ export function AccountScreen({
             onValueChange={onToggleDealReminders}
             disabled={!onToggleDealReminders}
             trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor={colors.bg}
+            ios_backgroundColor={colors.border}
+            {...({ activeThumbColor: colors.bg } as object)}
             accessibilityLabel="Deal reminders"
           />
         </View>

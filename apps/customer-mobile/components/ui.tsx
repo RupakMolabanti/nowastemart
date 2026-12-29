@@ -173,7 +173,10 @@ export function SecondaryButton({
         disabled && styles.btnDisabled,
       ]}
     >
-      <Text style={[styles.btnSecondaryText, fill && styles.btnFillText, active && styles.btnSecondaryTextActive]}>
+      <Text
+        style={[styles.btnSecondaryText, fill && styles.btnFillText, active && styles.btnSecondaryTextActive]}
+        numberOfLines={fill ? 1 : undefined}
+      >
         {label}
       </Text>
     </Pressable>
@@ -1239,8 +1242,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   btnFill: {
-    flexGrow: 1,
-    flexBasis: 140,
+    alignSelf: "stretch",
+    width: "100%",
   },
   btnFillText: {
     textAlign: "center",

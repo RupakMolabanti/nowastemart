@@ -28,6 +28,8 @@ type SearchScreenProps = {
   recentSearches?: string[];
   /** Focus the search field when opening Search (e.g. from Home). */
   autoFocusSearch?: boolean;
+  /** Search controls are rendered above the scroll view so they stay visible. */
+  hideSearchBar?: boolean;
   onModeChange: (mode: CatalogSearchMode) => void;
   onSearchChange: (text: string) => void;
   onStoreSearchChange: (text: string) => void;
@@ -39,7 +41,7 @@ type SearchScreenProps = {
   onOpenStore: (storeId: string) => void;
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
-  onSelectCategory?: (category: string) => void;
+  onCategoriesChange?: (categories: string[]) => void;
   onClearCategory?: () => void;
 };
 
@@ -57,6 +59,7 @@ export function SearchScreen({
   suggestions,
   recentSearches = [],
   autoFocusSearch = false,
+  hideSearchBar = false,
   onModeChange,
   onSearchChange,
   onStoreSearchChange,
@@ -68,7 +71,7 @@ export function SearchScreen({
   onOpenStore,
   onPageChange,
   offerHandlers,
-  onSelectCategory,
+  onCategoriesChange,
   onClearCategory,
 }: SearchScreenProps) {
   const hasQuery = Boolean((searchMode === "products" ? search : storeSearch).trim());
@@ -79,17 +82,19 @@ export function SearchScreen({
 
   return (
     <>
-      <CatalogSearchBar
-        mode={searchMode}
-        onModeChange={onModeChange}
-        value={searchMode === "stores" ? storeSearch : search}
-        onChangeText={searchMode === "stores" ? onStoreSearchChange : onSearchChange}
-        onSubmit={onSubmitSearch}
-        onScan={onScan}
-        suggestions={suggestions}
-        onSelectSuggestion={onSelectSuggestion}
-        autoFocus={autoFocusSearch}
-      />
+      {hideSearchBar ? null : (
+        <CatalogSearchBar
+          mode={searchMode}
+          onModeChange={onModeChange}
+          value={searchMode === "stores" ? storeSearch : search}
+          onChangeText={searchMode === "stores" ? onStoreSearchChange : onSearchChange}
+          onSubmit={onSubmitSearch}
+          onScan={onScan}
+          suggestions={suggestions}
+          onSelectSuggestion={onSelectSuggestion}
+          autoFocus={autoFocusSearch}
+        />
+      )}
       {searchMode === "products" ? (
         <>
           {showProductResults ? (
@@ -102,7 +107,7 @@ export function SearchScreen({
                 offers={searchOffers}
                 loading={loading}
                 activeCategory={browsingCategory ? activeCategory : null}
-                onSelectCategory={onSelectCategory}
+                onCategoriesChange={onCategoriesChange}
                 onClearCategory={onClearCategory}
                 key={activeCategory ?? "search"}
               >

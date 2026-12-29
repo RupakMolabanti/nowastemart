@@ -35,6 +35,7 @@ type HomeScreenProps = {
   onBannerPress: (banner: PromoBannerItem) => void;
   onOpenDeals: () => void;
   onOpenCategory: (name: string) => void;
+  onFilterCategoriesChange?: (categories: string[]) => void;
   onViewAllCategories: () => void;
   onShowAllProducts: () => void;
   onPageChange: (page: number) => void;
@@ -104,6 +105,7 @@ export function HomeScreen({
   onBannerPress,
   onOpenDeals,
   onOpenCategory,
+  onFilterCategoriesChange,
   onViewAllCategories,
   onShowAllProducts,
   onPageChange,
@@ -186,10 +188,9 @@ export function HomeScreen({
           ) : null}
         </View>
         <ProductFilters
-          key={showAllProducts ? "home-filters-all" : "home-filters-preview"}
           offers={productPreview}
           loading={loading}
-          onSelectCategory={onOpenCategory}
+          onCategoriesChange={onFilterCategoriesChange}
         >
           {(filtered) => (
             <OfferFeed

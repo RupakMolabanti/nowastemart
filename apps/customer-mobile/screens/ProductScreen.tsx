@@ -1,7 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
 import {
-  ButtonRow,
   Card,
   CartQtyControls,
   PrimaryButton,
@@ -148,49 +147,29 @@ export function ProductScreen({
           </View>
         ) : null}
         {effectivelyOutOfStock ? (
-          <ButtonRow>
-            <PrimaryButton
-              label={watching ? "Watching — tap to stop" : "Notify me"}
-              onPress={onToggleWatch}
-              disabled={loading}
-            />
-            {storeId && onOpenStore ? (
-              <SecondaryButton
-                label="Get products from this store"
-                onPress={() => onOpenStore(storeId)}
-                fill
-              />
-            ) : null}
-          </ButtonRow>
+          <PrimaryButton
+            label={watching ? "Watching — tap to stop" : "Notify me"}
+            onPress={onToggleWatch}
+            disabled={loading}
+          />
         ) : productCartQty > 0 ? (
-          <>
-            <CartQtyControls
-              quantity={productCartQty}
-              maxQuantity={maxCartQuantity}
-              onIncrease={onIncrease}
-              onDecrease={onDecrease}
-              onRemove={onRemove}
-            />
-            {storeId && onOpenStore ? (
-              <SecondaryButton
-                label="Get products from this store"
-                onPress={() => onOpenStore(storeId)}
-                fill
-              />
-            ) : null}
-          </>
+          <CartQtyControls
+            quantity={productCartQty}
+            maxQuantity={maxCartQuantity}
+            onIncrease={onIncrease}
+            onDecrease={onDecrease}
+            onRemove={onRemove}
+          />
         ) : (
-          <ButtonRow>
-            <PrimaryButton label="Add to cart" onPress={onAddToCart} disabled={loading} />
-            {storeId && onOpenStore ? (
-              <SecondaryButton
-                label="Get products from this store"
-                onPress={() => onOpenStore(storeId)}
-                fill
-              />
-            ) : null}
-          </ButtonRow>
+          <PrimaryButton label="Add to cart" onPress={onAddToCart} disabled={loading} />
         )}
+        {storeId && onOpenStore ? (
+          <SecondaryButton
+            label="Get products from this store"
+            onPress={() => onOpenStore(storeId)}
+            fill
+          />
+        ) : null}
         <SecondaryButton label="Ask the store about this product" onPress={onEnquire} disabled={loading} />
         {roundedOff > 0 || showStrikethrough ? (
           <Text style={{ ...typography.caption, color: colors.muted, marginTop: spacing.sm }}>

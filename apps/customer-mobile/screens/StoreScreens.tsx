@@ -33,7 +33,7 @@ type StoreDetailsScreenProps = {
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
   activeCategory?: string | null;
-  onSelectCategory?: (category: string) => void;
+  onCategoriesChange?: (categories: string[]) => void;
   onClearCategory?: () => void;
 };
 
@@ -53,7 +53,7 @@ export function StoreDetailsScreen({
   onPageChange,
   offerHandlers,
   activeCategory = null,
-  onSelectCategory,
+  onCategoriesChange,
   onClearCategory,
 }: StoreDetailsScreenProps) {
   const dealOffers = useMemo(
@@ -138,7 +138,7 @@ export function StoreDetailsScreen({
               </Pressable>
             ) : null}
           </View>
-          {suggestions.length > 0 ? (
+          {storeSearch.trim() && suggestions.length > 0 ? (
             <View style={styles.suggestBox}>
               {suggestions.map((item) => (
                 <Pressable
@@ -166,7 +166,7 @@ export function StoreDetailsScreen({
           key={`store-${store.storeId}-products-${activeCategory ?? "all"}`}
           offers={offers}
           activeCategory={activeCategory}
-          onSelectCategory={onSelectCategory}
+          onCategoriesChange={onCategoriesChange}
           onClearCategory={onClearCategory}
         >
           {(filtered) => (
@@ -199,7 +199,6 @@ export function StoreDetailsScreen({
           key={`store-${store.storeId}-deals`}
           offers={dealOffers}
           activeCategory={activeCategory}
-          onSelectCategory={onSelectCategory}
           onClearCategory={onClearCategory}
         >
           {(filtered) => (
@@ -280,7 +279,7 @@ type StoreCatalogScreenProps = {
   onPageChange: (page: number) => void;
   offerHandlers: OfferFeedHandlers;
   activeCategory?: string | null;
-  onSelectCategory?: (category: string) => void;
+  onCategoriesChange?: (categories: string[]) => void;
   onClearCategory?: () => void;
 };
 
@@ -294,7 +293,7 @@ export function StoreCatalogScreen({
   onPageChange,
   offerHandlers,
   activeCategory = null,
-  onSelectCategory,
+  onCategoriesChange,
   onClearCategory,
 }: StoreCatalogScreenProps) {
   return (
@@ -313,7 +312,7 @@ export function StoreCatalogScreen({
         key={`store-catalog-${activeCategory ?? "all"}`}
         offers={offers}
         activeCategory={activeCategory}
-        onSelectCategory={onSelectCategory}
+        onCategoriesChange={onCategoriesChange}
         onClearCategory={onClearCategory}
       >
         {(filtered) => (
