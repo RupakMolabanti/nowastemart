@@ -122,7 +122,7 @@ const config = {
         {
           android: {
             minSdkVersion: 24,
-            compileSdkVersion: 36,
+            compileSdkVersion: 37,
             targetSdkVersion: 36,
             enableMinifyInReleaseBuilds: false,
           },
