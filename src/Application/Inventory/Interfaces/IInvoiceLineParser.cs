@@ -40,4 +40,6 @@ public sealed record InvoiceParseRawLine(
     /// <summary>Short reason for the quantity and cost chosen after the amount check.</summary>
     string? QuantityReason = null,
     /// <summary>True when quantity, price, and amount need the owner to check the line.</summary>
-    bool NeedsReview = false);
+    bool NeedsReview = false,
+    /// <summary>Sellable units from a printed Units column, when the invoice has one.</summary>
+    decimal? PrintedUnits = null);

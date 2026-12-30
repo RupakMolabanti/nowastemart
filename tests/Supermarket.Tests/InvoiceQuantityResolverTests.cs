@@ -104,6 +104,56 @@ public sealed class InvoiceQuantityResolverTests
     }
 
     [Fact]
+    public void Discounted_carton_line_keeps_units_and_uses_the_paid_amount()
+    {
+        var line = Line("WRAP PANEER TIKKA 24 Pce 1 ctn", 1, 4.20m, 84.67m, aiUnits: 1) with
+        {
+            UnitsPerCarton = 24,
+            CartonPrice = 100.80m,
+            PrintedUnits = 24
+        };
+
+        var decision = InvoiceQuantityResolver.Resolve(line, null);
+
+        Assert.False(decision.NeedsReview);
+        Assert.Equal(24, decision.ReceivedUnits);
+        Assert.Equal(3.5279m, decision.UnitCost);
+    }
+
+    [Fact]
+    public void Discounted_line_without_units_column_still_expands_the_pack()
+    {
+        var line = Line("WRAP MIX VEG 24 Pkt 1 ctn", 1, 4.20m, 84.67m, aiUnits: 1) with
+        {
+            UnitsPerCarton = 24,
+            CartonPrice = 100.80m
+        };
+
+        var decision = InvoiceQuantityResolver.Resolve(line, null);
+
+        Assert.False(decision.NeedsReview);
+        Assert.Equal(24, decision.ReceivedUnits);
+        Assert.Equal(3.5279m, decision.UnitCost);
+    }
+
+    [Fact]
+    public void Free_carton_line_receives_the_pack_units()
+    {
+        var line = Line("SABUDANA TIKKI 12 PKT 320g", 1, 5.25m, 0m, aiUnits: 1) with
+        {
+            UnitsPerCarton = 12,
+            IsFree = true,
+            PrintedUnits = 12
+        };
+
+        var decision = InvoiceQuantityResolver.Resolve(line, null);
+
+        Assert.True(decision.IsFree);
+        Assert.Equal(12, decision.ReceivedUnits);
+        Assert.Equal(0m, decision.UnitCost);
+    }
+
+    [Fact]
     public void Skips_credit_lines()
     {
         var decision = InvoiceQuantityResolver.Resolve(

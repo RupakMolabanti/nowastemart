@@ -11,7 +11,7 @@ namespace Supermarket.Application.Inventory;
 public static class InvoiceQuantityResolver
 {
     private static readonly Regex ExplicitPackRegex = new(
-        @"(?:[x×\*]\s*(?<pack>\d+)\s*(?:pcs?|pieces?|pk|pack)\b)|(?:(?<pack>\d+)\s*(?:pcs?|pieces?)\b)|(?:(?<pack>\d+)\s*(?:/|per)\s*(?:box|ctn|carton|case|outer)\b)",
+        @"(?:[x×\*]\s*(?<pack>\d+)\s*(?:pcs?|pce|pieces?|pkts?|jars?|pk|packs?)\b)|(?:(?<pack>\d+)\s*(?:pcs?|pce|pieces?|pkts?|jars?|packs?)\b)|(?:(?<pack>\d+)\s*(?:/|per)\s*(?:box|ctn|carton|case|outer)\b)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     private static readonly Regex BareMultiplierRegex = new(
@@ -113,13 +113,34 @@ public static class InvoiceQuantityResolver
                 "Printed quantity could not be read as a whole number.");
         }
 
-        var free = line.IsFree || (printedAmount == 0 && printedPrice == 0);
+        var printedUnits = WholeOrNull(line.PrintedUnits);
+        var free = line.IsFree || (printedAmount == 0 && printedPrice == 0) || (printedAmount == 0 && printedPrice > 0);
         if (free)
         {
-            var freeUnits = ownerCartons && pack > 1 ? checked(qty * pack) : qty;
+            var freeUnits = printedUnits
+                ?? (pack > 1 && (ownerCartons || cartonUom || qty < pack) ? checked(qty * pack) : qty);
             return new Decision(false, freeUnits, 0, 0, Math.Max(1, pack), qty, true, false,
-                freeUnits == qty ? "Free line, quantity kept." : $"Free line, {qty} × {pack} = {freeUnits}.",
+                freeUnits == qty ? "Free line, quantity kept." : $"Free line, quantity {freeUnits}.",
                 printedQty);
+        }
+
+        if (printedUnits is int unitsFromColumn && unitsFromColumn > 0)
+        {
+            var columnCost = printedAmount > 0
+                ? decimal.Round(printedAmount / unitsFromColumn, 4, MidpointRounding.AwayFromZero)
+                : printedPrice;
+            var listFits = printedPrice > 0 && (
+                Fits(unitsFromColumn * printedPrice, printedAmount, printedPrice, printedAmount)
+                || (pack > 1 && qty > 0 && Fits(qty * printedPrice, printedAmount, printedPrice, printedAmount)));
+            var discounted = printedPrice > 0 && printedAmount > 0 && unitsFromColumn * printedPrice > printedAmount + 0.05m;
+            if (listFits || discounted || printedPrice <= 0)
+            {
+                return new Decision(false, unitsFromColumn, columnCost, printedAmount, Math.Max(1, pack), Math.Max(qty, 1), false, false,
+                    discounted
+                        ? $"{unitsFromColumn} units kept, cost taken from the discounted amount."
+                        : $"{unitsFromColumn} units kept from the Units column.",
+                    printedQty);
+            }
         }
 
         var pieceFits = Fits(qty * printedPrice, printedAmount, printedPrice, printedAmount);
@@ -175,6 +196,14 @@ public static class InvoiceQuantityResolver
 
             return new Decision(false, qty, printedPrice, printedAmount, Math.Max(1, pack), pack > 1 ? Math.Max(1, qty / pack) : qty, false, false,
                 "Printed quantity kept, amount matches.", printedQty);
+        }
+
+        // A line discount makes amount smaller than quantity × list price. Keep the units and use the paid amount.
+        if (TryDiscountedUnits(qty, pack, printedPrice, printedAmount, line, name, out var discountedUnits))
+        {
+            var discountedCost = decimal.Round(printedAmount / discountedUnits, 4, MidpointRounding.AwayFromZero);
+            return new Decision(false, discountedUnits, discountedCost, printedAmount, Math.Max(1, pack), qty, false, false,
+                $"{discountedUnits} units kept, cost taken from the discounted amount.", printedQty);
         }
 
         // AI quantity already fits the amount, and printed qty was missing or already that quantity.
@@ -385,6 +414,61 @@ public static class InvoiceQuantityResolver
         return Math.Abs(left - right) <= tolerance;
     }
 
+    private static bool IsPlausibleDiscount(decimal listTotal, decimal paidAmount)
+    {
+        if (listTotal <= paidAmount + 0.05m || paidAmount <= 0)
+            return false;
+        var paidShare = paidAmount / listTotal;
+        return paidShare >= 0.05m && paidShare < 1m;
+    }
+
     private static bool IsWhole(decimal value)
         => Math.Abs(value - decimal.Round(value, 0, MidpointRounding.AwayFromZero)) <= 0.001m;
+
+    private static int? WholeOrNull(decimal? value)
+    {
+        if (value is null || !IsWhole(value.Value) || value.Value <= 0)
+            return null;
+        return (int)decimal.Round(value.Value, 0, MidpointRounding.AwayFromZero);
+    }
+
+    private static bool TryDiscountedUnits(
+        int qty,
+        int pack,
+        decimal printedPrice,
+        decimal printedAmount,
+        InvoiceParseRawLine line,
+        string? name,
+        out int units)
+    {
+        units = 0;
+        if (printedPrice <= 0 || printedAmount <= 0)
+            return false;
+
+        var packEvidence = line.PackPrinted || HasExplicitPack(name) || CountBareMultipliers(name) > 0 || line.UnitsPerCarton > 1;
+        var expanded = pack > 1 && packEvidence ? checked(qty * pack) : 0;
+        var qtyLooksLikeCartons = pack > 1 && qty < pack;
+
+        // Carton count with a unit or carton price: expand first, then apply the discount to cost.
+        if (expanded > 0 && qtyLooksLikeCartons)
+        {
+            var expandedList = expanded * printedPrice;
+            if (line.CartonPrice > 0)
+                expandedList = Math.Max(expandedList, qty * line.CartonPrice);
+            if (IsPlausibleDiscount(expandedList, printedAmount) || IsPlausibleDiscount(qty * printedPrice, printedAmount))
+            {
+                units = expanded;
+                return true;
+            }
+        }
+
+        // Printed quantity is already sellable units, and the amount is the price after discount.
+        if (IsPlausibleDiscount(qty * printedPrice, printedAmount))
+        {
+            units = qty;
+            return true;
+        }
+
+        return false;
+    }
 }

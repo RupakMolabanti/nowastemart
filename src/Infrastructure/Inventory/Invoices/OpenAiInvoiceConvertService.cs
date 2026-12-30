@@ -157,7 +157,8 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
                 PrintedQuantity: printedQty,
                 PrintedUnitPrice: line.PrintedPrice ?? line.UnitCost,
                 PrintedLineTotal: line.PrintedAmount ?? line.LineTotal,
-                PackPrinted: line.PackPrinted == true || (line.UnitsPerCarton is > 1 && line.PackFromColumn == true)));
+                PackPrinted: line.PackPrinted == true || (line.UnitsPerCarton is > 1 && line.PackFromColumn == true),
+                PrintedUnits: line.PrintedUnits));
         }
 
         if (lines.Count == 0)
@@ -199,6 +200,8 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
               "barcode": "EAN/UPC digits or null",
               "unitType": "EACH or CTN or BOX or KG",
               "printedQty": 2,
+              "printedCartons": 2,
+              "printedUnits": 24,
               "shippedQty": 2,
               "printedPrice": 1.5,
               "printedAmount": 36,
@@ -218,9 +221,11 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
           ]
         }
         Rules:
-        - Copy printed numbers exactly. printedQty is the shipped or received quantity when both ordered and shipped are printed. printedPrice and printedAmount are the price and line amount as printed.
+        - Copy printed numbers exactly. printedQty is the shipped or received quantity when both ordered and shipped are printed. printedPrice is the unit price before discount when both are printed. printedAmount is the line Amount after any discount.
+        - When the invoice has both a Cartons column and a Units column, printedCartons is Cartons and printedUnits is Units. Units is the sellable quantity.
+        - A discount percent or discounted price does not change the quantity. Do not drop units just because unit price times quantity differs from the discounted amount.
         - packPrinted is true only when a separate column states units per carton, pack, or pcs per box. Then unitsPerCarton is that printed pack size.
-        - receivedUnits is your reading of sellable units. The app rechecks it against printedQty, printedPrice, printedAmount, and pack size.
+        - receivedUnits is your reading of sellable units. The app rechecks it against printedQty, printedUnits, printedPrice, printedAmount, and pack size.
         - If owner says qty is cartons and name contains pack size (e.g. "x 12 pc"), receivedUnits = cartons × pack.
         - Skip totals, GST summary, freight, discount-only rows, and credit or return rows, unless they are free stock lines.
         - Prefer invoice numbers as printed. Do not replace a printed quantity just because the product name contains "x 4" or a similar pack note.
@@ -288,6 +293,8 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
         public string? SupplierCode { get; set; }
         public string? UnitType { get; set; }
         public decimal? PrintedQty { get; set; }
+        public decimal? PrintedCartons { get; set; }
+        public decimal? PrintedUnits { get; set; }
         public decimal? ShippedQty { get; set; }
         public decimal? PrintedPrice { get; set; }
         public decimal? PrintedAmount { get; set; }
