@@ -55,7 +55,10 @@ public sealed class AzureInvoiceLayoutOcrService : IInvoiceLayoutOcrService
             cancellationToken);
 
         var analyze = operation.Value;
-        var rawText = string.Join('\n', analyze.Pages.SelectMany(p => p.Lines ?? []).Select(l => l.Content));
+        var rawText = string.Join(
+            "\n",
+            analyze.Pages.Select((page, index) =>
+                $"[[page {index + 1}]]\n" + string.Join('\n', (page.Lines ?? []).Select(l => l.Content))));
 
         var tables = new List<InvoiceLayoutOcrTable>();
         foreach (var table in analyze.Tables ?? [])

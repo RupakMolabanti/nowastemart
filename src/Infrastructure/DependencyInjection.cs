@@ -321,7 +321,7 @@ public static class DependencyInjection
         {
             OpenAiApiKey = section["OpenAiApiKey"] ?? string.Empty,
             OpenAiBaseUrl = section["OpenAiBaseUrl"] ?? "https://api.openai.com/v1",
-            InvoiceModel = section["InvoiceModel"] ?? "gpt-4.1"
+            InvoiceModel = section["InvoiceModel"] ?? "gpt-6-luna"
         };
     }
 

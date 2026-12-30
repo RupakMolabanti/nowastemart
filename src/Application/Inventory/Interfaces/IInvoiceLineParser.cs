@@ -42,4 +42,6 @@ public sealed record InvoiceParseRawLine(
     /// <summary>True when quantity, price, and amount need the owner to check the line.</summary>
     bool NeedsReview = false,
     /// <summary>Sellable units from a printed Units column, when the invoice has one.</summary>
-    decimal? PrintedUnits = null);
+    decimal? PrintedUnits = null,
+    /// <summary>Shipped quantity when the invoice prints ordered and shipped separately.</summary>
+    decimal? ShippedQuantity = null);

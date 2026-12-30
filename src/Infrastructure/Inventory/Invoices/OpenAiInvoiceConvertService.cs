@@ -50,25 +50,155 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
         if (trimmedText.Length > 60_000)
             trimmedText = trimmedText[..60_000] + "\n…[truncated]";
 
-        var model = string.IsNullOrWhiteSpace(_ai.InvoiceModel) ? "gpt-4.1" : _ai.InvoiceModel.Trim();
+        var chunks = InvoiceTextChunker.Split(trimmedText);
+        if (chunks.Count > 1)
+            return await ConvertChunksAsync(chunks, supplierName, ownerPrompt, cancellationToken);
+
+        return await ConvertChunkAsync(trimmedText, tablesJson, supplierName, ownerPrompt, cancellationToken);
+    }
+
+    private async Task<InvoiceParseRawResult> ConvertChunksAsync(
+        IReadOnlyList<string> chunks,
+        string? supplierName,
+        string? ownerPrompt,
+        CancellationToken cancellationToken)
+    {
+        var converted = new InvoiceParseRawResult?[chunks.Count];
+        using var gate = new SemaphoreSlim(3);
+        var tasks = chunks.Select(async (chunk, index) =>
+        {
+            await gate.WaitAsync(cancellationToken);
+            try
+            {
+                converted[index] = await ConvertChunkWithRetryAsync(chunk, supplierName, ownerPrompt, cancellationToken);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        });
+        await Task.WhenAll(tasks);
+
+        var lines = new List<InvoiceParseRawLine>();
+        var warnings = new List<string>();
+        string? supplierHint = null;
+        string? invoiceNumber = null;
+        string? invoiceDate = null;
+        foreach (var part in converted)
+        {
+            if (part is null)
+                continue;
+            lines.AddRange(part.Lines);
+            warnings.AddRange(part.Warnings);
+            supplierHint ??= string.IsNullOrWhiteSpace(part.SupplierHint) ? null : part.SupplierHint;
+            invoiceNumber ??= part.InvoiceNumber;
+            invoiceDate ??= part.InvoiceDate;
+        }
+
+        if (lines.Count == 0)
+            throw new InvalidOperationException("AI found no receivable product lines on this invoice.");
+
+        warnings.Insert(0, $"Read {chunks.Count} invoice sections so every page is included.");
+        return new InvoiceParseRawResult(
+            SupplierHint: supplierHint ?? supplierName?.Trim() ?? "",
+            InvoiceNumber: invoiceNumber,
+            InvoiceDate: invoiceDate,
+            Lines: lines,
+            Warnings: warnings.Distinct(StringComparer.OrdinalIgnoreCase).ToList());
+    }
+
+    private async Task<InvoiceParseRawResult> ConvertChunkWithRetryAsync(
+        string chunk,
+        string? supplierName,
+        string? ownerPrompt,
+        CancellationToken cancellationToken)
+    {
+        var result = await ConvertChunkAsync(chunk, tablesJson: null, supplierName, ownerPrompt, cancellationToken);
+        var expected = InvoiceTextChunker.CountProductRows(chunk);
+        if (expected < 6 || result.Lines.Count >= expected - 1)
+            return result;
+
+        var halves = SplitChunk(chunk);
+        if (halves.Count < 2)
+            return result;
+
+        _logger.LogWarning(
+            "Invoice section returned {Returned} lines for {Expected} product rows. Reading it in smaller parts.",
+            result.Lines.Count,
+            expected);
+
+        var lines = new List<InvoiceParseRawLine>();
+        var warnings = result.Warnings.ToList();
+        foreach (var half in halves)
+        {
+            var part = await ConvertChunkAsync(half, tablesJson: null, supplierName, ownerPrompt, cancellationToken);
+            lines.AddRange(part.Lines);
+            warnings.AddRange(part.Warnings);
+        }
+
+        return result with { Lines = lines, Warnings = warnings };
+    }
+
+    private static List<string> SplitChunk(string chunk)
+    {
+        var rows = chunk.Replace("\r\n", "\n").Split('\n');
+        var productIndexes = rows
+            .Select((row, index) => (row, index))
+            .Where(item => InvoiceTextChunker.IsProductRow(item.row))
+            .Select(item => item.index)
+            .ToList();
+        if (productIndexes.Count < 4)
+            return [];
+
+        var midProduct = productIndexes[productIndexes.Count / 2];
+        var first = string.Join('\n', rows.Take(midProduct)).Trim();
+        var secondBody = string.Join('\n', rows.Skip(midProduct)).Trim();
+        var header = string.Join('\n', rows.Take(productIndexes[0])).Trim();
+        var second = header.Length == 0 ? secondBody : header + "\n" + secondBody;
+        return [first, second];
+    }
+
+    private async Task<InvoiceParseRawResult> ConvertChunkAsync(
+        string documentText,
+        string? tablesJson,
+        string? supplierName,
+        string? ownerPrompt,
+        CancellationToken cancellationToken)
+    {
+        var trimmedText = (documentText ?? string.Empty).Trim();
+        var model = string.IsNullOrWhiteSpace(_ai.InvoiceModel) ? "gpt-6-luna" : _ai.InvoiceModel.Trim();
         var system = BuildSystemPrompt();
         var user = BuildUserPrompt(trimmedText, tablesJson, supplierName, ownerPrompt);
 
-        var payload = new
-        {
-            model,
-            temperature = 0.1,
-            response_format = new { type = "json_object" },
-            messages = new object[]
+        object payload = model.StartsWith("gpt-6", StringComparison.OrdinalIgnoreCase)
+            ? new
             {
-                new { role = "system", content = system },
-                new { role = "user", content = user }
+                model,
+                reasoning_effort = "none",
+                max_completion_tokens = 16000,
+                response_format = new { type = "json_object" },
+                messages = new object[]
+                {
+                    new { role = "system", content = system },
+                    new { role = "user", content = user }
+                }
             }
-        };
+            : new
+            {
+                model,
+                temperature = 0.1,
+                max_tokens = 16000,
+                response_format = new { type = "json_object" },
+                messages = new object[]
+                {
+                    new { role = "system", content = system },
+                    new { role = "user", content = user }
+                }
+            };
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "chat/completions");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _ai.OpenAiApiKey);
-        request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        request.Content = new StringContent(JsonSerializer.Serialize(payload, payload.GetType()), Encoding.UTF8, "application/json");
 
         using var response = await _http.SendAsync(request, cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -119,6 +249,28 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
                 receivedUnits = checked(cartons * unitsPerCarton);
             if (receivedUnits <= 0 && printedQty is > 0)
                 receivedUnits = (int)decimal.Round(printedQty.Value, 0, MidpointRounding.AwayFromZero);
+            if (line.ShippedQty is 0)
+            {
+                lines.Add(new InvoiceParseRawLine(
+                    RawName: rawName.Length > 0 ? rawName : cleaned,
+                    CleanedName: cleaned.Length > 0 ? cleaned : rawName,
+                    SupplierCode: string.IsNullOrWhiteSpace(line.SupplierCode) ? null : line.SupplierCode.Trim(),
+                    UnitType: string.IsNullOrWhiteSpace(line.UnitType) ? "EACH" : line.UnitType.Trim(),
+                    UnitsPerCarton: unitsPerCarton,
+                    CartonsOrdered: Math.Max(0, line.CartonsOrdered ?? 0),
+                    CartonsReceived: 0,
+                    ReceivedUnits: 0,
+                    CartonPrice: 0,
+                    UnitCost: 0,
+                    LineTotal: 0,
+                    IsFree: false,
+                    PrintedQuantity: printedQty,
+                    PrintedUnitPrice: line.PrintedPrice ?? line.UnitCost,
+                    PrintedLineTotal: line.PrintedAmount ?? line.LineTotal,
+                    ShippedQuantity: 0));
+                continue;
+            }
+
             if (receivedUnits <= 0 && printedQty is not < 0)
                 continue;
 
@@ -129,7 +281,7 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
             if (unitCost <= 0 && lineTotal > 0 && receivedUnits > 0)
                 unitCost = decimal.Round(lineTotal / receivedUnits, 4);
 
-            var isFree = line.IsFree == true || (unitCost == 0m && lineTotal == 0m);
+            var isFree = lineTotal <= 0m && (line.IsFree == true || unitCost == 0m);
             DateOnly? expiry = null;
             if (!string.IsNullOrWhiteSpace(line.ExpiryDate) &&
                 DateOnly.TryParse(line.ExpiryDate.Trim(), out var parsedExpiry))
@@ -158,7 +310,8 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
                 PrintedUnitPrice: line.PrintedPrice ?? line.UnitCost,
                 PrintedLineTotal: line.PrintedAmount ?? line.LineTotal,
                 PackPrinted: line.PackPrinted == true || (line.UnitsPerCarton is > 1 && line.PackFromColumn == true),
-                PrintedUnits: line.PrintedUnits));
+                PrintedUnits: line.PrintedUnits,
+                ShippedQuantity: line.ShippedQty));
         }
 
         if (lines.Count == 0)
@@ -221,7 +374,10 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
           ]
         }
         Rules:
-        - Copy printed numbers exactly. printedQty is the shipped or received quantity when both ordered and shipped are printed. printedPrice is the unit price before discount when both are printed. printedAmount is the line Amount after any discount.
+        - Copy printed numbers exactly. printedQty is the shipped or received quantity when both ordered and shipped are printed. shippedQty is the shipped quantity when that column is printed. printedPrice is the unit price before discount when both are printed. printedAmount is the line Amount after any discount.
+        - Return every product row on every page and every section. Do not stop after the first page or the first 20 lines.
+        - If shipped quantity is 0, still return the row with shippedQty 0. The app skips lines that were not shipped.
+        - A Free note printed under a line applies only to that line. A later line with a positive amount is not free.
         - When the invoice has both a Cartons column and a Units column, printedCartons is Cartons and printedUnits is Units. Units is the sellable quantity.
         - A discount percent or discounted price does not change the quantity. Do not drop units just because unit price times quantity differs from the discounted amount.
         - packPrinted is true only when a separate column states units per carton, pack, or pcs per box. Then unitsPerCarton is that printed pack size.

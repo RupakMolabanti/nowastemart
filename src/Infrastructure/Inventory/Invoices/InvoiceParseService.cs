@@ -147,7 +147,21 @@ public sealed class InvoiceParseService : IInvoiceParseService
         string? tablesJson = null;
         string? pdfText = null;
 
-        if (_layoutOcr.IsConfigured)
+        if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(extension))
+        {
+            try
+            {
+                buffer.Position = 0;
+                pdfText = PdfInvoiceTextExtractor.ExtractText(buffer);
+            }
+            catch
+            {
+                // Scanned PDFs may have no extractable text.
+            }
+        }
+
+        // Text PDFs already contain the invoice lines. OCR is only needed for photos and scanned PDFs.
+        if (!HasUsableInvoiceText(pdfText) && _layoutOcr.IsConfigured)
         {
             try
             {
@@ -170,20 +184,10 @@ public sealed class InvoiceParseService : IInvoiceParseService
             }
         }
 
-        if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase) || string.IsNullOrEmpty(extension))
-        {
-            try
-            {
-                buffer.Position = 0;
-                pdfText = PdfInvoiceTextExtractor.ExtractText(buffer);
-            }
-            catch
-            {
-                // Scanned PDFs may have no extractable text.
-            }
-        }
-
-        var documentText = JoinTexts(pdfText, ocrText);
+        // Prefer usable PDF text. A thin or empty PDF text layer should use OCR, not the leftover characters.
+        var documentText = HasUsableInvoiceText(pdfText)
+            ? pdfText!.Trim()
+            : (!string.IsNullOrWhiteSpace(ocrText) ? ocrText.Trim() : (pdfText ?? string.Empty).Trim());
         if (string.IsNullOrWhiteSpace(documentText) && string.IsNullOrWhiteSpace(tablesJson))
         {
             if (!_layoutOcr.IsConfigured)
@@ -207,19 +211,25 @@ public sealed class InvoiceParseService : IInvoiceParseService
         return result;
     }
 
-    private static string JoinTexts(string? pdfText, string? ocrText)
+    internal static bool HasUsableInvoiceText(string? text)
     {
-        var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(pdfText))
-            parts.Add(pdfText.Trim());
-        if (!string.IsNullOrWhiteSpace(ocrText) &&
-            !string.Equals(pdfText?.Trim(), ocrText.Trim(), StringComparison.Ordinal))
-        {
-            parts.Add(ocrText.Trim());
-        }
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
 
-        return string.Join("\n\n---\n\n", parts);
+        var lines = text.Replace("\r\n", "\n")
+            .Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !IsPageMarker(line))
+            .ToList();
+        var body = string.Join('\n', lines);
+        if (body.Length < 200 || lines.Count < 4)
+            return false;
+
+        return lines.Count(line => line.Any(char.IsLetter) && line.Any(char.IsDigit)) >= 3;
     }
+
+    private static bool IsPageMarker(string line)
+        => line.StartsWith("[[page ", StringComparison.OrdinalIgnoreCase) && line.EndsWith("]]", StringComparison.Ordinal);
 
     private async Task<InvoiceParseResult> ToParseResultAsync(
         Guid storeId,

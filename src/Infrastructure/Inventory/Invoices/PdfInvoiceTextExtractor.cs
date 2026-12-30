@@ -11,8 +11,11 @@ public static class PdfInvoiceTextExtractor
         using var document = PdfDocument.Open(pdfStream);
         var sb = new StringBuilder();
 
+        var pageNumber = 0;
         foreach (Page page in document.GetPages())
         {
+            pageNumber++;
+            sb.AppendLine($"[[page {pageNumber}]]");
             var words = page.GetWords().ToList();
             if (words.Count == 0)
             {

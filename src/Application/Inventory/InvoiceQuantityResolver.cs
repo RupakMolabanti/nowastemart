@@ -39,6 +39,7 @@ public static class InvoiceQuantityResolver
         var lines = new List<InvoiceParseRawLine>();
         var warnings = raw.Warnings?.ToList() ?? [];
         var skippedCredits = 0;
+        var skippedNotShipped = 0;
         var reviewCount = 0;
 
         foreach (var line in raw.Lines)
@@ -46,7 +47,10 @@ public static class InvoiceQuantityResolver
             var decision = Resolve(line, ownerPrompt);
             if (decision.Skip)
             {
-                skippedCredits++;
+                if (decision.Reason == "Not shipped.")
+                    skippedNotShipped++;
+                else
+                    skippedCredits++;
                 continue;
             }
 
@@ -73,6 +77,8 @@ public static class InvoiceQuantityResolver
 
         if (skippedCredits > 0)
             warnings.Add($"{skippedCredits} credit or return line{(skippedCredits == 1 ? "" : "s")} skipped.");
+        if (skippedNotShipped > 0)
+            warnings.Add($"{skippedNotShipped} line{(skippedNotShipped == 1 ? "" : "s")} not shipped and skipped.");
         if (reviewCount > 0)
             warnings.Add($"{reviewCount} line{(reviewCount == 1 ? "" : "s")} need qty and cost checked before saving.");
 
@@ -92,6 +98,11 @@ public static class InvoiceQuantityResolver
         if (printedQty < 0 || printedAmount < 0 || printedPrice < 0)
         {
             return new Decision(true, 0, 0, 0, 1, 0, false, false, "Credit or return line skipped.", printedQty);
+        }
+
+        if (line.ShippedQuantity is 0)
+        {
+            return new Decision(true, 0, 0, 0, 1, 0, false, false, "Not shipped.", printedQty);
         }
 
         var pack = ResolvePack(name, line.UnitsPerCarton, line.PackPrinted, printedQty);
@@ -114,7 +125,7 @@ public static class InvoiceQuantityResolver
         }
 
         var printedUnits = WholeOrNull(line.PrintedUnits);
-        var free = line.IsFree || (printedAmount == 0 && printedPrice == 0) || (printedAmount == 0 && printedPrice > 0);
+        var free = printedAmount <= 0 && (line.IsFree || printedPrice <= 0 || printedAmount == 0);
         if (free)
         {
             var freeUnits = printedUnits

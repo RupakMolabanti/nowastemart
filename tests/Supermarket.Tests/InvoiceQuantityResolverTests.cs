@@ -154,6 +154,37 @@ public sealed class InvoiceQuantityResolverTests
     }
 
     [Fact]
+    public void Skips_lines_that_were_not_shipped()
+    {
+        var line = Line("Bhagwati Bajri Rotla", 1, 54.00m, 0m, aiUnits: 24) with
+        {
+            ShippedQuantity = 0,
+            IsFree = true
+        };
+
+        var decision = InvoiceQuantityResolver.Resolve(line, null);
+
+        Assert.True(decision.Skip);
+    }
+
+    [Fact]
+    public void Positive_amount_is_not_treated_as_free()
+    {
+        var line = Line("Deep F B FPAmdBhakriPizza", 1, 127.60m, 127.60m, aiUnits: 8) with
+        {
+            IsFree = true,
+            PrintedUnits = 8,
+            ShippedQuantity = 1
+        };
+
+        var decision = InvoiceQuantityResolver.Resolve(line, null);
+
+        Assert.False(decision.IsFree);
+        Assert.Equal(8, decision.ReceivedUnits);
+        Assert.Equal(15.95m, decision.UnitCost);
+    }
+
+    [Fact]
     public void Skips_credit_lines()
     {
         var decision = InvoiceQuantityResolver.Resolve(
