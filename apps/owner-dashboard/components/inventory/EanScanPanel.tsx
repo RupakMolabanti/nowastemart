@@ -485,6 +485,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       invoiceNameMatch: fields.invoiceNameMatch,
       invoiceLineName: fields.invoiceLineName,
       invoiceSourceLine: invoiceSourceLineNumber(fields.invoiceSourceLine) ?? undefined,
+      invoiceQuantityReason: fields.invoiceQuantityReason,
+      invoiceNeedsReview: fields.invoiceNeedsReview,
       supplierCode: fields.supplierCode,
       stagedLineId: fields.stagedLineId,
       suggestedProductId: fields.suggestedProductId,
@@ -564,7 +566,21 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
   ExpiryDate?: string | null;
   sourceLine?: number | string | null;
   SourceLine?: number | string | null;
+  printedQuantity?: number | null;
+  PrintedQuantity?: number | null;
+  quantityReason?: string | null;
+  QuantityReason?: string | null;
+  needsReview?: boolean;
+  NeedsReview?: boolean;
 };
+
+  function quantityReasonFromInvoiceLine(line: InvoiceParseLine): string {
+    return (line.quantityReason ?? line.QuantityReason ?? "").trim();
+  }
+
+  function needsReviewFromInvoiceLine(line: InvoiceParseLine): boolean {
+    return Boolean(line.needsReview ?? line.NeedsReview);
+  }
 
   function taxTypeFromInvoiceLine(line: InvoiceParseLine): RestockTaxType {
     const raw = (line.taxType ?? line.TaxType ?? "").trim();
@@ -646,6 +662,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       expiryDate: expiryDateFromInvoiceLine(line) || null,
       sourceLine:
         invoiceSourceLineNumber(line.sourceLine ?? line.SourceLine) ?? index + 1,
+      printedQuantity: (() => {
+        const raw = line.printedQuantity ?? line.PrintedQuantity;
+        const n = typeof raw === "number" ? raw : Number(raw);
+        return Number.isFinite(n) ? n : null;
+      })(),
+      quantityReason: quantityReasonFromInvoiceLine(line) || null,
+      needsReview: needsReviewFromInvoiceLine(line),
       used: false,
     };
   }
@@ -706,6 +729,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       currentStock: isMatched && !possible && Number.isFinite(stockOnHand) ? stockOnHand : 0,
       invoiceLineName: invoiceName || undefined,
       invoiceSourceLine: invoiceSourceLineNumber(line.sourceLine ?? line.SourceLine) ?? index + 1,
+      invoiceQuantityReason: quantityReasonFromInvoiceLine(line) || undefined,
+      invoiceNeedsReview: needsReviewFromInvoiceLine(line),
       supplierCode: supplierCode || undefined,
       ...(invoiceNameMatch ? { invoiceNameMatch } : {}),
       ...(possible
@@ -744,6 +769,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         catalogProductId: line.matchedProductId,
         invoiceLineName: (line.cleanedName || line.rawName || "").trim() || undefined,
         invoiceSourceLine: line.sourceLine,
+        invoiceQuantityReason: line.quantityReason ?? undefined,
+        invoiceNeedsReview: Boolean(line.needsReview),
         supplierCode: line.supplierCode ?? undefined,
         stagedLineId: line.id,
         invoiceNameMatch: isMatched ? "exact" : undefined,
@@ -891,10 +918,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     const productLabel = (product.name ?? product.Name ?? "product").trim();
     const lineHint = formatInvoiceSourceLine(line.sourceLine);
     const where = lineHint ? `${lineHint} ` : "";
+    const reason = line.quantityReason ? ` ${line.quantityReason}` : "";
     const hint =
       match.quality === "exact"
-        ? `Mapped to invoice ${where}“${invoiceLabel}” — qty ${line.quantity}, cost ${line.unitCost}.`
-        : `Closest invoice line ${where}“${invoiceLabel}” mapped to scanned “${productLabel}” — qty ${line.quantity}, cost ${line.unitCost}.`;
+        ? `Mapped to invoice ${where}“${invoiceLabel}” — qty ${line.quantity}, cost ${line.unitCost}.${reason}`
+        : `Closest invoice line ${where}“${invoiceLabel}” mapped to scanned “${productLabel}” — qty ${line.quantity}, cost ${line.unitCost}.${reason}`;
     return {
       quantityToAdd: String(line.quantity),
       unitCostPrice: String(line.unitCost),
@@ -903,9 +931,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       expiryDate: line.expiryDate ?? "",
       invoiceLineName: invoiceLabel,
       invoiceSourceLine: line.sourceLine,
+      invoiceQuantityReason: line.quantityReason ?? undefined,
+      invoiceNeedsReview: Boolean(line.needsReview),
       stagedLineId: line.id,
       supplierCode: line.supplierCode ?? undefined,
-      _invoiceHint: hint,
+      _invoiceHint: line.needsReview ? `${hint} Check qty and cost before saving.` : hint,
     };
   }
 
@@ -937,6 +967,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
     }).length;
     const matchedCount = exactCount;
     const warnings = body.warnings ?? body.Warnings ?? [];
+    const reviewCount = parsedLines.filter((line) => needsReviewFromInvoiceLine(line)).length;
 
     if (invoiceImportMode === "loadSheet") {
       const rows = parsedLines.map(sheetRowFromInvoiceLine);
@@ -948,11 +979,13 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
           ` (${exactCount} exact, ${bestMatchCount} possible, ${rows.length - exactCount - bestMatchCount} new). Review before saving.`
       );
       setHint(
-        bestMatchCount > 0
-          ? `${bestMatchCount} line${bestMatchCount === 1 ? "" : "s"} need a match confirmed. New lines need a barcode, shelf price, and category.`
-          : warnings.length > 0
-            ? warnings.join(" ")
-            : "Full invoice load — new lines need a barcode, shelf price, and category, then set expiry and save."
+        reviewCount > 0
+          ? `${reviewCount} line${reviewCount === 1 ? "" : "s"} need qty and cost checked. The reason is shown on the invoice line.`
+          : bestMatchCount > 0
+            ? `${bestMatchCount} line${bestMatchCount === 1 ? "" : "s"} need a match confirmed. New lines need a barcode, shelf price, and category.`
+            : warnings.length > 0
+              ? warnings.join(" ")
+              : "Full invoice load — new lines need a barcode, shelf price, and category, then set expiry and save."
       );
       return;
     }
@@ -976,9 +1009,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
         ` (${matchedCount} catalog-matched). Scan barcodes to pull qty and cost — import expires in 3 hours.`
     );
     setHint(
-      warnings.length > 0
-        ? warnings.join(" ")
-        : "Scan each product barcode. We load the catalog name from the barcode, map it to the closest unused invoice line, and fill qty/cost/tax/expiry from that line."
+      reviewCount > 0
+        ? `${reviewCount} staged line${reviewCount === 1 ? "" : "s"} need qty and cost checked after you scan.`
+        : warnings.length > 0
+          ? warnings.join(" ")
+          : "Scan each product barcode. We load the catalog name from the barcode, map it to the closest unused invoice line, and fill qty/cost/tax/expiry from that line."
     );
   }
 
@@ -1093,6 +1128,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
             expiryDate: fromInvoice.expiryDate ?? "",
             invoiceLineName: (fromInvoice.cleanedName || fromInvoice.rawName || "").trim() || undefined,
             invoiceSourceLine: fromInvoice.sourceLine,
+            invoiceQuantityReason: fromInvoice.quantityReason ?? undefined,
+            invoiceNeedsReview: Boolean(fromInvoice.needsReview),
             stagedLineId: fromInvoice.id,
             supplierCode: fromInvoice.supplierCode ?? undefined,
           }
@@ -1390,6 +1427,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
       stagedLineId: next.id,
       invoiceLineName: (next.cleanedName || next.rawName || "").trim() || undefined,
       invoiceSourceLine: next.sourceLine,
+      invoiceQuantityReason: next.quantityReason ?? undefined,
+      invoiceNeedsReview: Boolean(next.needsReview),
       quantityToAdd: String(next.quantity ?? 0),
       unitCostPrice: String(next.unitCost ?? 0),
       taxType: next.taxType ?? "GstFree",
@@ -1602,7 +1641,7 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                     onChange={(e) => setInvoicePromptDraft(e.target.value)}
                     disabled={!storeId || savingInvoicePrompt}
                     placeholder={
-                      'Example: Qty column is cartons. Pack size is in the name like "x 12 pc". Total units = cartons × pack. Cost is unit cost. GST free unless Tax says GST.'
+                      'Example: Keep Qty when Qty × Price equals the line Amount. If this supplier prints carton counts, write: Qty column is cartons, pack size is in the Pack column or the name. GST free unless Tax says GST.'
                     }
                   />
                 </label>
@@ -1691,6 +1730,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                       <strong>Invoice read</strong>
                       {` — ${lines.length} line${lines.length === 1 ? "" : "s"}: ${exact} exact, ${possible} possible, ${lines.length - exact - possible} new.`}
                       {" Nothing is saved until you review the sheet."}
+                      {lines.some((line) => needsReviewFromInvoiceLine(line))
+                        ? ` ${lines.filter((line) => needsReviewFromInvoiceLine(line)).length} line${
+                            lines.filter((line) => needsReviewFromInvoiceLine(line)).length === 1 ? "" : "s"
+                          } need qty and cost checked.`
+                        : ""}
                     </>
                   );
                 })()}
@@ -1752,6 +1796,8 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                     <li key={line.id}>
                       {formatInvoiceSourceLine(line.sourceLine) || "Line"} · {line.cleanedName || line.rawName}
                       {line.quantity ? ` · qty ${line.quantity}` : ""}
+                      {line.quantityReason ? ` · ${line.quantityReason}` : ""}
+                      {line.needsReview ? " · check qty and cost" : ""}
                     </li>
                   ))}
               </ul>
@@ -1896,15 +1942,24 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                       ? row.currentStock + qtyNum
                       : null;
                   const isBestMatch = isPossible;
+                  const needsQtyReview = Boolean(row.invoiceNeedsReview);
                   return (
                     <tr
                       key={row.id}
                       ref={index === 0 ? firstSheetRowRef : undefined}
-                      className={isBestMatch ? "restock-row-best-match" : undefined}
+                      className={
+                        needsQtyReview
+                          ? "restock-row-needs-review"
+                          : isBestMatch
+                            ? "restock-row-best-match"
+                            : undefined
+                      }
                       title={
-                        isBestMatch
-                          ? `Exact name match not found. Closest catalog match used for invoice “${row.invoiceLineName ?? "line"}”.`
-                          : undefined
+                        needsQtyReview
+                          ? row.invoiceQuantityReason || "Check quantity and cost before saving."
+                          : isBestMatch
+                            ? `Exact name match not found. Closest catalog match used for invoice “${row.invoiceLineName ?? "line"}”.`
+                            : undefined
                       }
                     >
                       <td className="cell-readonly">{index + 1}</td>
@@ -2019,6 +2074,11 @@ export function EanScanPanel({ storeId, onReceived }: EanScanPanelProps) {
                         ) : (
                           formatInvoiceSourceLine(row.invoiceSourceLine) || "—"
                         )}
+                        {row.invoiceQuantityReason ? (
+                          <div className={needsQtyReview ? "restock-qty-review-note" : "restock-qty-reason"}>
+                            {row.invoiceQuantityReason}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="cell-readonly">
                         {row.mode === "receive" ? (

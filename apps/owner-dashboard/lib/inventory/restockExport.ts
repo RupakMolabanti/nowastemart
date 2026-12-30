@@ -59,6 +59,10 @@ export type RestockSheetDraftRow = {
   invoiceLineName?: string;
   /** 1-based product line on the invoice this row's qty/cost came from. */
   invoiceSourceLine?: number;
+  /** Why invoice quantity and cost were chosen. */
+  invoiceQuantityReason?: string;
+  /** True when invoice quantity and cost need checking before save. */
+  invoiceNeedsReview?: boolean;
 };
 
 export function draftRowTotalCost(row: RestockSheetDraftRow): number | null {

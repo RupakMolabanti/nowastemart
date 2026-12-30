@@ -2324,6 +2324,22 @@ select.input:focus {
 .restock-sheet-table tbody tr.restock-row-best-match:hover {
   background: rgba(245, 158, 11, 0.24);
 }
+.restock-sheet-table tbody tr.restock-row-needs-review {
+  background: rgba(220, 38, 38, 0.12);
+}
+.restock-sheet-table tbody tr.restock-row-needs-review:nth-child(even) {
+  background: rgba(220, 38, 38, 0.16);
+}
+.restock-qty-reason,
+.restock-qty-review-note {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #64748b;
+}
+.restock-qty-review-note {
+  color: #b91c1c;
+}
 .restock-best-match-note {
   margin: 4px 0 0;
   font-size: 11px;

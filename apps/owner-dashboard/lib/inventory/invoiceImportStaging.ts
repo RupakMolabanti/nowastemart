@@ -26,6 +26,12 @@ export type StagedInvoiceLine = {
   expiryDate?: string | null;
   /** 1-based product line on the invoice, in the order it was read. */
   sourceLine?: number;
+  /** Quantity printed on the invoice, before the amount check. */
+  printedQuantity?: number | null;
+  /** Why this receive quantity and cost were chosen. */
+  quantityReason?: string | null;
+  /** True when quantity and cost need checking before save. */
+  needsReview?: boolean;
   used: boolean;
 };
 
@@ -163,6 +169,75 @@ function tokenize(name: string): string[] {
     .filter((t) => t.length >= 3);
 }
 
+function packSize(name: string): number | null {
+  const text = normalizeProductName(name);
+  const half = text.match(/(\d+)\s*\/\s*(\d+)\s*(l|lt|ltr|litre|liter)\b/);
+  if (half) {
+    const den = Number(half[2]);
+    if (den > 0) return (Number(half[1]) / den) * 1000;
+  }
+  const match = text.match(/(\d+(?:\.\d+)?)\s*(kg|g|gm|ml|l|lt|ltr|litre|liter)\b/);
+  if (!match) return null;
+  const value = Number(match[1]);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  if (match[2] === "kg") return value * 1000;
+  if (match[2] === "g" || match[2] === "gm" || match[2] === "ml") return value;
+  return value * 1000;
+}
+
+function sizesConflict(left: string, right: string): boolean {
+  const a = packSize(left);
+  const b = packSize(right);
+  if (a == null || b == null) return false;
+  const larger = Math.max(a, b);
+  return larger > 0 && Math.abs(a - b) / larger > 0.15;
+}
+
+function distinctiveWords(name: string): string[] {
+  return normalizeProductName(name)
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length >= 6 && !/^\d+$/.test(word));
+}
+
+function wordsClose(left: string, right: string): boolean {
+  if (left === right || left.includes(right) || right.includes(left)) return true;
+  if (left.length < 5 || right.length < 5) return false;
+  return editDistance(left, right) <= 1;
+}
+
+function editDistance(left: string, right: string): number {
+  const prev = Array.from({ length: right.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= left.length; i++) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= right.length; j++) {
+      const nextDiag = prev[j];
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + cost);
+      diag = nextDiag;
+    }
+  }
+  return prev[right.length];
+}
+
+function namesConflict(productName: string, invoiceName: string): boolean {
+  if (sizesConflict(productName, invoiceName)) return true;
+  const productWords = distinctiveWords(productName);
+  const invoiceWords = distinctiveWords(invoiceName);
+  if (productWords.length === 0 || invoiceWords.length === 0) return false;
+  const productOnly = productWords.some((word) => !invoiceWords.some((other) => wordsClose(word, other)));
+  const invoiceOnly = invoiceWords.some((word) => !productWords.some((other) => wordsClose(word, other)));
+  return productOnly && invoiceOnly;
+}
+
+function lineConflictsWithProduct(line: StagedInvoiceLine, productName: string): boolean {
+  if (!productName.trim()) return false;
+  const invoiceName = line.cleanedName || line.rawName || "";
+  if (namesConflict(productName, invoiceName)) return true;
+  if (line.matchedName && namesConflict(productName, line.matchedName)) return true;
+  return false;
+}
+
 function scoreName(a: string, b: string): number {
   const tokens = tokenize(a);
   if (tokens.length === 0) return 0;
@@ -211,15 +286,19 @@ export function findStagedLineMatchForProduct(
   const unused = staging.lines.filter((l) => !l.used);
   if (unused.length === 0) return null;
 
+  const productName = (product.name ?? "").trim();
+  const compatible = unused.filter((line) => !lineConflictsWithProduct(line, productName));
+  if (compatible.length === 0) return null;
+
   const productId = (product.productId ?? "").trim();
   if (productId) {
-    const byId = unused.find((l) => l.matchedProductId === productId);
+    const byId = compatible.find((l) => l.matchedProductId === productId);
     if (byId) return { line: byId, quality: "exact" };
   }
 
   const barcode = (product.barcode ?? "").trim();
   if (barcode) {
-    const byBarcode = unused.find((l) => {
+    const byBarcode = compatible.find((l) => {
       const catalogBarcode = (l.matchedBarcode ?? "").trim().toLowerCase();
       const invoiceBarcode = (l.barcode ?? "").trim().toLowerCase();
       const scanned = barcode.toLowerCase();
@@ -228,11 +307,10 @@ export function findStagedLineMatchForProduct(
     if (byBarcode) return { line: byBarcode, quality: "exact" };
   }
 
-  const productName = (product.name ?? "").trim();
   if (!productName) return null;
 
   const normalized = normalizeProductName(productName);
-  const exact = unused.find(
+  const exact = compatible.find(
     (l) =>
       normalizeProductName(l.cleanedName) === normalized ||
       (l.matchedName && normalizeProductName(l.matchedName) === normalized)
@@ -241,7 +319,7 @@ export function findStagedLineMatchForProduct(
 
   let best: StagedInvoiceLine | null = null;
   let bestScore = 0;
-  for (const line of unused) {
+  for (const line of compatible) {
     const tokenScore = Math.max(
       scoreName(productName, line.cleanedName),
       line.matchedName ? scoreName(productName, line.matchedName) : 0,

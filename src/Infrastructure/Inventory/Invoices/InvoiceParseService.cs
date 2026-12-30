@@ -201,6 +201,7 @@ public sealed class InvoiceParseService : IInvoiceParseService
             ownerPrompt,
             cancellationToken);
 
+        raw = InvoiceQuantityResolver.Apply(raw, ownerPrompt);
         var result = await ToParseResultAsync(storeId, supplierName, "AI", raw, cancellationToken);
         await _invoiceUsage.TryConsumeAsync(storeId, cancellationToken);
         return result;
@@ -341,6 +342,9 @@ public sealed class InvoiceParseService : IInvoiceParseService
             SuggestedSku: suggested?.Sku,
             SuggestedCategory: suggested?.Category,
             SuggestedUnitPrice: suggested?.UnitPrice,
-            SuggestedStockOnHand: suggested?.StockOnHand);
+            SuggestedStockOnHand: suggested?.StockOnHand,
+            PrintedQuantity: line.PrintedQuantity,
+            QuantityReason: line.QuantityReason,
+            NeedsReview: line.NeedsReview);
     }
 }

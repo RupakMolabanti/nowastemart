@@ -46,4 +46,10 @@ public sealed record InvoiceParseLineDto(
     string? SuggestedSku = null,
     string? SuggestedCategory = null,
     decimal? SuggestedUnitPrice = null,
-    int? SuggestedStockOnHand = null);
+    int? SuggestedStockOnHand = null,
+    /// <summary>Quantity as printed on the invoice, before the amount check.</summary>
+    decimal? PrintedQuantity = null,
+    /// <summary>Why this receive quantity and unit cost were chosen.</summary>
+    string? QuantityReason = null,
+    /// <summary>True when the owner should check quantity and cost before saving.</summary>
+    bool NeedsReview = false);

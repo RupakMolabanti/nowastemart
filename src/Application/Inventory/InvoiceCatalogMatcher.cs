@@ -61,6 +61,7 @@ public static class InvoiceCatalogMatcher
 
         var minScore = Math.Min(2, tokens.Count);
         var best = catalog
+            .Where(p => InvoiceNameCompatibility.CanMatch(cleanedName, p.Name))
             .Select(p => new { Product = p, Score = ScoreNameSimilarity(p.Name, tokens) })
             .Where(x => x.Score >= minScore)
             .OrderByDescending(x => x.Score)

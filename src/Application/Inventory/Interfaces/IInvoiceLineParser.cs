@@ -28,4 +28,16 @@ public sealed record InvoiceParseRawLine(
     /// <summary>Best-before / expiry when printed on the invoice or pack slip merge.</summary>
     DateOnly? ExpiryDate = null,
     /// <summary>Barcode / EAN when printed on the invoice. Digits only when usable.</summary>
-    string? Barcode = null);
+    string? Barcode = null,
+    /// <summary>Quantity as printed on the invoice, before pack expansion.</summary>
+    decimal? PrintedQuantity = null,
+    /// <summary>Unit or carton price as printed on the invoice.</summary>
+    decimal? PrintedUnitPrice = null,
+    /// <summary>Line amount as printed on the invoice.</summary>
+    decimal? PrintedLineTotal = null,
+    /// <summary>True when units per carton came from a printed pack column.</summary>
+    bool PackPrinted = false,
+    /// <summary>Short reason for the quantity and cost chosen after the amount check.</summary>
+    string? QuantityReason = null,
+    /// <summary>True when quantity, price, and amount need the owner to check the line.</summary>
+    bool NeedsReview = false);

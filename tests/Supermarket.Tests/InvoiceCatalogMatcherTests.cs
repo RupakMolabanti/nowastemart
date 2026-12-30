@@ -69,6 +69,39 @@ public sealed class InvoiceCatalogMatcherTests
     }
 
     [Fact]
+    public void Different_pack_size_is_not_a_possible_match()
+    {
+        var halfLitre = new InvoiceCatalogMatcher.CatalogProduct(
+            Guid.Parse("33333333-3333-3333-3333-333333333333"),
+            "Amul Ghee 500ml",
+            "amul ghee 500ml",
+            null,
+            "GHEE500",
+            "GHEE500",
+            "Dairy & Eggs",
+            9m,
+            1);
+        var oneKilo = halfLitre with
+        {
+            Id = Guid.Parse("44444444-4444-4444-4444-444444444444"),
+            Name = "Amul Ghee 1kg",
+            NormalizedName = "amul ghee 1kg",
+            StockCode = "GHEE1",
+            Sku = "GHEE1"
+        };
+
+        var match = InvoiceCatalogMatcher.Find(
+            "Amul Ghee 1/2 ltr x 24",
+            null,
+            null,
+            [halfLitre, oneKilo],
+            new Dictionary<string, Guid>());
+
+        Assert.Equal("possible_match", match.Status);
+        Assert.Equal(halfLitre.Id, match.Product?.Id);
+    }
+
+    [Fact]
     public void Unknown_product_is_unmatched()
     {
         var match = InvoiceCatalogMatcher.Find(

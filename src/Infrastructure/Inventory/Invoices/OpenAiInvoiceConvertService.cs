@@ -113,15 +113,18 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
 
             var unitsPerCarton = Math.Max(1, line.UnitsPerCarton ?? 1);
             var cartons = Math.Max(0, line.CartonsReceived ?? line.CartonsOrdered ?? 0);
+            var printedQty = line.PrintedQty ?? line.ShippedQty ?? (cartons > 0 ? cartons : null);
             var receivedUnits = line.ReceivedUnits ?? 0;
             if (receivedUnits <= 0 && cartons > 0)
                 receivedUnits = checked(cartons * unitsPerCarton);
-            if (receivedUnits <= 0)
+            if (receivedUnits <= 0 && printedQty is > 0)
+                receivedUnits = (int)decimal.Round(printedQty.Value, 0, MidpointRounding.AwayFromZero);
+            if (receivedUnits <= 0 && printedQty is not < 0)
                 continue;
 
-            var unitCost = line.UnitCost ?? 0m;
-            var lineTotal = line.LineTotal ?? 0m;
-            if (lineTotal <= 0 && unitCost > 0)
+            var unitCost = line.PrintedPrice ?? line.UnitCost ?? 0m;
+            var lineTotal = line.PrintedAmount ?? line.LineTotal ?? 0m;
+            if (lineTotal <= 0 && unitCost > 0 && receivedUnits > 0)
                 lineTotal = unitCost * receivedUnits;
             if (unitCost <= 0 && lineTotal > 0 && receivedUnits > 0)
                 unitCost = decimal.Round(lineTotal / receivedUnits, 4);
@@ -138,7 +141,7 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
                 RawName: rawName.Length > 0 ? rawName : cleaned,
                 CleanedName: cleaned.Length > 0 ? cleaned : rawName,
                 SupplierCode: string.IsNullOrWhiteSpace(line.SupplierCode) ? null : line.SupplierCode.Trim(),
-                UnitType: string.IsNullOrWhiteSpace(line.UnitType) ? (unitsPerCarton > 1 ? "CTN" : "EACH") : line.UnitType.Trim(),
+                UnitType: string.IsNullOrWhiteSpace(line.UnitType) ? "EACH" : line.UnitType.Trim(),
                 UnitsPerCarton: unitsPerCarton,
                 CartonsOrdered: Math.Max(0, line.CartonsOrdered ?? cartons),
                 CartonsReceived: cartons > 0 ? cartons : (unitsPerCarton > 1 ? Math.Max(1, receivedUnits / unitsPerCarton) : receivedUnits),
@@ -150,7 +153,11 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
                 TaxType: NormalizeTax(line.TaxType),
                 TaxAmount: line.TaxAmount,
                 ExpiryDate: expiry,
-                Barcode: NormalizeBarcode(line.Barcode)));
+                Barcode: NormalizeBarcode(line.Barcode),
+                PrintedQuantity: printedQty,
+                PrintedUnitPrice: line.PrintedPrice ?? line.UnitCost,
+                PrintedLineTotal: line.PrintedAmount ?? line.LineTotal,
+                PackPrinted: line.PackPrinted == true || (line.UnitsPerCarton is > 1 && line.PackFromColumn == true)));
         }
 
         if (lines.Count == 0)
@@ -190,8 +197,13 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
               "cleanedName": "product name without pack size noise when possible",
               "supplierCode": "string or null",
               "barcode": "EAN/UPC digits or null",
-              "unitType": "EACH or CTN",
+              "unitType": "EACH or CTN or BOX or KG",
+              "printedQty": 2,
+              "shippedQty": 2,
+              "printedPrice": 1.5,
+              "printedAmount": 36,
               "unitsPerCarton": 12,
+              "packPrinted": false,
               "cartonsOrdered": 2,
               "cartonsReceived": 2,
               "receivedUnits": 24,
@@ -206,10 +218,12 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
           ]
         }
         Rules:
-        - receivedUnits is total sellable units (after pack × carton math).
+        - Copy printed numbers exactly. printedQty is the shipped or received quantity when both ordered and shipped are printed. printedPrice and printedAmount are the price and line amount as printed.
+        - packPrinted is true only when a separate column states units per carton, pack, or pcs per box. Then unitsPerCarton is that printed pack size.
+        - receivedUnits is your reading of sellable units. The app rechecks it against printedQty, printedPrice, printedAmount, and pack size.
         - If owner says qty is cartons and name contains pack size (e.g. "x 12 pc"), receivedUnits = cartons × pack.
-        - Skip totals, GST summary, freight, and discount-only rows unless they are free stock lines.
-        - Prefer invoice numbers/costs as printed. If unit cost missing, derive from lineTotal / receivedUnits.
+        - Skip totals, GST summary, freight, discount-only rows, and credit or return rows, unless they are free stock lines.
+        - Prefer invoice numbers as printed. Do not replace a printed quantity just because the product name contains "x 4" or a similar pack note.
         - expiryDate only when clearly printed on the invoice.
         - barcode only when an EAN, UPC, or GTIN is printed on that line. Digits only. Do not invent a barcode.
         """;
@@ -273,7 +287,13 @@ public sealed class OpenAiInvoiceConvertService : IInvoiceAiConvertService
         public string? CleanedName { get; set; }
         public string? SupplierCode { get; set; }
         public string? UnitType { get; set; }
+        public decimal? PrintedQty { get; set; }
+        public decimal? ShippedQty { get; set; }
+        public decimal? PrintedPrice { get; set; }
+        public decimal? PrintedAmount { get; set; }
         public int? UnitsPerCarton { get; set; }
+        public bool? PackPrinted { get; set; }
+        public bool? PackFromColumn { get; set; }
         public int? CartonsOrdered { get; set; }
         public int? CartonsReceived { get; set; }
         public int? ReceivedUnits { get; set; }
