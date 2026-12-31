@@ -167,22 +167,33 @@ export function joinTokenFromUrl(url: string | null | undefined): string | null 
   return pathJoin?.[1] ?? null;
 }
 
-export function userIdFromAccessToken(token: string | null | undefined): string | null {
+function decodeJwtPayload(token: string | null | undefined): Record<string, unknown> | null {
   if (!token) return null;
   const payload = token.split(".")[1];
   if (!payload || typeof globalThis.atob !== "function") return null;
   try {
     const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
     const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
-    const json = JSON.parse(globalThis.atob(padded)) as Record<string, unknown>;
-    const id =
-      json.sub ??
-      json.nameid ??
-      json["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"];
-    return typeof id === "string" && id.trim() ? id.trim() : null;
+    return JSON.parse(globalThis.atob(padded)) as Record<string, unknown>;
   } catch {
     return null;
   }
+}
+
+export function userIdFromAccessToken(token: string | null | undefined): string | null {
+  const json = decodeJwtPayload(token);
+  if (!json) return null;
+  const id =
+    json.sub ??
+    json.nameid ??
+    json["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"];
+  return typeof id === "string" && id.trim() ? id.trim() : null;
+}
+
+export function accessTokenExpiresAtMs(token: string | null | undefined): number | null {
+  const json = decodeJwtPayload(token);
+  const exp = json?.exp;
+  return typeof exp === "number" && Number.isFinite(exp) ? exp * 1000 : null;
 }
 
 export function groupProductQtyForUser(group: GroupDetail | null, productId: string, userId: string | null): number {

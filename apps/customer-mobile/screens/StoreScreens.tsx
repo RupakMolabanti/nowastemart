@@ -72,46 +72,9 @@ export function StoreDetailsScreen({
     { key: "details", label: "Details" },
   ];
 
-  const locationLine = [store.addressLine1, store.city].filter(Boolean).join(", ");
-  const openColor =
-    store.openStatus === "Open"
-      ? "#15803D"
-      : store.openStatus === "Closed"
-        ? colors.error
-        : colors.muted;
-
   return (
     <View style={styles.root}>
       <ScrollingNoticeBanner text={PRODUCT_NAME_VARIANCE_NOTICE} />
-      <View style={styles.storeHero} accessibilityRole="header">
-        <Text style={styles.storeHeroLabel}>You are shopping at</Text>
-        <Text style={styles.storeHeroName} numberOfLines={2}>
-          {store.name || "Store"}
-        </Text>
-        {locationLine ? (
-          <Text style={styles.storeHeroMeta} numberOfLines={2}>
-            {locationLine}
-          </Text>
-        ) : null}
-        <View style={styles.storeHeroRow}>
-          {store.openStatus ? (
-            <Text style={[styles.storeHeroStatus, { color: openColor }]}>{store.openStatus}</Text>
-          ) : null}
-          {formatFixed(store.distanceKm, 1) ? (
-            <Text style={styles.storeHeroMeta}>{formatFixed(store.distanceKm, 1)} km away</Text>
-          ) : null}
-        </View>
-      </View>
-      {banners.length > 0 ? (
-        <View style={styles.posterSection}>
-          <Text style={styles.posterTitle}>Posters</Text>
-          <PromoBannerCarousel
-            banners={banners}
-            onPressBanner={onPressBanner}
-            showStoreName={false}
-          />
-        </View>
-      ) : null}
       <View style={styles.tabRow}>
         {tabs.map((t) => {
           const active = tab === t.key;
@@ -173,6 +136,17 @@ export function StoreDetailsScreen({
               ))}
             </View>
           ) : null}
+        </View>
+      ) : null}
+
+      {banners.length > 0 && tab !== "details" ? (
+        <View style={styles.posterSection}>
+          <Text style={styles.posterTitle}>Posters</Text>
+          <PromoBannerCarousel
+            banners={banners}
+            onPressBanner={onPressBanner}
+            showStoreName={false}
+          />
         </View>
       ) : null}
 
@@ -299,7 +273,7 @@ type StoreCatalogScreenProps = {
 };
 
 export function StoreCatalogScreen({
-  storeName,
+  storeName: _storeName,
   linkedOnly,
   offers,
   loading,
@@ -314,15 +288,9 @@ export function StoreCatalogScreen({
   return (
     <View style={styles.root}>
       <ScrollingNoticeBanner text={PRODUCT_NAME_VARIANCE_NOTICE} />
-      <View style={styles.storeHero} accessibilityRole="header">
-        <Text style={styles.storeHeroLabel}>You are shopping at</Text>
-        <Text style={styles.storeHeroName} numberOfLines={2}>
-          {storeName || "Store"}
-        </Text>
-        <Text style={styles.storeHeroMeta}>
-          {linkedOnly ? "Products promoted on this banner." : "In-stock products from this store."}
-        </Text>
-      </View>
+      {linkedOnly ? (
+        <Text style={typography.caption}>Products promoted on this banner.</Text>
+      ) : null}
       <ProductFilters
         key={`store-catalog-${activeCategory ?? "all"}`}
         offers={offers}
@@ -360,43 +328,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     color: colors.text,
-  },
-  storeHero: {
-    backgroundColor: colors.chrome,
-    borderRadius: radii.lg,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    gap: 4,
-  },
-  storeHeroLabel: {
-    color: "rgba(255,255,255,0.72)",
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-  },
-  storeHeroName: {
-    color: "#FFFFFF",
-    fontSize: 22,
-    fontWeight: "700",
-    letterSpacing: -0.3,
-    lineHeight: 26,
-  },
-  storeHeroMeta: {
-    color: "rgba(255,255,255,0.78)",
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  storeHeroRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 4,
-  },
-  storeHeroStatus: {
-    fontSize: 13,
-    fontWeight: "700",
   },
   tabRow: { flexDirection: "row", gap: 8 },
   tabChip: {

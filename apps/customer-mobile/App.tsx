@@ -75,6 +75,7 @@ import {
   normalizeGroupSummary,
   normalizeInvitePreview,
   othersWhoAddedProduct,
+  accessTokenExpiresAtMs,
   userIdFromAccessToken,
   type GroupDetail,
   type GroupInvitePreview,
@@ -590,6 +591,8 @@ function AppRoot() {
 
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
+  const accessTokenRef = useRef<string | null>(null);
+  const refreshTokenRef = useRef<string | null>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -805,6 +808,8 @@ function AppRoot() {
         } catch {
           // Opening the app matters more than clearing the photo cache.
         }
+        accessTokenRef.current = token;
+        refreshTokenRef.current = refresh;
         setAccessToken(token);
         setRefreshToken(refresh);
         if (savedStoreId) setCartStoreId(savedStoreId);
@@ -1049,6 +1054,15 @@ function AppRoot() {
 
   useEffect(() => {
     if (!accessToken) return;
+    void refreshSessionIfNeeded();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshSessionIfNeeded();
+    });
+    return () => sub.remove();
+  }, [accessToken]);
+
+  useEffect(() => {
+    if (!accessToken) return;
 
     async function handlePaymentReturn(url: string) {
       if (Platform.OS === "web" && typeof window !== "undefined") {
@@ -1231,6 +1245,8 @@ function AppRoot() {
   async function saveTokens(auth: AuthResponse) {
     const nextAccess = auth.accessToken ?? auth.AccessToken ?? null;
     const nextRefresh = auth.refreshToken ?? auth.RefreshToken ?? null;
+    accessTokenRef.current = nextAccess;
+    refreshTokenRef.current = nextRefresh;
     setAccessToken(nextAccess);
     setRefreshToken(nextRefresh);
     if (nextAccess) await AsyncStorage.setItem("accessToken", nextAccess);
@@ -1239,6 +1255,8 @@ function AppRoot() {
 
   async function clearTokens() {
     refreshInFlightRef.current = null;
+    accessTokenRef.current = null;
+    refreshTokenRef.current = null;
     setAccessToken(null);
     setRefreshToken(null);
     await AsyncStorage.removeItem("accessToken");
@@ -1253,10 +1271,20 @@ function AppRoot() {
     setPassword("");
   }
 
-  async function tryRefreshSession(currentRefresh: string): Promise<boolean> {
+  function accessTokenNeedsRefresh(token: string | null, skewMs = 60_000) {
+    if (!token) return true;
+    const expiresAt = accessTokenExpiresAtMs(token);
+    if (expiresAt == null) return false;
+    return expiresAt - Date.now() <= skewMs;
+  }
+
+  async function tryRefreshSession(): Promise<boolean> {
     if (!refreshInFlightRef.current) {
       refreshInFlightRef.current = (async () => {
         try {
+          const currentRefresh =
+            refreshTokenRef.current ?? (await AsyncStorage.getItem("refreshToken"));
+          if (!currentRefresh) return false;
           const refreshRes = await resilientFetch(`${API}/api/auth/refresh`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1272,7 +1300,7 @@ function AppRoot() {
           // Keep the session on rate limits / network blips; next call can retry refresh.
           if (!refreshRes.ok) return false;
           await saveTokens((await refreshRes.json()) as AuthResponse);
-          return true;
+          return Boolean(accessTokenRef.current);
         } catch {
           return false;
         } finally {
@@ -1281,6 +1309,14 @@ function AppRoot() {
       })();
     }
     return refreshInFlightRef.current;
+  }
+
+  async function refreshSessionIfNeeded() {
+    const token = accessTokenRef.current ?? (await AsyncStorage.getItem("accessToken"));
+    const refresh = refreshTokenRef.current ?? (await AsyncStorage.getItem("refreshToken"));
+    if (!refresh) return;
+    if (!accessTokenNeedsRefresh(token, 5 * 60_000)) return;
+    await tryRefreshSession();
   }
 
   async function authedFetch(
@@ -1300,19 +1336,25 @@ function AppRoot() {
       delete headers["Content-Type"];
       delete headers["content-type"];
     }
-    const token = accessToken ?? (await AsyncStorage.getItem("accessToken"));
+    let token = accessTokenRef.current ?? (await AsyncStorage.getItem("accessToken"));
+    const currentRefresh = refreshTokenRef.current ?? (await AsyncStorage.getItem("refreshToken"));
+    if (token && currentRefresh && accessTokenNeedsRefresh(token)) {
+      await tryRefreshSession();
+      token = accessTokenRef.current ?? (await AsyncStorage.getItem("accessToken"));
+    }
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await resilientFetch(`${API}${path}`, { ...init, headers }, timeoutMs);
     if (res.status !== 401 || !retry) return res;
 
-    const currentRefresh = refreshToken ?? (await AsyncStorage.getItem("refreshToken"));
-    if (!currentRefresh) {
+    const refreshAfterUnauthorized =
+      refreshTokenRef.current ?? (await AsyncStorage.getItem("refreshToken"));
+    if (!refreshAfterUnauthorized) {
       // Guest browse stays on catalogue screens; only clear a broken session.
       if (token) await clearTokens();
       return res;
     }
 
-    const refreshed = await tryRefreshSession(currentRefresh);
+    const refreshed = await tryRefreshSession();
     if (!refreshed) return res;
     return authedFetch(path, init, false, timeoutMs);
   }
@@ -1821,6 +1863,8 @@ function AppRoot() {
 
   function redirectIfSignedOut(status: number): boolean {
     if (status !== 401) return false;
+    // A 401 after a temporary refresh failure should not kick a still-valid session to login.
+    if (accessTokenRef.current || refreshTokenRef.current) return false;
     setError(null);
     setScreen("login");
     return true;
