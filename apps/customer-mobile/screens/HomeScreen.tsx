@@ -144,10 +144,6 @@ export function HomeScreen({
             </Pressable>
           </View>
           <CategoryGrid categories={preview} onOpenCategory={onOpenCategory} />
-          <Pressable style={styles.viewAllBtn} onPress={onViewAllCategories}>
-            <Text style={styles.viewAllBtnText}>View all categories</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.clearance} />
-          </Pressable>
         </View>
       ) : (
         <View style={styles.section}>
@@ -157,10 +153,6 @@ export function HomeScreen({
               <Text style={styles.seeAll}>View all</Text>
             </Pressable>
           </View>
-          <Pressable style={styles.viewAllBtn} onPress={onViewAllCategories}>
-            <Text style={styles.viewAllBtnText}>View all categories</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.clearance} />
-          </Pressable>
         </View>
       )}
 
