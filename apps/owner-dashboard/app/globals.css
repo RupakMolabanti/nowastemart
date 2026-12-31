@@ -2847,7 +2847,47 @@ pre {
 .promo-hint { font-size: 12px; }
 .promo-price-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .promo-checkbox { display: flex; gap: 10px; align-items: center; margin: 16px 0; font-size: 14px; color: var(--muted); }
-.promo-generate-btn { width: 100%; margin-top: 10px; }
+.promo-app-poster-option {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin: 4px 0 0;
+  padding: 14px 16px;
+  border: 2px solid color-mix(in srgb, var(--theme-10) 55%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--theme-10) 12%, white);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.promo-app-poster-option input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--theme-10);
+  flex-shrink: 0;
+}
+.promo-app-poster-option strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+.promo-app-poster-option-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+.promo-generate-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.promo-generate-btn { width: 100%; margin-top: 0; }
+.promo-generate-app-btn { width: 100%; }
 
 .promo-product-pick {
   display: grid;

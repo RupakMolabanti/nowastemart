@@ -840,31 +840,43 @@ export function PromoPosterBuilder({
             : ""}
         </p>
 
-        <label className="promo-checkbox">
+        <label className="promo-app-poster-option">
           <input
             type="checkbox"
             checked={alsoAppPoster}
             onChange={(e) => setAlsoAppPoster(e.target.checked)}
           />
-          Also create a 1:1 app banner poster with the discount and no price
+          <span>
+            <strong>Also create the 1:1 app banner poster</strong>
+            <span className="promo-app-poster-option-hint">
+              Square banner for the customer app. Shows the discount and leaves the price off.
+              {alsoAppPoster ? " Uses one extra poster credit." : ""}
+            </span>
+          </span>
         </label>
 
-        <button
-          type="button"
-          className="btn promo-generate-btn"
-          onClick={() => void generatePoster(false, alsoAppPoster ? "both" : "social")}
-          disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
-        >
-          {generating ? "Generating poster…" : "Generate 4:5 social poster"}
-        </button>
-        <button
-          type="button"
-          className="btn-secondary"
-          onClick={() => void generatePoster(false, "app")}
-          disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
-        >
-          Generate 1:1 app poster only
-        </button>
+        <div className="promo-generate-actions">
+          <button
+            type="button"
+            className="btn promo-generate-btn"
+            onClick={() => void generatePoster(false, alsoAppPoster ? "both" : "social")}
+            disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
+          >
+            {generating
+              ? "Generating poster…"
+              : alsoAppPoster
+                ? "Generate 4:5 social poster and 1:1 app poster"
+                : "Generate 4:5 social poster"}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary promo-generate-app-btn"
+            onClick={() => void generatePoster(false, "app")}
+            disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
+          >
+            Generate 1:1 app poster only
+          </button>
+        </div>
 
         {status ? (
           <p className={status.includes("Failed") || status.includes("Enter") || status.includes("failed") || status.includes("Could not") ? "error" : "success"}>
