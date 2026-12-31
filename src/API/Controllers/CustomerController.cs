@@ -171,6 +171,13 @@ public sealed class CustomerController : ControllerBase
     }
 
     [AllowAnonymous]
+    [HttpGet("stores/{storeId:guid}/banners")]
+    public async Task<ActionResult<IReadOnlyList<StoreBannerDto>>> StoreBanners(
+        Guid storeId,
+        CancellationToken cancellationToken)
+        => Ok(await _banners.ListActiveForCustomerStoreAsync(storeId, cancellationToken));
+
+    [AllowAnonymous]
     [HttpGet("stores/{storeId:guid}/products")]
     public async Task<IActionResult> StoreProducts(
         Guid storeId,

@@ -32,4 +32,8 @@ public interface IStoreBannerService
     Task DeleteAsync(Guid storeId, Guid bannerId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<StoreBannerDto>> ListActiveForCustomersAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<StoreBannerDto>> ListActiveForCustomerStoreAsync(
+        Guid storeId,
+        CancellationToken cancellationToken = default);
 }

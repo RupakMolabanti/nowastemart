@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
+import { PromoBannerCarousel, type PromoBannerItem } from "../components/PromoBannerCarousel";
 import { ProductFilters } from "../components/ProductFilters";
 import {
   Card,
@@ -35,6 +36,8 @@ type StoreDetailsScreenProps = {
   activeCategory?: string | null;
   onCategoriesChange?: (categories: string[]) => void;
   onClearCategory?: () => void;
+  banners?: PromoBannerItem[];
+  onPressBanner?: (banner: PromoBannerItem) => void;
 };
 
 export function StoreDetailsScreen({
@@ -55,6 +58,8 @@ export function StoreDetailsScreen({
   activeCategory = null,
   onCategoriesChange,
   onClearCategory,
+  banners = [],
+  onPressBanner,
 }: StoreDetailsScreenProps) {
   const dealOffers = useMemo(
     () => offers.filter((o) => (o.discountPercent ?? 0) > 0),
@@ -97,6 +102,16 @@ export function StoreDetailsScreen({
           ) : null}
         </View>
       </View>
+      {banners.length > 0 ? (
+        <View style={styles.posterSection}>
+          <Text style={styles.posterTitle}>Posters</Text>
+          <PromoBannerCarousel
+            banners={banners}
+            onPressBanner={onPressBanner}
+            showStoreName={false}
+          />
+        </View>
+      ) : null}
       <View style={styles.tabRow}>
         {tabs.map((t) => {
           const active = tab === t.key;
@@ -340,6 +355,12 @@ export function StoreCatalogScreen({
 
 const styles = StyleSheet.create({
   root: { gap: spacing.md },
+  posterSection: { gap: 8 },
+  posterTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.text,
+  },
   storeHero: {
     backgroundColor: colors.chrome,
     borderRadius: radii.lg,

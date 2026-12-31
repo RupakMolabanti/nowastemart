@@ -39,11 +39,14 @@ export function PromoBannerCarousel({
   banners,
   onPressBanner,
   loading,
+  showStoreName = true,
 }: {
   banners: PromoBannerItem[];
   onPressBanner?: (banner: PromoBannerItem) => void;
   /** Show a hero skeleton while banners are still fetching. */
   loading?: boolean;
+  /** Store pages already show the store name, so the caption can be the poster title only. */
+  showStoreName?: boolean;
 }) {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [index, setIndex] = useState(0);
@@ -134,7 +137,7 @@ export function PromoBannerCarousel({
         style={{ width: cardWidth }}
       >
         {visible.map((banner, bannerIndex) => {
-          const caption = banner.storeName?.trim() || "";
+          const caption = showStoreName ? banner.storeName?.trim() || "" : "";
           const title = banner.title?.trim() ? toCustomerProductName(banner.title.trim()) : "";
           const failed = failedIds[banner.bannerId];
           const loaded = loadedIds[banner.bannerId];

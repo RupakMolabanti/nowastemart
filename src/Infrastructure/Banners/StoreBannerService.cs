@@ -185,15 +185,38 @@ public sealed class StoreBannerService : IStoreBannerService
         await _db.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task<IReadOnlyList<StoreBannerDto>> ListActiveForCustomersAsync(
+    public Task<IReadOnlyList<StoreBannerDto>> ListActiveForCustomersAsync(
+        CancellationToken cancellationToken = default)
+        => ListActiveCustomerBannersAsync(storeId: null, take: 10, cancellationToken);
+
+    public async Task<IReadOnlyList<StoreBannerDto>> ListActiveForCustomerStoreAsync(
+        Guid storeId,
         CancellationToken cancellationToken = default)
     {
-        // Lean projection for the customer home carousel — skip full Product includes.
-        var rows = await _db.StoreBanners.AsNoTracking()
-            .Where(b => b.IsActive && b.Store.IsActive)
+        var storeActive = await _db.Stores.AsNoTracking()
+            .AnyAsync(s => s.Id == storeId && s.IsActive, cancellationToken);
+        if (!storeActive)
+            return Array.Empty<StoreBannerDto>();
+
+        // Store window shows every active poster for that store. Home stays capped separately.
+        return await ListActiveCustomerBannersAsync(storeId, take: MaxFreeBannersPerStore, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<StoreBannerDto>> ListActiveCustomerBannersAsync(
+        Guid? storeId,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        // Lean projection for the customer carousel — skip full Product includes.
+        var query = _db.StoreBanners.AsNoTracking()
+            .Where(b => b.IsActive && b.Store.IsActive);
+        if (storeId is Guid id)
+            query = query.Where(b => b.StoreId == id);
+
+        var rows = await query
             .OrderBy(b => b.SortOrder)
             .ThenByDescending(b => b.CreatedAtUtc)
-            .Take(10)
+            .Take(take)
             .Select(b => new
             {
                 b.Id,
@@ -214,7 +237,7 @@ public sealed class StoreBannerService : IStoreBannerService
         {
             var productIds = b.ProductIds.ToList();
             var linked = productIds
-                .Select(id => new StoreBannerProductDto(id, string.Empty))
+                .Select(pid => new StoreBannerProductDto(pid, string.Empty))
                 .ToList();
             return new StoreBannerDto(
                 b.Id,

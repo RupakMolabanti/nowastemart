@@ -628,6 +628,8 @@ function AppRoot() {
   const [homeItems, setHomeItems] = useState<NormalizedOffer[]>([]);
   const [homeBanners, setHomeBanners] = useState<PromoBannerItem[]>([]);
   const [bannersLoading, setBannersLoading] = useState(false);
+  const [storeBanners, setStoreBanners] = useState<PromoBannerItem[]>([]);
+  const storeBannersGen = useRef(0);
   const [homePage, setHomePage] = useState(1);
   const [homeHasMore, setHomeHasMore] = useState(false);
   const [homeShowAllProducts, setHomeShowAllProducts] = useState(false);
@@ -1983,6 +1985,38 @@ function AppRoot() {
     }
   }
 
+  function parseCustomerBanners(body: unknown): PromoBannerItem[] {
+    const rows = Array.isArray(body) ? body : [];
+    return rows
+      .map((raw: unknown) => {
+        const linked =
+          pick<{ productId?: string; ProductId?: string }[]>(raw, "linkedProducts", "LinkedProducts") ?? [];
+        const idsFromLinked = linked
+          .map((p) => String(p.productId ?? p.ProductId ?? ""))
+          .filter(Boolean);
+        const idsRaw = pick<unknown[]>(raw, "productIds", "ProductIds") ?? [];
+        const idsFromArray = idsRaw.map((x) => String(x)).filter(Boolean);
+        const legacy = str(raw, "productId", "ProductId");
+        const productIds =
+          idsFromLinked.length > 0
+            ? idsFromLinked
+            : idsFromArray.length > 0
+              ? idsFromArray
+              : legacy
+                ? [legacy]
+                : [];
+        return {
+          bannerId: str(raw, "bannerId", "BannerId"),
+          storeId: str(raw, "storeId", "StoreId"),
+          storeName: str(raw, "storeName", "StoreName"),
+          imageUrl: str(raw, "imageUrl", "ImageUrl"),
+          title: str(raw, "title", "Title") || undefined,
+          productIds,
+        };
+      })
+      .filter((b: PromoBannerItem) => Boolean(b.bannerId && b.imageUrl));
+  }
+
   async function loadHomeBanners() {
     const quiet = homeBanners.length > 0;
     if (!quiet) setBannersLoading(true);
@@ -1990,35 +2024,7 @@ function AppRoot() {
       const res = await authedFetch(`/api/customer/banners`, { method: "GET" });
       if (!res.ok) return;
       const body = await res.json().catch(() => []);
-      const rows = Array.isArray(body) ? body : [];
-      const parsed = rows
-        .map((raw: unknown) => {
-          const linked =
-            pick<{ productId?: string; ProductId?: string }[]>(raw, "linkedProducts", "LinkedProducts") ?? [];
-          const idsFromLinked = linked
-            .map((p) => String(p.productId ?? p.ProductId ?? ""))
-            .filter(Boolean);
-          const idsRaw = pick<unknown[]>(raw, "productIds", "ProductIds") ?? [];
-          const idsFromArray = idsRaw.map((x) => String(x)).filter(Boolean);
-          const legacy = str(raw, "productId", "ProductId");
-          const productIds =
-            idsFromLinked.length > 0
-              ? idsFromLinked
-              : idsFromArray.length > 0
-                ? idsFromArray
-                : legacy
-                  ? [legacy]
-                  : [];
-          return {
-            bannerId: str(raw, "bannerId", "BannerId"),
-            storeId: str(raw, "storeId", "StoreId"),
-            storeName: str(raw, "storeName", "StoreName"),
-            imageUrl: str(raw, "imageUrl", "ImageUrl"),
-            title: str(raw, "title", "Title") || undefined,
-            productIds,
-          };
-        })
-        .filter((b: PromoBannerItem) => Boolean(b.bannerId && b.imageUrl));
+      const parsed = parseCustomerBanners(body);
       setHomeBanners(parsed);
       void saveHomeFeedCache({ banners: parsed });
       // Prefetch poster bytes immediately so the carousel doesn't wait cold.
@@ -2166,6 +2172,25 @@ function AppRoot() {
     void loadStoreCatalog(storeId, storeCatalogProductIds, 1, false, storeCatalogQuery, null);
   }
 
+  async function loadStoreBanners(storeId: string) {
+    const gen = ++storeBannersGen.current;
+    setStoreBanners([]);
+    try {
+      const res = await authedFetch(`/api/customer/stores/${storeId}/banners`, { method: "GET" });
+      if (gen !== storeBannersGen.current) return;
+      if (!res.ok) return;
+      const body = await res.json().catch(() => []);
+      if (gen !== storeBannersGen.current) return;
+      const parsed = parseCustomerBanners(body).filter((banner) => banner.storeId === storeId);
+      setStoreBanners(parsed);
+      for (const url of parsed.map((b) => b.imageUrl).filter(Boolean).slice(0, 3)) {
+        void ExpoImage.prefetch(url, "memory-disk").catch(() => undefined);
+      }
+    } catch {
+      /* non-blocking */
+    }
+  }
+
   function onBannerPress(banner: PromoBannerItem) {
     const ids = (banner.productIds ?? []).map((id) => String(id).trim()).filter(Boolean);
     if (ids.length === 1) {
@@ -2178,6 +2203,17 @@ function AppRoot() {
     }
     // No products linked — open the full store page (Products / Deals / Details).
     void openStoreDetails(banner.storeId);
+  }
+
+  function onStoreBannerPress(banner: PromoBannerItem) {
+    const ids = (banner.productIds ?? []).map((id) => String(id).trim()).filter(Boolean);
+    if (ids.length === 1) {
+      void openBannerLinkedProduct(banner, ids[0]);
+      return;
+    }
+    if (ids.length > 1) {
+      void openStoreCatalog(banner.storeId, banner.storeName, ids);
+    }
   }
 
   async function openBannerLinkedProduct(banner: PromoBannerItem, productId: string) {
@@ -2557,6 +2593,7 @@ function AppRoot() {
     }
     setScreen("storeDetails");
     setLoading(true);
+    void loadStoreBanners(storeId);
     try {
       const res = await authedFetch(`/api/customer/stores/${storeId}`, { method: "GET" });
       const body = await res.json().catch(() => ({}));
@@ -5443,6 +5480,8 @@ function AppRoot() {
                 activeCategory={storeSelectedCategory}
                 onCategoriesChange={applyCategoryFilter}
                 onClearCategory={clearStoreCategory}
+                banners={storeBanners}
+                onPressBanner={onStoreBannerPress}
               />
             ) : null}
 
