@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "NBL547XQ2J.com.nowastemart.customer",
+        "paths": ["/app/join/*", "/app/join/*?*"]
+      }
+    ]
+  }
+}

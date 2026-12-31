@@ -10,6 +10,7 @@ export function GroupJoinScreen({
   loading,
   onJoin,
   onSignIn,
+  onOpenApp,
   onDismiss,
 }: {
   preview: GroupInvitePreview | null;
@@ -17,6 +18,7 @@ export function GroupJoinScreen({
   loading: boolean;
   onJoin: () => void;
   onSignIn: () => void;
+  onOpenApp?: () => void;
   onDismiss: () => void;
 }) {
   return (
@@ -40,6 +42,7 @@ export function GroupJoinScreen({
       ) : (
         <PrimaryButton label="Join Group Cart" onPress={onJoin} disabled={loading || !preview?.canJoin} />
       )}
+      {onOpenApp ? <SecondaryButton label="Open in the InfiCart app" onPress={onOpenApp} /> : null}
       <SecondaryButton label="Not now" onPress={onDismiss} />
     </Card>
   );

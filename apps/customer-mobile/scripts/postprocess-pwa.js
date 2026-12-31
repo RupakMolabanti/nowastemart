@@ -122,5 +122,29 @@ if (!html.includes('serviceWorker.register')) {
   html = html.replace(/sw\.js\?v=\d+/g, 'sw.js?v=6');
 }
 
+if (!html.includes('inficart-open-group-join')) {
+  const openJoinScript = [
+    '<script id="inficart-open-group-join">',
+    '(function(){',
+    'var href=location.href;',
+    'var m=href.match(/\\/join\\/([A-Za-z0-9]+)/)||href.match(/[?&]join=([A-Za-z0-9]+)/)||href.match(/#\\/join\\/([A-Za-z0-9]+)/);',
+    'if(!m)return;',
+    'if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent))return;',
+    'if(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)return;',
+    'var token=m[1];',
+    'var stayKey="inficart-stay-web-"+token;',
+    'try{if(sessionStorage.getItem(stayKey)==="1")return;sessionStorage.setItem(stayKey,"1");}catch(e){}',
+    'var fallback=location.href;',
+    'if(/Android/i.test(navigator.userAgent)){',
+    'location.href="intent://join/"+token+"#Intent;scheme=nowastemart;package=com.nowastemart.customer;S.browser_fallback_url="+encodeURIComponent(fallback)+";end";',
+    '}else{',
+    'location.href="nowastemart://join/"+token;',
+    '}',
+    '})();',
+    '</script>',
+  ].join('');
+  html = html.replace('</body>', openJoinScript + '\n</body>');
+}
+
 fs.writeFileSync(indexPath, html, 'utf8');
 console.log('PWA post-process complete:', dist);

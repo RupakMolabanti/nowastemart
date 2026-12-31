@@ -68,9 +68,13 @@ import {
 import {
   groupInviteLink,
   joinTokenFromUrl,
+  myGroupItem,
+  nativeGroupJoinUrl,
   normalizeGroupDetail,
   normalizeGroupSummary,
   normalizeInvitePreview,
+  othersWhoAddedProduct,
+  userIdFromAccessToken,
   type GroupDetail,
   type GroupInvitePreview,
   type GroupSummary,
@@ -511,8 +515,15 @@ function AppRoot() {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     skipPopstate.current = true;
     const joinToken = nextScreen === "groupJoin" ? pendingJoinTokenRef.current : null;
-    const hash = joinToken ? `#/join/${joinToken}` : `#/${nextScreen}`;
-    const url = `${window.location.pathname}${window.location.search}${hash}`;
+    const host = window.location.hostname;
+    const useJoinPath = Boolean(joinToken) && (host === "www.nowastemart.com" || host === "nowastemart.com");
+    const joinPath = useJoinPath
+      ? `${window.location.pathname.replace(/\/join\/[A-Za-z0-9]+\/?$/, "").replace(/\/$/, "")}/join/${joinToken}`
+      : null;
+    const hash = joinToken && !useJoinPath ? `#/join/${joinToken}` : joinToken ? "" : `#/${nextScreen}`;
+    const url = joinPath
+      ? `${joinPath}${window.location.search}`
+      : `${window.location.pathname}${window.location.search}${hash}`;
     const state = { screen: nextScreen, depth: navStackRef.current.length };
     try {
       if (mode === "replace") window.history.replaceState(state, "", url);
@@ -830,7 +841,24 @@ function AppRoot() {
       Platform.OS === "web" && typeof window !== "undefined"
         ? joinTokenFromUrl(window.location.href)
         : null;
-    if (token) void openJoinInvite(token);
+    if (token) {
+      const host = window.location.hostname;
+      const onProductionWeb = host === "www.nowastemart.com" || host === "nowastemart.com";
+      const mobile = /Android|iPhone|iPad|iPod/i.test(window.navigator.userAgent);
+      const standalone = window.matchMedia?.("(display-mode: standalone)")?.matches;
+      if (onProductionWeb && mobile && !standalone) {
+        const stayKey = `inficart-stay-web-${token}`;
+        try {
+          if (sessionStorage.getItem(stayKey) !== "1") {
+            sessionStorage.setItem(stayKey, "1");
+            window.location.href = nativeGroupJoinUrl(token);
+          }
+        } catch {
+          window.location.href = nativeGroupJoinUrl(token);
+        }
+      }
+      void openJoinInvite(token);
+    }
     void Linking.getInitialURL().then((url) => {
       const fromLink = joinTokenFromUrl(url);
       if (fromLink) void openJoinInvite(fromLink);
@@ -847,8 +875,26 @@ function AppRoot() {
   useEffect(() => {
     if (booting || !pendingJoinToken) return;
     if (screen === "groupJoin" || screen === "group") return;
+    if (screen === "login" || screen === "register" || screen === "forgot") return;
     void openJoinInvite(pendingJoinToken);
   }, [booting, pendingJoinToken, screen, accessToken]);
+
+  useEffect(() => {
+    if (screen !== "group" || !accessToken || !groupDetail?.groupId) return;
+    const groupId = groupDetail.groupId;
+    const timer = setInterval(() => {
+      void refreshGroupQuiet(groupId);
+    }, 2000);
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") void refreshGroupQuiet(groupId);
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+    // Keep the open Group Cart in sync while members add, change, or remove items.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, accessToken, groupDetail?.groupId]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -1107,14 +1153,30 @@ function AppRoot() {
   const cartMutationSeqRef = useRef(0);
   const inFlightAddProductsRef = useRef<Set<string>>(new Set());
 
+  const currentUserId = accountProfile?.userId || userIdFromAccessToken(accessToken);
+  const shoppingGroupIdRef = useRef<string | null>(null);
+  shoppingGroupIdRef.current = shoppingGroupId;
+  const groupDetailRef = useRef<GroupDetail | null>(null);
+  groupDetailRef.current = groupDetail;
+
   const cartQtyByProduct = useMemo(() => {
     const map = new Map<string, number>();
+    if (shoppingGroupId && groupDetail?.groupId === shoppingGroupId) {
+      for (const order of groupDetail.openOrders) {
+        for (const item of order.items) {
+          if (currentUserId && item.addedByUserId !== currentUserId) continue;
+          const key = item.productId.trim().toLowerCase();
+          map.set(key, (map.get(key) ?? 0) + item.quantity);
+        }
+      }
+      return map;
+    }
     for (const item of cart?.items ?? []) {
       const key = item.productId.trim().toLowerCase();
       map.set(key, (map.get(key) ?? 0) + item.quantity);
     }
     return map;
-  }, [cart]);
+  }, [cart, shoppingGroupId, groupDetail, currentUserId]);
 
   async function saveTokens(auth: AuthResponse) {
     const nextAccess = auth.accessToken ?? auth.AccessToken ?? null;
@@ -2631,6 +2693,31 @@ function AppRoot() {
     if (shoppingGroupId) {
       inFlightAddProductsRef.current.add(productKey);
       try {
+        let latest = groupDetailRef.current;
+        if (!latest || latest.groupId !== shoppingGroupId) {
+          const refresh = await authedFetch(`/api/customer/groups/${shoppingGroupId}`, { method: "GET" });
+          const refreshBody = await refresh.json().catch(() => ({}));
+          if (redirectIfSignedOut(refresh.status)) return;
+          if (refresh.ok) {
+            latest = normalizeGroupDetail(refreshBody);
+            setGroupDetail(latest);
+          }
+        }
+        const others = othersWhoAddedProduct(latest, productId, currentUserId);
+        if (others.length > 0) {
+          const who = others
+            .map((entry) => `${entry.firstName} (${entry.quantity})`)
+            .join(", ");
+          const productLabel =
+            knownOffers[0]?.productName || productDetails?.productName || "This product";
+          const confirmed = await confirmAction(
+            "Already in the Group Cart",
+            `${productLabel} was already added by ${who}. Add it anyway?`,
+            "Add anyway",
+            "Don't add"
+          );
+          if (!confirmed) return;
+        }
         const res = await authedFetch(`/api/customer/groups/${shoppingGroupId}/items`, {
           method: "POST",
           body: JSON.stringify({ productId, quantity }),
@@ -2777,6 +2864,10 @@ function AppRoot() {
 
   async function updateCartQuantity(productId: string, quantity: number) {
     if (checkoutGroupOrderIdRef.current) return;
+    if (shoppingGroupIdRef.current) {
+      await updateGroupCartQuantity(productId, quantity);
+      return;
+    }
     if (quantity <= 0) return removeFromCart(productId);
     setError(null);
     const seq = ++cartMutationSeqRef.current;
@@ -2829,6 +2920,10 @@ function AppRoot() {
 
   async function removeFromCart(productId: string) {
     if (checkoutGroupOrderIdRef.current) return;
+    if (shoppingGroupIdRef.current) {
+      await updateGroupCartQuantity(productId, 0);
+      return;
+    }
     setError(null);
     const seq = ++cartMutationSeqRef.current;
     const snapshot = cartRef.current;
@@ -2884,6 +2979,42 @@ function AppRoot() {
       if (redirectIfSignedOut(res.status)) return;
       if (!res.ok) throw new Error(groupRequestError(res.status, `Could not load Group Cart (${res.status})`));
       setGroups((Array.isArray(body) ? body : []).map(normalizeGroupSummary));
+    } catch (err) {
+      setError(describeCaughtError(err));
+    }
+  }
+
+  async function refreshGroupQuiet(groupId: string) {
+    if (!accessToken) return;
+    try {
+      const res = await authedFetch(`/api/customer/groups/${groupId}`, { method: "GET" });
+      if (!res.ok) return;
+      const detail = normalizeGroupDetail(await res.json().catch(() => ({})));
+      if (groupDetailRef.current?.groupId && groupDetailRef.current.groupId !== groupId) return;
+      setGroupDetail(detail);
+    } catch {
+      // The open Group Cart stays as it was if a background refresh fails.
+    }
+  }
+
+  async function updateGroupCartQuantity(productId: string, quantity: number) {
+    const groupId = shoppingGroupIdRef.current;
+    if (!groupId) return;
+    const item = myGroupItem(groupDetailRef.current, productId, currentUserId);
+    if (!item) {
+      if (quantity > 0) await addToCart(productId, quantity);
+      return;
+    }
+    setError(null);
+    try {
+      const res = await authedFetch(`/api/customer/groups/${groupId}/items/${item.itemId}`, {
+        method: "PUT",
+        body: JSON.stringify({ quantity }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (redirectIfSignedOut(res.status)) return;
+      if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not update the Group Cart (${res.status})`)));
+      setGroupDetail(normalizeGroupDetail(body));
     } catch (err) {
       setError(describeCaughtError(err));
     }
@@ -4504,18 +4635,12 @@ function AppRoot() {
       onAddCart: (productId, storeId, storeName) =>
         void latestOfferActionsRef.current.addToCart(productId, 1, storeId, storeName),
       onIncrease: (productId, maxQuantity) => {
-        const key = stockWatchId(productId);
-        const qty = (cartRef.current?.items ?? [])
-          .filter((i) => stockWatchId(i.productId) === key)
-          .reduce((sum, i) => sum + i.quantity, 0);
+        const qty = cartQtyByProduct.get(stockWatchId(productId)) ?? 0;
         if (qty >= maxQuantity) return;
         void latestOfferActionsRef.current.updateCartQuantity(productId, qty + 1);
       },
       onDecrease: (productId) => {
-        const key = stockWatchId(productId);
-        const qty = (cartRef.current?.items ?? [])
-          .filter((i) => stockWatchId(i.productId) === key)
-          .reduce((sum, i) => sum + i.quantity, 0);
+        const qty = cartQtyByProduct.get(stockWatchId(productId)) ?? 0;
         void latestOfferActionsRef.current.updateCartQuantity(productId, (qty || 1) - 1);
       },
       onRemove: (productId) => void latestOfferActionsRef.current.removeFromCart(productId),
@@ -4668,7 +4793,13 @@ function AppRoot() {
     productStoreSummaries.find((s) => s.storeId === selectedProductStoreId)?.storeName ||
     storeCatalogStoreName ||
     undefined;
-  const cartItemCount = (cart?.items ?? []).reduce((sum, item) => sum + Math.max(0, item.quantity), 0);
+  const cartItemCount =
+    shoppingGroupId && groupDetail?.groupId === shoppingGroupId
+      ? groupDetail.openOrders.reduce(
+          (sum, order) => sum + order.items.reduce((itemSum, item) => itemSum + Math.max(0, item.quantity), 0),
+          0
+        )
+      : (cart?.items ?? []).reduce((sum, item) => sum + Math.max(0, item.quantity), 0);
   const productBestPrice = bestOffer
     ? bestOffer.discountPercent > 0
       ? bestOffer.discountedPrice
@@ -4831,6 +4962,37 @@ function AppRoot() {
         </View>
       ) : null}
 
+      {shoppingGroupId && !showAuth ? (
+        <View
+          style={{
+            paddingHorizontal: spacing.md,
+            paddingVertical: 10,
+            backgroundColor: colors.primaryDim,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.borderAccent,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <Text style={{ ...typography.body, flex: 1, fontWeight: "700" }}>
+            Shopping for {shoppingGroupName || "your Group Cart"}
+          </Text>
+          <Pressable
+            onPress={() => {
+              setShoppingGroupId(null);
+              setShoppingGroupName("");
+              setNotice("Shopping for your own cart again.");
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Exit Group Cart shopping"
+          >
+            <Text style={{ ...typography.body, fontWeight: "700", color: colors.primaryMuted }}>Exit</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <FeedScrollProvider api={feedScroll}>
       <ScrollView
         ref={mainScrollRef}
@@ -4898,11 +5060,6 @@ function AppRoot() {
           />
         ) : (
           <ScreenBody>
-            {shoppingGroupId ? (
-              <Text style={{ ...typography.caption, marginBottom: 8 }}>
-                Shopping for {shoppingGroupName || "your Group Cart"}. Items go into that Group Cart's store orders.
-              </Text>
-            ) : null}
             {screen === "groups" ? (
               <GroupsScreen
                 groups={groups}
@@ -4925,6 +5082,7 @@ function AppRoot() {
                   setShoppingGroupName(groupDetail.name);
                   setCheckoutGroupOrderId(null);
                   setNotice(`Shopping for ${groupDetail.name}. Add items from any store.`);
+                  void refreshGroupQuiet(groupDetail.groupId);
                   setScreen("home");
                 }}
                 onStopShopping={() => {
@@ -4978,8 +5136,16 @@ function AppRoot() {
                 onJoin={() => void joinPendingGroup()}
                 onSignIn={() => {
                   if (!accessToken) setScreen("login");
+                  else if (pendingJoinToken) void openJoinInvite(pendingJoinToken);
                   else openHome();
                 }}
+                onOpenApp={
+                  Platform.OS === "web" && pendingJoinToken
+                    ? () => {
+                        window.location.href = nativeGroupJoinUrl(pendingJoinToken);
+                      }
+                    : undefined
+                }
                 onDismiss={() => {
                   setPendingJoinToken(null);
                   pendingJoinTokenRef.current = null;

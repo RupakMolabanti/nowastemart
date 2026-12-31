@@ -9,7 +9,7 @@ import {
   SectionTitle,
 } from "../components/ui";
 import { formatAud } from "../lib/currency";
-import type { GroupDetail, GroupStoreOrder } from "../lib/groups";
+import type { GroupDetail, GroupMember, GroupOrderLine, GroupStoreOrder } from "../lib/groups";
 import { colors, typography } from "../theme";
 
 export function GroupDetailScreen({
@@ -137,6 +137,27 @@ export function GroupDetailScreen({
   );
 }
 
+function memberSections(order: GroupStoreOrder, members: GroupMember[]) {
+  const byMember = new Map<string, GroupOrderLine[]>();
+  for (const item of order.items) {
+    const list = byMember.get(item.addedByUserId) ?? [];
+    list.push(item);
+    byMember.set(item.addedByUserId, list);
+  }
+
+  const sections: { userId: string; firstName: string; items: GroupOrderLine[] }[] = [];
+  for (const member of members) {
+    const items = byMember.get(member.userId);
+    if (!items?.length) continue;
+    sections.push({ userId: member.userId, firstName: member.firstName, items });
+    byMember.delete(member.userId);
+  }
+  for (const [userId, items] of byMember) {
+    sections.push({ userId, firstName: items[0]?.addedByFirstName || "Member", items });
+  }
+  return sections;
+}
+
 function StoreOrderCard({
   order,
   members,
@@ -153,25 +174,42 @@ function StoreOrderCard({
   onSetPayer: (groupOrderId: string, memberUserId: string | null) => void;
 }) {
   const paying = order.status === "CheckingOut";
+  const sections = memberSections(order, members);
   return (
-    <View style={{ gap: 8, marginBottom: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+    <View style={{ gap: 10, marginBottom: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.border }}>
       <Text style={typography.label}>{order.storeName}</Text>
       <Text style={typography.caption}>
         {paying ? "Payment in progress. Only one person can finish paying." : `${formatAud(order.subtotal)}`}
         {order.backupPayerFirstName ? ` · ${order.backupPayerFirstName} can also pay` : " · Host pays"}
       </Text>
-      {order.items.map((item) => (
-        <View key={item.itemId} style={{ gap: 4 }}>
-          <Text style={typography.body}>
-            {item.productName} · {item.quantity} · {item.addedByFirstName}
-          </Text>
-          {item.canEdit && !closed ? (
-            <ButtonRow>
-              <SecondaryButton label="−" onPress={() => onChangeQuantity(item.itemId, item.quantity - 1)} />
-              <SecondaryButton label="+" onPress={() => onChangeQuantity(item.itemId, item.quantity + 1)} />
-              <SecondaryButton label="Remove" onPress={() => onChangeQuantity(item.itemId, 0)} />
-            </ButtonRow>
-          ) : null}
+      {sections.map((section) => (
+        <View
+          key={section.userId}
+          style={{
+            gap: 8,
+            padding: 10,
+            borderRadius: 10,
+            backgroundColor: colors.bgMuted,
+          }}
+        >
+          <Text style={{ ...typography.body, fontWeight: "700" }}>{section.firstName}</Text>
+          {section.items.map((item) => (
+            <View key={item.itemId} style={{ gap: 6 }}>
+              <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+                <Text style={{ ...typography.body, flex: 1 }}>{item.productName}</Text>
+                <Text style={{ ...typography.body, fontWeight: "800", fontSize: 18, minWidth: 56, textAlign: "right" }}>
+                  Qty {item.quantity}
+                </Text>
+              </View>
+              {item.canEdit && !closed ? (
+                <ButtonRow>
+                  <SecondaryButton label="−" onPress={() => onChangeQuantity(item.itemId, item.quantity - 1)} />
+                  <SecondaryButton label="+" onPress={() => onChangeQuantity(item.itemId, item.quantity + 1)} />
+                  <SecondaryButton label="Remove" onPress={() => onChangeQuantity(item.itemId, 0)} />
+                </ButtonRow>
+              ) : null}
+            </View>
+          ))}
         </View>
       ))}
       {order.canChoosePayer ? (

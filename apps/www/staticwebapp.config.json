@@ -2,6 +2,7 @@
   "navigationFallback": {
     "rewrite": "/index.html",
     "exclude": [
+      "/.well-known/*",
       "/app/*",
       "/brand/*",
       "/*.css",
@@ -16,6 +17,18 @@
     ]
   },
   "routes": [
+    {
+      "route": "/.well-known/apple-app-site-association",
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
+    {
+      "route": "/.well-known/assetlinks.json",
+      "headers": {
+        "content-type": "application/json"
+      }
+    },
     {
       "route": "/privacy.html",
       "rewrite": "/privacy.html"

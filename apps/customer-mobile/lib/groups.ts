@@ -139,15 +139,94 @@ export function normalizeInvitePreview(raw: unknown): GroupInvitePreview {
 
 export function groupInviteLink(token: string): string {
   if (Platform.OS === "web" && typeof window !== "undefined") {
-    return `${window.location.origin}${window.location.pathname}#/join/${token}`;
+    const host = window.location.hostname;
+    if (host === "www.nowastemart.com" || host === "nowastemart.com") {
+      return `https://www.nowastemart.com/app/join/${token}`;
+    }
+    return `${window.location.origin}/join/${token}`;
   }
-  return `https://www.nowastemart.com/app/#/join/${token}`;
+  return `https://www.nowastemart.com/app/join/${token}`;
+}
+
+export function nativeGroupJoinUrl(token: string): string {
+  return `nowastemart://join/${token}`;
 }
 
 export function joinTokenFromUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const hashJoin = url.match(/#\/join\/([A-Za-z0-9]+)/);
   if (hashJoin?.[1]) return hashJoin[1];
+  const queryJoin = url.match(/[?&]join=([A-Za-z0-9]+)/);
+  if (queryJoin?.[1]) return queryJoin[1];
   const pathJoin = url.match(/\/join\/([A-Za-z0-9]+)/);
   return pathJoin?.[1] ?? null;
+}
+
+export function userIdFromAccessToken(token: string | null | undefined): string | null {
+  if (!token) return null;
+  const payload = token.split(".")[1];
+  if (!payload || typeof globalThis.atob !== "function") return null;
+  try {
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+    const json = JSON.parse(globalThis.atob(padded)) as Record<string, unknown>;
+    const id =
+      json.sub ??
+      json.nameid ??
+      json["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"];
+    return typeof id === "string" && id.trim() ? id.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function groupProductQtyForUser(group: GroupDetail | null, productId: string, userId: string | null): number {
+  if (!group || !productId) return 0;
+  const key = productId.trim().toLowerCase();
+  let quantity = 0;
+  for (const order of group.openOrders) {
+    for (const item of order.items) {
+      if (item.productId.trim().toLowerCase() !== key) continue;
+      if (userId && item.addedByUserId !== userId) continue;
+      quantity += item.quantity;
+    }
+  }
+  return quantity;
+}
+
+export function othersWhoAddedProduct(
+  group: GroupDetail | null,
+  productId: string,
+  userId: string | null
+): { firstName: string; quantity: number }[] {
+  if (!group || !productId) return [];
+  const key = productId.trim().toLowerCase();
+  const byName = new Map<string, number>();
+  for (const order of group.openOrders) {
+    for (const item of order.items) {
+      if (item.productId.trim().toLowerCase() !== key) continue;
+      if (userId && item.addedByUserId === userId) continue;
+      const name = item.addedByFirstName.trim() || "Someone";
+      byName.set(name, (byName.get(name) ?? 0) + item.quantity);
+    }
+  }
+  return [...byName.entries()].map(([firstName, quantity]) => ({ firstName, quantity }));
+}
+
+export function myGroupItem(
+  group: GroupDetail | null,
+  productId: string,
+  userId: string | null
+): GroupOrderLine | null {
+  if (!group || !productId) return null;
+  const key = productId.trim().toLowerCase();
+  for (const order of group.openOrders) {
+    for (const item of order.items) {
+      if (item.productId.trim().toLowerCase() !== key) continue;
+      if (userId && item.addedByUserId !== userId) continue;
+      if (!userId && !item.canEdit) continue;
+      return item;
+    }
+  }
+  return null;
 }

@@ -69,23 +69,38 @@ const config = {
         "POST_NOTIFICATIONS",
       ],
       ...(googleServicesFile ? { googleServicesFile } : {}),
-      ...(googleAndroidScheme
-        ? {
-            intentFilters: [
+      intentFilters: [
+        ...(googleAndroidScheme
+          ? [
               {
                 action: "VIEW",
                 category: ["BROWSABLE", "DEFAULT"],
                 data: [{ scheme: googleAndroidScheme }],
               },
-            ],
-          }
-        : {}),
+            ]
+          : []),
+        {
+          action: "VIEW",
+          autoVerify: true,
+          category: ["BROWSABLE", "DEFAULT"],
+          data: [
+            { scheme: "https", host: "www.nowastemart.com", pathPrefix: "/app/join" },
+            { scheme: "https", host: "nowastemart.com", pathPrefix: "/app/join" },
+          ],
+        },
+        {
+          action: "VIEW",
+          category: ["BROWSABLE", "DEFAULT"],
+          data: [{ scheme: "nowastemart" }],
+        },
+      ],
     },
     ios: {
       bundleIdentifier: "com.nowastemart.customer",
       buildNumber: "30",
       supportsTablet: false,
       usesAppleSignIn: true,
+      associatedDomains: ["applinks:www.nowastemart.com", "applinks:nowastemart.com"],
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         NSCameraUsageDescription:
