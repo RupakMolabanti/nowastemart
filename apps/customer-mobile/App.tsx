@@ -68,6 +68,7 @@ import {
 import {
   groupInviteLink,
   joinTokenFromUrl,
+  pathWithoutJoinToken,
   myGroupItem,
   nativeGroupJoinUrl,
   normalizeGroupDetail,
@@ -512,19 +513,30 @@ function AppRoot() {
 
   const pendingJoinTokenRef = useRef<string | null>(null);
   const joinSignInRef = useRef(false);
+  const consumedJoinTokenRef = useRef<string | null>(null);
   const syncWebHistory = useCallback((nextScreen: Screen, mode: "push" | "replace") => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     skipPopstate.current = true;
-    const joinToken = nextScreen === "groupJoin" ? pendingJoinTokenRef.current : null;
+    const authScreen = nextScreen === "login" || nextScreen === "register" || nextScreen === "forgot";
+    // Keep the invite URL while sign-in is open so a refresh can resume the same invite.
+    const joinToken =
+      pendingJoinTokenRef.current && (nextScreen === "groupJoin" || authScreen)
+        ? pendingJoinTokenRef.current
+        : null;
     const host = window.location.hostname;
     const useJoinPath = Boolean(joinToken) && (host === "www.nowastemart.com" || host === "nowastemart.com");
     const joinPath = useJoinPath
       ? `${window.location.pathname.replace(/\/join\/[A-Za-z0-9]+\/?$/, "").replace(/\/$/, "")}/join/${joinToken}`
       : null;
-    const hash = joinToken && !useJoinPath ? `#/join/${joinToken}` : joinToken ? "" : `#/${nextScreen}`;
+    const hash =
+      nextScreen === "groupJoin" && joinToken && !useJoinPath
+        ? `#/join/${joinToken}`
+        : nextScreen === "groupJoin" && joinToken
+          ? ""
+          : `#/${nextScreen}`;
     const url = joinPath
-      ? `${joinPath}${window.location.search}`
-      : `${window.location.pathname}${window.location.search}${hash}`;
+      ? `${joinPath}${window.location.search}${hash}`
+      : `${pathWithoutJoinToken(window.location.pathname)}${window.location.search}${hash}`;
     const state = { screen: nextScreen, depth: navStackRef.current.length };
     try {
       if (mode === "replace") window.history.replaceState(state, "", url);
@@ -867,8 +879,17 @@ function AppRoot() {
     });
     const sub = Linking.addEventListener("url", ({ url }) => {
       const fromLink = joinTokenFromUrl(url);
-      // Sign-in keeps the invite path in the URL. Do not treat that as a new invite.
-      if (fromLink && !joinSignInRef.current) void openJoinInvite(fromLink);
+      if (!fromLink || joinSignInRef.current) return;
+      // After join or Not now, a leftover history event can still carry the old invite URL.
+      if (
+        Platform.OS === "web" &&
+        typeof window !== "undefined" &&
+        consumedJoinTokenRef.current === fromLink &&
+        joinTokenFromUrl(window.location.href) !== fromLink
+      ) {
+        return;
+      }
+      void openJoinInvite(fromLink);
     });
     return () => sub.remove();
     // Invite links are read once the app starts. Login later resumes the same token.
@@ -3124,8 +3145,11 @@ function AppRoot() {
       if (!res.ok) throw new Error(String(body?.message ?? groupRequestError(res.status, `Could not join (${res.status})`)));
       const detail = normalizeGroupDetail(body);
       setGroupDetail(detail);
+      consumedJoinTokenRef.current = pendingJoinToken;
+      pendingJoinTokenRef.current = null;
       setPendingJoinToken(null);
-      setScreen("group");
+      applyStack(["group"]);
+      syncWebHistory("group", "replace");
     } catch (err) {
       setError(describeCaughtError(err));
     } finally {
@@ -5157,6 +5181,7 @@ function AppRoot() {
                     : undefined
                 }
                 onDismiss={() => {
+                  consumedJoinTokenRef.current = pendingJoinTokenRef.current;
                   setPendingJoinToken(null);
                   pendingJoinTokenRef.current = null;
                   joinSignInRef.current = false;

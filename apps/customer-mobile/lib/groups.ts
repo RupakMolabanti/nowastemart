@@ -152,6 +152,11 @@ export function nativeGroupJoinUrl(token: string): string {
   return `nowastemart://join/${token}`;
 }
 
+export function pathWithoutJoinToken(pathname: string): string {
+  const cleaned = pathname.replace(/\/join\/[A-Za-z0-9]+\/?$/, "");
+  return cleaned || "/";
+}
+
 export function joinTokenFromUrl(url: string | null | undefined): string | null {
   if (!url) return null;
   const hashJoin = url.match(/#\/join\/([A-Za-z0-9]+)/);
