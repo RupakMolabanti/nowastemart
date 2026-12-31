@@ -86,6 +86,8 @@ public sealed class PosterGenerationPromptBuilderTests
         Assert.Contains("1:1", prompt);
         Assert.Contains("-11%", prompt);
         Assert.Contains("Do not print any price", prompt);
+        Assert.Contains("Do not print any app name", prompt);
+        Assert.DoesNotContain("InfiCart", prompt);
         Assert.DoesNotContain("$4.50", prompt);
         Assert.DoesNotContain("$3.99", prompt);
         Assert.DoesNotContain("Original / was price", prompt);

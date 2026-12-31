@@ -71,7 +71,7 @@ public static class PosterGenerationPromptBuilder
                 : "Pick one consistent label style for Was/Now and Valid until (either Title Case or ALL CAPS) and use it everywhere.");
 
         var canvas = appBanner
-            ? "Create one professional supermarket promotion poster in square 1:1 (1024×1024) for the InfiCart app banner. "
+            ? "Create one professional supermarket promotion poster in square 1:1 (1024×1024) for a customer-app home banner. Do not print any app name, marketplace name, cart icon, or marketplace logo. "
             : "Create one professional supermarket promotion poster in portrait 4:5 (1024×1280) for Instagram, Facebook, and WhatsApp. ";
 
         return
