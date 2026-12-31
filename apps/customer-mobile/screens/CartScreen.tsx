@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { OfferFeed, type OfferFeedHandlers, type OfferFeedOffer } from "../components/OfferFeed";
 import {
   ButtonRow,
   Card,
@@ -26,7 +27,7 @@ import {
 import { APP_ONLY_OFFERS_NOTICE } from "../lib/copy";
 import { DELIVERY_PREFERENCE_OPTIONS } from "../lib/deliveryPrefs";
 import { pickupOutsideStoreHours, type StoreHoursDay } from "../lib/storeHours";
-import { colors, typography } from "../theme";
+import { colors, spacing, typography } from "../theme";
 
 type CartScreenProps = {
   cart: { storeName: string; items: NormalizedCartItem[]; subtotal: number } | null;
@@ -92,6 +93,9 @@ type CartScreenProps = {
   checkoutError?: string | null;
   groupCheckoutNote?: string | null;
   itemsLocked?: boolean;
+  suggestions?: OfferFeedOffer[];
+  suggestionsLoading?: boolean;
+  suggestionHandlers?: OfferFeedHandlers;
 };
 
 function pickupTimeAlreadyPassed(date: string, time: string): boolean {
@@ -162,6 +166,9 @@ export function CartScreen({
   onBrowseDeals,
   groupCheckoutNote,
   itemsLocked = false,
+  suggestions = [],
+  suggestionsLoading = false,
+  suggestionHandlers,
 }: CartScreenProps) {
   const activeFulfillment = fulfillmentOptions.find((o) => o.type === fulfillmentType);
   const hasItems = Boolean(cart && cart.items.length > 0);
@@ -214,6 +221,28 @@ export function CartScreen({
           ))
         )}
       </Card>
+
+      {hasItems && !itemsLocked && suggestionHandlers && (suggestionsLoading || suggestions.length > 0) ? (
+        <Card>
+          <Text style={typography.label}>Add to your order</Text>
+          <SectionTitle>Deals and related products</SectionTitle>
+          <Text style={typography.body}>From this store, so you can add them before checkout.</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={cartSuggestStyles.rail}
+          >
+            <OfferFeed
+              offers={suggestions}
+              grid={false}
+              compact
+              loading={suggestionsLoading}
+              showPager={false}
+              {...suggestionHandlers}
+            />
+          </ScrollView>
+        </Card>
+      ) : null}
 
       {hasItems ? (
         <Card>
@@ -596,6 +625,13 @@ export function CartScreen({
     </>
   );
 }
+
+const cartSuggestStyles = StyleSheet.create({
+  rail: {
+    paddingTop: spacing.sm,
+    paddingRight: spacing.sm,
+  },
+});
 
 const payStyles = StyleSheet.create({
   option: {

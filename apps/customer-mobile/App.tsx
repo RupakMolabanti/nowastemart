@@ -630,6 +630,9 @@ function AppRoot() {
   const [bannersLoading, setBannersLoading] = useState(false);
   const [storeBanners, setStoreBanners] = useState<PromoBannerItem[]>([]);
   const storeBannersGen = useRef(0);
+  const [checkoutSuggestions, setCheckoutSuggestions] = useState<CatalogCardOffer[]>([]);
+  const [checkoutSuggestionsLoading, setCheckoutSuggestionsLoading] = useState(false);
+  const checkoutSuggestionsGen = useRef(0);
   const [homePage, setHomePage] = useState(1);
   const [homeHasMore, setHomeHasMore] = useState(false);
   const [homeShowAllProducts, setHomeShowAllProducts] = useState(false);
@@ -1165,6 +1168,26 @@ function AppRoot() {
     if (!accessToken || !cartStoreId || screen !== "shoppingList") return;
     void loadWallet(cartStoreId);
   }, [accessToken, cartStoreId, screen]);
+
+  const checkoutCartReady = Boolean(cart?.items.length);
+  const checkoutSuggestionOffers = useMemo(() => {
+    const inCart = new Set((cart?.items ?? []).map((item) => item.productId));
+    return checkoutSuggestions.filter((offer) => !inCart.has(offer.productId)).slice(0, 8);
+  }, [cart, checkoutSuggestions]);
+  useEffect(() => {
+    if (screen !== "shoppingList" || checkoutGroupOrderId) {
+      setCheckoutSuggestions([]);
+      setCheckoutSuggestionsLoading(false);
+      return;
+    }
+    const storeId = cart?.storeId || cartStoreId;
+    if (!storeId || !checkoutCartReady) {
+      setCheckoutSuggestions([]);
+      setCheckoutSuggestionsLoading(false);
+      return;
+    }
+    void loadCheckoutSuggestions(storeId);
+  }, [screen, cart?.storeId, cartStoreId, checkoutGroupOrderId, checkoutCartReady]);
 
   useEffect(() => {
     if (!accessToken || screen !== "account") return;
@@ -2149,6 +2172,78 @@ function AppRoot() {
     }
   }
 
+  async function fetchStoreProductOffers(storeId: string, extra: Record<string, string | string[]>) {
+    const params = new URLSearchParams({
+      page: "1",
+      pageSize: String(extra.pageSize ?? PAGE_SIZE),
+    });
+    const category = typeof extra.category === "string" ? extra.category.trim() : "";
+    if (category) params.set("category", category);
+    const productIds = Array.isArray(extra.productIds) ? extra.productIds : [];
+    for (const id of productIds) params.append("productIds", id);
+    const res = await authedFetch(`/api/customer/stores/${storeId}/products?${params.toString()}`, { method: "GET" });
+    if (!res.ok) return [];
+    const body = await res.json().catch(() => ({}));
+    return parsePagedOffers(body, []).items;
+  }
+
+  function pickCheckoutSuggestions(catalog: NormalizedOffer[], related: NormalizedOffer[]): CatalogCardOffer[] {
+    const groupedCatalog = groupCatalogOffers(catalog);
+    const groupedRelated = groupCatalogOffers(related);
+    const seen = new Set<string>();
+    const picked: CatalogCardOffer[] = [];
+    const take = (list: CatalogCardOffer[], matches?: (offer: CatalogCardOffer) => boolean) => {
+      for (const offer of list) {
+        if (picked.length >= 16) return;
+        if (offer.availableQuantity <= 0) continue;
+        if (seen.has(offer.productId)) continue;
+        if (matches && !matches(offer)) continue;
+        seen.add(offer.productId);
+        picked.push(offer);
+      }
+    };
+    take(groupedCatalog, (offer) => offer.discountPercent > 0);
+    take(groupedRelated);
+    take(groupedCatalog);
+    return picked;
+  }
+
+  async function loadCheckoutSuggestions(storeId: string) {
+    const gen = ++checkoutSuggestionsGen.current;
+    setCheckoutSuggestions([]);
+    setCheckoutSuggestionsLoading(true);
+    try {
+      const cartItems = cartRef.current?.items ?? [];
+      const cartProductIds = new Set(cartItems.map((item) => item.productId).filter(Boolean));
+      const catalogPromise = fetchStoreProductOffers(storeId, { pageSize: "24" });
+      const cartProductsPromise =
+        cartProductIds.size > 0
+          ? fetchStoreProductOffers(storeId, { productIds: [...cartProductIds], pageSize: "24" })
+          : Promise.resolve([] as NormalizedOffer[]);
+      const [catalog, cartProducts] = await Promise.all([catalogPromise, cartProductsPromise]);
+      if (gen !== checkoutSuggestionsGen.current) return;
+
+      const categories = [
+        ...new Set(
+          cartProducts
+            .map((offer) => offer.category.trim())
+            .filter((category) => category.length > 0)
+        ),
+      ].slice(0, 2);
+      const relatedPages = await Promise.all(
+        categories.map((category) => fetchStoreProductOffers(storeId, { category, pageSize: "12" }))
+      );
+      if (gen !== checkoutSuggestionsGen.current) return;
+
+      const related = relatedPages.flat();
+      setCheckoutSuggestions(pickCheckoutSuggestions([...catalog, ...related], related));
+    } catch {
+      if (gen === checkoutSuggestionsGen.current) setCheckoutSuggestions([]);
+    } finally {
+      if (gen === checkoutSuggestionsGen.current) setCheckoutSuggestionsLoading(false);
+    }
+  }
+
   function submitStoreCatalogSearch(term?: string) {
     const next = typeof term === "string" ? term : storeCatalogQuery;
     setStoreCatalogQuery(next);
@@ -2738,6 +2833,7 @@ function AppRoot() {
       ...imperfectSaleItems,
       ...searchItems,
       ...storeCatalogItems,
+      ...checkoutSuggestions,
     ].filter((o) => stockWatchId(o.productId) === productKey && (!storeId || o.storeId === storeId));
     const knownOffers = matchingDetailOffers.length > 0 ? matchingDetailOffers : matchingListOffers;
     const knownQty =
@@ -2828,7 +2924,7 @@ function AppRoot() {
     // Optimistic UI — show qty immediately; reconcile when the API returns.
     const snapshot = cartRef.current;
     const offer =
-      [...homeItems, ...dealItems, ...imperfectSaleItems, ...searchItems, ...storeCatalogItems].find(
+      [...homeItems, ...dealItems, ...imperfectSaleItems, ...searchItems, ...storeCatalogItems, ...checkoutSuggestions].find(
         (o) => stockWatchId(o.productId) === productKey && (!storeId || o.storeId === storeId)
       ) ??
       (productDetails && stockWatchId(productDetails.productId) === productKey
@@ -5641,6 +5737,9 @@ function AppRoot() {
                 onPlaceOrder={() => void placeOrder()}
                 onBrowseDeals={() => setScreen("deals")}
                 checkoutError={error}
+                suggestions={checkoutSuggestionOffers}
+                suggestionsLoading={checkoutSuggestionsLoading}
+                suggestionHandlers={offerHandlers}
                 itemsLocked={Boolean(checkoutGroupOrderId)}
                 groupCheckoutNote={
                   checkoutGroupOrderId
