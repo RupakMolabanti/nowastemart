@@ -65,6 +65,30 @@ public sealed class PosterGenerationPromptBuilderTests
         Assert.Contains("Creative freedom applies to layout", prompt);
         Assert.Contains("$4.50", prompt);
         Assert.Contains("$3.99", prompt);
+        Assert.Contains("4:5", prompt);
+    }
+
+    [Fact]
+    public void Build_app_banner_omits_prices_and_keeps_discount()
+    {
+        var prompt = PosterGenerationPromptBuilder.Build(new Supermarket.Application.Posters.Models.PosterGenerationRequest
+        {
+            ProductName = "Parle-G Biscuits",
+            OriginalPrice = 4.50m,
+            SalePrice = 3.99m,
+            OfferType = "special_offer",
+            StoreName = "Ashok Bombay",
+            ShowDiscountPercent = false,
+            DiscountPercent = 11,
+            Format = "app",
+        });
+
+        Assert.Contains("1:1", prompt);
+        Assert.Contains("-11%", prompt);
+        Assert.Contains("Do not print any price", prompt);
+        Assert.DoesNotContain("$4.50", prompt);
+        Assert.DoesNotContain("$3.99", prompt);
+        Assert.DoesNotContain("Original / was price", prompt);
     }
 
     [Fact]

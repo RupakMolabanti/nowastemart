@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { apiFetch, getAccessToken } from "../../lib/api";
@@ -95,10 +95,6 @@ function BannersPageContent() {
   const [storeId, setStoreId] = useState("");
   const [banners, setBanners] = useState<BannerRow[]>([]);
   const [products, setProducts] = useState<ProductOption[]>([]);
-  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
-  const [title, setTitle] = useState("");
-  const [sortOrder, setSortOrder] = useState(0);
-  const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
@@ -129,7 +125,6 @@ function BannersPageContent() {
     if (!token || !storeId) return;
     void loadBanners();
     void loadProducts();
-    setSelectedProductIds([]);
     setEditingBannerId(null);
   }, [token, storeId]);
 
@@ -163,48 +158,10 @@ function BannersPageContent() {
     setProducts(body.items ?? body.Items ?? []);
   }
 
-  function toggleCreateProduct(id: string) {
-    setSelectedProductIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  }
-
   function toggleEditProduct(id: string) {
     setEditSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
-  }
-
-  async function onCreate(e: FormEvent) {
-    e.preventDefault();
-    if (!file) {
-      setStatus("Choose a banner image (poster PNG/JPG works well).");
-      return;
-    }
-    setLoading(true);
-    setStatus("");
-    try {
-      const form = new FormData();
-      form.append("image", file);
-      if (title.trim()) form.append("title", title.trim());
-      form.append("sortOrder", String(sortOrder));
-      for (const id of selectedProductIds) {
-        form.append("productIds", id);
-      }
-      const res = await apiFetch(`/api/stores/${storeId}/banners`, { method: "POST", body: form });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setStatus((body as { message?: string })?.message ?? `Upload failed (${res.status})`);
-        return;
-      }
-      setTitle("");
-      setFile(null);
-      setSelectedProductIds([]);
-      setStatus("Banner added — it will show on the customer app home (free for now).");
-      await loadBanners();
-    } finally {
-      setLoading(false);
-    }
   }
 
   async function toggleActive(banner: BannerRow) {
@@ -301,7 +258,7 @@ function BannersPageContent() {
     <section>
       <PageHeader
         title="App banners"
-        subtitle="Promote posters or sale images on the customer home screen. Link one or more products so taps open those items."
+        subtitle="App banners use the 1:1 poster generated in Promotions. Uploaded images cannot be published."
       />
 
       <div className="toolbar">
@@ -319,71 +276,12 @@ function BannersPageContent() {
 
       {status ? <p className="muted">{status}</p> : null}
 
-      <form className="panel stack-md" onSubmit={(e) => void onCreate(e)} style={{ maxWidth: 640, marginBottom: 12 }}>
+      <div className="panel stack-md" style={{ maxWidth: 640, marginBottom: 12 }}>
         <h3>Add banner</h3>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>
-          Upload a wide image. Optionally select products to promote — customers who tap the banner open those products (or the store page if none are selected).
+          Generate a 1:1 app poster in Promotions, then use Promote 1:1 poster to app banner. That poster shows the discount and leaves the price off.
         </p>
-        <label>
-          Title (optional)
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Weekend special" />
-        </label>
-        <label>
-          Sort order
-          <input
-            className="input"
-            type="number"
-            value={sortOrder}
-            onChange={(e) => setSortOrder(Number(e.target.value))}
-          />
-        </label>
-        <label>
-          Image
-          <input
-            className="input"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          />
-        </label>
-        <div>
-          <div style={{ fontWeight: 600, marginBottom: 8 }}>Products to promote (optional)</div>
-          {productChecklist.length === 0 ? (
-            <p className="muted" style={{ margin: 0, fontSize: 14 }}>No products in this store yet.</p>
-          ) : (
-            <div
-              style={{
-                maxHeight: 220,
-                overflow: "auto",
-                border: "1px solid var(--border, #ddd)",
-                borderRadius: 8,
-                padding: 10,
-                display: "grid",
-                gap: 6,
-              }}
-            >
-              {productChecklist.map((p) => (
-                <label key={p.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14 }}>
-                  <input
-                    type="checkbox"
-                    checked={selectedProductIds.includes(p.id)}
-                    onChange={() => toggleCreateProduct(p.id)}
-                  />
-                  {p.name}
-                </label>
-              ))}
-            </div>
-          )}
-          {selectedProductIds.length > 0 ? (
-            <p className="muted" style={{ marginTop: 8, fontSize: 13 }}>
-              {selectedProductIds.length} product{selectedProductIds.length === 1 ? "" : "s"} selected
-            </p>
-          ) : null}
-        </div>
-        <button className="btn" type="submit" disabled={loading || !storeId}>
-          {loading ? "Saving…" : "Promote banner"}
-        </button>
-      </form>
+      </div>
 
       <div style={{ display: "grid", gap: 16 }}>
         {banners.length === 0 && !loading ? <p className="muted">No banners yet.</p> : null}
@@ -404,7 +302,7 @@ function BannersPageContent() {
                   maxWidth: 280,
                   marginInline: "auto",
                   borderRadius: 12,
-                  aspectRatio: "2 / 3",
+                  aspectRatio: "1 / 1",
                   objectFit: "contain",
                   background: "#0F172A",
                 }}

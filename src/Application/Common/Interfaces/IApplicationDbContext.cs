@@ -43,6 +43,8 @@ public interface IApplicationDbContext
     DbSet<WalletLedgerEntry> WalletLedgerEntries { get; }
     DbSet<StoreBanner> StoreBanners { get; }
     DbSet<StoreBannerProduct> StoreBannerProducts { get; }
+    DbSet<StoreBannerArchive> StoreBannerArchives { get; }
+    DbSet<GeneratedAppPoster> GeneratedAppPosters { get; }
 
     DbSet<SaleEvent> SaleEvents { get; }
     DbSet<PosSyncLog> PosSyncLogs { get; }

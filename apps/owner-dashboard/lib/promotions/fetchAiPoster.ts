@@ -16,12 +16,15 @@ export type AiPosterInput = {
   discountPercent: number;
   regenerate?: boolean;
   productImageBlob?: Blob | null;
+  format?: "social" | "app";
 };
 
 export type AiPosterResult = {
   blob: Blob | null;
   message: string | null;
   aiEnabled: boolean;
+  generatedPosterId?: string | null;
+  format?: string | null;
   postersRemaining?: number | null;
   postersLimit?: number | null;
   postersUsed?: number | null;
@@ -56,6 +59,7 @@ export async function fetchAiPoster(
   form.append("showDiscountPercent", String(input.showDiscountPercent));
   if (input.discountPercent > 0) form.append("discountPercent", String(input.discountPercent));
   form.append("regenerate", String(input.regenerate ?? false));
+  form.append("format", input.format ?? "social");
   if (imageBlob) form.append("image", imageBlob, "product.jpg");
 
   const res = await apiFetch(`/api/posters/generate?storeId=${encodeURIComponent(input.storeId)}`, {
@@ -77,6 +81,10 @@ export async function fetchAiPoster(
     PostersLimit?: number;
     postersUsed?: number;
     PostersUsed?: number;
+    generatedPosterId?: string | null;
+    GeneratedPosterId?: string | null;
+    format?: string | null;
+    Format?: string | null;
   };
 
   if (!res.ok) {
@@ -96,6 +104,8 @@ export async function fetchAiPoster(
       postersRemaining: json.postersRemaining ?? json.PostersRemaining ?? null,
       postersLimit: json.postersLimit ?? json.PostersLimit ?? null,
       postersUsed: json.postersUsed ?? json.PostersUsed ?? null,
+      generatedPosterId: json.generatedPosterId ?? json.GeneratedPosterId ?? null,
+      format: json.format ?? json.Format ?? null,
     };
   }
 
@@ -110,5 +120,7 @@ export async function fetchAiPoster(
     postersRemaining: json.postersRemaining ?? json.PostersRemaining ?? null,
     postersLimit: json.postersLimit ?? json.PostersLimit ?? null,
     postersUsed: json.postersUsed ?? json.PostersUsed ?? null,
+    generatedPosterId: json.generatedPosterId ?? json.GeneratedPosterId ?? null,
+    format: json.format ?? json.Format ?? input.format ?? "social",
   };
 }

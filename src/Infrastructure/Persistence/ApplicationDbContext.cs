@@ -46,6 +46,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<WalletLedgerEntry> WalletLedgerEntries => Set<WalletLedgerEntry>();
     public DbSet<StoreBanner> StoreBanners => Set<StoreBanner>();
     public DbSet<StoreBannerProduct> StoreBannerProducts => Set<StoreBannerProduct>();
+    public DbSet<StoreBannerArchive> StoreBannerArchives => Set<StoreBannerArchive>();
+    public DbSet<GeneratedAppPoster> GeneratedAppPosters => Set<GeneratedAppPoster>();
 
     public DbSet<SaleEvent> SaleEvents => Set<SaleEvent>();
     public DbSet<PosSyncLog> PosSyncLogs => Set<PosSyncLog>();

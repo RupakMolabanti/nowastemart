@@ -69,6 +69,9 @@ public sealed class PosterGenerationService : IPosterGenerationService
 
         byte[]? png = null;
         string? usedPath = null;
+        var format = PosterImageFitter.IsAppFormat(request.Format) ? "app" : "social";
+        request.Format = format;
+        var generationSize = PosterImageFitter.GenerationSize(format);
 
         // One image call: the model designs the whole poster around the product photo and offer facts.
         if (productBytes is not null)
@@ -78,6 +81,7 @@ public sealed class PosterGenerationService : IPosterGenerationService
                 productBytes,
                 productImageContentType,
                 photoPrompt,
+                generationSize,
                 cancellationToken);
             if (png is { Length: > 0 })
                 usedPath = "photo-edit";
@@ -88,7 +92,7 @@ public sealed class PosterGenerationService : IPosterGenerationService
         if (png is null || png.Length == 0)
         {
             var textPrompt = PosterGenerationPromptBuilder.Build(request, hasProductPhoto: false);
-            png = await _imageClient.GeneratePosterPngAsync(textPrompt, cancellationToken);
+            png = await _imageClient.GeneratePosterPngAsync(textPrompt, generationSize, cancellationToken);
             if (png is { Length: > 0 })
                 usedPath = "text-only";
         }
@@ -102,8 +106,8 @@ public sealed class PosterGenerationService : IPosterGenerationService
             };
         }
 
-        // Keep the full OpenAI canvas (portrait 2:3). Do not center-crop to 4:5 —
-        // that chops headlines, badges, and footers the model places near the edges.
+        png = PosterImageFitter.Fit(png, format);
+
         var message = productBytes is not null && usedPath != "photo-edit"
             ? "Poster ready, but your product photo could not be used — the pack was drawn from the product name. Try regenerating."
             : request.Regenerate
@@ -116,7 +120,8 @@ public sealed class PosterGenerationService : IPosterGenerationService
         {
             ImageBase64 = Convert.ToBase64String(png),
             AiEnabled = true,
-            Message = message
+            Message = message,
+            Format = format
         };
     }
 }

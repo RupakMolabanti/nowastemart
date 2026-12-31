@@ -295,6 +295,7 @@ public static class DependencyInjection
         services.AddScoped<IPosterBackgroundService, PosterBackgroundService>();
         services.AddScoped<IPosterProductCutoutService, PosterProductCutoutService>();
         services.AddScoped<IPosterGenerationService, PosterGenerationService>();
+        services.AddScoped<IGeneratedAppPosterService, GeneratedAppPosterService>();
         services.AddScoped<IPosterUsageService, PosterUsageService>();
 
         services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
@@ -332,7 +333,7 @@ public static class DependencyInjection
         {
             Enabled = !bool.TryParse(section["Enabled"], out var enabled) || enabled,
             ImageModel = section["ImageModel"] ?? "gpt-image-2.6-sunburst",
-            ImageSize = section["ImageSize"] ?? "1024x1536",
+            ImageSize = section["ImageSize"] ?? "1024x1280",
             ImageQuality = section["ImageQuality"] ?? "medium",
             CutoutEnabled = !bool.TryParse(section["CutoutEnabled"], out var cutoutEnabled) || cutoutEnabled,
             CutoutModel = section["CutoutModel"] ?? "gpt-image-2.6-sunburst",

@@ -15,6 +15,14 @@ public interface IStoreBannerService
         int sortOrder,
         CancellationToken cancellationToken = default);
 
+    Task<StoreBannerDto> CreateFromGeneratedPosterAsync(
+        Guid storeId,
+        Guid generatedPosterId,
+        string? title,
+        IReadOnlyList<Guid>? productIds,
+        int sortOrder,
+        CancellationToken cancellationToken = default);
+
     Task<StoreBannerDto> UpdateAsync(
         Guid storeId,
         Guid bannerId,

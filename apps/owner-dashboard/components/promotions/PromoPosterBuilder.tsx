@@ -75,6 +75,10 @@ export function PromoPosterBuilder({
 
   const [posterUrl, setPosterUrl] = useState<string | null>(null);
   const [posterBlob, setPosterBlob] = useState<Blob | null>(null);
+  const [alsoAppPoster, setAlsoAppPoster] = useState(true);
+  const [appPosterUrl, setAppPosterUrl] = useState<string | null>(null);
+  const [appPosterBlob, setAppPosterBlob] = useState<Blob | null>(null);
+  const [generatedPosterId, setGeneratedPosterId] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [generating, setGenerating] = useState(false);
   const [publishingDeal, setPublishingDeal] = useState(false);
@@ -266,7 +270,7 @@ export function PromoPosterBuilder({
     );
   }
 
-  async function generatePoster(regenerate = false) {
+  async function generatePoster(regenerate = false, mode: "social" | "app" | "both" = "social") {
     if (!currentStore || !productName.trim()) {
       setStatus("Select a product and enter a name.");
       return;
@@ -301,56 +305,93 @@ export function PromoPosterBuilder({
         ? discountPercentFromPrices(original, previewSale)
         : 0;
 
+    const wantsSocial = mode !== "app";
+    const wantsApp = mode === "app" || mode === "both";
+    const needed = (wantsSocial ? 1 : 0) + (wantsApp ? 1 : 0);
+    if ((posterUsage?.remaining ?? needed) < needed) {
+      setStatus(`This needs ${needed} poster credit${needed === 1 ? "" : "s"}, and ${posterUsage?.remaining ?? 0} remain this month.`);
+      return;
+    }
+
     setGenerating(true);
     setStatus(regenerate ? "AI is creating a new poster design…" : "AI is designing your poster…");
-    setPosterUrl(null);
-    setPosterBlob(null);
+    if (wantsSocial) {
+      setPosterUrl(null);
+      setPosterBlob(null);
+    }
+    if (wantsApp) {
+      setAppPosterUrl(null);
+      setAppPosterBlob(null);
+      setGeneratedPosterId(null);
+    }
     setDealPublished(false);
 
+    const posterInput = {
+      storeId: selectedStoreId,
+      productName: productName.trim(),
+      originalPrice: original,
+      salePrice: previewSale,
+      offerType,
+      storeName: currentStore.name ?? currentStore.Name ?? "Our Store",
+      storeAddress: formatStoreAddress(currentStore),
+      validUntil: formatValidUntilDisplay(validUntil.trim()) || null,
+      issueDescription: isClearance ? issueDescription.trim() || null : null,
+      customMessage: !isClearance ? customMessage.trim() || null : null,
+      showDiscountPercent,
+      discountPercent: discount,
+      regenerate,
+      productImageBlob: uploadedImageBlob,
+    };
+    const catalogImage = uploadedImageBlob ? null : imageUrl.trim() || null;
+
     try {
-      const result = await fetchAiPoster(
-        {
-          storeId: selectedStoreId,
-          productName: productName.trim(),
-          originalPrice: original,
-          salePrice: previewSale,
-          offerType,
-          storeName: currentStore.name ?? currentStore.Name ?? "Our Store",
-          storeAddress: formatStoreAddress(currentStore),
-          validUntil: formatValidUntilDisplay(validUntil.trim()) || null,
-          issueDescription: isClearance ? issueDescription.trim() || null : null,
-          customMessage: !isClearance ? customMessage.trim() || null : null,
-          showDiscountPercent,
-          discountPercent: discount,
-          regenerate,
-          productImageBlob: uploadedImageBlob,
-        },
-        uploadedImageBlob ? null : imageUrl.trim() || null
+      let lastUsage: { used: number; limit: number; remaining: number } | null = null;
+      const rememberUsage = (result: { postersRemaining?: number | null; postersLimit?: number | null; postersUsed?: number | null }) => {
+        if (result.postersRemaining != null && result.postersLimit != null && result.postersUsed != null) {
+          lastUsage = {
+            used: result.postersUsed,
+            limit: result.postersLimit,
+            remaining: result.postersRemaining,
+          };
+          setPosterUsage(lastUsage);
+        }
+      };
+
+      if (wantsSocial) {
+        const result = await fetchAiPoster({ ...posterInput, format: "social" }, catalogImage);
+        rememberUsage(result);
+        if (!result.blob) {
+          setStatus(result.message ?? "Failed to generate poster.");
+          return;
+        }
+        const url = URL.createObjectURL(result.blob);
+        setPosterUrl(url);
+        setPosterBlob(result.blob);
+      }
+
+      if (wantsApp) {
+        setStatus("AI is designing the 1:1 app banner poster…");
+        const appResult = await fetchAiPoster({ ...posterInput, format: "app" }, catalogImage);
+        rememberUsage(appResult);
+        if (!appResult.blob || !appResult.generatedPosterId) {
+          setStatus(appResult.message ?? "The social poster is ready, but the 1:1 app poster could not be generated.");
+          if (!wantsSocial) return;
+        } else {
+          const appUrl = URL.createObjectURL(appResult.blob);
+          setAppPosterUrl(appUrl);
+          setAppPosterBlob(appResult.blob);
+          setGeneratedPosterId(appResult.generatedPosterId);
+        }
+      }
+
+      if (!lastUsage) void loadPosterUsage(selectedStoreId);
+      setStatus(
+        wantsSocial && wantsApp
+          ? "4:5 social poster and 1:1 app poster are ready."
+          : wantsApp
+            ? "1:1 app poster ready. It shows the discount, not the price."
+            : "4:5 poster ready — download or share on WhatsApp."
       );
-
-      if (
-        result.postersRemaining != null &&
-        result.postersLimit != null &&
-        result.postersUsed != null
-      ) {
-        setPosterUsage({
-          used: result.postersUsed,
-          limit: result.postersLimit,
-          remaining: result.postersRemaining,
-        });
-      } else {
-        void loadPosterUsage(selectedStoreId);
-      }
-
-      if (!result.blob) {
-        setStatus(result.message ?? "Failed to generate poster.");
-        return;
-      }
-
-      const url = URL.createObjectURL(result.blob);
-      setPosterUrl(url);
-      setPosterBlob(result.blob);
-      setStatus(result.message ?? "Poster ready — download or share on WhatsApp.");
 
       const canOfferDeal =
         !!selectedProductId &&
@@ -369,17 +410,20 @@ export function PromoPosterBuilder({
   useEffect(() => {
     return () => {
       if (posterUrl) URL.revokeObjectURL(posterUrl);
+      if (appPosterUrl) URL.revokeObjectURL(appPosterUrl);
       if (uploadedImageUrl) URL.revokeObjectURL(uploadedImageUrl);
     };
-  }, [posterUrl, uploadedImageUrl]);
+  }, [posterUrl, appPosterUrl, uploadedImageUrl]);
 
   async function onDownload() {
-    if (!posterBlob) return;
-    downloadPosterBlob(posterBlob, productName);
+    const blob = posterBlob ?? appPosterBlob;
+    if (!blob) return;
+    downloadPosterBlob(blob, productName);
   }
 
   async function onWhatsApp() {
-    if (!posterBlob || !currentStore) return;
+    const blob = posterBlob ?? appPosterBlob;
+    if (!blob || !currentStore) return;
     const original = Number(originalPrice);
     const offerMeta = getOfferMeta(offerType);
     const offerHeadline =
@@ -393,15 +437,18 @@ export function PromoPosterBuilder({
       isClearance ? issueDescription : null,
       isClearance ? null : offerHeadline
     );
-    const result = await sharePosterOnWhatsApp(posterBlob, caption);
+    const result = await sharePosterOnWhatsApp(blob, caption);
     if (result === "download_fallback") {
-      downloadPosterBlob(posterBlob, productName);
+      downloadPosterBlob(blob, productName);
       setStatus("WhatsApp opened — attach the downloaded poster image to your message.");
     }
   }
 
   async function onPromoteToBanner() {
-    if (!posterBlob || !selectedStoreId) return;
+    if (!generatedPosterId || !selectedStoreId) {
+      setStatus("Generate the 1:1 app poster first. App banners can only use that poster.");
+      return;
+    }
     if (!selectedProductId) {
       setStatus("Select a product first so the banner can link to it.");
       return;
@@ -410,7 +457,7 @@ export function PromoPosterBuilder({
     setStatus("");
     try {
       const form = new FormData();
-      form.append("image", posterBlob, `${productName || "poster"}.png`);
+      form.append("generatedPosterId", generatedPosterId);
       form.append("title", productName.trim() || "Promotion");
       form.append("sortOrder", "0");
       form.append("productIds", selectedProductId);
@@ -786,20 +833,37 @@ export function PromoPosterBuilder({
         )}
 
         <p className="muted promo-hint" style={{ marginTop: 16 }}>
-          AI designs the full poster around your product, with colours that match its packaging. Your product name,
-          prices, and store details are passed in exactly. Upload or select a product photo for best results.
+          Social posters are 4:5 and include the price. App banners use a separate 1:1 poster with the discount only, and no price.
+          Upload or select a product photo for best results.
           {posterUsage
             ? ` ${posterUsage.remaining} of ${posterUsage.limit} AI posters left this month.`
             : ""}
         </p>
 
+        <label className="promo-checkbox">
+          <input
+            type="checkbox"
+            checked={alsoAppPoster}
+            onChange={(e) => setAlsoAppPoster(e.target.checked)}
+          />
+          Also create a 1:1 app banner poster with the discount and no price
+        </label>
+
         <button
           type="button"
           className="btn promo-generate-btn"
-          onClick={() => void generatePoster()}
+          onClick={() => void generatePoster(false, alsoAppPoster ? "both" : "social")}
           disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
         >
-          {generating ? "Generating poster…" : "Generate poster"}
+          {generating ? "Generating poster…" : "Generate 4:5 social poster"}
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => void generatePoster(false, "app")}
+          disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
+        >
+          Generate 1:1 app poster only
         </button>
 
         {status ? (
@@ -817,9 +881,14 @@ export function PromoPosterBuilder({
 
       <div className="panel promo-preview-card">
         <h3 style={{ marginTop: 0 }}>Poster preview</h3>
-        {posterUrl ? (
+        {posterUrl || appPosterUrl ? (
           <>
-            <img src={posterUrl} alt="Generated promotion poster" className="promo-poster-preview" />
+            {posterUrl ? (
+              <img src={posterUrl} alt="Generated 4:5 social poster" className="promo-poster-preview" />
+            ) : null}
+            {appPosterUrl ? (
+              <img src={appPosterUrl} alt="Generated 1:1 app poster" className="promo-poster-preview promo-poster-preview-app" />
+            ) : null}
             <div className="promo-preview-actions">
               <button type="button" className="btn-secondary" onClick={onDownload}>
                 Download PNG
@@ -831,9 +900,9 @@ export function PromoPosterBuilder({
                 type="button"
                 className="btn"
                 onClick={() => void onPromoteToBanner()}
-                disabled={generating || publishingDeal || !selectedProductId}
+                disabled={generating || publishingDeal || !selectedProductId || !generatedPosterId}
               >
-                Promote to app banner
+                Promote 1:1 poster to app banner
               </button>
               {showSuggestedHint && selectedProductId ? (
                 <button
@@ -855,7 +924,7 @@ export function PromoPosterBuilder({
                   type="button"
                   className="btn-secondary"
                   disabled={generating || (posterUsage?.remaining ?? 1) <= 0}
-                  onClick={() => void generatePoster(true)}
+                  onClick={() => void generatePoster(true, posterBlob ? (alsoAppPoster ? "both" : "social") : "app")}
                 >
                   Regenerate poster
                 </button>

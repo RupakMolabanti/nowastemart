@@ -14,17 +14,20 @@ public sealed class PostersController : ControllerBase
     private readonly IPosterProductCutoutService _cutouts;
     private readonly IPosterGenerationService _posters;
     private readonly IPosterUsageService _posterUsage;
+    private readonly IGeneratedAppPosterService _appPosters;
 
     public PostersController(
         IPosterBackgroundService backgrounds,
         IPosterProductCutoutService cutouts,
         IPosterGenerationService posters,
-        IPosterUsageService posterUsage)
+        IPosterUsageService posterUsage,
+        IGeneratedAppPosterService appPosters)
     {
         _backgrounds = backgrounds;
         _cutouts = cutouts;
         _posters = posters;
         _posterUsage = posterUsage;
+        _appPosters = appPosters;
     }
 
     /// <summary>Monthly AI poster usage for the store (90 per calendar month UTC).</summary>
@@ -68,6 +71,7 @@ public sealed class PostersController : ControllerBase
         [FromForm] bool showDiscountPercent,
         [FromForm] int? discountPercent,
         [FromForm] bool regenerate,
+        [FromForm] string? format,
         IFormFile? image,
         CancellationToken cancellationToken)
     {
@@ -105,15 +109,28 @@ public sealed class PostersController : ControllerBase
             ShowDiscountPercent = showDiscountPercent,
             DiscountPercent = discountPercent,
             Regenerate = regenerate,
+            Format = format ?? "social",
         };
 
         var result = await _posters.GenerateAsync(request, imageStream, contentType, cancellationToken);
+        if (string.Equals(result.Format, "app", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(result.ImageBase64))
+        {
+            result.GeneratedPosterId = await _appPosters.SaveAsync(
+                storeId,
+                result.ImageBase64,
+                productName,
+                cancellationToken);
+        }
+
         var usage = await _posterUsage.GetUsageAsync(storeId, cancellationToken);
         return Ok(new
         {
             result.ImageBase64,
             result.AiEnabled,
             result.Message,
+            result.GeneratedPosterId,
+            result.Format,
             postersRemaining = usage.Remaining,
             postersLimit = usage.Limit,
             postersUsed = usage.Used,

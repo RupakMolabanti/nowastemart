@@ -15,6 +15,8 @@ public sealed class PosterGenerationRequest
     public bool ShowDiscountPercent { get; set; }
     public int? DiscountPercent { get; set; }
     public bool Regenerate { get; set; }
+    /// <summary>social = 4:5 poster with prices. app = 1:1 banner poster with no prices.</summary>
+    public string Format { get; set; } = "social";
 }
 
 public sealed class PosterGenerationResponse
@@ -22,4 +24,6 @@ public sealed class PosterGenerationResponse
     public string? ImageBase64 { get; set; }
     public bool AiEnabled { get; set; }
     public string? Message { get; set; }
+    public Guid? GeneratedPosterId { get; set; }
+    public string Format { get; set; } = "social";
 }

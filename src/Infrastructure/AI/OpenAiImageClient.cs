@@ -25,13 +25,16 @@ public sealed class OpenAiImageClient
         _logger = logger;
     }
 
-    public async Task<byte[]?> GenerateBackgroundPngAsync(string prompt, CancellationToken cancellationToken = default)
+    public Task<byte[]?> GenerateBackgroundPngAsync(string prompt, CancellationToken cancellationToken = default)
+        => GenerateBackgroundPngAsync(prompt, size: null, cancellationToken);
+
+    public async Task<byte[]?> GenerateBackgroundPngAsync(string prompt, string? size, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_ai.OpenAiApiKey))
             return null;
 
         var model = _poster.ImageModel;
-        var size = OpenAiImageModelHelper.NormalizeGenerationSize(model, _poster.ImageSize);
+        size = OpenAiImageModelHelper.NormalizeGenerationSize(model, size ?? _poster.ImageSize);
         var quality = OpenAiImageModelHelper.NormalizeGenerationQuality(model, _poster.ImageQuality);
 
         object payload = OpenAiImageModelHelper.IsGptImageModel(model)
@@ -50,12 +53,23 @@ public sealed class OpenAiImageClient
     }
 
     public Task<byte[]?> GeneratePosterPngAsync(string prompt, CancellationToken cancellationToken = default)
-        => GenerateBackgroundPngAsync(prompt, cancellationToken);
+        => GenerateBackgroundPngAsync(prompt, size: null, cancellationToken);
+
+    public Task<byte[]?> GeneratePosterPngAsync(string prompt, string size, CancellationToken cancellationToken = default)
+        => GenerateBackgroundPngAsync(prompt, size, cancellationToken);
+
+    public Task<byte[]?> GeneratePosterFromProductAsync(
+        byte[] imageBytes,
+        string? contentType,
+        string prompt,
+        CancellationToken cancellationToken = default)
+        => GeneratePosterFromProductAsync(imageBytes, contentType, prompt, size: null, cancellationToken);
 
     public async Task<byte[]?> GeneratePosterFromProductAsync(
         byte[] imageBytes,
         string? contentType,
         string prompt,
+        string? size,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(_ai.OpenAiApiKey))
@@ -63,7 +77,7 @@ public sealed class OpenAiImageClient
 
         var model = _poster.ImageModel;
         var quality = OpenAiImageModelHelper.NormalizeEditQuality(model, _poster.ImageQuality);
-        var size = OpenAiImageModelHelper.NormalizeGenerationSize(model, _poster.ImageSize);
+        size = OpenAiImageModelHelper.NormalizeGenerationSize(model, size ?? _poster.ImageSize);
 
         using var content = new MultipartFormDataContent();
         content.Add(new StringContent(model), "model");

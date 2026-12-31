@@ -24,22 +24,24 @@ public sealed class StoreBannersController : ControllerBase
     [RequestSizeLimit(8_000_000)]
     public async Task<ActionResult<StoreBannerDto>> Create(
         Guid storeId,
-        IFormFile image,
+        IFormFile? image,
+        [FromForm] Guid? generatedPosterId,
         [FromForm] string? title,
         [FromForm] List<Guid>? productIds,
         [FromForm] int sortOrder = 0,
         CancellationToken cancellationToken = default)
     {
-        if (image is null || image.Length == 0)
-            return BadRequest(new { message = "Choose a banner image." });
+        if (image is { Length: > 0 })
+            return BadRequest(new { message = "App banners can only use a 1:1 poster generated in InfiCart." });
+
+        if (generatedPosterId is null || generatedPosterId == Guid.Empty)
+            return BadRequest(new { message = "Generate a 1:1 app poster first, then publish that poster." });
 
         try
         {
-            await using var stream = image.OpenReadStream();
-            var dto = await _banners.CreateAsync(
+            var dto = await _banners.CreateFromGeneratedPosterAsync(
                 storeId,
-                stream,
-                image.FileName,
+                generatedPosterId.Value,
                 title,
                 productIds,
                 sortOrder,

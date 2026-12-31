@@ -19,16 +19,20 @@ public static class PosterGenerationPromptBuilder
         var validUntil = string.IsNullOrWhiteSpace(request.ValidUntil) ? null : request.ValidUntil.Trim();
         var issue = string.IsNullOrWhiteSpace(request.IssueDescription) ? null : request.IssueDescription.Trim();
 
+        var appBanner = string.Equals(request.Format?.Trim(), "app", StringComparison.OrdinalIgnoreCase);
         var original = FormatAud(request.OriginalPrice);
         var sale = request.SalePrice is > 0 and var sp ? FormatAud(sp) : null;
 
         var facts = new StringBuilder();
         facts.AppendLine($"- Offer headline: {headline}");
         facts.AppendLine($"- Product name (use this exact casing): {productName}");
-        facts.AppendLine($"- Original / was price: {original}");
-        if (sale is not null)
-            facts.AppendLine($"- Sale / now price: {sale}");
-        if (request.ShowDiscountPercent && request.DiscountPercent is > 0)
+        if (!appBanner)
+        {
+            facts.AppendLine($"- Original / was price: {original}");
+            if (sale is not null)
+                facts.AppendLine($"- Sale / now price: {sale}");
+        }
+        if ((appBanner || request.ShowDiscountPercent) && request.DiscountPercent is > 0)
             facts.AppendLine($"- Discount: -{request.DiscountPercent}%");
         facts.AppendLine($"- Store: {storeName}");
         if (storeAddress is not null)
@@ -62,10 +66,16 @@ public static class PosterGenerationPromptBuilder
         var typography =
             "Typography: spell every fact exactly as listed. " +
             $"Product name overlay must use this exact casing: \"{productName}\" — Title Case words, never shout random words in ALL CAPS mid-name. " +
-            "Pick one consistent label style for Was/Now and Valid until (either Title Case or ALL CAPS) and use it everywhere.";
+            (appBanner
+                ? "Do not print any price, dollar amount, Was, or Now. The only offer number allowed is the discount percentage."
+                : "Pick one consistent label style for Was/Now and Valid until (either Title Case or ALL CAPS) and use it everywhere.");
+
+        var canvas = appBanner
+            ? "Create one professional supermarket promotion poster in square 1:1 (1024×1024) for the InfiCart app banner. "
+            : "Create one professional supermarket promotion poster in portrait 4:5 (1024×1280) for Instagram, Facebook, and WhatsApp. ";
 
         return
-            "Create one professional supermarket promotion poster in portrait 2:3 (1024×1536). " +
+            canvas +
             "Creative freedom applies to layout, background, lighting, promo badges, and typography around the product. " +
             $"{photoBlock} " +
             $"{variety} " +

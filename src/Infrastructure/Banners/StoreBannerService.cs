@@ -57,7 +57,7 @@ public sealed class StoreBannerService : IStoreBannerService
             .FirstOrDefaultAsync(s => s.Id == storeId && s.IsActive, cancellationToken)
             ?? throw new InvalidOperationException("Store not found.");
 
-        var count = await _db.StoreBanners.CountAsync(b => b.StoreId == storeId, cancellationToken);
+        var count = await _db.StoreBanners.CountAsync(b => b.StoreId == storeId && b.IsActive, cancellationToken);
         if (count >= MaxFreeBannersPerStore)
             throw new InvalidOperationException(
                 $"You can promote up to {MaxFreeBannersPerStore} banners for free. Remove one to add another.");
@@ -70,6 +70,52 @@ public sealed class StoreBannerService : IStoreBannerService
             StoreId = storeId,
             ImageUrl = imageUrl,
             Title = string.IsNullOrWhiteSpace(title) ? null : title.Trim(),
+            SortOrder = sortOrder,
+            IsActive = true,
+            IsPaidPromotion = false,
+        };
+
+        for (var i = 0; i < resolvedIds.Count; i++)
+        {
+            banner.Products.Add(new StoreBannerProduct
+            {
+                ProductId = resolvedIds[i],
+                SortOrder = i,
+            });
+        }
+
+        _db.StoreBanners.Add(banner);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return await LoadDtoAsync(banner.Id, cancellationToken)
+            ?? throw new InvalidOperationException("Banner could not be loaded after create.");
+    }
+
+    public async Task<StoreBannerDto> CreateFromGeneratedPosterAsync(
+        Guid storeId,
+        Guid generatedPosterId,
+        string? title,
+        IReadOnlyList<Guid>? productIds,
+        int sortOrder,
+        CancellationToken cancellationToken = default)
+    {
+        await _storeScope.EnsureCanAccessStoreAsync(storeId, cancellationToken);
+
+        var poster = await _db.GeneratedAppPosters.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == generatedPosterId && p.StoreId == storeId, cancellationToken)
+            ?? throw new InvalidOperationException("Generate a 1:1 app poster first, then publish that poster.");
+
+        var count = await _db.StoreBanners.CountAsync(b => b.StoreId == storeId && b.IsActive, cancellationToken);
+        if (count >= MaxFreeBannersPerStore)
+            throw new InvalidOperationException(
+                $"You can promote up to {MaxFreeBannersPerStore} banners for free. Remove one to add another.");
+
+        var resolvedIds = await ValidateProductIdsAsync(storeId, productIds, cancellationToken);
+        var banner = new StoreBanner
+        {
+            StoreId = storeId,
+            ImageUrl = poster.ImageUrl,
+            Title = string.IsNullOrWhiteSpace(title) ? poster.ProductName : title.Trim(),
             SortOrder = sortOrder,
             IsActive = true,
             IsPaidPromotion = false,

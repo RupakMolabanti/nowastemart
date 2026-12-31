@@ -3045,6 +3045,9 @@ pre {
   border: 1px solid var(--border);
   box-shadow: var(--shadow-soft);
 }
+.promo-poster-preview-app {
+  max-width: 320px;
+}
 .promo-preview-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
 /* ─── Scrollbar ─── */
