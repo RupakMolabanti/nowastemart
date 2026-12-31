@@ -46,7 +46,7 @@ export function CategoryTile({
       ) : (
         <View style={[styles.card, { backgroundColor: toneForCategory(category.name, index) }]}>
           <View style={styles.iconHalo}>
-            <Ionicons name={iconForCategory(category.name)} size={28} color={colors.chrome} />
+            <Ionicons name={iconForCategory(category.name)} size={22} color={colors.chrome} />
           </View>
         </View>
       )}
@@ -101,15 +101,15 @@ const styles = StyleSheet.create({
     overflow: "visible",
   },
   card: {
-    width: "100%",
-    aspectRatio: 1,
+    width: 64,
+    height: 64,
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
   },
   photoCard: {
-    width: "100%",
-    aspectRatio: 1,
+    width: 64,
+    height: 64,
     borderRadius: 999,
     overflow: "hidden",
     backgroundColor: colors.bgMuted,
@@ -120,15 +120,15 @@ const styles = StyleSheet.create({
     height: "100%",
   },
   iconHalo: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.72)",
   },
   label: {
-    marginTop: 8,
+    marginTop: 6,
     fontSize: 12,
     fontWeight: "600",
     color: colors.text,
