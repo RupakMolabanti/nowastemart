@@ -511,6 +511,7 @@ function AppRoot() {
   }, [screen]);
 
   const pendingJoinTokenRef = useRef<string | null>(null);
+  const joinSignInRef = useRef(false);
   const syncWebHistory = useCallback((nextScreen: Screen, mode: "push" | "replace") => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     skipPopstate.current = true;
@@ -827,7 +828,8 @@ function AppRoot() {
           }
         }
         // Guests can browse the catalogue; sign-in is only required for account actions.
-        setScreen("home");
+        // A Group Cart invite must stay on the join or sign-in screen.
+        if (!pendingJoinTokenRef.current && !joinSignInRef.current) setScreen("home");
         void loadRecentSearches().then(setRecentSearches);
       } finally {
         setBooting(false);
@@ -865,7 +867,8 @@ function AppRoot() {
     });
     const sub = Linking.addEventListener("url", ({ url }) => {
       const fromLink = joinTokenFromUrl(url);
-      if (fromLink) void openJoinInvite(fromLink);
+      // Sign-in keeps the invite path in the URL. Do not treat that as a new invite.
+      if (fromLink && !joinSignInRef.current) void openJoinInvite(fromLink);
     });
     return () => sub.remove();
     // Invite links are read once the app starts. Login later resumes the same token.
@@ -876,6 +879,7 @@ function AppRoot() {
     if (booting || !pendingJoinToken) return;
     if (screen === "groupJoin" || screen === "group") return;
     if (screen === "login" || screen === "register" || screen === "forgot") return;
+    if (joinSignInRef.current) return;
     void openJoinInvite(pendingJoinToken);
   }, [booting, pendingJoinToken, screen, accessToken]);
 
@@ -1686,6 +1690,7 @@ function AppRoot() {
         return;
       }
       await saveTokens(body);
+      joinSignInRef.current = false;
       setScreen("home");
       setNotice("Welcome back.");
       void refreshSavedState();
@@ -1712,6 +1717,7 @@ function AppRoot() {
         return;
       }
       await saveTokens(body);
+      joinSignInRef.current = false;
       setScreen("home");
       setNotice("Signed in with Google.");
       void refreshSavedState();
@@ -1742,6 +1748,7 @@ function AppRoot() {
         return;
       }
       await saveTokens(body);
+      joinSignInRef.current = false;
       setScreen("home");
       setNotice("Signed in with Apple.");
       void refreshSavedState();
@@ -1862,6 +1869,7 @@ function AppRoot() {
       setRegistrationOtp("");
       setRegistrationOtpSent(false);
       setRegistrationAddPassword(false);
+      joinSignInRef.current = false;
       setScreen("home");
       setNotice(
         addedPassword
@@ -5135,8 +5143,10 @@ function AppRoot() {
                 loading={loading}
                 onJoin={() => void joinPendingGroup()}
                 onSignIn={() => {
-                  if (!accessToken) setScreen("login");
-                  else if (pendingJoinToken) void openJoinInvite(pendingJoinToken);
+                  if (!accessToken) {
+                    joinSignInRef.current = true;
+                    setScreen("login");
+                  } else if (pendingJoinToken) void openJoinInvite(pendingJoinToken);
                   else openHome();
                 }}
                 onOpenApp={
@@ -5149,6 +5159,7 @@ function AppRoot() {
                 onDismiss={() => {
                   setPendingJoinToken(null);
                   pendingJoinTokenRef.current = null;
+                  joinSignInRef.current = false;
                   setJoinPreview(null);
                   openHome();
                 }}
