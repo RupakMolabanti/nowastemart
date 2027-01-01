@@ -312,6 +312,7 @@ export type NormalizedOrder = {
   totalAmount: number;
   deliveryFee: number;
   platformFeeAmount: number;
+  itemMarkupAmount: number;
   walletAmountApplied: number;
   amountDue: number;
   canRequestReturn: boolean;
@@ -420,6 +421,7 @@ export function normalizeOrder(raw: unknown): NormalizedOrder {
     totalAmount: num(raw, "totalAmount", "TotalAmount"),
     deliveryFee: num(raw, "deliveryFee", "DeliveryFee"),
     platformFeeAmount: num(raw, "platformFeeAmount", "PlatformFeeAmount"),
+    itemMarkupAmount: num(raw, "itemMarkupAmount", "ItemMarkupAmount"),
     walletAmountApplied: num(raw, "walletAmountApplied", "WalletAmountApplied"),
     amountDue: num(raw, "amountDue", "AmountDue"),
     canRequestReturn: Boolean(pick(raw, "canRequestReturn", "CanRequestReturn")),

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Customer;
 using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Domain.Enums;
 using Supermarket.Infrastructure.Inventory;
@@ -184,7 +185,7 @@ public sealed class CustomerDealReminderService : ICustomerDealReminderService
                 return new DealPick(
                     best.ProductId,
                     ProductDisplayNameCleaner.ForCustomer(best.DisplayName, best.Name),
-                    price,
+                    CustomerItemMarkup.Apply(price),
                     best.DiscountPercent);
             })
             .OrderByDescending(d => d.DiscountPercent)

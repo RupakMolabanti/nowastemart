@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Customer;
 using Supermarket.Application.Groups.Interfaces;
 using Supermarket.Application.Groups.Models;
 using Supermarket.Application.Notifications.Interfaces;
@@ -419,8 +420,8 @@ public sealed class GroupOrderService : IGroupOrderService
                         i.Id,
                         i.ProductId,
                         ProductDisplayNameCleaner.ForCustomer(i.Product.DisplayName, i.Product.Name),
-                        i.Product.UnitPrice,
-                        price,
+                        CustomerItemMarkup.Apply(i.Product.UnitPrice),
+                        CustomerItemMarkup.Apply(price),
                         i.Quantity,
                         i.AddedByUserId,
                         FirstName(i.AddedBy.FullName),
@@ -473,8 +474,8 @@ public sealed class GroupOrderService : IGroupOrderService
             return new GroupCheckoutItemDto(
                 g.Key,
                 ProductDisplayNameCleaner.ForCustomer(product.DisplayName, product.Name),
-                product.UnitPrice,
-                discounted,
+                CustomerItemMarkup.Apply(product.UnitPrice),
+                CustomerItemMarkup.Apply(discounted),
                 g.Sum(i => i.Quantity),
                 product.ImageUrl);
         }).ToList();

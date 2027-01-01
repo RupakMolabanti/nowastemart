@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Supermarket.Application.Auth.Interfaces;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Customer;
 using Supermarket.Application.Delivery.Interfaces;
 using Supermarket.Application.Notifications.Interfaces;
 using Supermarket.Application.Orders;
@@ -365,15 +366,18 @@ public sealed class OrderService : IOrderService
             _ => 0m
         };
 
-        var merchandiseAndDelivery = discountedTotal + deliveryFee;
+        var itemMarkup = lineItems.Sum(l => CustomerItemMarkup.ForPricedQuantity(l.DiscountedUnitPrice, l.Quantity));
+        var customerMerchandise = discountedTotal + itemMarkup;
+        var merchandiseAndDelivery = customerMerchandise + deliveryFee;
         var platformFee = PlatformFee.Calculate(merchandiseAndDelivery);
         var total = merchandiseAndDelivery + platformFee;
         var now = DateTime.UtcNow;
 
-        // Cash on delivery: the service fee is charged by card up front, goods and delivery are paid in cash.
+        // Cash on delivery: the service fee and item markup are charged by card up front.
+        // Goods at the store price, plus delivery, are paid in cash.
         var serviceFeeOnline = request.PaymentMethod == PaymentMethod.CashOnDelivery
             && request.PayServiceFeeOnline
-            && platformFee > 0m;
+            && (platformFee > 0m || itemMarkup > 0m);
 
         var order = new Order
         {
@@ -387,9 +391,10 @@ public sealed class OrderService : IOrderService
             DiscountAmount = discountAmount,
             DeliveryFee = deliveryFee,
             PlatformFeeAmount = platformFee,
+            ItemMarkupAmount = itemMarkup,
             TotalAmount = total,
             WalletAmountApplied = 0m,
-            AmountDue = serviceFeeOnline ? total - platformFee : total,
+            AmountDue = serviceFeeOnline ? total - platformFee - itemMarkup : total,
             ServiceFeeOnline = serviceFeeOnline,
             PlacedAtUtc = now,
             PlannedPickupAtUtc = request.FulfillmentType == FulfillmentType.StorePickup
@@ -451,8 +456,8 @@ public sealed class OrderService : IOrderService
         // Track the order before debiting so wallet ledger OrderId FK resolves on SaveChanges.
         _db.Orders.Add(order);
 
-        // The online service fee is always paid by card, so wallet credit only covers goods and delivery.
-        var walletEligible = serviceFeeOnline ? total - platformFee : total;
+        // COD charges the service fee and item markup by card, so wallet credit only covers store goods and delivery.
+        var walletEligible = serviceFeeOnline ? total - platformFee - itemMarkup : total;
         if (request.UseWalletCredit && walletEligible > 0)
         {
             var applied = await _wallet.DebitAsync(
@@ -1713,9 +1718,9 @@ public sealed class OrderService : IOrderService
             Items:
             {string.Join(Environment.NewLine, itemLines)}
 
-            Merchandise + delivery: A${order.TotalAmount - order.PlatformFeeAmount:0.00}
+            Merchandise + delivery: A${order.TotalAmount - order.PlatformFeeAmount - order.ItemMarkupAmount:0.00}
             App service fee: A${order.PlatformFeeAmount:0.00}{(order.ServiceFeeOnline ? " (already paid online by the customer)" : "")}
-            Total: A${order.TotalAmount:0.00}{(order.ServiceFeeOnline ? $"{Environment.NewLine}Collect in cash on delivery: A${order.AmountDue:0.00}" : "")}
+            Total: A${order.TotalAmount - order.ItemMarkupAmount:0.00}{(order.ServiceFeeOnline ? $"{Environment.NewLine}Collect in cash on delivery: A${order.AmountDue:0.00}" : "")}
             {(string.IsNullOrWhiteSpace(customerContact) ? "" : $"{Environment.NewLine}Contact: {customerContact}")}
             {(string.IsNullOrWhiteSpace(order.CustomerNotes) ? "" : $"{Environment.NewLine}Note: {order.CustomerNotes}")}
             {(order.AllowBrandSubstitution ? $"{Environment.NewLine}Substitutions: OK to use another brand if unavailable" : $"{Environment.NewLine}Substitutions: Stick to the ordered brand")}
@@ -1915,6 +1920,7 @@ public sealed class OrderService : IOrderService
         string? returnRequestReason = null)
     {
         // Inventory may split one cart line across FIFO lots; customers should see one row per product/price.
+        var markupApplied = order.ItemMarkupAmount > 0m;
         var items = order.Items
             .GroupBy(i => new
             {
@@ -1927,8 +1933,8 @@ public sealed class OrderService : IOrderService
                 g.Key.ProductId,
                 g.Key.Name,
                 g.Sum(x => x.Quantity),
-                g.Key.UnitPrice,
-                g.Key.DiscountedUnitPrice,
+                markupApplied ? CustomerItemMarkup.Apply(g.Key.UnitPrice) : g.Key.UnitPrice,
+                markupApplied ? CustomerItemMarkup.Apply(g.Key.DiscountedUnitPrice) : g.Key.DiscountedUnitPrice,
                 g.Min(x => x.ExpiryDate)))
             .ToList();
 
@@ -1951,10 +1957,11 @@ public sealed class OrderService : IOrderService
             order.PaymentMethod,
             order.PaymentStatus,
             order.Status,
-            order.SubtotalAmount,
+            markupApplied ? order.SubtotalAmount + order.ItemMarkupAmount : order.SubtotalAmount,
             order.DiscountAmount,
             order.DeliveryFee,
             order.PlatformFeeAmount,
+            order.ItemMarkupAmount,
             order.TotalAmount,
             order.WalletAmountApplied,
             order.AmountDue > 0 || order.WalletAmountApplied > 0
@@ -1979,7 +1986,9 @@ public sealed class OrderService : IOrderService
             returnRequestStatus,
             returnRequestReason,
             order.ServiceFeeOnline,
-            order.ServiceFeeOnline && !order.OnlinePaymentSettled ? order.PlatformFeeAmount : 0m,
+            order.ServiceFeeOnline && !order.OnlinePaymentSettled
+                ? order.PlatformFeeAmount + order.ItemMarkupAmount
+                : 0m,
             order.ThirdPartyProvider,
             order.ThirdPartyTrackingUrl,
             order.ThirdPartySupportReference ?? order.ThirdPartyTrackingId);
@@ -2003,7 +2012,7 @@ public sealed class OrderService : IOrderService
             row.RefundToWallet,
             row.Status,
             order.PaymentMethod,
-            order.TotalAmount,
+            order.TotalAmount - order.ItemMarkupAmount,
             row.CreatedAtUtc,
             row.ReviewerNotes);
     }
@@ -2012,6 +2021,23 @@ public sealed class OrderService : IOrderService
     {
         var storeName = order.Store?.Name ?? "Store";
         var customerDto = ToCustomerDto(order, storeName);
+        var items = order.Items
+            .GroupBy(i => new
+            {
+                i.ProductId,
+                Name = i.Product?.Name ?? "Product",
+                i.UnitPrice,
+                i.DiscountedUnitPrice
+            })
+            .Select(g => new CustomerOrderItemDto(
+                g.Key.ProductId,
+                g.Key.Name,
+                g.Sum(x => x.Quantity),
+                g.Key.UnitPrice,
+                g.Key.DiscountedUnitPrice,
+                g.Min(x => x.ExpiryDate)))
+            .ToList();
+
         return new OwnerOrderDto(
             customerDto.OrderId,
             customerDto.StoreId,
@@ -2020,11 +2046,11 @@ public sealed class OrderService : IOrderService
             customerDto.PaymentMethod,
             customerDto.PaymentStatus,
             customerDto.Status,
-            customerDto.SubtotalAmount,
-            customerDto.DiscountAmount,
+            order.SubtotalAmount,
+            order.DiscountAmount,
             customerDto.DeliveryFee,
             customerDto.PlatformFeeAmount,
-            customerDto.TotalAmount,
+            order.TotalAmount - order.ItemMarkupAmount,
             customerDto.WalletAmountApplied,
             customerDto.AmountDue,
             customerDto.PlacedAtUtc,
@@ -2040,7 +2066,7 @@ public sealed class OrderService : IOrderService
             order.Customer?.Email,
             order.Customer?.PhoneNumber,
             order.PayInStoreReceivedAtUtc,
-            customerDto.Items,
+            items,
             customerDto.ThirdPartyProvider,
             customerDto.ThirdPartyTrackingUrl,
             customerDto.ThirdPartySupportReference);

@@ -598,10 +598,11 @@ export function CartScreen({
             walletBalance={walletBalance}
             useWalletCredit={useWalletCredit}
             serviceFeeOnline={fulfillmentType !== 0 && paymentMethod === 1}
+            itemMarkupAmount={Math.round(cart!.items.reduce((sum, item) => sum + item.quantity, 0) * 10) / 100}
           />
           {fulfillmentType !== 0 && paymentMethod === 1 ? (
             <Text style={typography.body}>
-              Cash on delivery: you pay the service fee by card now to confirm the order, and the rest in cash at the door.
+              Cash on delivery: you pay the service fee and the item amount above the store price by card now, and the store price in cash at the door.
             </Text>
           ) : null}
           <ButtonRow>

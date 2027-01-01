@@ -664,6 +664,10 @@ namespace Supermarket.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("GroupOrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("ItemMarkupAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<DateTime?>("PayInStoreReceivedAtUtc")
                         .HasColumnType("timestamp with time zone");
 

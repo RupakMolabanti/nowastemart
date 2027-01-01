@@ -21,6 +21,8 @@ public sealed class ServiceFeeOnlineOrderTests
     {
         var order = CodOrder(serviceFeeOnline: true);
         Assert.Equal(0.99m, order.OnlineChargeAmount);
+        order.ItemMarkupAmount = 0.30m;
+        Assert.Equal(1.29m, order.OnlineChargeAmount);
         Assert.True(order.UsesOnlinePayment);
         Assert.False(order.OnlinePaymentSettled);
     }

@@ -48,6 +48,7 @@ public sealed record CustomerOrderDto(
     decimal DiscountAmount,
     decimal DeliveryFee,
     decimal PlatformFeeAmount,
+    decimal ItemMarkupAmount,
     decimal TotalAmount,
     decimal WalletAmountApplied,
     decimal AmountDue,

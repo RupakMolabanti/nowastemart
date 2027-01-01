@@ -56,7 +56,7 @@ export function ScheduleConfirmScreen({
             : order.fulfillmentType === 0
               ? "Pay online now to confirm click & collect. Your list is sent to the supermarket only after payment succeeds."
               : order.serviceFeeOnline
-                ? "Pay the service fee by card now to confirm your order. You pay the rest in cash on delivery. The store is notified after the fee is paid."
+                ? "Pay the service fee and item amount by card now to confirm your order. You pay the store price in cash on delivery. The store is notified after that card payment."
                 : "Pay online now to confirm your order. The store is notified after payment succeeds."
           : order.fulfillmentType !== 0
             ? "The store has been notified and will prepare your delivery."
@@ -79,7 +79,7 @@ export function ScheduleConfirmScreen({
         Status: {order.statusLabel} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? "Order"} ·{" "}
         {PAYMENT_LABELS[order.paymentMethod] ?? "Payment"} ·{" "}
         {order.serviceFeeOnline
-          ? `${formatAud(order.amountDue)} cash on delivery + ${formatAud(order.platformFeeAmount)} service fee paid by card${order.walletAmountApplied > 0 ? ` (${formatAud(order.walletAmountApplied)} wallet substituted)` : ""}`
+          ? `${formatAud(order.amountDue)} cash on delivery + ${formatAud(order.onlinePaymentAmount > 0 ? order.onlinePaymentAmount : order.platformFeeAmount + order.itemMarkupAmount)} paid by card${order.walletAmountApplied > 0 ? ` (${formatAud(order.walletAmountApplied)} wallet substituted)` : ""}`
           : order.walletAmountApplied > 0
             ? `${formatAud(order.amountDue)} due (${formatAud(order.walletAmountApplied)} wallet substituted from ${formatAud(order.totalAmount)})`
             : formatAud(order.totalAmount)}

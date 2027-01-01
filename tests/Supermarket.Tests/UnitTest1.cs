@@ -245,7 +245,7 @@ public sealed class CustomerCommerceServiceTests
         Assert.Single(cart.Items);
         Assert.Equal("Yogurt", cart.Items[0].ProductName);
         Assert.Equal(2, cart.Items[0].Quantity);
-        Assert.Equal(8m, cart.Items[0].DiscountedUnitPrice);
+        Assert.Equal(8.10m, cart.Items[0].DiscountedUnitPrice);
 
         var pickupAt = DateTime.UtcNow.AddHours(3);
         var visit = await commerce.SchedulePickupAsync(store.Id, pickupAt, "Please keep chilled");

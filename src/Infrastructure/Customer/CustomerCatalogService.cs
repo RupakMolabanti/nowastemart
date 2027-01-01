@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
 using Supermarket.Application.Common.Models;
+using Supermarket.Application.Customer;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Application.Inventory;
@@ -361,7 +362,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             ProductDisplayNameCleaner.ForCustomer(product.DisplayName, product.Name),
             product.Description,
             product.Category,
-            product.UnitPrice,
+            CustomerItemMarkup.Apply(product.UnitPrice),
             product.ImageUrl,
             product.Barcode,
             product.Sku,
@@ -673,9 +674,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 product.Category,
                 product.StoreId,
                 product.Store.Name,
-                product.UnitPrice,
+                CustomerItemMarkup.Apply(product.UnitPrice),
                 quantity > 0 ? row.DiscountPercent : 0,
-                row.DiscountedPrice ?? product.UnitPrice,
+                CustomerItemMarkup.Apply(row.DiscountedPrice ?? product.UnitPrice),
                 row.ExpiryDate ?? default,
                 quantity,
                 damagedIds.Contains(product.Id),
@@ -752,9 +753,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 product.Category,
                 product.StoreId,
                 product.Store.Name,
-                product.UnitPrice,
+                CustomerItemMarkup.Apply(product.UnitPrice),
                 row.DiscountPercent,
-                row.DiscountedPrice,
+                CustomerItemMarkup.Apply(row.DiscountedPrice),
                 row.ExpiryDate,
                 Math.Max(0, row.AvailableQuantity),
                 damagedIds.Contains(product.Id),
@@ -775,9 +776,9 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             i.Product.Category,
             i.Product.StoreId,
             i.Product.Store.Name,
-            i.Product.UnitPrice,
+            i.Product.UnitPrice > 0 ? i.Product.UnitPrice + 0.10m : i.Product.UnitPrice,
             i.DiscountPercent,
-            i.DiscountedUnitPrice,
+            i.DiscountedUnitPrice > 0 ? i.DiscountedUnitPrice + 0.10m : i.DiscountedUnitPrice,
             i.ExpiryDate,
             i.Quantity - i.ReservedQuantity,
             i.IsDamaged,

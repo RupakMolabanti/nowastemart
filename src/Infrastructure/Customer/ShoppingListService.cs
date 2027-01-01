@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Supermarket.Application.Common;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Customer;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Domain.Entities;
@@ -467,8 +468,8 @@ public sealed class ShoppingListService : IShoppingListService
                 ProductDisplayNameCleaner.ForCustomer(row.DisplayName, row.Name),
                 row.StoreId,
                 row.StoreName,
-                row.UnitPrice,
-                SellingPrice(row.UnitPrice, row.Discounted),
+                CustomerItemMarkup.Apply(row.UnitPrice),
+                CustomerItemMarkup.Apply(SellingPrice(row.UnitPrice, row.Discounted)),
                 available,
                 available > 0);
         }).ToList();
@@ -500,8 +501,8 @@ public sealed class ShoppingListService : IShoppingListService
             ProductDisplayNameCleaner.ForCustomer(row.DisplayName, row.Name),
             row.StoreId,
             row.StoreName,
-            row.UnitPrice,
-            SellingPrice(row.UnitPrice, row.Discounted),
+            CustomerItemMarkup.Apply(row.UnitPrice),
+            CustomerItemMarkup.Apply(SellingPrice(row.UnitPrice, row.Discounted)),
             available,
             available > 0);
     }

@@ -28,7 +28,7 @@ export function PayOrderScreen({
     order.serviceFeeOnline
       ? order.onlinePaymentAmount > 0
         ? order.onlinePaymentAmount
-        : order.platformFeeAmount
+        : order.platformFeeAmount + order.itemMarkupAmount
       : order.amountDue > 0
         ? order.amountDue
         : order.totalAmount
@@ -113,7 +113,7 @@ export function PayOrderScreen({
       <Text style={{ ...typography.display, marginTop: spacing.sm }}>{amountLabel}</Text>
       {order.serviceFeeOnline ? (
         <Text style={{ ...typography.body, marginTop: spacing.xs }}>
-          Service fee, paid by card now.
+          Service fee and item amount, paid by card now.
           {order.amountDue > 0 ? ` You pay ${formatAud(order.amountDue)} in cash on delivery.` : ""}
         </Text>
       ) : null}

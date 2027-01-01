@@ -27,6 +27,9 @@ public sealed class Order : AuditableEntity
     /// <summary>Marketplace service fee on goods+delivery: ≤150 A$0.99; ≤250 A$1.49; else A$1.99.</summary>
     public decimal PlatformFeeAmount { get; set; }
 
+    /// <summary>Customer-app item markup kept by the marketplace: A$0.10 per priced unit.</summary>
+    public decimal ItemMarkupAmount { get; set; }
+
     public decimal TotalAmount { get; set; }
 
     /// <summary>Wallet credit applied at checkout (AUD).</summary>
@@ -106,7 +109,7 @@ public sealed class Order : AuditableEntity
 
     /// <summary>Amount the customer pays by card for this order.</summary>
     public decimal OnlineChargeAmount => ServiceFeeOnline
-        ? PlatformFeeAmount
+        ? PlatformFeeAmount + ItemMarkupAmount
         : WalletAmountApplied > 0 || AmountDue > 0 ? AmountDue : TotalAmount;
 
     public ICollection<OrderItem> Items { get; set; } = [];

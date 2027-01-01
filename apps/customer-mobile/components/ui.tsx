@@ -809,11 +809,14 @@ export function CartSummary({
   useWalletCredit = false,
   walletAmountApplied,
   serviceFeeOnline = false,
+  itemMarkupAmount = 0,
 }: {
   subtotal: number;
   deliveryFee: number;
-  /** Cash on delivery: the service fee is paid by card now, everything else in cash. */
+  /** Cash on delivery: the service fee and item markup are paid by card now, the rest in cash. */
   serviceFeeOnline?: boolean;
+  /** Customer-app item markup already included in the subtotal. */
+  itemMarkupAmount?: number;
   /** When omitted, fee is estimated from tiered service fee (same as server). */
   platformFee?: number;
   fulfillmentLabel?: string;
@@ -830,8 +833,10 @@ export function CartSummary({
       ? platformFee
       : calculatePlatformFee(Math.max(0, subtotal) + Math.max(0, deliveryFee));
   const total = Math.max(0, subtotal) + Math.max(0, deliveryFee) + Math.max(0, fee);
-  // With an online service fee, wallet credit only covers goods and delivery.
-  const walletCeiling = serviceFeeOnline ? Math.max(0, total - Math.max(0, fee)) : total;
+  const markup = Math.max(0, itemMarkupAmount);
+  const cardNow = Math.max(0, fee) + markup;
+  // With an online service fee, wallet credit only covers store goods and delivery.
+  const walletCeiling = serviceFeeOnline ? Math.max(0, total - cardNow) : total;
   const walletApplied =
     walletAmountApplied != null && walletAmountApplied > 0
       ? Math.min(walletAmountApplied, walletCeiling)
@@ -839,7 +844,7 @@ export function CartSummary({
         ? Math.min(walletBalance, walletCeiling)
         : 0;
   const amountDue = Math.max(0, Math.round((total - walletApplied) * 100) / 100);
-  const cashDue = Math.max(0, Math.round((total - Math.max(0, fee) - walletApplied) * 100) / 100);
+  const cashDue = Math.max(0, Math.round((total - cardNow - walletApplied) * 100) / 100);
   return (
     <View style={styles.cartSummary}>
       <Text style={styles.cartSummaryTitle}>Order summary</Text>
@@ -896,8 +901,8 @@ export function CartSummary({
             </View>
           ) : null}
           <View style={styles.cartSummaryRow}>
-            <Text style={typography.body}>Pay now by card (service fee)</Text>
-            <Text style={typography.body}>{formatAud(fee)}</Text>
+            <Text style={typography.body}>Pay now by card</Text>
+            <Text style={typography.body}>{formatAud(cardNow)}</Text>
           </View>
           <View style={[styles.cartSummaryRow, styles.cartSummaryTotalRow]}>
             <Text style={styles.cartSummaryTotalLabel}>Pay in cash on delivery</Text>

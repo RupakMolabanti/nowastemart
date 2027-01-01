@@ -474,6 +474,7 @@ export function OrderDetailsScreen({
         }
         deliveryFee={order.deliveryFee}
         platformFee={order.platformFeeAmount}
+        itemMarkupAmount={order.itemMarkupAmount}
         fulfillmentLabel={FULFILLMENT_LABELS[order.fulfillmentType]}
         paymentLabel={PAYMENT_LABELS[order.paymentMethod]}
         addressSummary={

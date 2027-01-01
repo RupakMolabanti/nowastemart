@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Supermarket.Application.Comms.Interfaces;
 using Supermarket.Application.Common.Interfaces;
+using Supermarket.Application.Customer;
 using Supermarket.Application.Customer.Interfaces;
 using Supermarket.Application.Customer.Models;
 using Supermarket.Application.PickupVisits.Interfaces;
@@ -255,8 +256,8 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
                     ProductDisplayNameCleaner.ForCustomer(product?.DisplayName, product?.Name) is { Length: > 0 } n ? n : "Product",
                     product?.Barcode,
                     product?.Sku,
-                    product?.UnitPrice ?? 0m,
-                    discounted,
+                    CustomerItemMarkup.Apply(product?.UnitPrice ?? 0m),
+                    CustomerItemMarkup.Apply(discounted),
                     g.Sum(x => x.Quantity),
                     product?.ImageUrl);
             })
@@ -336,7 +337,7 @@ public sealed class CustomerCommerceService : ICustomerCommerceService
                     x.p.Barcode,
                     x.p.Sku,
                     x.p.Category,
-                    x.p.UnitPrice,
+                    CustomerItemMarkup.Apply(x.p.UnitPrice),
                     x.p.StoreId,
                     s.Name,
                     x.p.ImageUrl))

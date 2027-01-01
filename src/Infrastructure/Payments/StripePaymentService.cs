@@ -87,7 +87,7 @@ public sealed class StripePaymentService : IPaymentService
 
         var amountCents = (long)Math.Round(chargeAmount * 100m, MidpointRounding.AwayFromZero);
         // COD service fee is charged to the platform in full (no transfer to the store).
-        var feeCents = order.ServiceFeeOnline ? 0 : ApplicationFeeCents(order.PlatformFeeAmount, amountCents);
+        var feeCents = order.ServiceFeeOnline ? 0 : ApplicationFeeCents(order.PlatformFeeAmount + order.ItemMarkupAmount, amountCents);
         var sessionOptions = new SessionCreateOptions
         {
             Mode = "payment",
@@ -171,7 +171,7 @@ public sealed class StripePaymentService : IPaymentService
         StripeConfiguration.ApiKey = _options.SecretKey;
         var amountCents = (long)Math.Round(chargeAmount * 100m, MidpointRounding.AwayFromZero);
         // COD service fee is charged to the platform in full (no transfer to the store).
-        var feeCents = order.ServiceFeeOnline ? 0 : ApplicationFeeCents(order.PlatformFeeAmount, amountCents);
+        var feeCents = order.ServiceFeeOnline ? 0 : ApplicationFeeCents(order.PlatformFeeAmount + order.ItemMarkupAmount, amountCents);
         var intentService = new PaymentIntentService();
 
         var email = await _db.Users.AsNoTracking()
