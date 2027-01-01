@@ -55,21 +55,6 @@ internal static class CustomerDealReminderCopy
         return templates[Pick(customerId, localDate, DealReminderSlot.Afternoon, templates.Length)];
     }
 
-    public static (string Title, string Message) ForList(
-        Guid customerId,
-        DateOnly localDate,
-        string itemName)
-    {
-        var name = ShortName(itemName);
-        var templates = new (string Title, string Message)[]
-        {
-            ("Your list remembered", $"{name} is still on your list. Dinner can stop negotiating."),
-            ("Fridge memo", $"Your list says {name}. The fridge agrees."),
-            ("List check", $"{name} is waiting on your list. A rare collaboration.")
-        };
-        return templates[Pick(customerId, localDate, DealReminderSlot.Evening, templates.Length)];
-    }
-
     private static int Pick(Guid customerId, DateOnly localDate, DealReminderSlot slot, int count)
     {
         var hash = HashCode.Combine(customerId, localDate.DayNumber, (int)slot);

@@ -25,7 +25,6 @@ import {
   GroupJoinScreen,
   GroupsScreen,
   AuthScreen,
-  BuyListScreen,
   CartScreen,
   CategoriesScreen,
   DealsScreen,
@@ -241,7 +240,6 @@ type Screen =
   | "categories"
   | "product"
   | "shoppingList"
-  | "buyList"
   | "enquiries"
   | "pickupVisits"
   | "orderDetails"
@@ -288,7 +286,7 @@ type ProductDetailsState = {
 
 const NAV_SCREENS: Screen[] = ["home", "deals", "imperfectSale", "search", "shoppingList", "pickupVisits", "enquiries"];
 /** Bottom-tab roots replace the stack instead of pushing (avoids Android back-stack junk). */
-const TAB_ROOT_SCREENS: Screen[] = [...NAV_SCREENS, "account", "buyList", "groups"];
+const TAB_ROOT_SCREENS: Screen[] = [...NAV_SCREENS, "account", "groups"];
 
 function screenTitle(screen: Screen): string {
   switch (screen) {
@@ -304,8 +302,6 @@ function screenTitle(screen: Screen): string {
       return "Categories";
     case "shoppingList":
       return "Checkout";
-    case "buyList":
-      return "Shopping list";
     case "enquiries":
       return "Queries";
     case "product":
@@ -335,8 +331,7 @@ function screenTitle(screen: Screen): string {
   }
 }
 
-function bottomNavTab(screen: Screen): "home" | "deals" | "imperfect" | "list" | "groups" | "orders" | null {
-  if (screen === "buyList") return "list";
+function bottomNavTab(screen: Screen): "home" | "deals" | "imperfect" | "groups" | "orders" | null {
   if (screen === "imperfectSale") return "imperfect";
   if (screen === "groups" || screen === "group" || screen === "groupJoin") return "groups";
   if (screen === "pickupVisits" || screen === "orderDetails") return "orders";
@@ -349,7 +344,7 @@ function canGoBack(screen: Screen): boolean {
   return screen === "product" || screen === "orderDetails" || screen === "scheduleConfirm"
     || screen === "payOrder"
     || screen === "imperfectSale" || screen === "account" || screen === "storeDetails"
-    || screen === "storeCatalog" || screen === "categories" || screen === "buyList";
+    || screen === "storeCatalog" || screen === "categories";
 }
 
 function parsePagedOffers(body: unknown, previous: NormalizedOffer[]) {
@@ -3030,7 +3025,7 @@ function AppRoot() {
         }
         if (redirectIfSignedOut(res.status)) return;
         if (res.status === 403) {
-          setError("Shopping list requires a customer account. Register or sign in as a customer (not store owner).");
+          setError("Cart requires a customer account. Register or sign in as a customer (not store owner).");
           return;
         }
         const message = String(body?.message ?? body?.title ?? "");
@@ -3422,7 +3417,7 @@ function AppRoot() {
         // Keep the in-memory / cached cart visible if the refresh fails.
         if (redirectIfSignedOut(res.status)) return;
         if (!(cartRef.current && cartRef.current.items.length > 0)) {
-          setError(res.status === 404 ? null : `Shopping list load failed (${res.status})`);
+          setError(res.status === 404 ? null : `Cart load failed (${res.status})`);
         }
         return;
       }
@@ -4803,7 +4798,6 @@ function AppRoot() {
       screen === "storeCatalog" ||
       screen === "product" ||
       screen === "account" ||
-      screen === "buyList" ||
       screen === "groups" ||
       screen === "group" ||
       screen === "groupJoin");
@@ -5432,7 +5426,6 @@ function AppRoot() {
                 notificationsSetupNeeded={pushSetupNeeded && !(pushRegistered || hasRegisteredPushToken())}
                 dealRemindersEnabled={accountProfile?.dealRemindersEnabled !== false}
                 onToggleDealReminders={(enabled) => void saveDealReminders(enabled)}
-                onOpenBuyList={() => setScreen("buyList")}
                 onOpenGroups={() => void openGroups()}
                 onOpenInquiries={() => void loadEnquiriesScreen()}
                 onOpenNotificationSettings={() => void openAppSettings()}
@@ -5472,19 +5465,6 @@ function AppRoot() {
                 onShowAllProducts={() => setHomeShowAllProducts(true)}
                 onPageChange={loadMoreList}
                 offerHandlers={offerHandlers}
-              />
-            ) : null}
-
-            {screen === "buyList" ? (
-              <BuyListScreen
-                request={(path, init) => authedFetch(path, init)}
-                onShop={async (storeId, storeName) => {
-                  const res = await authedFetch(`/api/customer/cart?storeId=${storeId}`, { method: "GET" });
-                  const body = await res.json().catch(() => ({}));
-                  if (res.ok) applyCartBody(body, storeId, storeName);
-                  setCartStoreId(storeId);
-                  setScreen("shoppingList");
-                }}
               />
             ) : null}
 
@@ -5909,10 +5889,6 @@ function AppRoot() {
           onHome={openHome}
           onDeals={() => setScreen("deals")}
           onImperfect={() => setScreen("imperfectSale")}
-          onList={() => {
-            if (!requireSignIn("use your shopping list")) return;
-            setScreen("buyList");
-          }}
           onGroups={() => void openGroups()}
           onOrders={() => void loadMyOrders()}
         />

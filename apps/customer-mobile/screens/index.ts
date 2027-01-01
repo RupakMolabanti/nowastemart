@@ -6,7 +6,6 @@ export { ImperfectSaleScreen } from "./ImperfectSaleScreen";
 export { SearchScreen } from "./SearchScreen";
 export { ProductScreen } from "./ProductScreen";
 export { CartScreen } from "./CartScreen";
-export { BuyListScreen } from "./BuyListScreen";
 export { PickupVisitsScreen, OrderDetailsScreen } from "./OrdersScreen";
 export { AccountScreen } from "./AccountScreen";
 export { GroupsScreen } from "./GroupsScreen";

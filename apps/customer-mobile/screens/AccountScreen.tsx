@@ -72,7 +72,6 @@ type AccountScreenProps = {
   dealRemindersEnabled: boolean;
   onToggleDealReminders?: (enabled: boolean) => void;
   onOpenInquiries: () => void;
-  onOpenBuyList: () => void;
   onOpenGroups: () => void;
   onOpenNotificationSettings?: () => void;
   onLogout: () => void;
@@ -126,7 +125,6 @@ export function AccountScreen({
   dealRemindersEnabled,
   onToggleDealReminders,
   onOpenInquiries,
-  onOpenBuyList,
   onOpenGroups,
   onOpenNotificationSettings,
   onLogout,
@@ -305,10 +303,7 @@ export function AccountScreen({
             Credit from returns or cancelled orders is kept per store and only applies on your next order from that same shop.
           </Text>
         </View>
-        <ButtonRow>
-          <SecondaryButton label="Shopping list" onPress={onOpenBuyList} />
-          <SecondaryButton label="Store inquiries" onPress={onOpenInquiries} />
-        </ButtonRow>
+        <SecondaryButton label="Store inquiries" onPress={onOpenInquiries} />
         <SecondaryButton label="Group Cart" onPress={onOpenGroups} />
         <View style={{ gap: 6, marginVertical: 4 }}>
           <Text style={typography.body}>
@@ -326,7 +321,7 @@ export function AccountScreen({
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={typography.body}>Deal reminders</Text>
             <Text style={typography.caption}>
-              Up to 3 a day: a deal, your cart, or your shopping list. Order updates stay on.
+              Up to 3 a day: a deal or your cart. Order updates stay on.
             </Text>
           </View>
           <Switch

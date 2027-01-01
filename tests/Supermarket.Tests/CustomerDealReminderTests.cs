@@ -52,7 +52,7 @@ public sealed class CustomerDealReminderTests
     }
 
     [Fact]
-    public async Task Afternoon_uses_the_cart_and_evening_uses_the_list()
+    public async Task Afternoon_uses_the_cart_and_evening_uses_a_deal()
     {
         await using var db = TestDbFactory.Create();
         var customer = Customer();
@@ -74,6 +74,7 @@ public sealed class CustomerDealReminderTests
         db.ShoppingListItems.Add(new ShoppingListItem { CustomerId = customer.Id, Name = "milk", Quantity = 1 });
         db.CustomerDeviceTokens.Add(Token(customer.Id));
         await db.SaveChangesAsync();
+        await AddDealAsync(db, "Paneer Paratha", 14, 5.99m);
 
         var push = new RecordingPush();
         var service = Service(db, customer.Id, push);
@@ -82,7 +83,8 @@ public sealed class CustomerDealReminderTests
         Assert.Contains("Amul Cow Ghee 1l", push.Sent[0].Message);
 
         Assert.Equal(1, await service.SendSlotAsync(DealReminderSlot.Evening, EveningUtc, CancellationToken.None));
-        Assert.Contains("milk", push.Sent[1].Message);
+        Assert.Contains("Paneer Paratha", push.Sent[1].Message);
+        Assert.DoesNotContain("milk", push.Sent[1].Message);
     }
 
     [Fact]

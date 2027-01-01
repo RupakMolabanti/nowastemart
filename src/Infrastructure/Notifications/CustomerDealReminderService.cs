@@ -130,16 +130,6 @@ public sealed class CustomerDealReminderService : ICustomerDealReminderService
                 return (copy.Title, copy.Message, null);
             }
         }
-        else if (slot == DealReminderSlot.Evening)
-        {
-            var listName = await LoadListNameAsync(customer.Id, cancellationToken);
-            if (listName is not null)
-            {
-                var copy = CustomerDealReminderCopy.ForList(customer.Id, localDate, listName);
-                return (copy.Title, copy.Message, null);
-            }
-        }
-
         var deal = PickDeal(deals, customer.Id, localDate, slot, customer.DealReminderMorningProductId);
         if (deal is null)
             return null;
@@ -215,17 +205,6 @@ public sealed class CustomerDealReminderService : ICustomerDealReminderService
             .First();
         var count = items.Sum(i => i.Quantity);
         return (ProductDisplayNameCleaner.ForCustomer(latest.DisplayName, latest.Name), count);
-    }
-
-    private async Task<string?> LoadListNameAsync(Guid customerId, CancellationToken cancellationToken)
-    {
-        var item = await _db.ShoppingListItems.AsNoTracking()
-            .Where(i => i.CustomerId == customerId && !i.IsChecked)
-            .OrderBy(i => i.CreatedAtUtc)
-            .Select(i => i.Name)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        return string.IsNullOrWhiteSpace(item) ? null : item.Trim();
     }
 
     private static DealPick? PickDeal(

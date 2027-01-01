@@ -738,15 +738,13 @@ export function BottomNav({
   onHome,
   onDeals,
   onImperfect,
-  onList,
   onGroups,
   onOrders,
 }: {
-  active: "home" | "deals" | "imperfect" | "list" | "groups" | "orders" | null;
+  active: "home" | "deals" | "imperfect" | "groups" | "orders" | null;
   onHome: () => void;
   onDeals: () => void;
   onImperfect: () => void;
-  onList: () => void;
   onGroups: () => void;
   onOrders: () => void;
 }) {
@@ -755,7 +753,6 @@ export function BottomNav({
     { key: "home" as const, label: "Home", icon: "home-outline" as const, iconActive: "home" as const, onPress: onHome },
     { key: "deals" as const, label: "Deals", icon: "pricetag-outline" as const, iconActive: "pricetag" as const, onPress: onDeals },
     { key: "imperfect" as const, label: "Imperfect", icon: "leaf-outline" as const, iconActive: "leaf" as const, onPress: onImperfect },
-    { key: "list" as const, label: "List", icon: "list-outline" as const, iconActive: "list" as const, onPress: onList },
     { key: "groups" as const, label: "Group Cart", icon: "people-outline" as const, iconActive: "people" as const, onPress: onGroups },
     { key: "orders" as const, label: "Orders", icon: "receipt-outline" as const, iconActive: "receipt" as const, onPress: onOrders },
   ];
@@ -771,7 +768,7 @@ export function BottomNav({
             style={styles.navItem}
             accessibilityRole="button"
             accessibilityLabel={
-              item.key === "list" ? "Shopping list" : item.key === "imperfect" ? "Imperfect sale" : item.key === "groups" ? "Group Cart" : item.label
+              item.key === "imperfect" ? "Imperfect sale" : item.key === "groups" ? "Group Cart" : item.label
             }
           >
             <View style={[styles.navPill, isActive && styles.navPillActive]}>
