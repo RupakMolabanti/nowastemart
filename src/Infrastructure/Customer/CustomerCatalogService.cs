@@ -352,6 +352,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .ThenBy(i => i.ExpiryDate)
             .Select(MapOffer())
             .ToListAsync(cancellationToken);
+        offers = offers.Select(WithCustomerDealWasPrice).ToList();
 
         string? nutritionSummary = null;
         if (!string.IsNullOrWhiteSpace(product.Barcode))
@@ -362,7 +363,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             ProductDisplayNameCleaner.ForCustomer(product.DisplayName, product.Name),
             product.Description,
             product.Category,
-            CustomerItemMarkup.Apply(product.UnitPrice),
+            CustomerDisplayUnitPrice(product.UnitPrice, offers),
             product.ImageUrl,
             product.Barcode,
             product.Sku,
@@ -559,6 +560,7 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             .Take(10)
             .Select(MapOffer())
             .ToListAsync(cancellationToken);
+        candidates = candidates.Select(WithCustomerDealWasPrice).ToList();
 
         var topOffers = candidates.Take(5).ToList();
         var nutritionHint = ResolveNutritionHint(normalized, topOffers);
@@ -674,7 +676,10 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 product.Category,
                 product.StoreId,
                 product.Store.Name,
-                CustomerItemMarkup.Apply(product.UnitPrice),
+                CustomerItemMarkup.WasPriceForDisplayedDeal(
+                    CustomerItemMarkup.Apply(product.UnitPrice),
+                    CustomerItemMarkup.Apply(row.DiscountedPrice ?? product.UnitPrice),
+                    quantity > 0 ? row.DiscountPercent : 0),
                 quantity > 0 ? row.DiscountPercent : 0,
                 CustomerItemMarkup.Apply(row.DiscountedPrice ?? product.UnitPrice),
                 row.ExpiryDate ?? default,
@@ -753,7 +758,10 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
                 product.Category,
                 product.StoreId,
                 product.Store.Name,
-                CustomerItemMarkup.Apply(product.UnitPrice),
+                CustomerItemMarkup.WasPriceForDisplayedDeal(
+                    CustomerItemMarkup.Apply(product.UnitPrice),
+                    CustomerItemMarkup.Apply(row.DiscountedPrice),
+                    row.DiscountPercent),
                 row.DiscountPercent,
                 CustomerItemMarkup.Apply(row.DiscountedPrice),
                 row.ExpiryDate,
@@ -787,6 +795,27 @@ public sealed class CustomerCatalogService : ICustomerCatalogService
             i.Product.Sku,
             i.Product.ImageUrl,
             i.ExpiryDate);
+
+    private static DiscountProductDto WithCustomerDealWasPrice(DiscountProductDto offer) =>
+        offer with
+        {
+            OriginalPrice = CustomerItemMarkup.WasPriceForDisplayedDeal(
+                offer.OriginalPrice,
+                offer.DiscountedPrice,
+                offer.DiscountPercent)
+        };
+
+    private static decimal CustomerDisplayUnitPrice(decimal storeUnitPrice, IReadOnlyList<DiscountProductDto> offers)
+    {
+        var strike = offers.FirstOrDefault(o => o.AvailableQuantity > 0) ?? offers.FirstOrDefault();
+        if (strike is not null
+            && CustomerItemMarkup.DisplayPercent(strike.DiscountPercent) > 0
+            && strike.DiscountedPrice > 0
+            && strike.DiscountedPrice < strike.OriginalPrice)
+            return strike.OriginalPrice;
+
+        return CustomerItemMarkup.Apply(storeUnitPrice);
+    }
 
     private static StoreDto MapStore(Domain.Entities.Store s, double? distanceKm)
     {

@@ -5633,7 +5633,11 @@ function AppRoot() {
                 imageUrl={productDetails.imageUrl || bestOffer?.imageUrl}
                 barcode={productDetails.barcode}
                 sku={productDetails.sku}
-                unitPrice={productDetails.unitPrice}
+                unitPrice={
+                  bestOffer && bestOffer.discountPercent > 0 && bestOffer.originalPrice > 0
+                    ? bestOffer.originalPrice
+                    : productDetails.unitPrice
+                }
                 nutritionSummary={productDetails.nutritionSummary}
                 storeName={productStoreName}
                 storeId={selectedProductStoreId || bestOffer?.storeId}
